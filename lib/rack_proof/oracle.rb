@@ -15,7 +15,13 @@ module RackProof
 
     class Error < StandardError; end
 
-    Requirement = Data.define(:id, :category, :level, :source, :text)
+    # A verbatim passage of a pinned source.
+    Quote = Data.define(:document, :section, :text)
+
+    # +quotes+ are the passages the requirement rests on, +text+ says in plain
+    # words what the oracle enforces, and +policy+ is the section of the Rack
+    # Proof Security Policy for project policy.
+    Requirement = Data.define(:id, :category, :level, :source, :text, :quotes, :policy)
     Request = Data.define(:method, :target, :version, :fields)
 
     # What the environment must hold for one key. +permitted+ is a list of
@@ -129,7 +135,11 @@ module RackProof
       @requirements ||= call("op" => "requirements").fetch("requirements").to_h do |r|
         [r.fetch("id"), Requirement.new(id: r.fetch("id"), category: r.fetch("category").to_sym,
                                         level: r.fetch("level").to_sym, source: r.fetch("source"),
-                                        text: r.fetch("text"))]
+                                        text: r.fetch("text"), policy: r["policy"],
+                                        quotes: r.fetch("quotes").map do |q|
+                                          Quote.new(document: q.fetch("document"), section: q.fetch("section"),
+                                                    text: q.fetch("text"))
+                                        end)]
       end
     end
 

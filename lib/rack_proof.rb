@@ -3,6 +3,7 @@
 require_relative "rack_proof/version"
 require_relative "rack_proof/bytes"
 require_relative "rack_proof/oracle"
+require_relative "rack_proof/sources"
 require_relative "rack_proof/scenario"
 require_relative "rack_proof/generator"
 require_relative "rack_proof/client"

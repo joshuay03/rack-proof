@@ -29,11 +29,13 @@ bundle exec exe/rack-proof requirements
 - [docs/rejections.md](docs/rejections.md) shows the `reject`, `incomplete` and `unsupported` verdicts.
 - [docs/alternatives.md](docs/alternatives.md) shows `choice`: what happens where the standards permit several behaviors, and request bodies.
 - [docs/detecting-defects.md](docs/detecting-defects.md) shows deliberately broken servers being caught.
+- [docs/requirements/](docs/requirements/) has one section per requirement: [HTTP](docs/requirements/http.md), [Rack](docs/requirements/rack.md) and [security policy](docs/requirements/security.md). Each quotes its source verbatim, or states project policy in plain words, and is wired to the Lean registry, the Lean declarations that formalize it, and an input for which the oracle cites it.
+- [docs/theorems.md](docs/theorems.md) explains each machine-checked theorem in plain words.
 - [docs/security-policy.md](docs/security-policy.md) is the provisional security policy.
 - [RESULTS.md](RESULTS.md) has current results for Puma, Falcon and Pitchfork.
 - [AGENTS.md](AGENTS.md) has the commands, rules and layout for contributors.
 
-The pages under `docs/` are executable: Varar runs their examples as tests.
+The pages under `docs/` are executable: Varar runs their examples as tests. A quotation fails unless it is the one the Lean registry holds and it occurs word for word in the cited section of the pinned text in `sources/`. A separate test fails if any requirement or headline theorem lacks its section.
 
 ### What is proven
 
@@ -129,7 +131,7 @@ The first vertical slice is request-head parsing and Rack environment correspond
 - [Rack 3 specification](https://rack.github.io/rack/3.2/SPEC_rdoc.html) — application-facing contract.
 - Rack Proof Security Policy — project-specific requirements where justified; to be written as requirements are identified.
 
-Pin authoritative document versions rather than silently tracking moving specifications. Give each normative requirement a stable identifier, a citation, and an executable definition.
+Pin authoritative document versions rather than silently tracking moving specifications. Give each normative requirement a stable identifier, a citation, and an executable definition. The pinned texts are in `sources/`: RFC 9110, RFC 9112, RFC 3875 (which the Rack specification adopts its CGI variables from) and the Rack specification shipped with rack 3.2.9.
 
 Allow every standards-compliant outcome when the standards permit alternatives. Where standards are silent, Rack Proof may introduce explicitly documented requirements, particularly for security. Do not silently treat project-specific policy as an RFC or Rack requirement.
 
@@ -254,6 +256,8 @@ rack-proof/
   scenarios/             hand-authored scenarios
   baselines/             known failures per server
   docs/                  executable acceptance documentation; security policy
+  docs/requirements/     every requirement, quoted from its source and wired to Lean
+  sources/               pinned RFC and Rack specification texts
   test/                  Minitest suites and Varar step definitions
   script/check-proofs    proof-checking gate
   .github/workflows/     CI

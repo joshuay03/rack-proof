@@ -23,6 +23,11 @@ task test: :oracle
 
 SERVERS = %w[puma falcon pitchfork].freeze
 
+desc "Fail unless the servers under test are at their latest released versions"
+task :latest do
+  sh "bundle outdated #{SERVERS.join(" ")}"
+end
+
 desc "Record each server's current failures as its conformance baseline"
 task baseline: :oracle do
   SERVERS.each do |server|

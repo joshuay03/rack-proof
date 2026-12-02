@@ -1,0 +1,22 @@
+name: Latest servers
+
+# Results are only meaningful for current releases. This fails when Puma,
+# Falcon or Pitchfork has a newer release than Gemfile.lock, as a prompt to
+# update, re-record the baselines and regenerate RESULTS.md.
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  latest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - run: bundle install --jobs 4
+      - run: bundle exec rake latest

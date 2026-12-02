@@ -48,7 +48,10 @@ def hex (bs : Bytes) : Json := Json.str (toHex bs)
 
 def requirementJson (r : Requirement) : Json :=
   Json.mkObj [("id", r.id), ("category", r.category.name), ("level", r.level.name),
-    ("source", r.source), ("text", r.text)]
+    ("source", r.source), ("text", r.text),
+    ("policy", match r.policy with | some s => Json.str s | none => Json.null),
+    ("quotes", Json.arr (r.quotes.map fun q =>
+      Json.mkObj [("document", q.document), ("section", q.sec), ("text", q.text)]).toArray)]
 
 def requestJson (r : Request) : Json :=
   Json.mkObj [

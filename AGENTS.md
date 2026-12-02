@@ -11,6 +11,7 @@ rake proofs     # script/check-proofs: escape hatches, warnings, axiom audit
 rake test       # unit, mutation, acceptance (Varar) and server tests
 rake baseline   # re-record baselines/*.json from the servers' current behavior
 rake results    # regenerate RESULTS.md
+rake latest     # fail unless Puma, Falcon and Pitchfork are the latest releases
 
 bundle exec exe/rack-proof run --server puma     # see `rack-proof --help`
 bundle exec exe/rack-proof judge --input 'GET / HTTP/1.1\r\nHost: a\r\n\r\n'
@@ -42,10 +43,18 @@ Toolchains are pinned in `mise.toml` (Ruby) and `formal/lean-toolchain`
 - **Say what is proven.** Only the strict syntactic layer has theorems. The
   lenient parser, target handling and body framing do not; do not describe
   them as verified.
-- **Cite pinned text.** Each requirement in `formal/RackProof/Requirements.lean`
-  has an identifier, a category, a level and a citation. Quote or closely
-  follow the source. Project policy goes in the `security` category and in
+- **Quote pinned text.** Each requirement in `formal/RackProof/Requirements.lean`
+  has an identifier, a category, a level, the passages it rests on quoted
+  word for word with document and section, and a plain-words statement of
+  what the oracle enforces. Quotations are checked against `sources/`; never
+  paraphrase one. Project policy goes in the `security` category and in
   `docs/security-policy.md`, never under an RFC's name.
+- **Every requirement and headline theorem has its section.** A new
+  requirement needs a section in `docs/requirements/` showing each quotation,
+  the statement, the Lean declarations that formalize it and an input for
+  which the oracle cites it. A new headline theorem needs a plain-words
+  paragraph in `docs/theorems.md`. `test/documentation_test.rb` fails
+  otherwise.
 - **A server's behavior is not a requirement.** If Puma, Falcon or Pitchfork
   fails a scenario, check the specification against the source text first. If
   the specification is right, record the failure with `rake baseline`; do not
@@ -70,10 +79,14 @@ formal/RackProof/Rack/Interpret.lean head and body -> reject / choice / Rack exp
                                      lenient parser (no proofs)
 formal/Main.lean                     JSON protocol for the oracle executable
 formal/Audit.lean                    axiom audit
+formal/Declarations.lean             lists declarations, for the documentation tests
+sources/                             pinned RFC and Rack specification texts
 lib/rack_proof/                      harness: oracle client, generator, client, checker,
                                      shrinker, baselines, report, adapters, toy server
 scenarios/                           hand-authored scenarios (inputs only, verdict kind pinned)
 baselines/                           known failures per server
 docs/                                executable acceptance documentation and policy
+docs/requirements/                   every requirement: quotation, statement, Lean, example
+docs/theorems.md                     every headline theorem in plain words
 test/                                Minitest suites and Varar step definitions
 ```
