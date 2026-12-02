@@ -1,0 +1,10 @@
+name = "RackProof"
+version = "0.1.0"
+defaultTargets = ["RackProof", "rackproof-oracle"]
+
+[[lean_lib]]
+name = "RackProof"
+
+[[lean_exe]]
+name = "rackproof-oracle"
+root = "Main"
