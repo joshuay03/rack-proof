@@ -212,6 +212,151 @@
         }
       ]
     },
+    "docs/grammar.md": {
+      "sourceHash": "fnv1a:7c2e5955",
+      "examples": [
+        {
+          "name": "\"RFC 5234\" section \"B.1\" defines:",
+          "line": 17
+        },
+        {
+          "name": "It is formalized by the Lean theorem \"RackProof.isDigit_abnf\"",
+          "line": 23
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isDigit_abnf\" is machine-checked",
+          "line": 25
+        },
+        {
+          "name": "\"RFC 5234\" section \"B.1\" defines:",
+          "line": 29
+        },
+        {
+          "name": "It is formalized by the Lean theorem \"RackProof.isAlpha_abnf\"",
+          "line": 35
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isAlpha_abnf\" is machine-checked",
+          "line": 37
+        },
+        {
+          "name": "\"RFC 5234\" section \"B.1\" defines:",
+          "line": 41
+        },
+        {
+          "name": "\"RFC 9112\" section \"7.1\" defines:",
+          "line": 47
+        },
+        {
+          "name": "It is formalized by the Lean theorem \"RackProof.isHexDigit_abnf\"",
+          "line": 53
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isHexDigit_abnf\" is machine-checked",
+          "line": 55
+        },
+        {
+          "name": "\"RFC 5234\" section \"B.1\" defines:",
+          "line": 59
+        },
+        {
+          "name": "\"RFC 5234\" section \"B.1\" defines:",
+          "line": 65
+        },
+        {
+          "name": "\"RFC 9110\" section \"5.6.3\" defines:",
+          "line": 71
+        },
+        {
+          "name": "It is formalized by the Lean theorem \"RackProof.isOWS_abnf\"",
+          "line": 77
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isOWS_abnf\" is machine-checked",
+          "line": 79
+        },
+        {
+          "name": "\"RFC 9110\" section \"5.6.2\" defines:",
+          "line": 83
+        },
+        {
+          "name": "It is formalized by the Lean theorem \"RackProof.isTchar_abnf\"",
+          "line": 89
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isTchar_abnf\" is machine-checked",
+          "line": 91
+        },
+        {
+          "name": "\"RFC 9110\" section \"5.5\" defines:",
+          "line": 95
+        },
+        {
+          "name": "\"RFC 5234\" section \"B.1\" defines:",
+          "line": 101
+        },
+        {
+          "name": "It is formalized by the Lean theorem \"RackProof.isFieldByte_abnf\"",
+          "line": 107
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isFieldByte_abnf\" is machine-checked",
+          "line": 109
+        },
+        {
+          "name": "\"RFC 3986\" section \"2.3\" defines:",
+          "line": 113
+        },
+        {
+          "name": "It is formalized by the Lean theorem \"RackProof.isUnreserved_abnf\"",
+          "line": 119
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isUnreserved_abnf\" is machine-checked",
+          "line": 121
+        },
+        {
+          "name": "\"RFC 3986\" section \"2.2\" defines:",
+          "line": 123
+        },
+        {
+          "name": "It is formalized by the Lean theorem \"RackProof.isSubDelim_abnf\"",
+          "line": 129
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isSubDelim_abnf\" is machine-checked",
+          "line": 131
+        },
+        {
+          "name": "\"RFC 3986\" section \"3.3\" defines:",
+          "line": 133
+        },
+        {
+          "name": "It is formalized by the Lean theorem \"RackProof.isPcharByte_abnf\"",
+          "line": 139
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isPcharByte_abnf\" is machine-checked",
+          "line": 141
+        },
+        {
+          "name": "\"RFC 5234\" section \"B.1\" defines:",
+          "line": 145
+        },
+        {
+          "name": "\"RFC 9112\" section \"3\" defines:",
+          "line": 151
+        },
+        {
+          "name": "It is formalized by the Lean theorem \"RackProof.isControl_abnf\"",
+          "line": 157
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isControl_abnf\" is machine-checked",
+          "line": 159
+        }
+      ]
+    },
     "docs/rejections.md": {
       "sourceHash": "fnv1a:d0942837",
       "examples": [
@@ -2433,7 +2578,7 @@
       "examples": []
     },
     "docs/theorems.md": {
-      "sourceHash": "fnv1a:6bad49a4",
+      "sourceHash": "fnv1a:9a32f972",
       "examples": [
         {
           "name": "The Lean theorem \"RackProof.HTTP.scan_sound\" is machine-checked",
@@ -2502,6 +2647,46 @@
         {
           "name": "The Lean theorem \"RackProof.Rack.judgeChunks_eq_judge\" is machine-checked",
           "line": 121
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isDigit_abnf\" is machine-checked",
+          "line": 131
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isAlpha_abnf\" is machine-checked",
+          "line": 135
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isHexDigit_abnf\" is machine-checked",
+          "line": 140
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isOWS_abnf\" is machine-checked",
+          "line": 144
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isTchar_abnf\" is machine-checked",
+          "line": 148
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isFieldByte_abnf\" is machine-checked",
+          "line": 152
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isUnreserved_abnf\" is machine-checked",
+          "line": 156
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isSubDelim_abnf\" is machine-checked",
+          "line": 158
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isPcharByte_abnf\" is machine-checked",
+          "line": 160
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isControl_abnf\" is machine-checked",
+          "line": 164
         }
       ]
     }

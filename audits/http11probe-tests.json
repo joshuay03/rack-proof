@@ -1,0 +1,1072 @@
+{
+  "repository": "https://github.com/http-arena/Http11Probe",
+  "commit": "8ea50b610b6a24b2f705d59b9c38bda3e7609cae",
+  "license": "MIT",
+  "tests": [
+    {
+      "id": "CAP-ETAG-304",
+      "suite": "CapabilitiesSuite",
+      "rfc": "RFC 9110 §13.1.2"
+    },
+    {
+      "id": "CAP-LAST-MODIFIED-304",
+      "suite": "CapabilitiesSuite",
+      "rfc": "RFC 9110 §13.1.3"
+    },
+    {
+      "id": "CAP-ETAG-IN-304",
+      "suite": "CapabilitiesSuite",
+      "rfc": "RFC 9110 §15.4.5"
+    },
+    {
+      "id": "CAP-INM-PRECEDENCE",
+      "suite": "CapabilitiesSuite",
+      "rfc": "RFC 9110 §13.1.2"
+    },
+    {
+      "id": "CAP-INM-WILDCARD",
+      "suite": "CapabilitiesSuite",
+      "rfc": "RFC 9110 §13.1.2"
+    },
+    {
+      "id": "CAP-IMS-FUTURE",
+      "suite": "CapabilitiesSuite",
+      "rfc": "RFC 9110 §13.1.3"
+    },
+    {
+      "id": "CAP-IMS-INVALID",
+      "suite": "CapabilitiesSuite",
+      "rfc": "RFC 9110 §13.1.3"
+    },
+    {
+      "id": "CAP-INM-UNQUOTED",
+      "suite": "CapabilitiesSuite",
+      "rfc": "RFC 9110 §8.8.3"
+    },
+    {
+      "id": "CAP-ETAG-WEAK",
+      "suite": "CapabilitiesSuite",
+      "rfc": "RFC 9110 §13.1.2"
+    },
+    {
+      "id": "COMP-BASELINE",
+      "suite": "ComplianceSuite",
+      "rfc": null
+    },
+    {
+      "id": "RFC9112-2.2-BARE-LF-REQUEST-LINE",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §2.2"
+    },
+    {
+      "id": "RFC9112-2.2-BARE-LF-HEADER",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §2.2"
+    },
+    {
+      "id": "RFC9112-5.1-OBS-FOLD",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §5.1"
+    },
+    {
+      "id": "RFC9110-5.6.2-SP-BEFORE-COLON",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §5"
+    },
+    {
+      "id": "RFC9112-3-MULTI-SP-REQUEST-LINE",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §3"
+    },
+    {
+      "id": "RFC9112-7.1-MISSING-HOST",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §3.2"
+    },
+    {
+      "id": "RFC9112-2.3-INVALID-VERSION",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §2.3"
+    },
+    {
+      "id": "RFC9112-5-EMPTY-HEADER-NAME",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §5"
+    },
+    {
+      "id": "RFC9112-3-CR-ONLY-LINE-ENDING",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §2.2"
+    },
+    {
+      "id": "RFC9112-3-MISSING-TARGET",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §3"
+    },
+    {
+      "id": "RFC9112-3.2-FRAGMENT-IN-TARGET",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §3.2"
+    },
+    {
+      "id": "RFC9112-2.3-HTTP09-REQUEST",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §2.3"
+    },
+    {
+      "id": "RFC9112-5-INVALID-HEADER-NAME",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §5"
+    },
+    {
+      "id": "RFC9112-5-HEADER-NO-COLON",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §5"
+    },
+    {
+      "id": "RFC9110-5.4-DUPLICATE-HOST",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §3.2"
+    },
+    {
+      "id": "RFC9112-6.1-CL-NON-NUMERIC",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "RFC9112-6.1-CL-PLUS-SIGN",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "COMP-WHITESPACE-BEFORE-HEADERS",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §2.2"
+    },
+    {
+      "id": "COMP-DUPLICATE-HOST-SAME",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §3.2"
+    },
+    {
+      "id": "COMP-HOST-WITH-USERINFO",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §3.2"
+    },
+    {
+      "id": "COMP-HOST-WITH-PATH",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §3.2"
+    },
+    {
+      "id": "COMP-ASTERISK-WITH-GET",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §3.2.4"
+    },
+    {
+      "id": "COMP-OPTIONS-STAR",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §3.2.4"
+    },
+    {
+      "id": "COMP-UNKNOWN-TE-501",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "COMP-LEADING-CRLF",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §2.2"
+    },
+    {
+      "id": "COMP-ABSOLUTE-FORM",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §3.2.2"
+    },
+    {
+      "id": "COMP-METHOD-CASE",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9110 §9.1"
+    },
+    {
+      "id": "COMP-POST-CL-BODY",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §6.2"
+    },
+    {
+      "id": "COMP-POST-CL-ZERO",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §6.2"
+    },
+    {
+      "id": "COMP-POST-NO-CL-NO-TE",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §6.3"
+    },
+    {
+      "id": "COMP-POST-CL-UNDERSEND",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §6.2"
+    },
+    {
+      "id": "COMP-CHUNKED-BODY",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §7.1"
+    },
+    {
+      "id": "COMP-CHUNKED-MULTI",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §7.1"
+    },
+    {
+      "id": "COMP-CHUNKED-EMPTY",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §7.1"
+    },
+    {
+      "id": "COMP-CHUNKED-NO-FINAL",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §7.1"
+    },
+    {
+      "id": "COMP-METHOD-CONNECT",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9110 §9.3.6"
+    },
+    {
+      "id": "COMP-EXPECT-UNKNOWN",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9110 §10.1.1"
+    },
+    {
+      "id": "COMP-GET-WITH-CL-BODY",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9110 §9.3.1"
+    },
+    {
+      "id": "COMP-CHUNKED-EXTENSION",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §7.1.1"
+    },
+    {
+      "id": "COMP-METHOD-TRACE",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9110 §9.3.8"
+    },
+    {
+      "id": "COMP-HOST-EMPTY-VALUE",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §3.2"
+    },
+    {
+      "id": "COMP-REQUEST-LINE-TAB",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §3"
+    },
+    {
+      "id": "COMP-VERSION-MISSING-MINOR",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §2.3"
+    },
+    {
+      "id": "COMP-VERSION-LEADING-ZEROS",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §2.3"
+    },
+    {
+      "id": "COMP-VERSION-WHITESPACE",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §2.3"
+    },
+    {
+      "id": "COMP-CONNECTION-CLOSE",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §9.3"
+    },
+    {
+      "id": "COMP-HTTP10-DEFAULT-CLOSE",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §9.3"
+    },
+    {
+      "id": "COMP-HTTP10-NO-HOST",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §3.2"
+    },
+    {
+      "id": "COMP-HTTP12-VERSION",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §2.3"
+    },
+    {
+      "id": "COMP-TRACE-WITH-BODY",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9110 §9.3.8"
+    },
+    {
+      "id": "COMP-CHUNKED-TRAILER-VALID",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §7.1.2"
+    },
+    {
+      "id": "COMP-CHUNKED-HEX-UPPERCASE",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §7.1"
+    },
+    {
+      "id": "COMP-RANGE-POST",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9110 §14.2"
+    },
+    {
+      "id": "COMP-HEAD-NO-BODY",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9110 §9.3.2"
+    },
+    {
+      "id": "COMP-UNKNOWN-METHOD",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9110 §9.1"
+    },
+    {
+      "id": "COMP-DATE-HEADER",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9110 §6.6.1"
+    },
+    {
+      "id": "COMP-DATE-FORMAT",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9110 §5.6.7"
+    },
+    {
+      "id": "COMP-NO-1XX-HTTP10",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9110 §15.2"
+    },
+    {
+      "id": "COMP-OPTIONS-ALLOW",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9110 §9.3.7"
+    },
+    {
+      "id": "COMP-CONTENT-TYPE",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9110 §8.3"
+    },
+    {
+      "id": "COMP-VERSION-CASE",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §2.3"
+    },
+    {
+      "id": "COMP-LONG-URL-OK",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §3"
+    },
+    {
+      "id": "COMP-SPACE-IN-TARGET",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9112 §3.2"
+    },
+    {
+      "id": "COMP-DUPLICATE-CT",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9110 §5.3"
+    },
+    {
+      "id": "COMP-TRACE-SENSITIVE",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9110 §9.3.8"
+    },
+    {
+      "id": "COMP-RANGE-INVALID",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9110 §14.2"
+    },
+    {
+      "id": "COMP-ACCEPT-NONSENSE",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9110 §12.5.1"
+    },
+    {
+      "id": "COMP-POST-UNSUPPORTED-CT",
+      "suite": "ComplianceSuite",
+      "rfc": "RFC 9110 §15.5.16"
+    },
+    {
+      "id": "COOK-ECHO",
+      "suite": "CookieSuite",
+      "rfc": null
+    },
+    {
+      "id": "COOK-OVERSIZED",
+      "suite": "CookieSuite",
+      "rfc": null
+    },
+    {
+      "id": "COOK-EMPTY",
+      "suite": "CookieSuite",
+      "rfc": null
+    },
+    {
+      "id": "COOK-NUL",
+      "suite": "CookieSuite",
+      "rfc": null
+    },
+    {
+      "id": "COOK-CONTROL-CHARS",
+      "suite": "CookieSuite",
+      "rfc": null
+    },
+    {
+      "id": "COOK-MANY-PAIRS",
+      "suite": "CookieSuite",
+      "rfc": null
+    },
+    {
+      "id": "COOK-MALFORMED",
+      "suite": "CookieSuite",
+      "rfc": null
+    },
+    {
+      "id": "COOK-MULTI-HEADER",
+      "suite": "CookieSuite",
+      "rfc": null
+    },
+    {
+      "id": "COOK-PARSED-BASIC",
+      "suite": "CookieSuite",
+      "rfc": null
+    },
+    {
+      "id": "COOK-PARSED-MULTI",
+      "suite": "CookieSuite",
+      "rfc": null
+    },
+    {
+      "id": "COOK-PARSED-EMPTY-VAL",
+      "suite": "CookieSuite",
+      "rfc": null
+    },
+    {
+      "id": "COOK-PARSED-SPECIAL",
+      "suite": "CookieSuite",
+      "rfc": null
+    },
+    {
+      "id": "MAL-BINARY-GARBAGE",
+      "suite": "MalformedInputSuite",
+      "rfc": null
+    },
+    {
+      "id": "MAL-LONG-URL",
+      "suite": "MalformedInputSuite",
+      "rfc": null
+    },
+    {
+      "id": "MAL-LONG-HEADER-VALUE",
+      "suite": "MalformedInputSuite",
+      "rfc": null
+    },
+    {
+      "id": "MAL-MANY-HEADERS",
+      "suite": "MalformedInputSuite",
+      "rfc": null
+    },
+    {
+      "id": "MAL-NUL-IN-URL",
+      "suite": "MalformedInputSuite",
+      "rfc": null
+    },
+    {
+      "id": "MAL-CONTROL-CHARS-HEADER",
+      "suite": "MalformedInputSuite",
+      "rfc": null
+    },
+    {
+      "id": "MAL-INCOMPLETE-REQUEST",
+      "suite": "MalformedInputSuite",
+      "rfc": null
+    },
+    {
+      "id": "MAL-EMPTY-REQUEST",
+      "suite": "MalformedInputSuite",
+      "rfc": null
+    },
+    {
+      "id": "MAL-LONG-HEADER-NAME",
+      "suite": "MalformedInputSuite",
+      "rfc": null
+    },
+    {
+      "id": "MAL-LONG-METHOD",
+      "suite": "MalformedInputSuite",
+      "rfc": null
+    },
+    {
+      "id": "MAL-NON-ASCII-HEADER-NAME",
+      "suite": "MalformedInputSuite",
+      "rfc": null
+    },
+    {
+      "id": "MAL-NON-ASCII-URL",
+      "suite": "MalformedInputSuite",
+      "rfc": null
+    },
+    {
+      "id": "MAL-CL-OVERFLOW",
+      "suite": "MalformedInputSuite",
+      "rfc": null
+    },
+    {
+      "id": "MAL-WHITESPACE-ONLY-LINE",
+      "suite": "MalformedInputSuite",
+      "rfc": null
+    },
+    {
+      "id": "MAL-NUL-IN-HEADER-VALUE",
+      "suite": "MalformedInputSuite",
+      "rfc": null
+    },
+    {
+      "id": "MAL-CHUNK-SIZE-OVERFLOW",
+      "suite": "MalformedInputSuite",
+      "rfc": null
+    },
+    {
+      "id": "MAL-H2-PREFACE",
+      "suite": "MalformedInputSuite",
+      "rfc": null
+    },
+    {
+      "id": "MAL-CL-EMPTY",
+      "suite": "MalformedInputSuite",
+      "rfc": "RFC 9110 §8.6"
+    },
+    {
+      "id": "MAL-CL-TAB-BEFORE-VALUE",
+      "suite": "MalformedInputSuite",
+      "rfc": "RFC 9110 §5.5"
+    },
+    {
+      "id": "MAL-URL-BACKSLASH",
+      "suite": "MalformedInputSuite",
+      "rfc": null
+    },
+    {
+      "id": "MAL-URL-OVERLONG-UTF8",
+      "suite": "MalformedInputSuite",
+      "rfc": null
+    },
+    {
+      "id": "MAL-URL-PERCENT-NULL",
+      "suite": "MalformedInputSuite",
+      "rfc": null
+    },
+    {
+      "id": "MAL-URL-PERCENT-CRLF",
+      "suite": "MalformedInputSuite",
+      "rfc": null
+    },
+    {
+      "id": "MAL-CHUNK-EXT-64K",
+      "suite": "MalformedInputSuite",
+      "rfc": null
+    },
+    {
+      "id": "MAL-RANGE-OVERLAPPING",
+      "suite": "MalformedInputSuite",
+      "rfc": null
+    },
+    {
+      "id": "MAL-POST-CL-HUGE-NO-BODY",
+      "suite": "MalformedInputSuite",
+      "rfc": null
+    },
+    {
+      "id": "NORM-UNDERSCORE-CL",
+      "suite": "NormalizationSuite",
+      "rfc": null
+    },
+    {
+      "id": "NORM-SP-BEFORE-COLON-CL",
+      "suite": "NormalizationSuite",
+      "rfc": "RFC 9112 §5"
+    },
+    {
+      "id": "NORM-TAB-IN-NAME",
+      "suite": "NormalizationSuite",
+      "rfc": null
+    },
+    {
+      "id": "NORM-CASE-TE",
+      "suite": "NormalizationSuite",
+      "rfc": null
+    },
+    {
+      "id": "NORM-UNDERSCORE-TE",
+      "suite": "NormalizationSuite",
+      "rfc": null
+    },
+    {
+      "id": "SMUG-CL-TE-BOTH",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-DUPLICATE-CL",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §8.6"
+    },
+    {
+      "id": "SMUG-CL-LEADING-ZEROS",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §8.6"
+    },
+    {
+      "id": "SMUG-TE-XCHUNKED",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-TE-TRAILING-SPACE",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-TE-SP-BEFORE-COLON",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §5"
+    },
+    {
+      "id": "SMUG-CL-NEGATIVE",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §8.6"
+    },
+    {
+      "id": "SMUG-CLTE-PIPELINE",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-TECL-PIPELINE",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-CL-TRAILING-SPACE",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §5.5"
+    },
+    {
+      "id": "SMUG-TE-DOUBLE-CHUNKED",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-CL-EXTRA-LEADING-SP",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §5.5"
+    },
+    {
+      "id": "SMUG-TE-CASE-MISMATCH",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-CL-COMMA-DIFFERENT",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §8.6"
+    },
+    {
+      "id": "SMUG-TE-NOT-FINAL-CHUNKED",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.3"
+    },
+    {
+      "id": "SMUG-TE-HTTP10",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-CHUNK-BARE-SEMICOLON",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §7.1.1"
+    },
+    {
+      "id": "SMUG-CHUNK-EXT-INVALID-TOKEN",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §7.1.1"
+    },
+    {
+      "id": "SMUG-BARE-CR-HEADER-VALUE",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §2.2"
+    },
+    {
+      "id": "SMUG-CL-OCTAL",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §8.6"
+    },
+    {
+      "id": "SMUG-CHUNK-UNDERSCORE",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §7.1"
+    },
+    {
+      "id": "SMUG-TE-EMPTY-VALUE",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-TE-LEADING-COMMA",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §5.6.1"
+    },
+    {
+      "id": "SMUG-TE-DUPLICATE-HEADERS",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-CHUNK-HEX-PREFIX",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §7.1"
+    },
+    {
+      "id": "SMUG-CHUNK-SIZE-PLUS",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §7.1"
+    },
+    {
+      "id": "SMUG-CHUNK-SIZE-TRAILING-OWS",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §7.1"
+    },
+    {
+      "id": "SMUG-CL-HEX-PREFIX",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §8.6"
+    },
+    {
+      "id": "SMUG-CL-INTERNAL-SPACE",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §8.6"
+    },
+    {
+      "id": "SMUG-CHUNK-LEADING-SP",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §7.1"
+    },
+    {
+      "id": "SMUG-CHUNK-MISSING-TRAILING-CRLF",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §7.1"
+    },
+    {
+      "id": "SMUG-CHUNK-EXT-LF",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §7.1.1"
+    },
+    {
+      "id": "SMUG-CHUNK-SPILL",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §7.1"
+    },
+    {
+      "id": "SMUG-CHUNK-LF-TERM",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §7.1"
+    },
+    {
+      "id": "SMUG-CHUNK-EXT-CTRL",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §7.1.1"
+    },
+    {
+      "id": "SMUG-CHUNK-EXT-CR",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §7.1.1"
+    },
+    {
+      "id": "SMUG-TE-VTAB",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-TE-FORMFEED",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-TE-NULL",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-CHUNK-LF-TRAILER",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §7.1"
+    },
+    {
+      "id": "SMUG-TE-IDENTITY",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §7"
+    },
+    {
+      "id": "SMUG-CHUNK-NEGATIVE",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §7.1"
+    },
+    {
+      "id": "SMUG-TRANSFER_ENCODING",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-CL-COMMA-SAME",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §8.6"
+    },
+    {
+      "id": "SMUG-CL-COMMA-TRIPLE",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §8.6"
+    },
+    {
+      "id": "SMUG-CHUNKED-WITH-PARAMS",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §7"
+    },
+    {
+      "id": "SMUG-EXPECT-100-CL",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §10.1.1"
+    },
+    {
+      "id": "SMUG-TRAILER-CL",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §6.5.1"
+    },
+    {
+      "id": "SMUG-TRAILER-TE",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §6.5.1"
+    },
+    {
+      "id": "SMUG-TRAILER-HOST",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §6.5.2"
+    },
+    {
+      "id": "SMUG-TRAILER-AUTH",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §6.5.1"
+    },
+    {
+      "id": "SMUG-HEAD-CL-BODY",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §9.3.2"
+    },
+    {
+      "id": "SMUG-OPTIONS-CL-BODY",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §9.3.7"
+    },
+    {
+      "id": "SMUG-CL-UNDERSCORE",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §8.6"
+    },
+    {
+      "id": "SMUG-CL-NEGATIVE-ZERO",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §8.6"
+    },
+    {
+      "id": "SMUG-CL-DOUBLE-ZERO",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §8.6"
+    },
+    {
+      "id": "SMUG-CL-LEADING-ZEROS-OCTAL",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §8.6"
+    },
+    {
+      "id": "SMUG-TE-OBS-FOLD",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §5.2"
+    },
+    {
+      "id": "SMUG-TE-TRAILING-COMMA",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §5.6.1"
+    },
+    {
+      "id": "SMUG-TE-TAB-BEFORE-VALUE",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §5.5"
+    },
+    {
+      "id": "SMUG-ABSOLUTE-URI-HOST-MISMATCH",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §3.2.2"
+    },
+    {
+      "id": "SMUG-MULTIPLE-HOST-COMMA",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §7.2"
+    },
+    {
+      "id": "SMUG-CHUNK-BARE-CR-TERM",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §2.2"
+    },
+    {
+      "id": "SMUG-TRAILER-CONTENT-TYPE",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §6.5.1"
+    },
+    {
+      "id": "SMUG-CLTE-CONN-CLOSE",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-TECL-CONN-CLOSE",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-CLTE-DESYNC",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-CLTE-SMUGGLED-GET",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-CLTE-SMUGGLED-GET-CL-PLUS",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-CLTE-SMUGGLED-GET-CL-NON-NUMERIC",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-CLTE-SMUGGLED-GET-TE-OBS-FOLD",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §5.2"
+    },
+    {
+      "id": "SMUG-CLTE-SMUGGLED-HEAD",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-CLTE-SMUGGLED-GET-TE-TRAILING-SPACE",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-CLTE-SMUGGLED-GET-TE-LEADING-COMMA",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-CLTE-SMUGGLED-GET-TE-CASE-MISMATCH",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-TE-DUPLICATE-HEADERS-SMUGGLED-GET",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-TECL-SMUGGLED-GET",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-DUPLICATE-CL-SMUGGLED-GET",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §8.6"
+    },
+    {
+      "id": "SMUG-GET-CL-PREFIX-DESYNC",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §9.3.1"
+    },
+    {
+      "id": "SMUG-TECL-DESYNC",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.1"
+    },
+    {
+      "id": "SMUG-CL0-BODY-POISON",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §6.2"
+    },
+    {
+      "id": "SMUG-GET-CL-BODY-DESYNC",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §9.3.1"
+    },
+    {
+      "id": "SMUG-OPTIONS-CL-BODY-DESYNC",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §9.3.7"
+    },
+    {
+      "id": "SMUG-EXPECT-100-CL-DESYNC",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9110 §10.1.1"
+    },
+    {
+      "id": "SMUG-OPTIONS-TE-OBS-FOLD",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §5.2"
+    },
+    {
+      "id": "SMUG-CHUNK-INVALID-SIZE-DESYNC",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §7.1"
+    },
+    {
+      "id": "SMUG-PIPELINE-SAFE",
+      "suite": "SmugglingSuite",
+      "rfc": "RFC 9112 §9.3"
+    },
+    {
+      "id": "WS-UPGRADE-POST",
+      "suite": "WebSocketsSuite",
+      "rfc": "RFC 6455 §4.1"
+    },
+    {
+      "id": "WS-UPGRADE-MISSING-CONN",
+      "suite": "WebSocketsSuite",
+      "rfc": "RFC 9110 §7.8"
+    },
+    {
+      "id": "WS-UPGRADE-UNKNOWN",
+      "suite": "WebSocketsSuite",
+      "rfc": "RFC 9110 §7.8"
+    },
+    {
+      "id": "WS-UPGRADE-INVALID-VER",
+      "suite": "WebSocketsSuite",
+      "rfc": "RFC 6455 §4.4"
+    },
+    {
+      "id": "WS-UPGRADE-HTTP10",
+      "suite": "WebSocketsSuite",
+      "rfc": "RFC 9110 §7.8"
+    }
+  ]
+}

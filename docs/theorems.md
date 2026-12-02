@@ -119,3 +119,46 @@ The Lean theorem "RackProof.Rack.judge_head_stable" is machine-checked.
 in one piece.
 
 The Lean theorem "RackProof.Rack.judgeChunks_eq_judge" is machine-checked.
+
+## The grammar
+
+The oracle reads octets with Boolean classifiers. Each is proved to accept
+exactly the octets its ABNF rule allows; [grammar.md](grammar.md) quotes the
+rules.
+
+A digit is exactly %x30-39.
+
+The Lean theorem "RackProof.isDigit_abnf" is machine-checked.
+
+A letter is exactly %x41-5A or %x61-7A.
+
+The Lean theorem "RackProof.isAlpha_abnf" is machine-checked.
+
+A hexadecimal digit of a chunk size is a digit or a letter from A to F, in
+either case.
+
+The Lean theorem "RackProof.isHexDigit_abnf" is machine-checked.
+
+Optional whitespace is exactly SP and HTAB.
+
+The Lean theorem "RackProof.isOWS_abnf" is machine-checked.
+
+A method or field name octet is exactly a tchar.
+
+The Lean theorem "RackProof.isTchar_abnf" is machine-checked.
+
+A field value octet is exactly a visible character, obs-text, SP or HTAB.
+
+The Lean theorem "RackProof.isFieldByte_abnf" is machine-checked.
+
+The URI classes are exactly RFC 3986's unreserved, sub-delims and pchar.
+
+The Lean theorem "RackProof.isUnreserved_abnf" is machine-checked.
+
+The Lean theorem "RackProof.isSubDelim_abnf" is machine-checked.
+
+The Lean theorem "RackProof.isPcharByte_abnf" is machine-checked.
+
+The octets refused in a request-target are exactly the controls and SP.
+
+The Lean theorem "RackProof.isControl_abnf" is machine-checked.

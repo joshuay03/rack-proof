@@ -36,7 +36,17 @@ def headlineTheorems : List Name := [
   ``RackProof.Rack.judge_accept_within_input,
   ``RackProof.Rack.judge_prefix_incomplete,
   ``RackProof.Rack.judge_head_stable,
-  ``RackProof.Rack.judgeChunks_eq_judge]
+  ``RackProof.Rack.judgeChunks_eq_judge,
+  ``RackProof.isDigit_abnf,
+  ``RackProof.isAlpha_abnf,
+  ``RackProof.isHexDigit_abnf,
+  ``RackProof.isOWS_abnf,
+  ``RackProof.isTchar_abnf,
+  ``RackProof.isFieldByte_abnf,
+  ``RackProof.isUnreserved_abnf,
+  ``RackProof.isSubDelim_abnf,
+  ``RackProof.isPcharByte_abnf,
+  ``RackProof.isControl_abnf]
 
 elab "#audit_axioms" : command => do
   let env ← getEnv
