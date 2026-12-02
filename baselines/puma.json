@@ -52,12 +52,6 @@
     },
     {
       "requirement": "HTTP-HOST-DUPLICATE",
-      "input_hex": "48454144202f53772f582c7054264b3f3768483d6e2d20485454502f312e310d0a582d413a3d20763b58095458424c0953200d0a582142616e673a37316c200d0a436f6e74656e742d547970653a200920632d206f0d0a686f73743a206578616d706c652e636f6d0d0a43616368652d436f6e74726f6c3a2009202f386477653532090d0a436f6e74656e742d547970653a093820200d0a686f73743a6f746865722e6578616d706c65200d0a0d0a",
-      "input": "HEAD /Sw/X,pT&K?7hH=n- HTTP/1.1\\r\\nX-A:= v;X\\tTXBL\\tS \\r\\nX!Bang:71l \\r\\nContent-Type: \\t c- o\\r\\nhost: example.com\\r\\nCache-Control: \\t /8dwe52\\t\\r\\nContent-Type:\\t8  \\r\\nhost:other.example \\r\\n\\r\\n",
-      "scenario": "generated/20261202/367"
-    },
-    {
-      "requirement": "HTTP-HOST-DUPLICATE",
       "input_hex": "504f5354202f486a2e3320485454502f312e310d0a4163636570742d4c616e67756167653a200920554c37422009200d0a684f73543a2009206578616d706c652e636f6d090d0a582d413a33e955682c50090d0a484f53543a096f746865722e6578616d706c652009200d0a0d0a",
       "input": "POST /Hj.3 HTTP/1.1\\r\\nAccept-Language: \\t UL7B \\t \\r\\nhOsT: \\t example.com\\t\\r\\nX-A:3\\xe9Uh,P\\t\\r\\nHOST:\\tother.example \\t \\r\\n\\r\\n",
       "scenario": "generated/20261202/300"

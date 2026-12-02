@@ -11,6 +11,7 @@ module RackProof
 
       Commands:
         run            run conformance scenarios against a server
+        compare        run the same scenarios against several servers; print Markdown
         judge          print the oracle's verdict for one input
         requirements   list the requirements the oracle can cite
         servers        list the servers that can be tested
@@ -29,6 +30,7 @@ module RackProof
     def run
       case (command = @argv.shift)
       when "run" then run_scenarios
+      when "compare" then compare
       when "judge" then judge
       when "requirements" then requirements
       when "servers" then servers
@@ -97,6 +99,35 @@ module RackProof
       end
     end
 
+    def compare
+      options = { servers: %w[puma falcon pitchfork], seed: 20_261_202, count: 400,
+                  scenarios: File.join(ROOT, "scenarios"), authored: true, generated: true }
+      OptionParser.new do |o|
+        o.banner = "Usage: rack-proof compare [options]"
+        o.on("--servers A,B", Array, "servers to compare (default: puma,falcon,pitchfork)") { |v| options[:servers] = v }
+        o.on("--seed N", Integer, "seed for generated scenarios (default: 20261202)") { |v| options[:seed] = v }
+        o.on("--count N", Integer, "number of generated scenarios (default: 400)") { |v| options[:count] = v }
+      end.parse!(@argv)
+      scenarios = collect_scenarios(options, options[:seed])
+      oracle = Oracle.new
+      versions = {}
+      reports = options[:servers].map do |spec|
+        adapter = Adapters.fetch(spec)
+        versions[spec] = adapter.version
+        server = Server.new(adapter).start
+        begin
+          results = Harness.new(oracle: oracle, server: server).run(scenarios)
+          Report.new(results: results, requirements: oracle.requirements, server: spec)
+        ensure
+          server.stop
+        end
+      end
+      @out.puts Report.comparison(reports, versions: versions, seed: options[:seed], requirements: oracle.requirements)
+      0
+    ensure
+      oracle&.close
+    end
+
     def collect_scenarios(options, seed)
       return [Scenario.new(id: "command-line", input: options[:input], splits: options[:splits] || [])] if options[:input]
 
@@ -145,8 +176,10 @@ module RackProof
     end
 
     def servers
-      @out.puts "puma    unmodified Puma"
-      @out.puts "toy     a small server used to test the suite itself"
+      @out.puts "puma       unmodified Puma (threaded, native parser)"
+      @out.puts "falcon     unmodified Falcon (fiber-based, asynchronous)"
+      @out.puts "pitchfork  unmodified Pitchfork (prefork)"
+      @out.puts "toy        a small server used to test the suite itself"
       ToyServer::MUTATIONS.each { |name, text| @out.puts format("  toy:%-24s %s", name, text) }
       0
     end

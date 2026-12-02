@@ -16,6 +16,7 @@ module RackProof
       end
 
       def name = @mutation ? "toy:#{@mutation}" : "toy"
+      def version = RackProof::VERSION
       def env = {}
 
       def command(port:, rackup:)

@@ -66,13 +66,23 @@ def decimal? (bs : Bytes) : Option Nat :=
 
 /-! ## Outcomes -/
 
+/-- Whether an environment key has to be there at all. -/
+inductive Presence where
+  /-- The key must be present. -/
+  | required
+  /-- The key may be absent. -/
+  | optional
+  /-- The key may be absent, but a recommendation says it should be present. -/
+  | recommended (requirement : Requirement)
+
 /-- What an observed Rack environment must contain for one key. -/
 structure EnvExpect where
   key : String
-  /-- The value must be one of these. More than one entry means the standards
-  permit alternatives. -/
+  /-- If the key is present, its value must be one of these. More than one
+  entry means the standards permit alternatives. -/
   permitted : List Bytes
   requirement : Requirement
+  presence : Presence := .required
 
 /-- Which responses are permitted when a request must be rejected. -/
 inductive RejectResponse where
@@ -204,6 +214,15 @@ def supportedMethods : List Bytes :=
 def unsupportedFields : List Bytes :=
   ["transfer-encoding", "expect", "upgrade"].map ascii
 
+/-- Fields defined to carry a single value. RFC 9110 §5.3 forbids a sender to
+repeat them and does not say what a recipient does when one is repeated, so a
+request that repeats one is outside the modeled domain. `Host` and
+`Content-Length` have rules of their own. -/
+def singletonFields : List Bytes :=
+  ["authorization", "content-type", "cookie", "date", "from", "if-modified-since", "if-range",
+   "if-unmodified-since", "max-forwards", "origin", "proxy-authorization", "range", "referer",
+   "user-agent"].map ascii
+
 /-! ## Interpreting a request head -/
 
 /-- Reasons not to accept a syntactically valid request head, if any. Checks
@@ -231,6 +250,8 @@ def refuse (h : Head) : Option Refusal :=
     some (.unsupported "field name containing an underscore; its environment key is ambiguous and policy is not decided")
   else if fs.any (fun f => unsupportedFields.contains (f.name.map lower)) then
     some (.unsupported "Transfer-Encoding, Expect and Upgrade are not modeled")
+  else if singletonFields.any (fun n => (fieldValues fs n).length > 1) then
+    some (.unsupported "repeated field that is defined to carry a single value; RFC 9110 §5.3 does not say how a recipient treats it")
   else if hosts.length > 1 then
     some (.reject Req.hostDuplicate .status400 "more than one Host field line")
   else if line.minor = 49 ∧ hosts.length = 0 then
@@ -257,15 +278,16 @@ def expectations (h : Head) : List EnvExpect :=
     | _ => ([], [])
   let version := ascii "HTTP/1." ++ [line.minor]
   let base : List EnvExpect :=
-    [⟨"REQUEST_METHOD", [line.method], Req.envRequestMethod⟩,
-     ⟨"SCRIPT_NAME", [[]], Req.envScriptName⟩,
-     ⟨"PATH_INFO", [path], Req.envPathInfo⟩,
-     ⟨"QUERY_STRING", [query], Req.envQueryString⟩,
-     ⟨"SERVER_PROTOCOL", [version], Req.envServerProtocol⟩]
+    [⟨"REQUEST_METHOD", [line.method], Req.envRequestMethod, .required⟩,
+     ⟨"SCRIPT_NAME", [[]], Req.envScriptName, .optional⟩,
+     ⟨"PATH_INFO", [path], Req.envPathInfo, .required⟩,
+     ⟨"QUERY_STRING", [query], Req.envQueryString, .required⟩,
+     ⟨"SERVER_PROTOCOL", [version], Req.envServerProtocol, .required⟩]
   let fieldEnv : List EnvExpect := (fieldNames fs).map fun n =>
     let key := envKey n
-    ⟨key, combined (fieldValues fs n),
-      if key.startsWith "HTTP_" then Req.envHttpFields else Req.envContentFields⟩
+    if key.startsWith "HTTP_" then
+      ⟨key, combined (fieldValues fs n), Req.envHttpFields, .recommended Req.envHttpCorrespondence⟩
+    else ⟨key, combined (fieldValues fs n), Req.envContentFields, .optional⟩
   base ++ fieldEnv
 
 /-- Decide what a server must do with a syntactically valid request head. -/

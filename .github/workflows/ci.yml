@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # Ruby, at the version pinned in mise.toml.
+      - uses: jdx/mise-action@v2
+
+      # Lean, at the version pinned in formal/lean-toolchain.
+      - name: Install elan
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Install gems
+        run: bundle install --jobs 4
+
+      # Fails on sorry, on any axiom beyond Lean's three standard ones, on
+      # native_decide, and on build warnings.
+      - name: Check proofs and audit axioms
+        run: script/check-proofs
+
+      # Unit tests, the mutation test, the Varar acceptance documentation, and
+      # Puma, Falcon and Pitchfork against their baselines.
+      - name: Run tests
+        run: bundle exec rake test

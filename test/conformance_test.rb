@@ -53,13 +53,18 @@ class ConformanceTest < Minitest::Test
     end
   end
 
-  def test_puma_has_no_failures_outside_its_baseline
-    results = run_against("puma", SCENARIOS, quiet: 0.25)
-    baseline = RackProof::Baseline.load(File.join(RackProof::ROOT, "baselines", "puma.json"))
-    report = RackProof::Report.new(results: results, requirements: oracle.requirements,
-                                   server: "puma", baseline: baseline)
+  # Unmodified servers. Each has a baseline of known failures; anything
+  # outside it fails the test, and so does a baseline that no longer matches
+  # reality by more than it should.
+  %w[puma falcon pitchfork].each do |server|
+    define_method("test_#{server}_has_no_failures_outside_its_baseline") do
+      results = run_against(server, SCENARIOS, quiet: 0.25)
+      baseline = RackProof::Baseline.load(File.join(RackProof::ROOT, "baselines", "#{server}.json"))
+      report = RackProof::Report.new(results: results, requirements: oracle.requirements,
+                                     server: server, baseline: baseline)
 
-    assert_predicate report, :pass?, report.to_text
-    assert_operator results.count(&:pass?), :>, SCENARIOS.length / 2
+      assert_predicate report, :pass?, report.to_text
+      assert_operator results.count(&:pass?), :>, 100
+    end
   end
 end

@@ -39,10 +39,12 @@ module RackProof
       verdict.env.each do |expectation|
         observed = env[expectation.key]
         next if expectation.permitted.include?(observed)
+        next if observed.nil? && expectation.presence == :optional
 
+        missing_recommended = observed.nil? && expectation.presence == :recommended
         findings << Finding.new(
-          requirement: expectation.requirement,
-          message: "#{expectation.key} is not a permitted value",
+          requirement: missing_recommended ? expectation.presence_requirement : expectation.requirement,
+          message: observed ? "#{expectation.key} is not a permitted value" : "#{expectation.key} is absent",
           expected: expectation.permitted.map { |v| quote(v) }.join(" or "),
           observed: observed ? quote(observed) : "(absent)"
         )

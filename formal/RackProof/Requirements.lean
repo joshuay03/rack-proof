@@ -42,7 +42,8 @@ namespace Req
 
 def rfc9112 (s : String) : String := s!"RFC 9112 (June 2022) §{s}"
 def rfc9110 (s : String) : String := s!"RFC 9110 (June 2022) §{s}"
-def rack (s : String) : String := s!"Rack SPEC 3.2, {s}"
+def rack (s : String) : String := s!"Rack SPEC (rack 3.2.9), {s}"
+def rfc3875 (s : String) : String := s!"RFC 3875 (October 2004) §{s}"
 def policy (s : String) : String := s!"Rack Proof Security Policy (provisional) {s}"
 
 def fieldWsBeforeColon : Requirement :=
@@ -67,52 +68,52 @@ def contentLengthInvalid : Requirement :=
 
 def envRequestMethod : Requirement :=
   { id := "RACK-ENV-REQUEST-METHOD", category := .rack, level := .must,
-    source := rack "The Environment, REQUEST_METHOD",
-    text := "REQUEST_METHOD is the HTTP request method of the request." }
+    source := rack "The Request Environment, CGI Variables, REQUEST_METHOD",
+    text := "REQUEST_METHOD is the HTTP request method. It is always required." }
 
 def envScriptName : Requirement :=
   { id := "RACK-ENV-SCRIPT-NAME", category := .rack, level := .must,
-    source := rack "The Environment, SCRIPT_NAME",
-    text := "SCRIPT_NAME is the initial portion of the request URL's path that corresponds to the application object; it is empty when the application corresponds to the root of the server." }
+    source := rack "The Request Environment, CGI Variables, SCRIPT_NAME",
+    text := "SCRIPT_NAME is the initial portion of the request URL's path that corresponds to the application object. It is empty, and may then be omitted, when the application corresponds to the root of the server." }
 
 def envPathInfo : Requirement :=
   { id := "RACK-ENV-PATH-INFO", category := .rack, level := .must,
-    source := rack "The Environment, PATH_INFO",
+    source := rack "The Request Environment, CGI Variables, PATH_INFO",
     text := "PATH_INFO is the remainder of the request URL's path, designating the location of the request's target within the application." }
 
 def envQueryString : Requirement :=
   { id := "RACK-ENV-QUERY-STRING", category := .rack, level := .must,
-    source := rack "The Environment, QUERY_STRING",
+    source := rack "The Request Environment, CGI Variables, QUERY_STRING",
     text := "QUERY_STRING is the portion of the request URL that follows the ?, if any. It may be empty, but is always required." }
 
 def envServerProtocol : Requirement :=
   { id := "RACK-ENV-SERVER-PROTOCOL", category := .rack, level := .must,
-    source := rack "The Environment, SERVER_PROTOCOL",
-    text := "SERVER_PROTOCOL is a string representing the HTTP version used for the request." }
+    source := rack "The Request Environment, CGI Variables, SERVER_PROTOCOL",
+    text := "SERVER_PROTOCOL is the HTTP version used for the request." }
 
 def envHttpFields : Requirement :=
   { id := "RACK-ENV-HTTP-FIELDS", category := .rack, level := .must,
-    source := rack "The Environment, HTTP_ Variables" ++ "; " ++ rfc9112 "5.1" ++ "; " ++ rfc9110 "5.3",
-    text := "HTTP_ variables correspond to the client-supplied HTTP request header fields. The field value excludes leading and trailing whitespace; field lines with the same name are combined in order, separated by a comma." }
+    source := rack "The Request Environment, HTTP_ Headers" ++ "; " ++ rfc3875 "4.1.18" ++ "; " ++ rfc9112 "5.1" ++ "; " ++ rfc9110 "5.3",
+    text := "An HTTP_ variable, when present, carries the value of the corresponding request header field. The field value excludes leading and trailing whitespace; field lines with the same name are combined in order, separated by a comma." }
 
 def envContentFields : Requirement :=
   { id := "RACK-ENV-CONTENT-FIELDS", category := .rack, level := .must,
-    source := rack "The Environment, CONTENT_LENGTH and CONTENT_TYPE",
-    text := "The Content-Length and Content-Type request fields are provided as CONTENT_LENGTH and CONTENT_TYPE." }
+    source := rack "The Request Environment, CGI Variables, CONTENT_TYPE and CONTENT_LENGTH; HTTP_ Headers",
+    text := "CONTENT_TYPE and CONTENT_LENGTH, when present, carry the values of the Content-Type and Content-Length request fields." }
 
 def envNoHttpContent : Requirement :=
   { id := "RACK-ENV-NO-HTTP-CONTENT", category := .rack, level := .must,
-    source := rack "The Environment",
+    source := rack "The Request Environment, HTTP_ Headers",
     text := "The environment must not contain the keys HTTP_CONTENT_TYPE or HTTP_CONTENT_LENGTH." }
 
 def envHttpCorrespondence : Requirement :=
   { id := "RACK-ENV-HTTP-CORRESPONDENCE", category := .rack, level := .should,
-    source := rack "The Environment, HTTP_ Variables",
+    source := rack "The Request Environment, HTTP_ Headers",
     text := "The presence or absence of HTTP_ variables should correspond with the presence or absence of the appropriate HTTP header in the request." }
 
 def invokeOnce : Requirement :=
   { id := "RACK-APP-INVOKED-ONCE", category := .rack, level := .must,
-    source := rack "Rack applications",
+    source := rack "The Application",
     text := "A request that the specification accepts is delivered to the application exactly once, within the harness time limit." }
 
 def responseDelivered : Requirement :=

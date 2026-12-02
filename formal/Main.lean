@@ -57,6 +57,11 @@ def headJson (h : Head) : Json :=
     ("version", Json.str (asciiString (ascii "HTTP/" ++ [h.line.major, 46, h.line.minor]))),
     ("fields", Json.arr (h.fields.map fun f => Json.arr #[hex f.name, hex f.value]).toArray)]
 
+def presenceJson : Presence → List (String × Json)
+  | .required => [("presence", "required")]
+  | .optional => [("presence", "optional")]
+  | .recommended r => [("presence", "recommended"), ("presence_requirement", r.id)]
+
 def outcomeJson : Outcome → List (String × Json)
   | .incomplete =>
     [("verdict", "incomplete"), ("requirement", Req.incompleteHead.id)]
@@ -66,9 +71,9 @@ def outcomeJson : Outcome → List (String × Json)
     [("verdict", "unsupported"), ("reason", reason)]
   | .accept h consumed env absent keys =>
     [("verdict", "accept"), ("consumed", toJson consumed), ("request", headJson h),
-     ("env", Json.arr (env.map fun e => Json.mkObj [("key", e.key),
+     ("env", Json.arr (env.map fun e => Json.mkObj ([("key", e.key),
         ("permitted", Json.arr (e.permitted.map hex).toArray),
-        ("requirement", e.requirement.id)]).toArray),
+        ("requirement", e.requirement.id)] ++ presenceJson e.presence)).toArray),
      ("absent", Json.arr (absent.map fun (k, r) =>
         Json.mkObj [("key", k), ("requirement", r.id)]).toArray),
      ("http_keys", Json.arr (keys.map Json.str).toArray),

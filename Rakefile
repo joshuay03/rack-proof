@@ -21,10 +21,35 @@ Rake::TestTask.new(:test) do |t|
 end
 task test: :oracle
 
-desc "Record Puma's current failures as its conformance baseline"
+SERVERS = %w[puma falcon pitchfork].freeze
+
+desc "Record each server's current failures as its conformance baseline"
 task baseline: :oracle do
-  sh "bundle exec exe/rack-proof run --server puma --seed 20261202 --count 400 " \
-     "--baseline baselines/puma.json --update-baseline --no-shrink > /dev/null"
+  SERVERS.each do |server|
+    sh "bundle exec exe/rack-proof run --server #{server} --seed 20261202 --count 400 " \
+       "--baseline baselines/#{server}.json --update-baseline --no-shrink > /dev/null"
+  end
+end
+
+desc "Regenerate RESULTS.md, the comparative conformance results"
+task results: :oracle do
+  sh "bundle exec exe/rack-proof compare --servers #{SERVERS.join(",")} > tmp-results.md"
+  header = <<~TEXT
+    # Conformance results
+
+    Results of Rack Proof #{File.read("lib/rack_proof/version.rb")[/"(.+)"/, 1]} for the servers it currently targets.
+    Regenerate with `rake results`.
+
+    Read these with the scope in mind. The specification covers the request
+    head of a single HTTP/1.0 or HTTP/1.1 request without a body. A pass is
+    evidence of conformance within that domain, not a proof of correctness,
+    and "unsupported" scenarios say nothing about a server either way.
+    Security policy requirements are provisional project policy, not RFC or
+    Rack requirements.
+
+  TEXT
+  File.write("RESULTS.md", header + File.read("tmp-results.md"))
+  rm "tmp-results.md"
 end
 
 task default: %i[proofs test]

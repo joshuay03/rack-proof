@@ -5,6 +5,7 @@ module RackProof
     # Unmodified Puma, started through its own command-line interface.
     class Puma
       def name = "puma"
+      def version = Gem::Specification.find_by_name("puma").version.to_s
       def env = {}
 
       def command(port:, rackup:)

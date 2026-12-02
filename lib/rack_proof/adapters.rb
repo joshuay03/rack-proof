@@ -30,4 +30,6 @@ module RackProof
 end
 
 require_relative "adapters/puma"
+require_relative "adapters/falcon"
+require_relative "adapters/pitchfork"
 require_relative "adapters/toy"

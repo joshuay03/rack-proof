@@ -16,7 +16,7 @@ module RackProof
     class Error < StandardError; end
 
     Requirement = Data.define(:id, :category, :level, :source, :text)
-    EnvExpectation = Data.define(:key, :permitted, :requirement)
+    EnvExpectation = Data.define(:key, :permitted, :requirement, :presence, :presence_requirement)
     Request = Data.define(:method, :target, :version, :fields)
 
     # The oracle's outcome for one input. +kind+ is :accept, :reject,
@@ -41,7 +41,9 @@ module RackProof
         raw.fetch("env").map do |e|
           EnvExpectation.new(key: e.fetch("key"),
                              permitted: e.fetch("permitted").map { |h| Bytes.unhex(h) },
-                             requirement: e.fetch("requirement"))
+                             requirement: e.fetch("requirement"),
+                             presence: e.fetch("presence").to_sym,
+                             presence_requirement: e["presence_requirement"])
         end
       end
 
