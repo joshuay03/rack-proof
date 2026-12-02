@@ -1,5 +1,13 @@
 # Rack Proof
 
+<img width="200" height="200" alt="under-construction90s-90s" src="https://github.com/user-attachments/assets/6e6bd1df-1cfe-487a-ad05-c1625af91d12" />
+
+## WARNING: THIS REPO IS AN ACTIVE SLOP ZONE!!!
+
+This repository is actively being slopped up by Claude and friends. It will be ready for actual usage Soon™
+
+### ON WITH THE CLAUDESLOP
+
 An executable formal specification and architecture-independent conformance framework for Ruby web servers.
 
 Rack Proof defines the correct observable relationship between HTTP clients and Rack applications. It derives conformance checks from a mathematically precise specification, verifies properties of that specification, and provides a foundation for implementation-level proofs of correctness.
