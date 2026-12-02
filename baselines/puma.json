@@ -1444,6 +1444,12 @@
     },
     {
       "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f612f2e2f253765757365722f25336120485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET /a/./%7euser/%3a HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/path-normalizable"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
       "input_hex": "474554202f612f622f633f643d6526663d6720485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
       "input": "GET /a/b/c?d=e&f=g HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
       "scenario": "rack/path-and-query-kept-apart"
@@ -1459,6 +1465,12 @@
       "input_hex": "474554202f613f6220485454502f312e310d0a486f73743a20680d0a0d0a",
       "input": "GET /a?b HTTP/1.1\\r\\nHost: h\\r\\n\\r\\n",
       "scenario": "regressions/one-octet-at-a-time"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f613f623d25303020485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET /a?b=%00 HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/query-encoded-nul"
     },
     {
       "requirement": "HTTP-DATE-ORIGIN",
@@ -1867,6 +1879,12 @@
       "input_hex": "474554206578616d706c652e636f6d3a34343320485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
       "input": "GET example.com:443 HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
       "scenario": "http11/authority-form-not-connect"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554206674703a2f2f6578616d706c652e636f6d2f66696c6520485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET ftp://example.com/file HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/absolute-form-other-scheme"
     },
     {
       "requirement": "HTTP-DATE-ORIGIN",
@@ -3274,6 +3292,12 @@
     },
     {
       "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a436f6e6e656374696f6e3a20636c6f73650d0a5472616e736665722d456e636f64696e673a206368756e6b65640d0a0d0a7a7a0d0a68656c6c6f0d0a300d0a0d0a474554202f616674657220485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nConnection: close\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\nzz\\r\\nhello\\r\\n0\\r\\n\\r\\nGET /after HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/connection-close-chunk-malformed"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
       "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a436f6e74656e742d4c656e6774683a20300d0a5472616e736665722d456e636f64696e673a206368756e6b65640d0a0d0a300d0a0d0a474554202f736d7567676c656420485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
       "input": "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nContent-Length: 0\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n0\\r\\n\\r\\nGET /smuggled HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
       "scenario": "connection/te-cl-smuggled-get"
@@ -3289,6 +3313,12 @@
       "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a436f6e74656e742d4c656e6774683a20350d0a0d0a68656c6c6f",
       "input": "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nContent-Length: 5\\r\\n\\r\\nhello",
       "scenario": "http11/request-with-body"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a436f6e74656e742d4c656e6774683a20352c0d0a0d0a68656c6c6f",
+      "input": "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nContent-Length: 5,\\r\\n\\r\\nhello",
+      "scenario": "http11/content-length-trailing-comma"
     },
     {
       "requirement": "HTTP-DATE-ORIGIN",
@@ -3346,6 +3376,12 @@
     },
     {
       "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a5472616e736665722d456e636f64696e673a206368756e6b65640d0a0d0a350d0a68656c6c6f0d0a300d0a582d413a20620d0a20630d0a0d0a",
+      "input": "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n5\\r\\nhello\\r\\n0\\r\\nX-A: b\\r\\n c\\r\\n\\r\\n",
+      "scenario": "http11/trailer-folded"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
       "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a5472616e736665722d456e636f64696e673a206368756e6b65640d0a0d0a350d0a68656c6c6f0d0a300d0a582d547261696c65723a20740d0a486f73743a206576696c2e6578616d706c650d0a436f6e74656e742d4c656e6774683a2039390d0a0d0a",
       "input": "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n5\\r\\nhello\\r\\n0\\r\\nX-Trailer: t\\r\\nHost: evil.example\\r\\nContent-Length: 99\\r\\n\\r\\n",
       "scenario": "chunked/trailers-not-merged"
@@ -3385,6 +3421,12 @@
       "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a5472616e736665722d456e636f64696e673a206368756e6b65640d0a0d0a353b0d0a68656c6c6f0d0a300d0a0d0a",
       "input": "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n5;\\r\\nhello\\r\\n0\\r\\n\\r\\n",
       "scenario": "chunked/ext-bare-semicolon"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a5472616e736665722d456e636f64696e673a206368756e6b65640d0a0d0a353b610d3d620d0a68656c6c6f0d0a300d0a0d0a",
+      "input": "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n5;a\\r=b\\r\\nhello\\r\\n0\\r\\n\\r\\n",
+      "scenario": "http11/chunk-line-bare-cr"
     },
     {
       "requirement": "HTTP-DATE-ORIGIN",
@@ -4857,6 +4899,12 @@
       "scenario": "http11/absolute-form-empty-host"
     },
     {
+      "requirement": "RACK-APP-INVOKED-ONCE",
+      "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a436f6e74656e742d4c656e6774683a20352c0d0a0d0a68656c6c6f",
+      "input": "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nContent-Length: 5,\\r\\n\\r\\nhello",
+      "scenario": "http11/content-length-trailing-comma"
+    },
+    {
       "requirement": "RACK-ENV-HTTP-FIELDS",
       "input_hex": "44454c455445202f54682f25633325613933392f396c2d792532306e3f7a6d58462563332561396d5668474a256333256139617120485454502f312e300d0a4163636570742d456e636f64696e673a20092046797052200d0a436f6f6b69653a202f50370d0a686f73743a206578616d706c652e636f6d20200d0a582142616e673a2056705a4f7920200d0a436f6f6b69653a0978576822090d0a4163636570742d456e636f64696e673a20532030312a5a6fff6348200d0a0d0a",
       "input": "DELETE /Th/%c3%a939/9l-y%20n?zmXF%c3%a9mVhGJ%c3%a9aq HTTP/1.0\\r\\nAccept-Encoding: \\t FypR \\r\\nCookie: /P7\\r\\nhost: example.com  \\r\\nX!Bang: VpZOy  \\r\\nCookie:\\txWh\"\\t\\r\\nAccept-Encoding: S 01*Zo\\xffcH \\r\\n\\r\\n",
@@ -5710,6 +5758,12 @@
     },
     {
       "requirement": "RACK-ENV-OWN-KEYS-DOTTED",
+      "input_hex": "474554202f612f2e2f253765757365722f25336120485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET /a/./%7euser/%3a HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/path-normalizable"
+    },
+    {
+      "requirement": "RACK-ENV-OWN-KEYS-DOTTED",
       "input_hex": "474554202f612f622f633f643d6526663d6720485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
       "input": "GET /a/b/c?d=e&f=g HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
       "scenario": "rack/path-and-query-kept-apart"
@@ -5725,6 +5779,12 @@
       "input_hex": "474554202f613f6220485454502f312e310d0a486f73743a20680d0a0d0a",
       "input": "GET /a?b HTTP/1.1\\r\\nHost: h\\r\\n\\r\\n",
       "scenario": "regressions/one-octet-at-a-time"
+    },
+    {
+      "requirement": "RACK-ENV-OWN-KEYS-DOTTED",
+      "input_hex": "474554202f613f623d25303020485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET /a?b=%00 HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/query-encoded-nul"
     },
     {
       "requirement": "RACK-ENV-OWN-KEYS-DOTTED",
@@ -7060,6 +7120,12 @@
     },
     {
       "requirement": "RACK-ENV-OWN-KEYS-DOTTED",
+      "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a5472616e736665722d456e636f64696e673a206368756e6b65640d0a0d0a350d0a68656c6c6f0d0a300d0a582d413a20620d0a20630d0a0d0a",
+      "input": "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n5\\r\\nhello\\r\\n0\\r\\nX-A: b\\r\\n c\\r\\n\\r\\n",
+      "scenario": "http11/trailer-folded"
+    },
+    {
+      "requirement": "RACK-ENV-OWN-KEYS-DOTTED",
       "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a5472616e736665722d456e636f64696e673a206368756e6b65640d0a0d0a350d0a68656c6c6f0d0a300d0a582d547261696c65723a20740d0a486f73743a206576696c2e6578616d706c650d0a436f6e74656e742d4c656e6774683a2039390d0a0d0a",
       "input": "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n5\\r\\nhello\\r\\n0\\r\\nX-Trailer: t\\r\\nHost: evil.example\\r\\nContent-Length: 99\\r\\n\\r\\n",
       "scenario": "chunked/trailers-not-merged"
@@ -7069,6 +7135,12 @@
       "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a5472616e736665722d456e636f64696e673a206368756e6b65640d0a0d0a350d0a68656c6c6f0d0a3030300d0a0d0a",
       "input": "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n5\\r\\nhello\\r\\n000\\r\\n\\r\\n",
       "scenario": "chunked/last-chunk-zeros"
+    },
+    {
+      "requirement": "RACK-ENV-OWN-KEYS-DOTTED",
+      "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a5472616e736665722d456e636f64696e673a206368756e6b65640d0a0d0a353b610d3d620d0a68656c6c6f0d0a300d0a0d0a",
+      "input": "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n5;a\\r=b\\r\\nhello\\r\\n0\\r\\n\\r\\n",
+      "scenario": "http11/chunk-line-bare-cr"
     },
     {
       "requirement": "RACK-ENV-OWN-KEYS-DOTTED",
@@ -7909,6 +7981,12 @@
       "input_hex": "474554206578616d706c652e636f6d3a34343320485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
       "input": "GET example.com:443 HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
       "scenario": "http11/authority-form-not-connect"
+    },
+    {
+      "requirement": "RACK-PATH-INFO-FORM",
+      "input_hex": "474554206674703a2f2f6578616d706c652e636f6d2f66696c6520485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET ftp://example.com/file HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/absolute-form-other-scheme"
     },
     {
       "requirement": "RACK-PATH-INFO-FORM",

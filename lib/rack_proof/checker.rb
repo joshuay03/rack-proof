@@ -138,6 +138,10 @@ module RackProof
       @responses[offset] = response
       permitted, expected = permitted_rejection(verdict, response)
       findings = response ? written(offset, state.pos, response.complete ? pos : @exchange.raw.bytesize, own: true) : []
+      if (announce = verdict.raw["announce_close"]) && response&.complete && !response.connection_options.include?("close")
+        findings << Finding.new(requirement: announce, message: "the response does not carry the close connection option",
+                                expected: "Connection: close", observed: response.header("connection").join(", ").then { |v| v.empty? ? "(absent)" : v })
+      end
       unless permitted
         findings << Finding.new(requirement: verdict.requirement,
                                 message: "the response is not permitted (#{verdict.detail})",

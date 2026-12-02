@@ -56,15 +56,22 @@ inductive Line where
   | malformed
 
 /-- Split off the first line. It ends at CRLF, or, if `lf` is set, at a bare
-LF. Any other CR or LF in the line makes it malformed. -/
-def takeLine (lf : Bool) : Bytes → Line
+LF. A CR not followed by LF makes the line malformed, or, if `crSP` is set,
+reads as SP (RFC 9112 §2.2); any other LF makes it malformed. -/
+def takeLine (lf : Bool) (crSP : Bool := false) : Bytes → Line
   | [] => .incomplete
   | [b] => if b = 10 then (if lf then .line [] [] true else .malformed) else .incomplete
   | b :: c :: rest =>
-    if b = 13 then (if c = 10 then .line [] rest false else .malformed)
+    if b = 13 then
+      if c = 10 then .line [] rest false
+      else if crSP then
+        match takeLine lf crSP (c :: rest) with
+        | .line l r bare => .line (32 :: l) r bare
+        | x => x
+      else .malformed
     else if b = 10 then (if lf then .line [] (c :: rest) true else .malformed)
     else
-      match takeLine lf (c :: rest) with
+      match takeLine lf crSP (c :: rest) with
       | .line l r bare => .line (b :: l) r bare
       | x => x
 
@@ -114,25 +121,35 @@ def chunkSizeLine (line : Bytes) : Option (Nat × Nat) :=
     some (digits.foldl (fun n b => n * 16 + (hexValue b).getD 0) 0, ext.length)
   else none
 
-/-- The trailer section and the final CRLF. -/
-def trailerSection (lf : Bool) : Nat → List Field → Bytes → Option (Option (List Field × Bytes))
+/-- The trailer section and the final CRLF. With `fold`, a line that starts
+with whitespace continues the previous field line (RFC 9112 §5.2). -/
+def trailerSection (lf : Bool) (crSP fold : Bool) : Nat → List Field → Bytes → Option (Option (List Field × Bytes))
   | 0, _, _ => none
   | fuel + 1, acc, bs =>
-    match takeLine lf bs with
+    match takeLine lf crSP bs with
     | .incomplete => some none
     | .malformed => none
     | .line [] rest _ => some (some (acc.reverse, rest))
     | .line l rest _ =>
-      match parseFieldLine l with
-      | some f => trailerSection lf fuel (f :: acc) rest
-      | none => none
+      match l.head?, acc with
+      | some w, f :: more =>
+        if fold ∧ (w = 32 ∨ w = 9) then
+          trailerSection lf crSP fold fuel ({ f with value := f.value ++ [32] ++ trimOWS l } :: more) rest
+        else
+          match parseFieldLine l with
+          | some f' => trailerSection lf crSP fold fuel (f' :: acc) rest
+          | none => none
+      | _, _ =>
+        match parseFieldLine l with
+        | some f => trailerSection lf crSP fold fuel (f :: acc) rest
+        | none => none
 
 /-- Decode chunks. `fuel` bounds the number of chunks; the input length is
 always enough. -/
-def decodeChunks (lf : Bool) (total : Nat) : Nat → Bytes → Nat → Bytes → Chunked
+def decodeChunks (lf : Bool) (crSP fold : Bool) (total : Nat) : Nat → Bytes → Nat → Bytes → Chunked
   | 0, _, _, _ => .incomplete false
   | fuel + 1, acc, ext, bs =>
-    match takeLine false bs with
+    match takeLine false crSP bs with
     | .incomplete =>
       -- A chunk-size line starts with a hexadecimal digit; no later octet can
       -- make up for one that does not.
@@ -143,7 +160,7 @@ def decodeChunks (lf : Bool) (total : Nat) : Nat → Bytes → Nat → Bytes →
       match chunkSizeLine line with
       | none => .malformed "a chunk-size line does not match the chunk grammar"
       | some (0, e) =>
-        match trailerSection lf (rest.length + 1) [] rest with
+        match trailerSection lf crSP fold (rest.length + 1) [] rest with
         | none => .malformed "the trailer section is not a sequence of field lines"
         | some none => .incomplete false
         | some (some (trailers, after)) => .done acc trailers (ext + e) (total - after.length)
@@ -153,12 +170,14 @@ def decodeChunks (lf : Bool) (total : Nat) : Nat → Bytes → Nat → Bytes →
           else if rest.drop n = [13] then .incomplete false
           else .malformed "chunk data is not followed by CRLF"
         else if (rest.drop n).take 2 = [13, 10] then
-          decodeChunks lf total fuel (acc ++ rest.take n) (ext + e) (rest.drop (n + 2))
+          decodeChunks lf crSP fold total fuel (acc ++ rest.take n) (ext + e) (rest.drop (n + 2))
         else .malformed "chunk data is not followed by CRLF"
 
 /-- Decode a chunked body at the start of `bs`. If `lf` is set, trailer field
-lines may end in a bare LF (RFC 9112 §2.2). -/
-def decodeChunked (lf : Bool) (bs : Bytes) : Chunked :=
-  decodeChunks lf bs.length (bs.length + 1) [] 0 bs
+lines may end in a bare LF (RFC 9112 §2.2); if `crSP`, a bare CR in a line
+reads as SP (RFC 9112 §2.2); if `fold`, a folded trailer line is unfolded
+(RFC 9112 §5.2). -/
+def decodeChunked (lf : Bool) (bs : Bytes) (crSP fold : Bool := false) : Chunked :=
+  decodeChunks lf crSP fold bs.length (bs.length + 1) [] 0 bs
 
 end RackProof.HTTP

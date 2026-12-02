@@ -491,6 +491,15 @@ def judgeWritten (ctx : ResponseContext) (interim : List Written) (w : Written) 
         if offered.map (List.map lower) |>.contains e then none
         else some (violation Req.websocketExtensions s!"the server answered with the extension {showBytes e}, which the client did not request"
           "only requested extensions" (showBytes e))
+  let cookies : List Violation :=
+    let given := (ctx.spec.headers.filter (·.1 = ascii "set-cookie")).length
+    let sent := (w.fields.filter (·.name = ascii "set-cookie")).length
+    (if ¬ ctx.own ∧ given > 1 ∧ sent < given then
+       [violation Req.setCookieNotFolded "the application's Set-Cookie fields were folded into fewer field lines"
+         s!"{given} Set-Cookie field lines" s!"{sent}"] else []) ++
+    ((generated.filter (·.name = ascii "sec-websocket-protocol")).map fun f =>
+      violation Req.websocketSubprotocol "the server added a Sec-WebSocket-Protocol field the application did not return"
+        "no Sec-WebSocket-Protocol of the server's own" (showBytes f.value))
   let rack : List Violation :=
     ((w.fields.filter fun f => f.name.take 5 = ascii "rack.").map fun f =>
       violation Req.rackHeadersHidden s!"the response carries {showBytes f.name}, a header for the server"
@@ -518,7 +527,7 @@ def judgeWritten (ctx : ResponseContext) (interim : List Written) (w : Written) 
         if i.has n then some (violation Req.noContentStatus s!"a {i.status} response carries {n}" s!"no {n}" "present")
         else none
   syntaxV ++ version ++ dates ++ repeated ++ framing ++ own ++ lists ++ commonForm ++ hop ++ roles ++
-    upgrade ++ websocket ++ rack ++ trailers ++ notModified ++ interims
+    upgrade ++ websocket ++ cookies ++ rack ++ trailers ++ notModified ++ interims
 
 /-- Every requirement `judgeWritten` can report. -/
 def responseRules : List Requirement :=
@@ -529,7 +538,8 @@ def responseRules : List Requirement :=
    Req.resp431Named, Req.respListNoEmpty, Req.respCommonForm, Req.respHopListed, Req.respHopOnly,
    Req.respRoleElements, Req.upgrade101Header, Req.upgradeIgnored10, Req.upgradeOnlyOffered,
    Req.upgradeExpectContinue, Req.websocketExtensions, Req.rackHeadersHidden, Req.contentTypeNotAdded,
-   Req.respTrailerFields, Req.respTrailerDeclared, Req.resp304NoAddedMetadata]
+   Req.respTrailerFields, Req.respTrailerDeclared, Req.resp304NoAddedMetadata, Req.setCookieNotFolded,
+   Req.websocketSubprotocol]
 
 /-- Read the responses in `bs` (the octets the server wrote for one request:
 any 1xx responses, then the final one and its content) and judge them. -/

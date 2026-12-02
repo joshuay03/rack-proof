@@ -124,6 +124,8 @@ module RackProof
       "close-without-announcing" => "closes after every response without announcing it",
       "one-request-per-connection" => "closes after every response",
       "abrupt-close" => "closes without reading what the client sent, resetting the connection",
+      "fold-set-cookie" => "folds several Set-Cookie values into one field line",
+      "adds-subprotocol" => "adds a Sec-WebSocket-Protocol field to responses to Upgrade requests",
     }.freeze
 
     # A rack.input whose read(length) at end of input wrongly returns "".
@@ -139,6 +141,7 @@ module RackProof
     REG_NAME = /\A(?:[A-Za-z0-9\-._~!$&'()*+,;=]|%\h\h)*\z/n
     BadRequest = Class.new(StandardError)
     NotImplemented = Class.new(StandardError)
+    Misdirected = Class.new(StandardError)
     Closed = Class.new(StandardError)
 
     def initialize(port:, mutation: nil, app: ProbeApp.new)
@@ -200,6 +203,8 @@ module RackProof
       client.write(error_response(400, "Bad Request"))
     rescue NotImplemented
       client.write(error_response(501, "Not Implemented"))
+    rescue Misdirected
+      client.write(error_response(421, "Misdirected Request"))
     rescue Closed
       sleep 2 if mutant?("linger-incomplete")
       nil
@@ -312,7 +317,14 @@ module RackProof
       headers = headers.reject { |name, _| name.downcase.start_with?("rack.") } unless mutant?("rack-headers-sent")
       headers = headers.reject { |name, _| name.casecmp?("etag") } if status == 304 && mutant?("304-drops-etag")
       no_content ||= connect_ok
-      lines = headers.flat_map { |name, value| Array(value).map { |v| "#{name}: #{v}\r\n" } }.join
+      lines = headers.flat_map do |name, value|
+        if mutant?("fold-set-cookie") && name.casecmp?("set-cookie") && value.is_a?(Array)
+          ["#{name}: #{value.join(", ")}\r\n"]
+        else
+          Array(value).map { |v| "#{name}: #{v}\r\n" }
+        end
+      end.join
+      lines += "sec-websocket-protocol: chat\r\n" if mutant?("adds-subprotocol") && env.key?("HTTP_UPGRADE")
       lines += headers.select { |name, _| name.casecmp?("content-type") }.map { |n, v| "#{n}: #{v}\r\n" }.join if mutant?("duplicate-content-type")
       lines = "#{date_line}#{lines}" unless headers.keys.any? { |k| k.casecmp?("date") }
       lines += "via: 1.1 toy\r\n" if mutant?("adds-via")
@@ -537,6 +549,10 @@ module RackProof
         @authority = absolute[1]
         path = absolute[2]
         target = path.start_with?("/") ? path : "/#{path}" unless mutant?("absolute-form-raw")
+      elsif method != "CONNECT" && target.match?(/\A[A-Za-z][A-Za-z0-9+.\-]*:/n) &&
+            !target.match?(/\A[A-Za-z0-9.\-]+:\d*\z/n)
+        # An absolute-form target for an origin the toy does not serve.
+        raise Misdirected
       elsif target == "*"
         raise BadRequest unless method == "OPTIONS" || mutant?("deliver-asterisk")
       elsif method == "CONNECT"
@@ -580,7 +596,11 @@ module RackProof
       lengths = fields.select { |name, _| name == "content-length" }.map(&:last)
       codings = fields.select { |name, _| name == "transfer-encoding" }.map(&:last)
       unless mutant?("lenient-content-length")
-        raise BadRequest if lengths.length > 1 || !lengths.all? { |v| v.match?(/\A[0-9]+\z/) }
+        # A list of equal values, empty elements ignored (RFC 9112 §6.3).
+        values = lengths.flat_map { |v| v.split(",", -1) }.map(&:strip).reject(&:empty?)
+        raise BadRequest if lengths.length > 1 || values.empty? && !lengths.empty? ||
+                            !values.all? { |v| v.match?(/\A[0-9]+\z/) } || values.uniq.length > 1
+        lengths = values.uniq
       end
       if codings.empty? || (mutant?("content-length-over-chunked") && !lengths.empty?)
         return { chunked: false, length: lengths.first.to_i, close: false }
@@ -666,6 +686,10 @@ module RackProof
         # Cookie lines combine as one cookie-string (RFC 6265 §5.4).
         separator = key == "HTTP_COOKIE" ? "; " : ","
         env[key] = env.key?(key) && !mutant?("last-field-wins") ? "#{env[key]}#{separator}#{value}" : value
+      end
+      # A Content-Length list of equal values is delivered as the one value.
+      if env["CONTENT_LENGTH"]&.include?(",") && !mutant?("lenient-content-length")
+        env["CONTENT_LENGTH"] = env["CONTENT_LENGTH"].split(",").map(&:strip).reject(&:empty?).first
       end
       env["HTTP_HOST"] = @authority if @authority && !mutant?("host-header-over-target")
       env["rack.errors"] = $stderr unless mutant?("no-rack-errors")

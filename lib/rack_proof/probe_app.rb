@@ -31,13 +31,15 @@ module RackProof
 
     def call(env)
       directive = load_directive(env)
-      observed = env.each_with_object({}) do |(key, value), out|
-        out[key] = value.b.unpack1("H*") if key.is_a?(String) && value.is_a?(String)
-      end
       facts = facts_before(env)
       reads = !(directive && !directive["reads_body"])
       body = reads ? env["rack.input"]&.read.to_s : ""
       facts.merge!(facts_at_eof(env["rack.input"])) if reads && env.key?("rack.input")
+      # The environment as it stands once the body has been read: a server
+      # that adds trailer fields to it while the body is read is caught.
+      observed = env.each_with_object({}) do |(key, value), out|
+        out[key] = value.b.unpack1("H*") if key.is_a?(String) && value.is_a?(String)
+      end
       record = JSON.generate("env" => observed, "body" => body.b.unpack1("H*"),
                              "facts" => facts.transform_values { |v| v.b.unpack1("H*") })
       File.open(@log_path, File::WRONLY | File::APPEND | File::CREAT) { |f| f.syswrite("#{record}\n") }

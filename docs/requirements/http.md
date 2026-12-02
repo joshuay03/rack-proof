@@ -385,6 +385,12 @@ Recipients of an invalid request-line SHOULD respond with either a 400 (Bad Requ
 A recipient SHOULD NOT attempt to autocorrect and then process the request without a redirect, since the invalid request-line might be deliberately crafted to bypass security filters along the request chain.
 ```
 
+"RFC 3986" section "3.2" says:
+
+```text
+The authority component is preceded by a double slash ("//") and is terminated by the next slash ("/"), question mark ("?"), or number sign ("#") character, or by the end of the URI. authority = [ userinfo "@" ] host [ ":" port ] URI producers and normalizers should omit the ":" delimiter that separates host from port if the port component is empty.
+```
+
 Rack Proof enforces:
 
 ```text
@@ -419,6 +425,12 @@ A server MUST accept the absolute-form in requests even though most HTTP/1.1 cli
 
 ```text
 When an origin server receives a request with an absolute-form of request-target, the origin server MUST ignore the received Host header field (if any) and instead use the host information of the request-target.
+```
+
+"RFC 3986" section "3.2" says:
+
+```text
+The authority component is preceded by a double slash ("//") and is terminated by the next slash ("/"), question mark ("?"), or number sign ("#") character, or by the end of the URI. authority = [ userinfo "@" ] host [ ":" port ] URI producers and normalizers should omit the ":" delimiter that separates host from port if the port component is empty.
 ```
 
 Rack Proof enforces:
@@ -541,6 +553,12 @@ It is a "http" requirement at the "must" level.
 
 ```text
 a recipient of a Content-Length header field value consisting of the same decimal value repeated as a comma-separated list (e.g, "Content-Length: 42, 42") MAY either reject the message as invalid or replace that invalid field value with a single instance of the decimal value, since this likely indicates that a duplicate was generated or combined by an upstream message processor.
+```
+
+"RFC 9112" section "6.3" says:
+
+```text
+If a message is received without Transfer-Encoding and with an invalid Content-Length header field, then the message framing is invalid and the recipient MUST treat it as an unrecoverable error, unless the field value can be successfully parsed as a comma-separated list (Section 5.6.1 of [HTTP]), all values in the list are valid, and all values in the list are the same (in which case, the message is processed with that single value used as the Content-Length field value).
 ```
 
 Rack Proof enforces:
@@ -683,6 +701,12 @@ A server that receives a request message with a transfer coding it does not unde
 
 ```text
 If this is not possible (for example, because of large buffering requirements), the server SHOULD reject the client request.
+```
+
+"RFC 9112" section "7.2" says:
+
+```text
+The presence of parameters with any of these compression codings SHOULD be treated as an error.
 ```
 
 Rack Proof enforces:
@@ -1249,6 +1273,12 @@ Any response to a HEAD request and any response with a 1xx (Informational), 204 
 This specification defines a number of standardized methods that are commonly used in HTTP, as outlined by the following table. +=========+============================================+=========+ | Method | Description | Section | | Name | | | +=========+============================================+=========+ | GET | Transfer a current representation of the | 9.3.1 | | | target resource. | | +---------+--------------------------------------------+---------+ | HEAD | Same as GET, but do not transfer the | 9.3.2 | | | response content. | | +---------+--------------------------------------------+---------+ | POST | Perform resource-specific processing on | 9.3.3 | | | the request content. | | +---------+--------------------------------------------+---------+ | PUT | Replace all current representations of the | 9.3.4 | | | target resource with the request content. | | +---------+--------------------------------------------+---------+ | DELETE | Remove all current representations of the | 9.3.5 | | | target resource. | | +---------+--------------------------------------------+---------+ | CONNECT | Establish a tunnel to the server | 9.3.6 | | | identified by the target resource. | | +---------+--------------------------------------------+---------+ | OPTIONS | Describe the communication options for the | 9.3.7 | | | target resource. | | +---------+--------------------------------------------+---------+ | TRACE | Perform a message loop-back test along the | 9.3.8 | | | path to the target resource. | | +---------+--------------------------------------------+---------+ Table 4 All general-purpose servers MUST support the methods GET and HEAD.
 ```
 
+"RFC 1945" section "8.2" says:
+
+```text
+The HEAD method is identical to GET except that the server must not return any Entity-Body in the response.
+```
+
 Rack Proof enforces:
 
 ```text
@@ -1353,6 +1383,12 @@ Since HTTP/1.0 did not define any 1xx status codes, a server MUST NOT send a 1xx
 
 ```text
 A server that receives a 100-continue expectation in an HTTP/1.0 request MUST ignore that expectation.
+```
+
+"RFC 9110" section "7.8" says:
+
+```text
+A server that receives an Upgrade header field in an HTTP/1.0 request MUST ignore that Upgrade field.
 ```
 
 Rack Proof enforces:
@@ -1513,6 +1549,12 @@ When a server listening only for HTTP request messages, or processing what appea
 
 ```text
 A recipient SHOULD parse a received protocol element defensively, with only marginal expectations that the element will conform to its ABNF grammar and fit within a reasonable buffer size.
+```
+
+"RFC 6455" section "10.7" says:
+
+```text
+If the invalid data is sent during the WebSocket handshake, the server SHOULD return an appropriate HTTP [RFC2616] status code.
 ```
 
 Rack Proof enforces:
@@ -3133,6 +3175,12 @@ It is a "http" requirement at the "must" level.
 A server MUST NOT respond with any extension not requested by the client.
 ```
 
+"RFC 6455" section "4.2.2" says:
+
+```text
+Extensions not listed by the client MUST NOT be listed.
+```
+
 Rack Proof enforces:
 
 ```text
@@ -3590,3 +3638,139 @@ GET / HTTP/1.1\r\nHost: \r\n\r\n
 The oracle cites it.
 
 The passage uses the plain-English "can" rather than a key word of RFC 2119; Rack Proof reads it as a permission, which makes it a should-level requirement.
+
+## HTTP-URI-NORMALIZATION
+
+Requirement "HTTP-URI-NORMALIZATION".
+
+It is a "http" requirement at the "should" level.
+
+"RFC 9110" section "4.2.3" says:
+
+```text
+For example, the following three URIs are equivalent: http://example.com:80/~smith/home.html http://EXAMPLE.com/%7Esmith/home.html http://EXAMPLE.com:/%7esmith/home.html Two HTTP URIs that are equivalent after normalization (using any method) can be assumed to identify the same resource, and any HTTP component MAY perform normalization.
+```
+
+"RFC 3986" section "6.2.2" says:
+
+```text
+Implementations may use logic based on the definitions provided by this specification to reduce the probability of false negatives.
+```
+
+"RFC 3986" section "6.2.2.1" says:
+
+```text
+For all URIs, the hexadecimal digits within a percent-encoding triplet (e.g., "%3a" versus "%3A") are case-insensitive and therefore should be normalized to use uppercase letters for the digits A-F. When a URI uses components of the generic syntax, the component syntax equivalence rules always apply; namely, that the scheme and host are case-insensitive and therefore should be normalized to lowercase.
+```
+
+"RFC 3986" section "6.2.2.2" says:
+
+```text
+These URIs should be normalized by decoding any percent-encoded octet that corresponds to an unreserved character, as described in Section 2.3.
+```
+
+"RFC 3986" section "6.2.2.3" says:
+
+```text
+URI normalizers should remove dot-segments by applying the remove_dot_segments algorithm to the path, as described in Section 5.2.4.
+```
+
+"RFC 3986" section "6.2.3" says:
+
+```text
+Likewise, an explicit ":port", for which the port is empty or the default for the scheme, is equivalent to one where the port and its ":" delimiter are elided and thus should be removed by scheme-based normalization.
+```
+
+"RFC 3986" section "3.2.2" says:
+
+```text
+Although host is case-insensitive, producers and normalizers should use lowercase for registered names and hexadecimal addresses for the sake of uniformity, while only using uppercase letters for percent-encodings.
+```
+
+"RFC 3986" section "3.2.3" says:
+
+```text
+URI producers and normalizers should omit the port component and its ":" delimiter if port is empty or if its value would be the same as that of the scheme's default.
+```
+
+Rack Proof enforces:
+
+```text
+A server may normalize the request-target before it delivers it, as RFC 3986 section 6.2.2 describes: PATH_INFO and QUERY_STRING may hold the target with percent-encoded hexadecimal digits in uppercase and percent-encoded unreserved characters decoded, PATH_INFO also with its dot-segments removed, and HTTP_HOST for an absolute-form target may hold the host in lowercase without an empty or default port.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.pathVariants".
+
+It is formalized by the Lean definition "RackProof.Rack.queryVariants".
+
+It is formalized by the Lean definition "RackProof.Rack.removeDotSegments".
+
+A client sends these octets:
+
+```text
+GET /a/./%7euser HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The oracle cites it.
+
+A server that delivers the target as written also passes: normalizing is a permission, never a duty.
+
+## HTTP-SET-COOKIE-NOT-FOLDED
+
+Requirement "HTTP-SET-COOKIE-NOT-FOLDED".
+
+It is a "http" requirement at the "should" level.
+
+"RFC 6265" section "3" says:
+
+```text
+Origin servers SHOULD NOT fold multiple Set-Cookie header fields into a single header field.
+```
+
+Rack Proof enforces:
+
+```text
+When the application returns several Set-Cookie values, the response carries one Set-Cookie field line for each: the server does not fold them into one.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.judgeWritten".
+
+A client sends these octets:
+
+```text
+GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The oracle cites it.
+
+Every verdict lists this requirement among its response rules; it applies when the application returns more than one Set-Cookie value.
+
+## HTTP-WEBSOCKET-SUBPROTOCOL-NOT-ADDED
+
+Requirement "HTTP-WEBSOCKET-SUBPROTOCOL-NOT-ADDED".
+
+It is a "http" requirement at the "must" level.
+
+"RFC 6455" section "4.2.2" says:
+
+```text
+The absence of such a field is equivalent to the null value (meaning that if the server does not wish to agree to one of the suggested subprotocols, it MUST NOT send back a |Sec-WebSocket-Protocol| header field in its response).
+```
+
+Rack Proof enforces:
+
+```text
+The server adds no Sec-WebSocket-Protocol field the application did not return: choosing a subprotocol is the application's.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.judgeWritten".
+
+A client sends these octets:
+
+```text
+GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The oracle cites it.
+
+Every verdict lists this requirement among its response rules.

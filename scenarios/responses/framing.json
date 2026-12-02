@@ -18,6 +18,7 @@
     {"id":"responses/authorization","expect":"accept","description":"a request with Authorization is delivered; a server that refuses it with 401 must send a challenge","input":"GET / HTTP/1.1\r\nHost: example.com\r\nAuthorization: Basic dXNlcjpwYXNz\r\n\r\n"},
     {"id":"responses/proxy-authorization","expect":"accept","description":"an origin server does not answer 511","input":"GET / HTTP/1.1\r\nHost: example.com\r\nProxy-Authorization: Basic dXNlcjpwYXNz\r\n\r\n"},
     {"id":"responses/304-validators","expect":"accept","description":"a 304 keeps the application's ETag and Cache-Control and gets no Content-Length or Content-Type of the server's own","input":"GET / HTTP/1.1\r\nHost: example.com\r\nIf-None-Match: \"v1\"\r\n\r\n","respond":{"status":304,"headers":[["etag","\"v1\""],["cache-control","max-age=60"]],"body":""}},
-    {"id":"responses/streamed-body","expect":"accept","description":"a body whose size is not known in advance is chunked, possibly with trailers","input":"GET / HTTP/1.1\r\nHost: example.com\r\n\r\n","respond":{"status":200,"headers":[["content-type","text/plain"]],"body":"streamed"}}
+    {"id":"responses/streamed-body","expect":"accept","description":"a body whose size is not known in advance is chunked, possibly with trailers","input":"GET / HTTP/1.1\r\nHost: example.com\r\n\r\n","respond":{"status":200,"headers":[["content-type","text/plain"]],"body":"streamed"}},
+    {"id":"responses/two-set-cookies","expect":"accept","description":"each Set-Cookie value the application returns gets its own field line","input":"GET / HTTP/1.1\r\nHost: example.com\r\n\r\n","respond":{"status":200,"headers":[["content-type","text/plain"],["set-cookie","a=1"],["set-cookie","b=2"]],"body":"ok"}}
   ]
 }

@@ -128,7 +128,9 @@ class ConformanceTest < Minitest::Test
     "keep-open-after-close" => "HTTP-CLOSE-AFTER-CLOSE-SENT",
     "close-without-announcing" => "HTTP-CLOSE-ANNOUNCED",
     "one-request-per-connection" => "HTTP-PERSISTENT-CONNECTIONS",
-    "abrupt-close" => "HTTP-LINGERING-CLOSE"
+    "abrupt-close" => "HTTP-LINGERING-CLOSE",
+    "fold-set-cookie" => "HTTP-SET-COOKIE-NOT-FOLDED",
+    "adds-subprotocol" => "HTTP-WEBSOCKET-SUBPROTOCOL-NOT-ADDED"
   }.freeze
 
   def test_every_mutation_has_an_expected_requirement

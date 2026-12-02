@@ -29,6 +29,12 @@ The request method is case-sensitive.
 The environment is required to include these variables, adopted from The Common Gateway Interface (CGI), except when they'd be empty, but see below.
 ```
 
+"RFC 9110" section "9.1" says:
+
+```text
+This specification defines a number of standardized methods that are commonly used in HTTP, as outlined by the following table. +=========+============================================+=========+ | Method | Description | Section | | Name | | | +=========+============================================+=========+ | GET | Transfer a current representation of the | 9.3.1 | | | target resource. | | +---------+--------------------------------------------+---------+ | HEAD | Same as GET, but do not transfer the | 9.3.2 | | | response content. | | +---------+--------------------------------------------+---------+ | POST | Perform resource-specific processing on | 9.3.3 | | | the request content. | | +---------+--------------------------------------------+---------+ | PUT | Replace all current representations of the | 9.3.4 | | | target resource with the request content. | | +---------+--------------------------------------------+---------+ | DELETE | Remove all current representations of the | 9.3.5 | | | target resource. | | +---------+--------------------------------------------+---------+ | CONNECT | Establish a tunnel to the server | 9.3.6 | | | identified by the target resource. | | +---------+--------------------------------------------+---------+ | OPTIONS | Describe the communication options for the | 9.3.7 | | | target resource. | | +---------+--------------------------------------------+---------+ | TRACE | Perform a message loop-back test along the | 9.3.8 | | | path to the target resource. | | +---------+--------------------------------------------+---------+ Table 4 All general-purpose servers MUST support the methods GET and HEAD.
+```
+
 Rack Proof enforces:
 
 ```text
@@ -107,6 +113,12 @@ The remainder of the request URL's "path", designating the virtual "location" of
 Otherwise, PATH_INFO must start with a / and must not include a fragment part starting with # (origin-form).
 ```
 
+"RFC 3986" section "3.2" says:
+
+```text
+The authority component is preceded by a double slash ("//") and is terminated by the next slash ("/"), question mark ("?"), or number sign ("#") character, or by the end of the URI. authority = [ userinfo "@" ] host [ ":" port ] URI producers and normalizers should omit the ":" delimiter that separates host from port if the port component is empty.
+```
+
 Rack Proof enforces:
 
 ```text
@@ -135,6 +147,18 @@ It is a "rack" requirement at the "must" level.
 
 ```text
 The portion of the request URL that follows the ?, if any. May be empty, but is always required!
+```
+
+"RFC 3986" section "3.4" says:
+
+```text
+The query component is indicated by the first question mark ("?") character and terminated by a number sign ("#") character or by the end of the URI. query = *( pchar / "/" / "?" ) The characters slash ("/") and question mark ("?") may represent data within the query component.
+```
+
+"RFC 3986" section "3.2" says:
+
+```text
+The authority component is preceded by a double slash ("//") and is terminated by the next slash ("/"), question mark ("?"), or number sign ("#") character, or by the end of the URI. authority = [ userinfo "@" ] host [ ":" port ] URI producers and normalizers should omit the ":" delimiter that separates host from port if the port component is empty.
 ```
 
 Rack Proof enforces:
@@ -267,6 +291,12 @@ The server MUST set this meta-variable if an HTTP Content-Type field is present 
 If the server receives a request with an attached entity but no Content-Type header field, it MAY attempt to determine the correct content type, otherwise it should omit this meta-variable.
 ```
 
+"RFC 9112" section "6.1" says:
+
+```text
+Any recipient along the request/response chain MAY decode the received transfer coding(s) or apply additional transfer coding(s) to the message body, assuming that corresponding changes are made to the Transfer-Encoding field value.
+```
+
 Rack Proof enforces:
 
 ```text
@@ -353,6 +383,30 @@ It is a "rack" requirement at the "must" level.
 A Rack application is a Ruby object that responds to call. It takes exactly one argument, the environment (representing an HTTP request) and returns a non-frozen Array of exactly three elements: the status, the headers, and the body (representing an HTTP response).
 ```
 
+"RFC 9110" section "2.3" says:
+
+```text
+At a minimum, a recipient MUST be able to parse and process protocol element lengths that are at least as long as the values that it generates for those same protocol elements in other messages.
+```
+
+"RFC 9110" section "8.6" says:
+
+```text
+Since there is no predefined limit to the length of content, a recipient MUST anticipate potentially large decimal numerals and prevent parsing errors due to integer conversion overflows or precision loss due to integer conversion (Section 17.5).
+```
+
+"RFC 9110" section "9.1" says:
+
+```text
+This specification defines a number of standardized methods that are commonly used in HTTP, as outlined by the following table. +=========+============================================+=========+ | Method | Description | Section | | Name | | | +=========+============================================+=========+ | GET | Transfer a current representation of the | 9.3.1 | | | target resource. | | +---------+--------------------------------------------+---------+ | HEAD | Same as GET, but do not transfer the | 9.3.2 | | | response content. | | +---------+--------------------------------------------+---------+ | POST | Perform resource-specific processing on | 9.3.3 | | | the request content. | | +---------+--------------------------------------------+---------+ | PUT | Replace all current representations of the | 9.3.4 | | | target resource with the request content. | | +---------+--------------------------------------------+---------+ | DELETE | Remove all current representations of the | 9.3.5 | | | target resource. | | +---------+--------------------------------------------+---------+ | CONNECT | Establish a tunnel to the server | 9.3.6 | | | identified by the target resource. | | +---------+--------------------------------------------+---------+ | OPTIONS | Describe the communication options for the | 9.3.7 | | | target resource. | | +---------+--------------------------------------------+---------+ | TRACE | Perform a message loop-back test along the | 9.3.8 | | | path to the target resource. | | +---------+--------------------------------------------+---------+ Table 4 All general-purpose servers MUST support the methods GET and HEAD.
+```
+
+"RFC 9110" section "10.1.1" says:
+
+```text
+Requirements for servers: * A server that receives a 100-continue expectation in an HTTP/1.0 request MUST ignore that expectation.
+```
+
 Rack Proof enforces:
 
 ```text
@@ -403,6 +457,24 @@ The server MAY remove any such header fields returned by the client.
 The server MAY ignore (and delete) any unrecognised header fields with names beginning "X-CGI-" that are received from the script.
 ```
 
+"RFC 9110" section "7.8" says:
+
+```text
+A server that sends a 426 (Upgrade Required) response MUST send an Upgrade header field to indicate the acceptable protocols, in order of descending preference.
+```
+
+"RFC 9110" section "10.1.1" says:
+
+```text
+* A server that sends a 100 (Continue) response MUST ultimately send a final status code, once it receives and processes the request content, unless the connection is closed prematurely.
+```
+
+"RFC 9110" section "15.5.22" says:
+
+```text
+The server MUST send an Upgrade header field in a 426 response to indicate the required protocol(s) (Section 7.8).
+```
+
 Rack Proof enforces:
 
 ```text
@@ -443,6 +515,18 @@ The HTTP request method, such as "GET" or "POST". This cannot ever be an empty s
 
 ```text
 An origin server that receives a request method that is unrecognized or not implemented SHOULD respond with the 501 (Not Implemented) status code.
+```
+
+"RFC 3875" section "4.3.4" says:
+
+```text
+The server MAY decide that some methods are not appropriate or permitted for a script, and may handle the methods itself or return an error to the client.
+```
+
+"RFC 9110" section "9.1" says:
+
+```text
+All other methods are OPTIONAL.
 ```
 
 Rack Proof enforces:
@@ -515,6 +599,18 @@ If multiple header fields with the same field-name are received then the server 
 a sender MUST NOT generate multiple field lines with the same name in a message (whether in the headers or trailers) or append a field line when a field line of the same name already exists in the message, unless that field's definition allows multiple field line values to be recombined as a comma-separated list
 ```
 
+"RFC 6455" section "11.3.1" says:
+
+```text
+The |Sec-WebSocket-Key| header field MUST NOT appear more than once in an HTTP request.
+```
+
+"RFC 6455" section "11.3.5" says:
+
+```text
+However, the |Sec-WebSocket-Version| header field MUST NOT appear more than once in an HTTP request.
+```
+
 Rack Proof enforces:
 
 ```text
@@ -561,6 +657,30 @@ A recipient MUST be able to parse and decode the chunked transfer coding.
 
 ```text
 As transfer-codings are not supported on the request-body, the server MUST remove any such codings from the message-body, and recalculate the CONTENT_LENGTH.
+```
+
+"RFC 9110" section "2.3" says:
+
+```text
+At a minimum, a recipient MUST be able to parse and process protocol element lengths that are at least as long as the values that it generates for those same protocol elements in other messages.
+```
+
+"RFC 9110" section "8.6" says:
+
+```text
+Since there is no predefined limit to the length of content, a recipient MUST anticipate potentially large decimal numerals and prevent parsing errors due to integer conversion overflows or precision loss due to integer conversion (Section 17.5).
+```
+
+"RFC 9110" section "10.1.1" says:
+
+```text
+Requirements for servers: * A server that receives a 100-continue expectation in an HTTP/1.0 request MUST ignore that expectation.
+```
+
+"RFC 9112" section "6.1" says:
+
+```text
+Any recipient along the request/response chain MAY decode the received transfer coding(s) or apply additional transfer coding(s) to the message body, assuming that corresponding changes are made to the Transfer-Encoding field value.
 ```
 
 Rack Proof enforces:
@@ -997,6 +1117,12 @@ The PATH_INFO, if provided, must be a valid request target or an empty string, a
 Otherwise, PATH_INFO must start with a / and must not include a fragment part starting with # (origin-form).
 ```
 
+"RFC 3986" section "3.4" says:
+
+```text
+The query component is indicated by the first question mark ("?") character and terminated by a number sign ("#") character or by the end of the URI. query = *( pchar / "/" / "?" ) The characters slash ("/") and question mark ("?") may represent data within the query component.
+```
+
 Rack Proof enforces:
 
 ```text
@@ -1035,6 +1161,12 @@ The server MAY impose restrictions and limitations on what values it permits for
 That MAY include any requests that would result in an encoded "/" being decoded into PATH_INFO, as this might represent a loss of information to the script.
 ```
 
+"RFC 3986" section "7.3" says:
+
+```text
+Note, however, that the "%00" percent-encoding (NUL) may require special handling and should be rejected if the application is not expecting to receive raw data within a component.
+```
+
 Rack Proof enforces:
 
 ```text
@@ -1063,6 +1195,18 @@ It is a "rack" requirement at the "must" level.
 
 ```text
 CONTENT_LENGTH = "" | 1*digit The server MUST set this meta-variable if and only if the request is accompanied by a message-body entity.
+```
+
+"Rack SPEC" section "CGI Variables" says:
+
+```text
+The environment is required to include these variables, adopted from The Common Gateway Interface (CGI), except when they'd be empty, but see below.
+```
+
+"Rack SPEC" section "CONTENT_LENGTH" says:
+
+```text
+It must consist of digits only.
 ```
 
 Rack Proof enforces:

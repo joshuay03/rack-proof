@@ -29,6 +29,14 @@
     {"id":"http11/leading-empty-line","expect":"choice","input":"\r\nGET / HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/expect-empty-element","expect":"accept","description":"an empty element before 100-continue is ignored","input":"GET / HTTP/1.1\r\nHost: example.com\r\nExpect: , 100-continue\r\n\r\n"},
     {"id":"http11/connection-empty-element","expect":"accept","description":"an empty element in Connection is ignored","input":"GET / HTTP/1.1\r\nHost: example.com\r\nConnection: , close\r\n\r\nGET /after-close HTTP/1.1\r\nHost: example.com\r\n\r\n"},
-    {"id":"http11/accept-loose-whitespace","expect":"accept","description":"a recipient may replace a run of OWS with a single SP","input":"GET / HTTP/1.1\r\nHost: example.com\r\nAccept: text/html,\t  application/json\r\n\r\n"}
+    {"id":"http11/accept-loose-whitespace","expect":"accept","description":"a recipient may replace a run of OWS with a single SP","input":"GET / HTTP/1.1\r\nHost: example.com\r\nAccept: text/html,\t  application/json\r\n\r\n"},
+    {"id":"http11/content-length-trailing-comma","expect":"choice","description":"empty list elements in Content-Length do not count, so 5, is 5","input":"POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5,\r\n\r\nhello"},
+    {"id":"http11/chunk-line-bare-cr","expect":"choice","description":"a bare CR in a chunk line may be read as SP, or the request rejected","input":"POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n5;a\r=b\r\nhello\r\n0\r\n\r\n"},
+    {"id":"http11/trailer-folded","expect":"choice","description":"a folded trailer line may be unfolded, or the request rejected","input":"POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\nX-A: b\r\n c\r\n\r\n"},
+    {"id":"http11/absolute-form-other-scheme","expect":"choice","description":"an absolute-form target with another scheme is a valid form; 421 is the refusal for an origin the server does not serve","input":"GET ftp://example.com/file HTTP/1.1\r\nHost: example.com\r\n\r\n"},
+    {"id":"http11/query-encoded-nul","expect":"choice","description":"a server may refuse an encoded NUL in the query","input":"GET /a?b=%00 HTTP/1.1\r\nHost: example.com\r\n\r\n"},
+    {"id":"http11/path-normalizable","expect":"choice","description":"a server may normalize the target: decode %7E, uppercase hex, remove dot-segments","input":"GET /a/./%7euser/%3a HTTP/1.1\r\nHost: example.com\r\n\r\n"},
+    {"id":"http11/connection-close-chunk-malformed","expect":"choice","description":"a request that asks for close is closed after even when its body is refused","input":"POST / HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\nzz\r\nhello\r\n0\r\n\r\nGET /after HTTP/1.1\r\nHost: example.com\r\n\r\n"},
+    {"id":"http11/one-leading-empty-line","expect":"choice","description":"a server should ignore one empty line before the request line","input":"\r\nGET / HTTP/1.1\r\nHost: example.com\r\n\r\n"}
   ]
 }

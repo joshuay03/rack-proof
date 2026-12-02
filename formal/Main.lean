@@ -125,6 +125,10 @@ partial def outcomeJson : Outcome → List (String × Json)
      ("after", afterJson after)] : List (String × Json)) ++
     (match resp with
      | .exactly codes => [("statuses", Json.arr (codes.map toJson).toArray)]
+     | _ => []) ++
+    -- The close the request asked for should be announced (RFC 9112 §9.6).
+    (match after with
+     | .close c => if c.id = Req.connectionClose.id then [("announce_close", Json.str Req.connectionCloseAnnounced.id)] else []
      | _ => [])
   | .unsupported reason =>
     [("verdict", "unsupported"), ("reason", reason)]
