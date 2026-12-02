@@ -79,36 +79,47 @@ module RackProof
       failed.flat_map { |r| r.failures.map(&:requirement).uniq }.tally.sort.to_h
     end
 
-    # Comparative results for several servers as a Markdown document.
-    def self.comparison(reports, versions:, seed:, requirements:)
-      status = lambda do |report, category|
-        hit = report.failed.count { |r| r.failures.any? { |f| requirements.fetch(f.requirement).category == category } }
-        hit.zero? ? "pass" : "**fail** (#{hit})"
-      end
+    # What a comparison of servers needs from this run, as JSON values: the
+    # counts, the failing scenarios per category, the scenarios violating
+    # each requirement (with its category), and the scenarios not following
+    # each recommendation. Every failure counts, whatever the baseline.
+    def summary
+      in_category = ->(category) { failed.count { |r| r.failures.any? { |f| @requirements.fetch(f.requirement).category == category } } }
+      { "server" => @server, "scenarios" => @results.length, "passed" => passed.length, "failed" => failed.length,
+        "unsupported" => unsupported.length,
+        "category_failures" => CATEGORIES.keys.to_h { |c| [c.to_s, in_category.call(c)] },
+        "violated" => violated.to_h { |id, count| [id, { "count" => count, "category" => @requirements.fetch(id).category.to_s }] },
+        "recommended" => @results.flat_map { |x| x.recommendations.map(&:requirement).uniq }.tally.sort.to_h }
+    end
+
+    # Comparative results for several servers as a Markdown document, from
+    # their summaries.
+    def self.comparison(summaries, versions:, seed:)
+      status = ->(s, category) { (hit = s.fetch("category_failures").fetch(category)).zero? ? "pass" : "**fail** (#{hit})" }
       lines = ["| Server | Version | Scenarios | Passed | Failed | Unsupported | HTTP | Rack | Security policy |",
                "| --- | --- | ---: | ---: | ---: | ---: | --- | --- | --- |"]
-      reports.each do |r|
-        lines << "| #{r.server} | #{versions.fetch(r.server)} | #{r.results.length} | #{r.passed.length} | " \
-                 "#{r.failed.length} | #{r.unsupported.length} | #{status.call(r, :http)} | " \
-                 "#{status.call(r, :rack)} | #{status.call(r, :security)} |"
+      summaries.each do |s|
+        lines << "| #{s["server"]} | #{versions.fetch(s["server"])} | #{s["scenarios"]} | #{s["passed"]} | " \
+                 "#{s["failed"]} | #{s["unsupported"]} | #{status.call(s, "http")} | " \
+                 "#{status.call(s, "rack")} | #{status.call(s, "security")} |"
       end
       lines << "" << "Generated scenarios use seed #{seed}. Baselines are not applied here: every failure is counted."
       lines << "" << "## Requirements violated" << ""
-      lines << "| Requirement | Category | #{reports.map(&:server).join(" | ")} |"
-      lines << "| --- | --- | #{reports.map { "---:" }.join(" | ")} |"
-      ids = reports.flat_map { |r| r.violated.keys }.uniq.sort
-      ids.each do |id|
-        lines << "| `#{id}` | #{CATEGORIES.fetch(requirements.fetch(id).category)} | " \
-                 "#{reports.map { |r| r.violated.fetch(id, 0) }.join(" | ")} |"
+      lines << "| Requirement | Category | #{summaries.map { |s| s["server"] }.join(" | ")} |"
+      lines << "| --- | --- | #{summaries.map { "---:" }.join(" | ")} |"
+      violated = summaries.map { |s| s.fetch("violated") }
+      violated.flat_map(&:keys).uniq.sort.each do |id|
+        category = violated.find { |v| v.key?(id) }.fetch(id).fetch("category").to_sym
+        lines << "| `#{id}` | #{CATEGORIES.fetch(category)} | " \
+                 "#{violated.map { |v| v.dig(id, "count") || 0 }.join(" | ")} |"
       end
       lines << "" << "Numbers are failing scenarios. Each requirement's text and citation is printed by `rack-proof requirements`."
-      recommendations = reports.to_h { |r| [r.server, r.results.flat_map { |x| x.recommendations.map(&:requirement).uniq }.tally] }
-      unless recommendations.values.all?(&:empty?)
+      unless summaries.all? { |s| s.fetch("recommended").empty? }
         lines << "" << "## Recommendations not followed" << ""
         lines << "These are \"should\"-level requirements. They do not affect a server's result."
         lines << ""
-        recommendations.each do |server, tally|
-          tally.sort.each { |id, count| lines << "- #{server}: `#{id}` in #{count} scenarios" }
+        summaries.each do |s|
+          s.fetch("recommended").sort.each { |id, count| lines << "- #{s["server"]}: `#{id}` in #{count} scenarios" }
         end
       end
       lines.join("\n")
@@ -128,7 +139,8 @@ module RackProof
             "findings" => r.failures.map { |f| finding_hash(f) } }
         end,
         "recommendations" => @results.flat_map { |r| r.recommendations.map(&:requirement) }.tally,
-        "unsupported" => unsupported.map { |r| r.verdict.reason }.tally
+        "unsupported" => unsupported.map { |r| r.verdict.reason }.tally,
+        "summary" => summary
       )
     end
 

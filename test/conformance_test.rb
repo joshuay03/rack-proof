@@ -9,17 +9,33 @@ class ConformanceTest < Minitest::Test
   include RackProofTest
 
   parallelize_me!
+  # Each test mostly waits on a server, so many run at once.
+  Minitest.parallel_executor = Minitest::Parallel::Executor.new(Integer(ENV.fetch("MT_CPU", 16)))
+
+  # CONFORMANCE_SHARD=i/n runs every n-th test, from the i-th, so that
+  # several processes, each with an oracle of its own, can share the work.
+  def self.runnable_methods
+    methods = super
+    shard = ENV["CONFORMANCE_SHARD"] or return methods
+    index, count = shard.split("/").map { Integer(_1) }
+    methods.sort.select.with_index { |_, k| k % count == index }
+  end
 
   # The Http11Probe scenarios mostly repeat what the others cover, and many
   # wait out a timeout, so a mutant is looked for in them last.
   PROBE, OWN = AUTHORED.partition { |s| s.http11probe.any? }
   SCENARIOS = (OWN + GENERATED + PROBE).freeze
 
-  def test_unmutated_toy_server_conforms
-    results = run_against("toy", SCENARIOS)
+  # The unmodified toy server passes every scenario. The scenarios are run in
+  # slices, each against a server of its own, so that they run side by side.
+  SLICES = 8
+  SCENARIOS.each_slice(SCENARIOS.length.fdiv(SLICES).ceil).with_index do |slice, i|
+    define_method("test_unmutated_toy_server_conforms_#{i}") do
+      results = run_against("toy", slice)
 
-    assert_empty results.select(&:fail?), describe_failures(results)
-    assert_operator results.count(&:pass?), :>, SCENARIOS.length / 2
+      assert_empty results.select(&:fail?), describe_failures(results)
+      assert_operator results.count(&:pass?), :>, slice.length / 2
+    end
   end
 
   # Which requirement each deliberate defect must be caught under.
@@ -172,7 +188,7 @@ class ConformanceTest < Minitest::Test
   if ENV["RACK_PROOF_SERVERS"] == "1"
     %w[puma falcon pitchfork].each do |server|
       define_method("test_#{server}_has_no_failures_outside_its_baseline") do
-        results = run_against(server, SCENARIOS, quiet: 0.25)
+        results = run_against(server, SCENARIOS, quiet: 0.25, jobs: 4)
         baseline = RackProof::Baseline.load(File.join(RackProof::ROOT, "baselines", "#{server}.json"))
         report = RackProof::Report.new(results: results, requirements: oracle.requirements,
                                        server: server, baseline: baseline)

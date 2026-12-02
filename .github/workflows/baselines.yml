@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 # Only the newest commit on main needs recording.
 concurrency:
@@ -18,26 +18,80 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # One runner per server, side by side; each runs four instances of its
+  # server, which share the scenarios.
   record:
+    strategy:
+      fail-fast: false
+      matrix:
+        server: [puma, falcon, pitchfork]
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 20
+    env:
+      BUNDLE_PATH: vendor/bundle
     steps:
       - uses: actions/checkout@v4
 
       # Ruby, at the version pinned in mise.toml.
       - uses: jdx/mise-action@v2
 
-      # Lean, at the version pinned in formal/lean-toolchain.
+      # Lean and the specification's build, cached as in the CI workflow.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.elan
+          key: elan-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain') }}
+      - uses: actions/cache@v4
+        with:
+          path: formal/.lake
+          key: lake-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.toml') }}-${{ hashFiles('formal/**/*.lean') }}
+          restore-keys: lake-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.toml') }}-
       - name: Install elan
         run: |
-          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          if [ ! -x "$HOME/.elan/bin/elan" ]; then
+            curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          fi
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
+      - uses: actions/cache@v4
+        with:
+          path: vendor/bundle
+          key: gems-${{ runner.os }}-${{ hashFiles('mise.toml', 'Gemfile.lock') }}
       - name: Install gems
         run: bundle install --jobs 4
 
-      - name: Record baselines
-        run: bundle exec rake baseline
+      - name: Record ${{ matrix.server }}
+        run: bundle exec rake baseline:${{ matrix.server }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: record-${{ matrix.server }}
+          path: |
+            baselines/${{ matrix.server }}.json
+            tmp/reports/${{ matrix.server }}.json
+
+  publish:
+    needs: record
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      BUNDLE_PATH: vendor/bundle
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - uses: actions/cache@v4
+        with:
+          path: vendor/bundle
+          key: gems-${{ runner.os }}-${{ hashFiles('mise.toml', 'Gemfile.lock') }}
+      - name: Install gems
+        run: bundle install --jobs 4
+
+      # Each server's baseline and report, at their paths in the repository.
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: record-*
+          merge-multiple: true
 
       - name: Generate results
         run: bundle exec rake results

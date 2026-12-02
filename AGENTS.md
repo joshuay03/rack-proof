@@ -5,13 +5,14 @@ Read `README.md` first. It is the charter and it decides disagreements.
 ## Commands
 
 ```sh
-rake            # everything CI runs: proofs, axiom audit, all tests
+rake            # quick checks, about 10 s: proofs, axiom audit, the tests that start no server
+rake ci         # everything CI runs, side by side: also the Varar docs and the mutation tests
 rake oracle     # build the Lean specification, proofs and oracle
 rake proofs     # script/check-proofs: escape hatches, warnings, axiom audit
-rake test       # unit, mutation, acceptance (Varar) and server tests
+rake test       # every test in one process (rake ci runs them faster)
 rake servers    # Puma, Falcon and Pitchfork against baselines/*.json
-rake baseline   # re-record baselines/*.json (CI does this on main)
-rake results    # write RESULTS.md (CI publishes it as an artifact on main)
+rake baseline   # re-record baselines/*.json and tmp/reports/ (CI does this on main)
+rake results    # write RESULTS.md from tmp/reports/ (CI publishes it as an artifact on main)
 rake latest     # fail unless Puma, Falcon and Pitchfork are the latest releases
 
 bundle exec exe/rack-proof run --server puma     # see `rack-proof --help`

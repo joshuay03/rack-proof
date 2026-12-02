@@ -185,18 +185,19 @@ module RackProof
       @stdout.set_encoding(Encoding::UTF_8)
       @next_id = 0
       @lock = Mutex.new
+      @verdicts = {}
     end
 
     # The oracle's verdict on a client byte stream.
     # +respond+ is what the application returns to every request (see
     # Scenario#respond); nil means the probe application's own response.
     def judge(input, respond: nil)
-      verdict(call({ "op" => "judge", "input" => Bytes.hex(input) }.merge(respond_args(respond))))
+      verdict(remembered({ "op" => "judge", "input" => Bytes.hex(input) }.merge(respond_args(respond))))
     end
 
     # The oracle's verdict on a byte stream delivered in the given fragments.
     def judge_chunks(chunks, respond: nil)
-      verdict(call({ "op" => "judge", "chunks" => chunks.map { |c| Bytes.hex(c) } }.merge(respond_args(respond))))
+      verdict(remembered({ "op" => "judge", "chunks" => chunks.map { |c| Bytes.hex(c) } }.merge(respond_args(respond))))
     end
 
     # Every requirement the oracle can cite, keyed by identifier.
@@ -247,6 +248,19 @@ module RackProof
         Finding.new(requirement: v.fetch("requirement"), message: v.fetch("message"),
                     expected: v.fetch("expected"), observed: v.fetch("observed"))
       end
+    end
+
+    # A verdict depends on nothing but the request, so a scenario judged again
+    # (by another test, or for another server) is answered from memory. The
+    # reply is kept as text and parsed afresh, so callers share nothing.
+    def remembered(request)
+      key = JSON.generate(request)
+      line = @lock.synchronize { @verdicts[key] }
+      return JSON.parse(line) if line
+
+      reply = call(request)
+      @lock.synchronize { @verdicts[key] = JSON.generate(reply.except("id")) }
+      reply
     end
 
     def call(request)

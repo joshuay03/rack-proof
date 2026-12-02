@@ -4,3 +4,4 @@
 *.gem
 /RESULTS.md
 /tmp-results.md
+/vendor/

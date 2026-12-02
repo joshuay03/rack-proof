@@ -11,29 +11,44 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 10
+    env:
+      BUNDLE_PATH: vendor/bundle
     steps:
       - uses: actions/checkout@v4
 
       # Ruby, at the version pinned in mise.toml.
       - uses: jdx/mise-action@v2
 
-      # Lean, at the version pinned in formal/lean-toolchain.
+      # Lean, at the version pinned in formal/lean-toolchain, and the build of
+      # the specification from an earlier run; lake rebuilds what has changed.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.elan
+          key: elan-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain') }}
+      - uses: actions/cache@v4
+        with:
+          path: formal/.lake
+          key: lake-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.toml') }}-${{ hashFiles('formal/**/*.lean') }}
+          restore-keys: lake-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.toml') }}-
       - name: Install elan
         run: |
-          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          if [ ! -x "$HOME/.elan/bin/elan" ]; then
+            curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          fi
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
+      - uses: actions/cache@v4
+        with:
+          path: vendor/bundle
+          key: gems-${{ runner.os }}-${{ hashFiles('mise.toml', 'Gemfile.lock') }}
       - name: Install gems
         run: bundle install --jobs 4
 
-      # Fails on sorry, on any axiom beyond Lean's three standard ones, on
-      # native_decide, and on build warnings.
-      - name: Check proofs and audit axioms
-        run: script/check-proofs
-
-      # Unit tests, the mutation test, the audits and the Varar acceptance
-      # documentation. Baselines and results are recorded on main by the
-      # "Baselines and results" workflow, not here.
-      - name: Run tests
-        run: bundle exec rake test
+      # Proofs and the axiom audit (which fails on sorry, on any axiom beyond
+      # Lean's three standard ones, on native_decide and on build warnings),
+      # the unit, mutation and audit tests, and the Varar documentation, side
+      # by side on the runner's cores. Baselines and results are recorded on
+      # main by the "Baselines and results" workflow, not here.
+      - name: Check
+        run: bundle exec rake ci

@@ -60,18 +60,22 @@ module RackProofTest
 
   # Run scenarios against a freshly started server and return the results.
   # With +until_violated+, stop as soon as that requirement has been violated.
-  def run_against(server_spec, scenarios, quiet: 0.1, until_violated: nil)
-    server = RackProof::Server.new(RackProof::Adapters.fetch(server_spec)).start
-    harness = RackProof::Harness.new(oracle: ORACLE, server: server,
-                                     timeouts: RackProof::Harness::Timeouts.new(accept: 2.0, reject: 1.0, quiet: quiet))
+  # With +jobs+, that many servers share the scenarios.
+  def run_against(server_spec, scenarios, quiet: 0.1, until_violated: nil, jobs: 1)
+    timeouts = RackProof::Harness::Timeouts.new(accept: 2.0, reject: 1.0, quiet: quiet)
+    servers = []
+    jobs.times { servers << RackProof::Server.new(RackProof::Adapters.fetch(server_spec)).start }
+    harnesses = servers.map { |server| RackProof::Harness.new(oracle: ORACLE, server: server, timeouts: timeouts) }
+    return RackProof::Harness.side_by_side(harnesses, scenarios) unless until_violated
+
     results = []
     scenarios.each do |scenario|
-      results << harness.run_one(scenario)
-      break if until_violated && (results.last.failures + results.last.recommendations).any? { |f| f.requirement == until_violated }
+      results << harnesses.first.run_one(scenario)
+      break if (results.last.failures + results.last.recommendations).any? { |f| f.requirement == until_violated }
     end
     results
   ensure
-    server&.stop
+    servers&.each(&:stop)
   end
 
   def describe_failures(results)

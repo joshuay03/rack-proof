@@ -11,7 +11,7 @@ module RackProof
 
       Commands:
         run            run conformance scenarios against a server
-        compare        run the same scenarios against several servers; print Markdown
+        compare        compare several servers on the same scenarios; print Markdown
         judge          print the oracle's verdict for one input
         requirements   list the requirements the oracle can cite
         servers        list the servers that can be tested
@@ -66,17 +66,21 @@ module RackProof
         o.on("--format FORMAT", %w[text json], "report format: text or json (default: text)") { |v| options[:format] = v }
         o.on("--[no-]shrink", "minimize failing inputs (default: yes)") { |v| options[:shrink] = v }
         o.on("--quiet-period SECONDS", Float, "how long to watch for an invocation that must not happen (default: 0.25)") { |v| options[:quiet] = v }
+        o.on("--jobs N", Integer, "servers to run side by side, each taking a share of the scenarios (default: 1)") { |v| options[:jobs] = v }
       end.parse!(@argv)
       raise ArgumentError, "--update-baseline needs --baseline FILE" if options[:update_baseline] && !options[:baseline]
 
       seed = options[:seed] || Random.new_seed % 1_000_000_000
       scenarios = collect_scenarios(options, seed)
       oracle = Oracle.new
-      server = Server.new(Adapters.fetch(options[:server])).start
+      servers = []
       begin
-        harness = Harness.new(oracle: oracle, server: server,
-                              timeouts: Harness::Timeouts.new(quiet: options[:quiet]))
-        results = harness.run(scenarios)
+        [options.fetch(:jobs, 1), 1].max.times { servers << Server.new(Adapters.fetch(options[:server])).start }
+        harnesses = servers.map do |server|
+          Harness.new(oracle: oracle, server: server, timeouts: Harness::Timeouts.new(quiet: options[:quiet]))
+        end
+        harness = harnesses.first
+        results = Harness.side_by_side(harnesses, scenarios)
         baseline = options[:baseline] && !options[:update_baseline] ? Baseline.load(options[:baseline]) : nil
         report = Report.new(results: results, requirements: oracle.requirements, server: options[:server],
                             seed: options[:generated] && !options[:input] ? seed : nil, baseline: baseline)
@@ -94,7 +98,7 @@ module RackProof
         @out.puts(options[:format] == "json" ? report.to_json : report.to_text(shrunk: shrunk))
         report.pass? ? 0 : 1
       ensure
-        server.stop
+        servers.each(&:stop)
         oracle.close
       end
     end
@@ -107,23 +111,32 @@ module RackProof
         o.on("--servers A,B", Array, "servers to compare (default: puma,falcon,pitchfork)") { |v| options[:servers] = v }
         o.on("--seed N", Integer, "seed for generated scenarios (default: 20261202)") { |v| options[:seed] = v }
         o.on("--count N", Integer, "number of generated scenarios (default: 600)") { |v| options[:count] = v }
+        o.on("--jobs N", Integer, "instances of each server to run side by side (default: 1)") { |v| options[:jobs] = v }
+        o.on("--reports A,B", Array, "compare the JSON reports of earlier runs (`run --format json`) instead") { |v| options[:reports] = v }
       end.parse!(@argv)
+      summaries = options[:reports] ? summaries_from(options[:reports]) : summaries_of(options)
+      versions = summaries.to_h { |s| [s["server"], Adapters.fetch(s["server"]).version] }
+      seed = options[:reports] ? JSON.parse(File.read(options[:reports].first, encoding: "UTF-8"))["seed"] : options[:seed]
+      @out.puts Report.comparison(summaries, versions: versions, seed: seed)
+      0
+    end
+
+    def summaries_from(paths)
+      paths.map { |path| JSON.parse(File.read(path, encoding: "UTF-8")).fetch("summary") }
+    end
+
+    def summaries_of(options)
       scenarios = collect_scenarios(options, options[:seed])
       oracle = Oracle.new
-      versions = {}
-      reports = options[:servers].map do |spec|
-        adapter = Adapters.fetch(spec)
-        versions[spec] = adapter.version
-        server = Server.new(adapter).start
+      options[:servers].map do |spec|
+        servers = Array.new([options.fetch(:jobs, 1), 1].max) { Server.new(Adapters.fetch(spec)).start }
         begin
-          results = Harness.new(oracle: oracle, server: server).run(scenarios)
-          Report.new(results: results, requirements: oracle.requirements, server: spec)
+          results = Harness.side_by_side(servers.map { |s| Harness.new(oracle: oracle, server: s) }, scenarios)
+          Report.new(results: results, requirements: oracle.requirements, server: spec).summary
         ensure
-          server.stop
+          servers.each(&:stop)
         end
       end
-      @out.puts Report.comparison(reports, versions: versions, seed: options[:seed], requirements: oracle.requirements)
-      0
     ensure
       oracle&.close
     end

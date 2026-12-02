@@ -321,10 +321,12 @@ def isRegName (bs : Bytes) : Bool :=
 
 /-- Split at every occurrence of `sep`. -/
 def splitAt (sep : Byte) (bs : Bytes) : List Bytes :=
+  -- Pieces and the current piece are built in reverse, so that splitting
+  -- takes time linear in the input.
   let step (acc : List Bytes × Bytes) (b : Byte) : List Bytes × Bytes :=
-    if b = sep then (acc.1 ++ [acc.2], []) else (acc.1, acc.2 ++ [b])
+    if b = sep then (acc.2.reverse :: acc.1, []) else (acc.1, b :: acc.2)
   let (ps, cur) := bs.foldl step ([], [])
-  ps ++ [cur]
+  (cur.reverse :: ps).reverse
 
 /-- `h16 = 1*4HEXDIG`. -/
 def isH16 (g : Bytes) : Bool := 1 ≤ g.length && g.length ≤ 4 && g.all isHex
@@ -493,11 +495,29 @@ def fieldValues (fs : List PField) (lname : Bytes) : List Bytes :=
 def fieldPatterns (fs : List PField) (lname : Bytes) : List Pattern :=
   (fs.filter fun f => f.name.map lower = lname).map (·.pattern)
 
+/-- Lexicographic order on octet strings. -/
+def bytesLe : Bytes → Bytes → Bool
+  | [], _ => true
+  | _ :: _, [] => false
+  | a :: as, b :: bs => a < b || (a == b && bytesLe as bs)
+
+/-- The fields grouped by lowercased name: each distinct name, in order of
+first appearance, with its fields in order. Grouping by sorting keeps a
+request with many fields from costing time quadratic in their number. -/
+def fieldGroups (fs : List PField) : List (Bytes × List PField) :=
+  let indexed := (fs.foldl (fun (acc : Nat × List (Bytes × Nat × PField)) f =>
+    (acc.1 + 1, (f.name.map lower, acc.1, f) :: acc.2)) (0, [])).2.reverse
+  let sorted := indexed.mergeSort fun a b => if a.1 == b.1 then a.2.1 ≤ b.2.1 else bytesLe a.1 b.1
+  -- Consecutive fields of one name, each group with its first position.
+  let groups := sorted.foldr (fun (n, i, f) (acc : List (Bytes × Nat × List PField)) =>
+    match acc with
+    | (m, _, gs) :: rest => if m == n then (m, i, f :: gs) :: rest else (n, i, [f]) :: acc
+    | [] => [(n, i, [f])]) []
+  (groups.mergeSort fun a b => a.2.1 ≤ b.2.1).map fun (n, _, gs) => (n, gs)
+
 /-- Distinct lowercased field names in order of first appearance. -/
 def fieldNames (fs : List PField) : List Bytes :=
-  fs.foldl (fun acc f =>
-    let n := f.name.map lower
-    if acc.contains n then acc else acc ++ [n]) []
+  (fieldGroups fs).map (·.1)
 
 def joinWith (sep : Bytes) : List Bytes → Bytes
   | [] => []
@@ -752,6 +772,8 @@ structure Shape where
   lengthRequirement : Requirement
   /-- Environment keys governed by a rule other than the general one. -/
   keyRequirements : List (String × Requirement)
+  /-- A rule that governs every field's key not in `keyRequirements`. -/
+  allKeysRequirement : Option Requirement := none
   after : After
   /-- Keys that must not be present, with the requirement forbidding each. -/
   forbiddenKeys : List (String × Requirement) := []
@@ -812,8 +834,9 @@ def decodeUnreserved : Bytes → Bytes
 /-- `remove_dot_segments` (RFC 3986 §5.2.4) for a path that starts with "/". -/
 def removeDotSegments (p : Bytes) : Bytes :=
   let segs := splitAt 47 (p.drop 1)
-  let out := segs.foldl (fun acc s =>
-    if s = [46] then acc else if s = [46, 46] then acc.dropLast else acc ++ [s]) []
+  -- The output segments, most recent first.
+  let out := (segs.foldl (fun acc s =>
+    if s = [46] then acc else if s = [46, 46] then acc.drop 1 else s :: acc) []).reverse
   let trailing := segs.getLast?.any (fun s => s = [46] ∨ s = [46, 46])
   47 :: joinWith [47] (out ++ (if trailing then [[]] else []))
 
@@ -876,19 +899,19 @@ def expectations (s : Shape) : Accept :=
      ⟨"PATH_INFO", (s.pathInfo.flatMap pathVariants).eraseDups.map ([·]), Req.envPathInfo, s.pathInfoPresence, none⟩,
      ⟨"QUERY_STRING", (queryVariants s.query).map ([·]), Req.envQueryString, .required, none⟩,
      ⟨"SERVER_PROTOCOL", s.protocols.map ([·]), Req.envServerProtocol, .required, none⟩]
-  let names := (fieldNames s.fields).filter fun n =>
+  let groups := (fieldGroups s.fields).filter fun (n, _) =>
     ¬(s.contentLength.isSome ∧ n = ascii "content-length")
   let trailerKeys := (s.trailers.map fun t => envKey (t.name.map lower)).eraseDups
-  let fieldEnv : List EnvExpect := names.map fun n =>
+  let fieldEnv : List EnvExpect := groups.map fun (n, named) =>
     let key := envKey n
-    let pats := combinedFor n (fieldPatterns s.fields n)
+    let pats := combinedFor n (named.map (·.pattern))
     let pats := if owsFields.contains n then
         pats ++ ((pats.filter hasLooseWhitespace).map normalizedPattern).filter (¬ pats.contains ·)
       else pats
     let governing : Option Requirement :=
-      ((s.keyRequirements.find? fun kr => kr.1 = key).map (·.2)).orElse fun _ =>
+      (((s.keyRequirements.find? fun kr => kr.1 = key).map (·.2)).orElse fun _ => s.allKeysRequirement).orElse fun _ =>
         if trailerKeys.contains key then some Req.trailerNotMerged
-        else (s.fields.filter fun f => f.name.map lower = n).findSome? (·.governedBy)
+        else named.findSome? (·.governedBy)
     if key.startsWith "HTTP_" then
       let pats := if n = ascii "host" then
           (match s.hostOverride with
@@ -936,12 +959,12 @@ def expectations (s : Shape) : Accept :=
   -- Without a Content-Type field, a server may determine the type of a
   -- body (RFC 3875 §4.1.3); without a body there is none.
   let typeEnv : List EnvExpect :=
-    if names.contains (ascii "content-type") then []
+    if groups.any (·.1 = ascii "content-type") then []
     else if s.body = [] then [⟨"CONTENT_TYPE", [[[]]], Req.envContentFields, .optional, none⟩]
     else [⟨"CONTENT_TYPE", [[[]]], Req.envContentFields, .optional, some mediaTypeRegex⟩]
   let env := base ++ fieldEnv ++ lengthEnv ++ typeEnv ++ rackEnv
-  let normalized := names.filter fun n =>
-    owsFields.contains n ∧ (fieldPatterns s.fields n).any hasLooseWhitespace
+  let normalized := (groups.filter fun (n, named) =>
+    owsFields.contains n ∧ (named.map (·.pattern)).any hasLooseWhitespace).map (·.1)
   let expected := (base ++ fieldEnv ++ lengthEnv).map (·.key)
   let trailerAbsent := (trailerKeys.filter fun k => ¬ expected.contains k).map fun k => (k, Req.trailerNotMerged)
   { env := env
@@ -1172,9 +1195,9 @@ def decide (req : Request) (rest : Bytes) : Decision :=
         else match framingRejects.find? (fun (r, _, _) => ¬ permissionOnly r ∨ r.id = Req.contentLengthRepeated.id) with
         | some (r, _, _) => r
         | none => Req.envContentFields,
-      keyRequirements := underscored.map (fun u => (key u, Req.fieldNameUnderscore)) ++
-        (if (sizeRefusals req).any (·.1.id = Req.fieldsTooLarge.id) then
-           fields.map fun f => (key f, Req.fieldsTooLarge) else []),
+      keyRequirements := underscored.map (fun u => (key u, Req.fieldNameUnderscore)),
+      allKeysRequirement :=
+        if (sizeRefusals req).any (·.1.id = Req.fieldsTooLarge.id) then some Req.fieldsTooLarge else none,
       after := after,
       forbiddenKeys := if fields.length < fs.length then underscored.map fun u => (key u, Req.fieldNameUnderscore) else [] }
   let dropped := Outcome.accept req 0 (expectations (shape plain))

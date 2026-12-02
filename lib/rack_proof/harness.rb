@@ -43,6 +43,27 @@ module RackProof
       end
     end
 
+    # Run +scenarios+ across several harnesses, each with a server of its
+    # own, taking the next scenario as each becomes free. Most of a scenario's
+    # time is spent waiting on the server, so this divides the time a run
+    # takes. Results come back in the order of +scenarios+.
+    def self.side_by_side(harnesses, scenarios)
+      return harnesses.first.run(scenarios) if harnesses.length == 1
+
+      queue = Queue.new
+      scenarios.each_with_index { |scenario, i| queue << [scenario, i] }
+      queue.close
+      results = Array.new(scenarios.length)
+      harnesses.map do |harness|
+        Thread.new do
+          while (item = queue.pop)
+            results[item[1]] = harness.run_one(item[0])
+          end
+        end
+      end.each(&:join)
+      results
+    end
+
     def run_one(scenario)
       verdict = @oracle.judge(scenario.input, respond: scenario.respond)
       if verdict.unsupported?

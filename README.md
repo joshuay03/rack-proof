@@ -24,7 +24,8 @@ Ruby is pinned in `mise.toml` and Lean in `formal/lean-toolchain`. With [mise](h
 
 ```sh
 bundle install
-rake                                    # proofs, axiom audit and all tests
+rake                                    # quick checks: proofs, axiom audit, tests that start no server (seconds)
+rake ci                                 # everything CI runs, side by side (about a minute)
 bundle exec exe/rack-proof run --server puma
 bundle exec exe/rack-proof run --server puma --baseline baselines/puma.json
 bundle exec exe/rack-proof judge --input 'GET /hello?name=world HTTP/1.1\r\nHost: example.com\r\n\r\n'
@@ -42,7 +43,7 @@ bundle exec exe/rack-proof requirements
 - [docs/http11probe.md](docs/http11probe.md) is the second audit: every Http11Probe test, the Rack Proof scenario that covers it, and why the two judge differently where they do.
 - [docs/theorems.md](docs/theorems.md) explains each machine-checked theorem in plain words.
 - [docs/security-policy.md](docs/security-policy.md) is the provisional security policy.
-- Current results for Puma, Falcon and Pitchfork are published as `RESULTS.md` in the `results` artifact of each run of the [Baselines and results workflow](https://github.com/nateberkopec/rack-proof/actions/workflows/baselines.yml) on main; `rake results` writes the same file locally.
+- Current results for Puma, Falcon and Pitchfork are published as `RESULTS.md` in the `results` artifact of each run of the [Baselines and results workflow](https://github.com/nateberkopec/rack-proof/actions/workflows/baselines.yml) on main; `rake baseline results` writes the same file locally.
 - [AGENTS.md](AGENTS.md) has the commands, rules and layout for contributors.
 
 The pages under `docs/` are executable: Varar runs their examples as tests. A quotation fails unless it is the one the Lean registry holds and it occurs word for word in the cited section of the pinned text in `sources/`. A separate test fails if any requirement or headline theorem lacks its section.
