@@ -534,3 +534,345 @@ POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nh
 The oracle cites it.
 
 The Rack text says "raw"; servers hand the application the decoded content of a chunked body, and that is what the oracle expects.
+
+## RACK-ENV-HASH
+
+Requirement "RACK-ENV-HASH".
+
+It is a "rack" requirement at the "must" level.
+
+"Rack SPEC" section "The Request Environment" says:
+
+```text
+The environment must be an unfrozen Hash.
+```
+
+"Rack SPEC" section "The Request Environment" says:
+
+```text
+All environment keys must be strings.
+```
+
+Rack Proof enforces:
+
+```text
+The application receives an unfrozen Hash whose keys are all strings.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.environmentFacts".
+
+A client sends these octets:
+
+```text
+GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The oracle cites it.
+
+The probe application reports whether its environment is a Hash, whether it is frozen, and whether every key is a String; the oracle permits only an unfrozen Hash with String keys.
+
+## RACK-URL-SCHEME
+
+Requirement "RACK-URL-SCHEME".
+
+It is a "rack" requirement at the "must" level.
+
+"Rack SPEC" section "rack.url_scheme" says:
+
+```text
+The URL scheme, which must be one of http, https, ws or wss. This can never be an empty string, and so is always required.
+```
+
+Rack Proof enforces:
+
+```text
+rack.url_scheme is present and is http, https, ws or wss.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.expectations".
+
+A client sends these octets:
+
+```text
+GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The oracle cites it.
+
+## RACK-URL-SCHEME-LAST-HOP
+
+Requirement "RACK-URL-SCHEME-LAST-HOP".
+
+It is a "rack" requirement at the "should" level.
+
+"Rack SPEC" section "rack.url_scheme" says:
+
+```text
+The scheme should be set according to the last hop.
+```
+
+Rack Proof enforces:
+
+```text
+rack.url_scheme is http, since the harness connects over plain TCP.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.expectations".
+
+A client sends these octets:
+
+```text
+GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The oracle cites it.
+
+## RACK-SERVER-NAME
+
+Requirement "RACK-SERVER-NAME".
+
+It is a "rack" requirement at the "must" level.
+
+"Rack SPEC" section "SERVER_NAME" says:
+
+```text
+Must be a valid host, as defined by RFC3986.
+```
+
+Rack Proof enforces:
+
+```text
+SERVER_NAME, when present, is a valid host: a reg-name or an IP-literal (RFC 3986 section 3.2.2).
+```
+
+It is formalized by the Lean definition "RackProof.Rack.hostRegex".
+
+It is formalized by the Lean definition "RackProof.Rack.expectations".
+
+A client sends these octets:
+
+```text
+GET / HTTP/1.1\r\nHost: [::1]:8080\r\n\r\n
+```
+
+The oracle cites it.
+
+The oracle emits the RFC 3986 host grammar as a regular expression; the harness only applies it.
+
+## RACK-SERVER-PORT
+
+Requirement "RACK-SERVER-PORT".
+
+It is a "rack" requirement at the "must" level.
+
+"Rack SPEC" section "SERVER_PORT" says:
+
+```text
+It must consist of digits only.
+```
+
+Rack Proof enforces:
+
+```text
+SERVER_PORT, when present, consists of digits only.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.expectations".
+
+A client sends these octets:
+
+```text
+GET / HTTP/1.1\r\nHost: example.com:\r\n\r\n
+```
+
+The oracle cites it.
+
+An empty port in Host leaves the server nothing to put in SERVER_PORT; an empty SERVER_PORT does not consist of digits.
+
+## RACK-CGI-BINARY
+
+Requirement "RACK-CGI-BINARY".
+
+It is a "rack" requirement at the "should" level.
+
+"Rack SPEC" section "CGI Variables" says:
+
+```text
+If the values for CGI keys contain non-ASCII characters, they should use ASCII-8BIT encoding.
+```
+
+Rack Proof enforces:
+
+```text
+Every CGI value (a key without a period) that contains a non-ASCII octet has the ASCII-8BIT encoding.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.environmentFacts".
+
+A client sends these octets:
+
+```text
+GET /caf%C3%A9 HTTP/1.1\r\nHost: example.com\r\nX-Name: caf\xc3\xa9\r\n\r\n
+```
+
+The oracle cites it.
+
+## RACK-INPUT-INTERFACE
+
+Requirement "RACK-INPUT-INTERFACE".
+
+It is a "rack" requirement at the "must" level.
+
+"Rack SPEC" section "The Input Stream" says:
+
+```text
+When applicable, its external encoding must be ASCII-8BIT and it must be opened in binary mode. The input stream must respond to gets, each, and read:
+```
+
+Rack Proof enforces:
+
+```text
+rack.input, when present, responds to gets, each and read, and where it has an external encoding, that encoding is ASCII-8BIT.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.environmentFacts".
+
+A client sends these octets:
+
+```text
+POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhello
+```
+
+The oracle cites it.
+
+## RACK-INPUT-EOF
+
+Requirement "RACK-INPUT-EOF".
+
+It is a "rack" requirement at the "must" level.
+
+"Rack SPEC" section "The Input Stream" says:
+
+```text
+gets must be called without arguments and return a String, or nil on EOF (end-of-file).
+```
+
+"Rack SPEC" section "The Input Stream" says:
+
+```text
+When EOF is reached, this method returns nil if length is given and not nil, or +""+ if length is not given or is nil.
+```
+
+Rack Proof enforces:
+
+```text
+Once the whole body has been read, rack.input.gets and rack.input.read(1) return nil and rack.input.read returns an empty string.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.environmentFacts".
+
+A client sends these octets:
+
+```text
+POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhello
+```
+
+The oracle cites it.
+
+The probe application reads the whole body with read, then reports what gets, read(1) and read return.
+
+## RACK-ERRORS-INTERFACE
+
+Requirement "RACK-ERRORS-INTERFACE".
+
+It is a "rack" requirement at the "must" level.
+
+"Rack SPEC" section "The Error Stream" says:
+
+```text
+The error stream must respond to puts, write and flush:
+```
+
+Rack Proof enforces:
+
+```text
+rack.errors is present and responds to puts, write and flush.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.environmentFacts".
+
+A client sends these octets:
+
+```text
+GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The oracle cites it.
+
+## RACK-PROTOCOL
+
+Requirement "RACK-PROTOCOL".
+
+It is a "rack" requirement at the "must" level.
+
+"Rack SPEC" section "rack.protocol" says:
+
+```text
+An optional Array of String values, containing the protocols advertised by the client in the upgrade header (HTTP/1) or the :protocol pseudo-header (HTTP/2+).
+```
+
+Rack Proof enforces:
+
+```text
+rack.protocol, when present, is an Array of the protocols the Upgrade field lists, in order.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.environmentFacts".
+
+A client sends these octets:
+
+```text
+GET /chat HTTP/1.1\r\nHost: example.com\r\nConnection: upgrade\r\nUpgrade: websocket\r\n\r\n
+```
+
+The oracle cites it.
+
+## RACK-CALLABLES
+
+Requirement "RACK-CALLABLES".
+
+It is a "rack" requirement at the "must" level.
+
+"Rack SPEC" section "rack.hijack" says:
+
+```text
+If present, an object responding to call that is used to perform a full hijack.
+```
+
+"Rack SPEC" section "rack.early_hints" says:
+
+```text
+If present, an object responding to call that is used to send early hints.
+```
+
+"Rack SPEC" section "rack.response_finished" says:
+
+```text
+If present, an array of callables that will be run by the server after the response has been processed.
+```
+
+Rack Proof enforces:
+
+```text
+rack.hijack and rack.early_hints, when present, respond to call; rack.response_finished, when present, is an Array of objects that respond to call.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.environmentFacts".
+
+A client sends these octets:
+
+```text
+GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The oracle cites it.

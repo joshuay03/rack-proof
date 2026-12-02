@@ -2313,6 +2313,12 @@
       "scenario": "generated/20261202/168"
     },
     {
+      "requirement": "RACK-ENV-HTTP-FIELDS",
+      "input_hex": "68656164202f67253246542a742532462c20485454502f312e300d0a4163636570742d4c616e67756167653a5072496c740d0a486f73743a6578616d706c652e636f6d0d0a557365722d4167656e743a286e7472595120666d20200d0a436f6e6e656374696f6e3a2077200d0a0d0a",
+      "input": "head /g%2FT*t%2F, HTTP/1.0\\r\\nAccept-Language:PrIlt\\r\\nHost:example.com\\r\\nUser-Agent:(ntrYQ fm  \\r\\nConnection: w \\r\\n\\r\\n",
+      "scenario": "generated/20261202/18"
+    },
+    {
       "requirement": "RACK-ENV-NO-HTTP-CONTENT",
       "input_hex": "474554202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a436f6e74656e745f4c656e6774683a20350d0a0d0a",
       "input": "GET / HTTP/1.1\\r\\nHost: example.com\\r\\nContent_Length: 5\\r\\n\\r\\n",
@@ -2425,12 +2431,6 @@
       "input_hex": "676574202f253431772f4175553928583f25323020485454502f312e310d0a582d55505045523a2009204a574b526c6f5137466462200d0a582d466f727761726465642d466f723a206f2c4e2d3574675974693b59090d0a486f73743a206578616d706c652e636f6d0d0a582142616e673aff73204f323d4851090d0a49662d4e6f6e652d4d617463683a20092073303152ff20200d0a582d413a20092071374f2d613b3b31654f2009200d0a0d0a",
       "input": "get /%41w/AuU9(X?%20 HTTP/1.1\\r\\nX-UPPER: \\t JWKRloQ7Fdb \\r\\nX-Forwarded-For: o,N-5tgYti;Y\\t\\r\\nHost: example.com\\r\\nX!Bang:\\xffs O2=HQ\\t\\r\\nIf-None-Match: \\t s01R\\xff  \\r\\nX-A: \\t q7O-a;;1eO \\t \\r\\n\\r\\n",
       "scenario": "generated/20261202/373"
-    },
-    {
-      "requirement": "RACK-METHOD-FAITHFUL",
-      "input_hex": "68656164202f67253246542a742532462c20485454502f312e300d0a4163636570742d4c616e67756167653a5072496c740d0a486f73743a6578616d706c652e636f6d0d0a557365722d4167656e743a286e7472595120666d20200d0a436f6e6e656374696f6e3a2077200d0a0d0a",
-      "input": "head /g%2FT*t%2F, HTTP/1.0\\r\\nAccept-Language:PrIlt\\r\\nHost:example.com\\r\\nUser-Agent:(ntrYQ fm  \\r\\nConnection: w \\r\\n\\r\\n",
-      "scenario": "generated/20261202/18"
     },
     {
       "requirement": "RACK-METHOD-FAITHFUL",
@@ -2593,6 +2593,1254 @@
       "input_hex": "505554202f67622f20485454502f312e310d0a684f73543a2009206578616d706c652e636f6d0d0a5472616e736665722d456e636f64696e673a206368756e6b65642009200d0a0d0a343b6578743d310d0a30300d610d0a310d0a610d0a300d0a582d547261696c65723a20740d0a0d0a",
       "input": "PUT /gb/ HTTP/1.1\\r\\nhOsT: \\t example.com\\r\\nTransfer-Encoding: chunked \\t \\r\\n\\r\\n4;ext=1\\r\\n00\\ra\\r\\n1\\r\\na\\r\\n0\\r\\nX-Trailer: t\\r\\n\\r\\n",
       "scenario": "generated/20261202/525"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "44454c455445202f20485454502f312e300d0a582d466f727761726465642d466f723a2020644d7770200d0a686f73743a2009206578616d706c652e636f6d2009200d0a0d0a",
+      "input": "DELETE / HTTP/1.0\\r\\nX-Forwarded-For:  dMwp \\r\\nhost: \\t example.com \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/405"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "44454c455445202f20485454502f312e310d0a557365722d4167656e743a73583978546644200d0a417574686f72697a6174696f6e3a202049ff38783775532d0d0a686f73743a6578616d706c652e636f6d090d0a582d55505045523a326c41353a0d0a0d0a",
+      "input": "DELETE / HTTP/1.1\\r\\nUser-Agent:sX9xTfD \\r\\nAuthorization:  I\\xff8x7uS-\\r\\nhost:example.com\\t\\r\\nX-UPPER:2lA5:\\r\\n\\r\\n",
+      "scenario": "generated/20261202/190"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "44454c455445202f21282f2a6779612720485454502f312e310d0a582d55505045523a4978200d0a686f73743a6578616d706c652e636f6d200d0a582d526571756573742d49643a504f6a3a4e3a53366d6e2009200d0a49662d4e6f6e652d4d617463683a20632d54746d6745637359647a0d0a582d466f727761726465642d466f723a747a346861090d0a0d0a",
+      "input": "DELETE /!(/*gya' HTTP/1.1\\r\\nX-UPPER:Ix \\r\\nhost:example.com \\r\\nX-Request-Id:POj:N:S6mn \\t \\r\\nIf-None-Match: c-TtmgEcsYdz\\r\\nX-Forwarded-For:tz4ha\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/102"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "44454c455445202f2532307e462534313f3d20485454502f312e310d0a526566657265723a203a464b4f43743a6d4a0d0a484f53543a206578616d706c652e636f6d200d0a0d0a",
+      "input": "DELETE /%20~F%41?= HTTP/1.1\\r\\nReferer: :FKOCt:mJ\\r\\nHOST: example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/323"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "44454c455445202f2f20485454502f312e300d0a486f73743a096578616d706c652e636f6d200d0a782d6c6f7765723a20206a694246204f4376200d0a4163636570742d456e636f64696e673a20200d0a417574686f72697a6174696f6e3a61593a6d532009200d0a436f6e74656e742d547970653a367328527845ff200d0a0d0a",
+      "input": "DELETE // HTTP/1.0\\r\\nHost:\\texample.com \\r\\nx-lower:  jiBF OCv \\r\\nAccept-Encoding:  \\r\\nAuthorization:aY:mS \\t \\r\\nContent-Type:6s(RxE\\xff \\r\\n\\r\\n",
+      "scenario": "generated/20261202/456"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "44454c455445202f2f3f6163696432776b7a47453b4148253431304c20485454502f312e310d0a486f73743a6578616d706c652e636f6d2009200d0a4163636570743a4537293d69200d0a582142616e673a2071557576610d0a582e446f743a0975336c506a486b294e20297a20200d0a49662d4e6f6e652d4d617463683a20332d77777820200d0a582d466f727761726465642d466f723a207a706b4e315573ff76200d0a0d0a",
+      "input": "DELETE //?acid2wkzGE;AH%410L HTTP/1.1\\r\\nHost:example.com \\t \\r\\nAccept:E7)=i \\r\\nX!Bang: qUuva\\r\\nX.Dot:\\tu3lPjHk)N )z  \\r\\nIf-None-Match: 3-wwx  \\r\\nX-Forwarded-For: zpkN1Us\\xffv \\r\\n\\r\\n",
+      "scenario": "generated/20261202/597"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "44454c455445202f352131253230452f363220485454502f312e310d0a782d6c6f7765723a09784f283220200d0a4163636570742d456e636f64696e673a09666c4d782d225955666d5a2009200d0a486f73743a2009206578616d706c652e636f6d20200d0a49662d4e6f6e652d4d617463683a20206f4b0d0a0d0a",
+      "input": "DELETE /5!1%20E/62 HTTP/1.1\\r\\nx-lower:\\txO(2  \\r\\nAccept-Encoding:\\tflMx-\"YUfmZ \\t \\r\\nHost: \\t example.com  \\r\\nIf-None-Match:  oK\\r\\n\\r\\n",
+      "scenario": "generated/20261202/204"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "44454c455445202f35332f465f49653f347e79666e2a3d55244e25324671776620485454502f312e310d0a43616368652d436f6e74726f6c3a09656c4976514551200d0a686f73743a096578616d706c652e636f6d20200d0a782d6c6f7765723a2009205665716a3455380d0a4163636570742d4c616e67756167653a0970376a6373537643762009200d0a582d313a09362d583678e9ff5079200d0a0d0a",
+      "input": "DELETE /53/F_Ie?4~yfn*=U$N%2Fqwf HTTP/1.1\\r\\nCache-Control:\\telIvQEQ \\r\\nhost:\\texample.com  \\r\\nx-lower: \\t Veqj4U8\\r\\nAccept-Language:\\tp7jcsSvCv \\t \\r\\nX-1:\\t6-X6x\\xe9\\xffPy \\r\\n\\r\\n",
+      "scenario": "generated/20261202/28"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "44454c455445202f366e3f21713a2a2761713220485454502f312e300d0a582142616e673a2075512c616c35746d3d64654e200d0a684f73543a20206578616d706c652e636f6d200d0a0d0a",
+      "input": "DELETE /6n?!q:*'aq2 HTTP/1.0\\r\\nX!Bang: uQ,al5tm=deN \\r\\nhOsT:  example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/460"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "44454c455445202f3a4b2e2c612f2532466e20485454502f312e300d0a49662d4e6f6e652d4d617463683a200920e96975783b364d0d0a582d466f727761726465642d466f723a200920483359294d36526e75200d0a49662d4e6f6e652d4d617463683a20202ce909574b6176426f0d0a684f73543a2009206578616d706c652e636f6d200d0a557365722d4167656e743a202045734e6f5020200d0a582d526571756573742d49643a20200d0a0d0a",
+      "input": "DELETE /:K.,a/%2Fn HTTP/1.0\\r\\nIf-None-Match: \\t \\xe9iux;6M\\r\\nX-Forwarded-For: \\t H3Y)M6Rnu \\r\\nIf-None-Match:  ,\\xe9\\tWKavBo\\r\\nhOsT: \\t example.com \\r\\nUser-Agent:  EsNoP  \\r\\nX-Request-Id:  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/264"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "44454c455445202f3d68474b2776446b2f253431342f67592f20485454502f312e310d0a582e446f743a6e0d0a582d466f727761726465642d466f723a203d714a31452009200d0a686f73743a20206578616d706c652e636f6d2009200d0a49662d4e6f6e652d4d617463683a20203d78e9200d0a0d0a",
+      "input": "DELETE /=hGK'vDk/%414/gY/ HTTP/1.1\\r\\nX.Dot:n\\r\\nX-Forwarded-For: =qJ1E \\t \\r\\nhost:  example.com \\t \\r\\nIf-None-Match:  =x\\xe9 \\r\\n\\r\\n",
+      "scenario": "generated/20261202/340"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "44454c455445202f3f4e2b2e782e753d504420485454502f312e310d0a684f73543a2009206578616d706c652e636f6d200d0a0d0a",
+      "input": "DELETE /?N+.x.u=PD HTTP/1.1\\r\\nhOsT: \\t example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/491"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "44454c455445202f3f625a745f4a2720485454502f312e310d0a486f73743a6578616d706c652e636f6d090d0a4163636570742d456e636f64696e673a20694e0d0a526566657265723a6c32734f477a2009200d0a436f6e74656e742d547970653a2020766930090d0a4163636570742d456e636f64696e673a09ff2009200d0a0d0a",
+      "input": "DELETE /?bZt_J' HTTP/1.1\\r\\nHost:example.com\\t\\r\\nAccept-Encoding: iN\\r\\nReferer:l2sOGz \\t \\r\\nContent-Type:  vi0\\t\\r\\nAccept-Encoding:\\t\\xff \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/319"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "44454c455445202f47253431406e3943762f33682f3a5035622f20485454502f312e300d0a582d526571756573742d49643a2045554a225669446f54e978200d0a49662d4e6f6e652d4d617463683a204a504447200d0a436f6e74656e742d547970653a6f66097420200d0a782d6c6f7765723a503b547720200d0a686f73743a6578616d706c652e636f6d20200d0a0d0a",
+      "input": "DELETE /G%41@n9Cv/3h/:P5b/ HTTP/1.0\\r\\nX-Request-Id: EUJ\"ViDoT\\xe9x \\r\\nIf-None-Match: JPDG \\r\\nContent-Type:of\\tt  \\r\\nx-lower:P;Tw  \\r\\nhost:example.com  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/403"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "44454c455445202f472b4d2f264765786a5f542f286a79427e3f253230682f7020485454502f312e300d0a782d6c6f7765723a2042683d34204d64313145090d0a582d413a20764e200d0a436f6f6b69653a203a6e6f364220200d0a486f73743a206578616d706c652e636f6d2009200d0a0d0a",
+      "input": "DELETE /G+M/&Gexj_T/(jyB~?%20h/p HTTP/1.0\\r\\nx-lower: Bh=4 Md11E\\t\\r\\nX-A: vN \\r\\nCookie: :no6B  \\r\\nHost: example.com \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/226"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "44454c455445202f54596430762b2f4425324645756b4f2a2f2679494c286e715f2f3f2b6a7169583b20485454502f312e310d0a4163636570742d4c616e67756167653a2009204ae93a335650200d0a686f73743a096578616d706c652e636f6d2009200d0a557365722d4167656e743a094e35440d0a582142616e673a096e306f77612c422c0d0a0d0a",
+      "input": "DELETE /TYd0v+/D%2FEukO*/&yIL(nq_/?+jqiX; HTTP/1.1\\r\\nAccept-Language: \\t J\\xe9:3VP \\r\\nhost:\\texample.com \\t \\r\\nUser-Agent:\\tN5D\\r\\nX!Bang:\\tn0owa,B,\\r\\n\\r\\n",
+      "scenario": "generated/20261202/131"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "44454c455445202f5f542f583a424c5f20485454502f312e300d0a484f53543a2009206578616d706c652e636f6d20200d0a436f6e74656e742d547970653a205575632d206f2028782f38200d0a0d0a",
+      "input": "DELETE /_T/X:BL_ HTTP/1.0\\r\\nHOST: \\t example.com  \\r\\nContent-Type: Uuc- o (x/8 \\r\\n\\r\\n",
+      "scenario": "generated/20261202/309"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "44454c455445202f672f3a5f78415527384d2f47394f4747495f20485454502f312e310d0a49662d4e6f6e652d4d617463683a0d0a436f6e6e656374696f6e3a09354809493945090d0a684f73543a206578616d706c652e636f6d200d0a582e446f743a2020227a77726d28463b4445483d0d0a49662d4e6f6e652d4d617463683a2079463051712a573a6c0d0a417574686f72697a6174696f6e3a0964763d6768594161372009200d0a0d0a",
+      "input": "DELETE /g/:_xAU'8M/G9OGGI_ HTTP/1.1\\r\\nIf-None-Match:\\r\\nConnection:\\t5H\\tI9E\\t\\r\\nhOsT: example.com \\r\\nX.Dot:  \"zwrm(F;DEH=\\r\\nIf-None-Match: yF0Qq*W:l\\r\\nAuthorization:\\tdv=ghYAa7 \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/486"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "44454c455445202f6c2f2b47303643262f6a61646e4820485454502f312e300d0a484f53543a206578616d706c652e636f6d20200d0a557365722d4167656e743a20455238633567480d0a0d0a",
+      "input": "DELETE /l/+G06C&/jadnH HTTP/1.0\\r\\nHOST: example.com  \\r\\nUser-Agent: ER8c5gH\\r\\n\\r\\n",
+      "scenario": "generated/20261202/94"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "44454c455445202f6e2d7e37796173322f3a3b3f2620485454502f312e310d0a4163636570743a466545200d0a686f73743a206578616d706c652e636f6d090d0a582e446f743a0964314b2c58e90966e930354d200d0a436f6e6e656374696f6e3a200920e920200d0a582d55505045523a315a29287a733436623d3d4520200d0a0d0a",
+      "input": "DELETE /n-~7yas2/:;?& HTTP/1.1\\r\\nAccept:FeE \\r\\nhost: example.com\\t\\r\\nX.Dot:\\td1K,X\\xe9\\tf\\xe905M \\r\\nConnection: \\t \\xe9  \\r\\nX-UPPER:1Z)(zs46b==E  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/104"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "44454c455445202f7a24624e4f272b2f4f6c5937332620485454502f312e310d0a582d466f727761726465642d466f723a09200d0a557365722d4167656e743a206734553822644b672009200d0a684f73543a6578616d706c652e636f6d2009200d0a582142616e673a204a2d59524b6f304e667a51090d0a0d0a",
+      "input": "DELETE /z$bNO'+/OlY73& HTTP/1.1\\r\\nX-Forwarded-For:\\t \\r\\nUser-Agent: g4U8\"dKg \\t \\r\\nhOsT:example.com \\t \\r\\nX!Bang: J-YRKo0NfzQ\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/462"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f20485454502f312e300d0a557365722d4167656e743a2020200d0a582142616e673a09703837747a2c5454442009200d0a4163636570742d4c616e67756167653a5a3a6459e9625a447878300d0a486f73743a20206578616d706c652e636f6d200d0a49662d4e6f6e652d4d617463683a20092043772c583d65754f66200d0a0d0a",
+      "input": "GET / HTTP/1.0\\r\\nUser-Agent:   \\r\\nX!Bang:\\tp87tz,TTD \\t \\r\\nAccept-Language:Z:dY\\xe9bZDxx0\\r\\nHost:  example.com \\r\\nIf-None-Match: \\t Cw,X=euOf \\r\\n\\r\\n",
+      "scenario": "generated/20261202/485"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f20485454502f312e300d0a582d55505045523a20206b4f59303b5a6c57476d7129200d0a484f53543a6578616d706c652e636f6d2009200d0a4163636570743a2062733120200d0a0d0a",
+      "input": "GET / HTTP/1.0\\r\\nX-UPPER:  kOY0;ZlWGmq) \\r\\nHOST:example.com \\t \\r\\nAccept: bs1  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/174"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f20485454502f312e300d0a684f73543a6578616d706c652e636f6d200d0a582d55505045523a200d0a0d0a",
+      "input": "GET / HTTP/1.0\\r\\nhOsT:example.com \\r\\nX-UPPER: \\r\\n\\r\\n",
+      "scenario": "generated/20261202/313"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f20485454502f312e310d0a484f53543a6578616d706c652e636f6d090d0a782d6c6f7765723a096759294f412a4d504d70200d0a582e446f743a20ff566743720d0a0d0a",
+      "input": "GET / HTTP/1.1\\r\\nHOST:example.com\\t\\r\\nx-lower:\\tgY)OA*MPMp \\r\\nX.Dot: \\xffVgCr\\r\\n\\r\\n",
+      "scenario": "generated/20261202/584"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f20485454502f312e310d0a486f73743a205b3a3a315d3a383038300d0a0d0a",
+      "input": "GET / HTTP/1.1\\r\\nHost: [::1]:8080\\r\\n\\r\\n",
+      "scenario": "host/ipv6"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f20485454502f312e310d0a686f73743a6578616d706c652e636f6d090d0a436f6f6b69653a433d67313a5255780d0a0d0a",
+      "input": "GET / HTTP/1.1\\r\\nhost:example.com\\t\\r\\nCookie:C=g1:RUx\\r\\n\\r\\n",
+      "scenario": "generated/20261202/514"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f20485454502f312e310d0a782d6c6f7765723a095a4d39090d0a486f73743a20206578616d706c652e636f6d200d0a0d0a",
+      "input": "GET / HTTP/1.1\\r\\nx-lower:\\tZM9\\t\\r\\nHost:  example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/223"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f25324645662f577a25633325613965384b25633325613920485454502f312e300d0a526566657265723a20206e79090d0a582d413a202c200d0a582e446f743a4852ff7868360d0a486f73743a096578616d706c652e636f6d200d0a557365722d4167656e743a667646200d0a436f6e6e656374696f6e3a2009202d5264716262090d0a0d0a",
+      "input": "GET /%2FEf/Wz%c3%a9e8K%c3%a9 HTTP/1.0\\r\\nReferer:  ny\\t\\r\\nX-A: , \\r\\nX.Dot:HR\\xffxh6\\r\\nHost:\\texample.com \\r\\nUser-Agent:fvF \\r\\nConnection: \\t -Rdqbb\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/120"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f26712f4f4537333461452f7e5f5a56293f56465a21757a375f7744262c734c577720485454502f312e310d0a582d55505045523a093b4168724661336e34200d0a486f73743a206578616d706c652e636f6d2009200d0a0d0a",
+      "input": "GET /&q/OE734aE/~_ZV)?VFZ!uz7_wD&,sLWw HTTP/1.1\\r\\nX-UPPER:\\t;AhrFa3n4 \\r\\nHost: example.com \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/128"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f283f7a20485454502f312e300d0a486f73743a6578616d706c652e636f6d200d0a436f6e74656e742d547970653a39200d0a4163636570742d456e636f64696e673a662f3720200d0a582e446f743a5152200d0a0d0a",
+      "input": "GET /(?z HTTP/1.0\\r\\nHost:example.com \\r\\nContent-Type:9 \\r\\nAccept-Encoding:f/7  \\r\\nX.Dot:QR \\r\\n\\r\\n",
+      "scenario": "generated/20261202/208"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f29412f283b552f53736a467a50676620485454502f312e300d0a684f73543a2009206578616d706c652e636f6d20200d0a4163636570743a76ff200d0a0d0a",
+      "input": "GET /)A/(;U/SsjFzPgf HTTP/1.0\\r\\nhOsT: \\t example.com  \\r\\nAccept:v\\xff \\r\\n\\r\\n",
+      "scenario": "generated/20261202/266"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f2b586d59216f714f20485454502f312e310d0a486f73743a096578616d706c652e636f6d200d0a782d6c6f7765723a2053367631672f2062356f504f0d0a0d0a",
+      "input": "GET /+XmY!oqO HTTP/1.1\\r\\nHost:\\texample.com \\r\\nx-lower: S6v1g/ b5oPO\\r\\n\\r\\n",
+      "scenario": "generated/20261202/2"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f2f3f20485454502f312e310d0a436f6e74656e742d547970653a20703278e92f20200d0a686f73743a20206578616d706c652e636f6d090d0a436f6e6e656374696f6e3a6a20200d0a582142616e673a097a6f330d0a582d466f727761726465642d466f723a202c64436661204f52200d0a0d0a",
+      "input": "GET //? HTTP/1.1\\r\\nContent-Type: p2x\\xe9/  \\r\\nhost:  example.com\\t\\r\\nConnection:j  \\r\\nX!Bang:\\tzo3\\r\\nX-Forwarded-For: ,dCfa OR \\r\\n\\r\\n",
+      "scenario": "generated/20261202/199"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f2f3f5f2534317347242121423a51356e7962783820485454502f312e310d0a486f73743a6578616d706c652e636f6d200d0a0d0a",
+      "input": "GET //?_%41sG$!!B:Q5nybx8 HTTP/1.1\\r\\nHost:example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/598"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f2f3f6c4b5f28772e722c622d6c4a482c2620485454502f312e300d0a582d466f727761726465642d466f723a2020e9755a35762009200d0a582d413a20692009200d0a582d526571756573742d49643a2009203957553b3428200d0a486f73743a206578616d706c652e636f6d090d0a557365722d4167656e743a202031363b546761666b2009200d0a0d0a",
+      "input": "GET //?lK_(w.r,b-lJH,& HTTP/1.0\\r\\nX-Forwarded-For:  \\xe9uZ5v \\t \\r\\nX-A: i \\t \\r\\nX-Request-Id: \\t 9WU;4( \\r\\nHost: example.com\\t\\r\\nUser-Agent:  16;Tgafk \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/519"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f322f65253246493320485454502f312e310d0a486f73743a206578616d706c652e636f6d200d0a582d466f727761726465642d466f723a69515375200d0a0d0a",
+      "input": "GET /2/e%2FI3 HTTP/1.1\\r\\nHost: example.com \\r\\nX-Forwarded-For:iQSu \\r\\n\\r\\n",
+      "scenario": "generated/20261202/93"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f35364e753a39352f4264472b6b6b2f4d2f20485454502f312e310d0a684f73543a6578616d706c652e636f6d090d0a0d0a",
+      "input": "GET /56Nu:95/BdG+kk/M/ HTTP/1.1\\r\\nhOsT:example.com\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/17"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f392f5565672534312f2950363f66567220485454502f312e310d0a4163636570742d4c616e67756167653a200920320d0a582e446f743a20223667546d0950ff5a6a4c2c20200d0a484f53543a206578616d706c652e636f6d090d0a43616368652d436f6e74726f6c3a6222312020673a343669e967200d0a0d0a",
+      "input": "GET /9/Ueg%41/)P6?fVr HTTP/1.1\\r\\nAccept-Language: \\t 2\\r\\nX.Dot: \"6gTm\\tP\\xffZjL,  \\r\\nHOST: example.com\\t\\r\\nCache-Control:b\"1  g:46i\\xe9g \\r\\n\\r\\n",
+      "scenario": "generated/20261202/248"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f3a2534315a7e2f673263467825633325613958442f20485454502f312e310d0a582d466f727761726465642d466f723a203342615242200d0a417574686f72697a6174696f6e3a20383bff2a754a6168314858200d0a686f73743a2009206578616d706c652e636f6d200d0a582d413a096e7a7865200d0a582d526571756573742d49643a2066294c526a340d0a582d313a20205172572258690d0a0d0a",
+      "input": "GET /:%41Z~/g2cFx%c3%a9XD/ HTTP/1.1\\r\\nX-Forwarded-For: 3BaRB \\r\\nAuthorization: 8;\\xff*uJah1HX \\r\\nhost: \\t example.com \\r\\nX-A:\\tnzxe \\r\\nX-Request-Id: f)LRj4\\r\\nX-1:  QrW\"Xi\\r\\n\\r\\n",
+      "scenario": "generated/20261202/450"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f3d53332f6e3421466c2f654a2f20485454502f312e310d0a484f53543a096578616d706c652e636f6d2009200d0a0d0a",
+      "input": "GET /=S3/n4!Fl/eJ/ HTTP/1.1\\r\\nHOST:\\texample.com \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/41"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f3f266370662b4a262e7a466320485454502f312e310d0a686f73743a6578616d706c652e636f6d090d0a436f6e74656e742d547970653a29456b683d5a56462009200d0a582d313a0922e93b4e20200d0a4163636570743a2045307844e97a420d0a0d0a",
+      "input": "GET /?&cpf+J&.zFc HTTP/1.1\\r\\nhost:example.com\\t\\r\\nContent-Type:)Ekh=ZVF \\t \\r\\nX-1:\\t\"\\xe9;N  \\r\\nAccept: E0xD\\xe9zB\\r\\n\\r\\n",
+      "scenario": "generated/20261202/254"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f3f2a2c21552532307e6c3725323020485454502f312e310d0a582d55505045523a0965204320200d0a43616368652d436f6e74726f6c3a20202f6755622a4678706979760d0a486f73743a206578616d706c652e636f6d200d0a4163636570742d456e636f64696e673a20200d0a0d0a",
+      "input": "GET /?*,!U%20~l7%20 HTTP/1.1\\r\\nX-UPPER:\\te C  \\r\\nCache-Control:  /gUb*Fxpiyv\\r\\nHost: example.com \\r\\nAccept-Encoding:  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/543"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f3f2d2826426c20485454502f312e310d0a484f53543a20206578616d706c652e636f6d200d0a0d0a",
+      "input": "GET /?-(&Bl HTTP/1.1\\r\\nHOST:  example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/526"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f3f327e742d4d2971342e712654677220485454502f312e300d0a484f53543a206578616d706c652e636f6d2009200d0a0d0a",
+      "input": "GET /?2~t-M)q4.q&Tgr HTTP/1.0\\r\\nHOST: example.com \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/32"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f3f3f395920485454502f312e310d0a582142616e673a200920482222364f58224a0d0a686f73743a6578616d706c652e636f6d20200d0a582d313a20207330662046672f20200d0a582d55505045523a4d39563d6e4b654a0d0a0d0a",
+      "input": "GET /??9Y HTTP/1.1\\r\\nX!Bang: \\t H\"\"6OX\"J\\r\\nhost:example.com  \\r\\nX-1:  s0f Fg/  \\r\\nX-UPPER:M9V=nKeJ\\r\\n\\r\\n",
+      "scenario": "generated/20261202/459"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f3f482a3a3b20485454502f312e300d0a486f73743a6578616d706c652e636f6d2009200d0a4163636570742d456e636f64696e673a22517a20200d0a0d0a",
+      "input": "GET /?H*:; HTTP/1.0\\r\\nHost:example.com \\t \\r\\nAccept-Encoding:\"Qz  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/535"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f3f5939304f2421506720485454502f312e300d0a684f73543a6578616d706c652e636f6d200d0a557365722d4167656e743a0936715a7a4d660d0a582d526571756573742d49643a20206277283b6961090d0a0d0a",
+      "input": "GET /?Y90O$!Pg HTTP/1.0\\r\\nhOsT:example.com \\r\\nUser-Agent:\\t6qZzMf\\r\\nX-Request-Id:  bw(;ia\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/425"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f3f5f7020485454502f312e310d0a4163636570742d456e636f64696e673a20200d0a484f53543a206578616d706c652e636f6d20200d0a0d0a",
+      "input": "GET /?_p HTTP/1.1\\r\\nAccept-Encoding:  \\r\\nHOST: example.com  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/573"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f3f764e2532305a654f70413b2a6c5820485454502f312e310d0a417574686f72697a6174696f6e3a553341636f713a532a55333920200d0a684f73543a206578616d706c652e636f6d200d0a0d0a",
+      "input": "GET /?vN%20ZeOpA;*lX HTTP/1.1\\r\\nAuthorization:U3Acoq:S*U39  \\r\\nhOsT: example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/35"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f3f792563332561392620485454502f312e310d0a686f73743a206578616d706c652e636f6d200d0a0d0a",
+      "input": "GET /?y%c3%a9& HTTP/1.1\\r\\nhost: example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/548"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f40283172367e472f3d2f322b692532463f2b75595874503a6520485454502f312e310d0a486f73743a20206578616d706c652e636f6d20200d0a43616368652d436f6e74726f6c3a20203b52656c3420200d0a4163636570742d4c616e67756167653a3b3d73423175200d0a4578706563743a3130302d636f6e74696e75650d0a0d0a",
+      "input": "GET /@(1r6~G/=/2+i%2F?+uYXtP:e HTTP/1.1\\r\\nHost:  example.com  \\r\\nCache-Control:  ;Rel4  \\r\\nAccept-Language:;=sB1u \\r\\nExpect:100-continue\\r\\n\\r\\n",
+      "scenario": "generated/20261202/39"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f4c303d3a69702f382a443f526a20485454502f312e310d0a686f73743a096578616d706c652e636f6d200d0a0d0a",
+      "input": "GET /L0=:ip/8*D?Rj HTTP/1.1\\r\\nhost:\\texample.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/52"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f4e782b61622171682f715936423a3f727868522920485454502f312e310d0a484f53543a6578616d706c652e636f6d200d0a4163636570743a20206465483a73323a6622090d0a582d466f727761726465642d466f723a4949336a0d0a0d0a",
+      "input": "GET /Nx+ab!qh/qY6B:?rxhR) HTTP/1.1\\r\\nHOST:example.com \\r\\nAccept:  deH:s2:f\"\\t\\r\\nX-Forwarded-For:II3j\\r\\n\\r\\n",
+      "scenario": "generated/20261202/71"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f4f652532463b3f6a6f2b20485454502f312e300d0a486f73743a206578616d706c652e636f6d200d0a582d466f727761726465642d466f723a0968223368624970426b5759200d0a526566657265723a200920090d0a582142616e673a20200d0a0d0a",
+      "input": "GET /Oe%2F;?jo+ HTTP/1.0\\r\\nHost: example.com \\r\\nX-Forwarded-For:\\th\"3hbIpBkWY \\r\\nReferer: \\t \\t\\r\\nX!Bang:  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/154"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f506a443d534927292f3433217a25633325613977592f6c5356343f61532563332561397020485454502f312e300d0a43616368652d436f6e74726f6c3a20673669490d0a782d6c6f7765723a205967457a51e94c5a626838570d0a686f73743a2009206578616d706c652e636f6d200d0a582d413a6d7a5aff4e79510d0a582d413a29377152693a5a5a2c090d0a0d0a",
+      "input": "GET /PjD=SI')/43!z%c3%a9wY/lSV4?aS%c3%a9p HTTP/1.0\\r\\nCache-Control: g6iI\\r\\nx-lower: YgEzQ\\xe9LZbh8W\\r\\nhost: \\t example.com \\r\\nX-A:mzZ\\xffNyQ\\r\\nX-A:)7qRi:ZZ,\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/461"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f5354335773345a2f3f4132382c285930762f5a45354a20485454502f312e310d0a486f73743a6578616d706c652e636f6d200d0a0d0a",
+      "input": "GET /ST3Ws4Z/?A28,(Y0v/ZE5J HTTP/1.1\\r\\nHost:example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/96"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f55463620485454502f312e310d0a486f73743a20206578616d706c652e636f6d200d0a0d0a",
+      "input": "GET /UF6 HTTP/1.1\\r\\nHost:  example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/465"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f555f313f3272623d654e467a30256333256139693a3d3420485454502f312e300d0a582d466f727761726465642d466f723a206b4f394b200d0a582d413a20090d0a782d6c6f7765723a205076596d6d3a376f2c32626120200d0a486f73743a20206578616d706c652e636f6d200d0a0d0a",
+      "input": "GET /U_1?2rb=eNFz0%c3%a9i:=4 HTTP/1.0\\r\\nX-Forwarded-For: kO9K \\r\\nX-A: \\t\\r\\nx-lower: PvYmm:7o,2ba  \\r\\nHost:  example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/568"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f567e214d3d5a41362f382b7776583f7a7e6741437973376a6d39773620485454502f312e310d0a582142616e673a096a5061302c6e2f393565344b0d0a557365722d4167656e743a204c284d3651492009200d0a582d466f727761726465642d466f723a2022346532580d0a486f73743a6578616d706c652e636f6d200d0a4163636570742d456e636f64696e673a6d6a306c4b762009200d0a582d526571756573742d49643a095a3a30642d59226837200d0a0d0a",
+      "input": "GET /V~!M=ZA6/8+wvX?z~gACys7jm9w6 HTTP/1.1\\r\\nX!Bang:\\tjPa0,n/95e4K\\r\\nUser-Agent: L(M6QI \\t \\r\\nX-Forwarded-For: \"4e2X\\r\\nHost:example.com \\r\\nAccept-Encoding:mj0lKv \\t \\r\\nX-Request-Id:\\tZ:0d-Y\"h7 \\r\\n\\r\\n",
+      "scenario": "generated/20261202/88"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f577362352f3946354d36286f3f56472c2a245f322532303f2b2b634629317420485454502f312e310d0a782d6c6f7765723a2076336c7678777720200d0a484f53543a206578616d706c652e636f6d20200d0a4163636570742d4c616e67756167653a2058615a42532a2009200d0a49662d4e6f6e652d4d617463683a20306561332fff312009200d0a582d413a0969090d0a0d0a",
+      "input": "GET /Wsb5/9F5M6(o?VG,*$_2%20?++cF)1t HTTP/1.1\\r\\nx-lower: v3lvxww  \\r\\nHOST: example.com  \\r\\nAccept-Language: XaZBS* \\t \\r\\nIf-None-Match: 0ea3/\\xff1 \\t \\r\\nX-A:\\ti\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/4"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f582f492848212f6b3f784d446b2d253431486f2b342620485454502f312e310d0a486f73743a2009206578616d706c652e636f6d200d0a49662d4e6f6e652d4d617463683a09592c480d0a0d0a",
+      "input": "GET /X/I(H!/k?xMDk-%41Ho+4& HTTP/1.1\\r\\nHost: \\t example.com \\r\\nIf-None-Match:\\tY,H\\r\\n\\r\\n",
+      "scenario": "generated/20261202/356"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f5f2c2c63432b322f2a494162757e422f6825343141632e714d533f2563332561397a287e43614e65264851432e20485454502f312e300d0a4163636570742d4c616e67756167653a203d2d5754420d0a582d313a200920662009200d0a4163636570742d4c616e67756167653a200920200d0a582d413a4a430d0a484f53543a20206578616d706c652e636f6d090d0a4163636570743a207a284c7366693b593be94c6e200d0a0d0a",
+      "input": "GET /_,,cC+2/*IAbu~B/h%41Ac.qMS?%c3%a9z(~CaNe&HQC. HTTP/1.0\\r\\nAccept-Language: =-WTB\\r\\nX-1: \\t f \\t \\r\\nAccept-Language: \\t  \\r\\nX-A:JC\\r\\nHOST:  example.com\\t\\r\\nAccept: z(Lsfi;Y;\\xe9Ln \\r\\n\\r\\n",
+      "scenario": "generated/20261202/210"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f626757302f20485454502f312e310d0a436f6f6b69653a092c6122460d0a484f53543a096578616d706c652e636f6d090d0a0d0a",
+      "input": "GET /bgW0/ HTTP/1.1\\r\\nCookie:\\t,a\"F\\r\\nHOST:\\texample.com\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/430"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f6426567626585f2f6475413b516b4320485454502f312e310d0a486f73743a2009206578616d706c652e636f6d20200d0a0d0a",
+      "input": "GET /d&Vv&X_/duA;QkC HTTP/1.1\\r\\nHost: \\t example.com  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/440"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f643f597e6165314266572e756b48544520485454502f312e310d0a43616368652d436f6e74726f6c3a20206e774e2a385a3766200d0a486f73743a206578616d706c652e636f6d20200d0a436f6e6e656374696f6e3a20200d0a582142616e673a2020417241282c20200d0a0d0a",
+      "input": "GET /d?Y~ae1BfW.ukHTE HTTP/1.1\\r\\nCache-Control:  nwN*8Z7f \\r\\nHost: example.com  \\r\\nConnection:  \\r\\nX!Bang:  ArA(,  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/144"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f673a6c632563332561393f5973506720485454502f312e310d0a486f73743a20206578616d706c652e636f6d2009200d0a0d0a",
+      "input": "GET /g:lc%c3%a9?YsPg HTTP/1.1\\r\\nHost:  example.com \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/260"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f682f404544372f25323025323025343150497a4e632f3f2b2563332561392534312a6d48334f7320485454502f312e300d0a582d55505045523a09454c6a79090d0a782d6c6f7765723a20206e3844090d0a436f6e74656e742d547970653a200920ff3731334170792f4620200d0a486f73743a6578616d706c652e636f6d090d0a0d0a",
+      "input": "GET /h/@ED7/%20%20%41PIzNc/?+%c3%a9%41*mH3Os HTTP/1.0\\r\\nX-UPPER:\\tELjy\\t\\r\\nx-lower:  n8D\\t\\r\\nContent-Type: \\t \\xff713Apy/F  \\r\\nHost:example.com\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/511"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f6952332169214a2f4521462e2f34242a3f2171594549582e4c266843393520485454502f312e310d0a4163636570742d456e636f64696e673a534754090d0a4163636570743a6f69682037546561574f0d0a684f73543a206578616d706c652e636f6d200d0a436f6f6b69653a09472f2009375264486a090d0a0d0a",
+      "input": "GET /iR3!i!J/E!F./4$*?!qYEIX.L&hC95 HTTP/1.1\\r\\nAccept-Encoding:SGT\\t\\r\\nAccept:oih 7TeaWO\\r\\nhOsT: example.com \\r\\nCookie:\\tG/ \\t7RdHj\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/415"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f6d343b403b3d2f774a2534313420485454502f312e310d0a436f6f6b69653a20747050656b6a543268090d0a684f73543a20206578616d706c652e636f6d2009200d0a582d526571756573742d49643a20ff79e92a51612d0d0a0d0a",
+      "input": "GET /m4;@;=/wJ%414 HTTP/1.1\\r\\nCookie: tpPekjT2h\\t\\r\\nhOsT:  example.com \\t \\r\\nX-Request-Id: \\xffy\\xe9*Qa-\\r\\n\\r\\n",
+      "scenario": "generated/20261202/557"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f6e25343129684d6545572f20485454502f312e310d0a557365722d4167656e743a2020422c3342584b22205a28092a200d0a782d6c6f7765723a20543963432f747a482f566820200d0a582d466f727761726465642d466f723a2009205576616d6179582a715247352009200d0a486f73743a096578616d706c652e636f6d090d0a0d0a",
+      "input": "GET /n%41)hMeEW/ HTTP/1.1\\r\\nUser-Agent:  B,3BXK\" Z(\\t* \\r\\nx-lower: T9cC/tzH/Vh  \\r\\nX-Forwarded-For: \\t UvamayX*qRG5 \\t \\r\\nHost:\\texample.com\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/246"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f6f424f672f6338452d4d403a322f4c2563332561393a3d2e783f26523d772563332561392620485454502f312e310d0a686f73743a096578616d706c652e636f6d2009200d0a582d526571756573742d49643a09756c3b754c553d5569092a4d2009200d0a4163636570743a203232566c44202f3d200d0a582d413a5a495520200d0a557365722d4167656e743a204a3042442f4f345751287320200d0a43616368652d436f6e74726f6c3a2020366dff29696a742a354a55412009200d0a0d0a",
+      "input": "GET /oBOg/c8E-M@:2/L%c3%a9:=.x?&R=w%c3%a9& HTTP/1.1\\r\\nhost:\\texample.com \\t \\r\\nX-Request-Id:\\tul;uLU=Ui\\t*M \\t \\r\\nAccept: 22VlD /= \\r\\nX-A:ZIU  \\r\\nUser-Agent: J0BD/O4WQ(s  \\r\\nCache-Control:  6m\\xff)ijt*5JUA \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/502"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f7033722f572d475a592f64625f2a464c20485454502f312e310d0a4163636570743a5829200d0a484f53543a096578616d706c652e636f6d200d0a0d0a",
+      "input": "GET /p3r/W-GZY/db_*FL HTTP/1.1\\r\\nAccept:X) \\r\\nHOST:\\texample.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/558"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f7148594f5a5620485454502f312e310d0a4163636570743a20350d0a486f73743a206578616d706c652e636f6d200d0a0d0a",
+      "input": "GET /qHYOZV HTTP/1.1\\r\\nAccept: 5\\r\\nHost: example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/300"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f72423d246c7a712f51582532466272492f3a20485454502f312e310d0a4163636570742d456e636f64696e673a720d0a4163636570742d456e636f64696e673a09567172ff585720483138636d0d0a4163636570742d456e636f64696e673a5761562977570d0a49662d4e6f6e652d4d617463683a4c4f4c2028ff200d0a686f73743a20206578616d706c652e636f6d200d0a436f6f6b69653a720d0a0d0a",
+      "input": "GET /rB=$lzq/QX%2FbrI/: HTTP/1.1\\r\\nAccept-Encoding:r\\r\\nAccept-Encoding:\\tVqr\\xffXW H18cm\\r\\nAccept-Encoding:WaV)wW\\r\\nIf-None-Match:LOL (\\xff \\r\\nhost:  example.com \\r\\nCookie:r\\r\\n\\r\\n",
+      "scenario": "generated/20261202/46"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f73337128793f65406a72722d76362920485454502f312e310d0a582d413a20206859344246732f695929412f200d0a582d313a09625a4331794920200d0a486f73743a206578616d706c652e636f6d200d0a582142616e673a20205209e9090d0a0d0a",
+      "input": "GET /s3q(y?e@jrr-v6) HTTP/1.1\\r\\nX-A:  hY4BFs/iY)A/ \\r\\nX-1:\\tbZC1yI  \\r\\nHost: example.com \\r\\nX!Bang:  R\\t\\xe9\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/468"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f7362655340292b512f4b42292d54443720485454502f312e310d0a582d413a2029200d0a582d55505045523a20473529200d0a684f73543a20206578616d706c652e636f6d090d0a0d0a",
+      "input": "GET /sbeS@)+Q/KB)-TD7 HTTP/1.1\\r\\nX-A: ) \\r\\nX-UPPER: G5) \\r\\nhOsT:  example.com\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/155"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f7439282f5a2f3750643777543f303a6a20485454502f312e310d0a436f6f6b69653a20365a45733a200d0a684f73543a6578616d706c652e636f6d200d0a0d0a",
+      "input": "GET /t9(/Z/7Pd7wT?0:j HTTP/1.1\\r\\nCookie: 6ZEs: \\r\\nhOsT:example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/38"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f746c30342f6c2a3a2f4b6e353f5a3a20485454502f312e300d0a582d413a2009206457e9575639290d0a486f73743a2009206578616d706c652e636f6d200d0a557365722d4167656e743a20200d0a0d0a",
+      "input": "GET /tl04/l*:/Kn5?Z: HTTP/1.0\\r\\nX-A: \\t dW\\xe9WV9)\\r\\nHost: \\t example.com \\r\\nUser-Agent:  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/368"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f76772a62512f2147677920485454502f312e300d0a436f6f6b69653a2009203b3a753141397059740d0a582d526571756573742d49643a2009203d6b4834766c45200d0a486f73743a2009206578616d706c652e636f6d200d0a49662d4e6f6e652d4d617463683a20206a64224c4a66317258717076090d0a0d0a",
+      "input": "GET /vw*bQ/!Ggy HTTP/1.0\\r\\nCookie: \\t ;:u1A9pYt\\r\\nX-Request-Id: \\t =kH4vlE \\r\\nHost: \\t example.com \\r\\nIf-None-Match:  jd\"LJf1rXqpv\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/15"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f772433784a2f71592532304e2f67586e7a314e3f7656452421766c673b394e295820485454502f312e300d0a486f73743a2009206578616d706c652e636f6d090d0a782d6c6f7765723a6d6d2a2048ff4f49493d584920200d0a0d0a",
+      "input": "GET /w$3xJ/qY%20N/gXnz1N?vVE$!vlg;9N)X HTTP/1.0\\r\\nHost: \\t example.com\\t\\r\\nx-lower:mm* H\\xffOII=XI  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/434"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f77727634502f20485454502f312e310d0a582d466f727761726465642d466f723a2039ff4f434772ff7049730d0a486f73743a2009206578616d706c652e636f6d200d0a0d0a",
+      "input": "GET /wrv4P/ HTTP/1.1\\r\\nX-Forwarded-For: 9\\xffOCGr\\xffpIs\\r\\nHost: \\t example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/326"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f792f492f5f3d4747582f3f72647661244b327220485454502f312e310d0a582d466f727761726465642d466f723a094668425775200d0a436f6e6e656374696f6e3a204a20200d0a684f73543a206578616d706c652e636f6d20200d0a49662d4e6f6e652d4d617463683a43746b4ee92a090d0a436f6e6e656374696f6e3a0972454c6d77554a0d0a0d0a",
+      "input": "GET /y/I/_=GGX/?rdva$K2r HTTP/1.1\\r\\nX-Forwarded-For:\\tFhBWu \\r\\nConnection: J  \\r\\nhOsT: example.com  \\r\\nIf-None-Match:CtkN\\xe9*\\t\\r\\nConnection:\\trELmwUJ\\r\\n\\r\\n",
+      "scenario": "generated/20261202/555"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "474554202f7a266354737e4e3f51263f3b24663d5939502765642f2e6220485454502f312e300d0a436f6e74656e742d547970653a4e680d0a582d55505045523a0951762842333545200d0a684f73543a2009206578616d706c652e636f6d200d0a0d0a",
+      "input": "GET /z&cTs~N?Q&?;$f=Y9P'ed/.b HTTP/1.0\\r\\nContent-Type:Nh\\r\\nX-UPPER:\\tQv(B35E \\r\\nhOsT: \\t example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/268"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "48454144202f20485454502f312e300d0a684f73543a206578616d706c652e636f6d20200d0a0d0a",
+      "input": "HEAD / HTTP/1.0\\r\\nhOsT: example.com  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/112"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "48454144202f2563332561392a5051682534314a2563332561392f56244b2f722777692e372c20485454502f312e310d0a486f73743a096578616d706c652e636f6d200d0a0d0a",
+      "input": "HEAD /%c3%a9*PQh%41J%c3%a9/V$K/r'wi.7, HTTP/1.1\\r\\nHost:\\texample.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/188"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "48454144202f262f3f577061385666634b762a52762720485454502f312e310d0a49662d4e6f6e652d4d617463683a20204c2a36652009200d0a686f73743a6578616d706c652e636f6d2009200d0a582e446f743a206f6f64090d0a0d0a",
+      "input": "HEAD /&/?Wpa8VfcKv*Rv' HTTP/1.1\\r\\nIf-None-Match:  L*6e \\t \\r\\nhost:example.com \\t \\r\\nX.Dot: ood\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/59"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "48454144202f2d2a784a2f465a6b253431672f7463265237432b3f525958636269782a2532307a4920485454502f312e310d0a686f73743a206578616d706c652e636f6d200d0a0d0a",
+      "input": "HEAD /-*xJ/FZk%41g/tc&R7C+?RYXcbix*%20zI HTTP/1.1\\r\\nhost: example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/9"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "48454144202f2f20485454502f312e310d0a582d466f727761726465642d466f723a093b354d7478200d0a684f73543a20206578616d706c652e636f6d090d0a0d0a",
+      "input": "HEAD // HTTP/1.1\\r\\nX-Forwarded-For:\\t;5Mtx \\r\\nhOsT:  example.com\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/360"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "48454144202f2f3f447420485454502f312e310d0a486f73743a6578616d706c652e636f6d20200d0a43616368652d436f6e74726f6c3a206b6e674e616f6c282d57090d0a0d0a",
+      "input": "HEAD //?Dt HTTP/1.1\\r\\nHost:example.com  \\r\\nCache-Control: kngNaol(-W\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/63"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "48454144202f316d6827762b6d3d2f253230586d78474c2f2532463a20485454502f312e310d0a684f73543a096578616d706c652e636f6d2009200d0a0d0a",
+      "input": "HEAD /1mh'v+m=/%20XmxGL/%2F: HTTP/1.1\\r\\nhOsT:\\texample.com \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/287"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "48454144202f36465925324633792e2f2532462532463f6724637543512d732f4e30212532466820485454502f312e310d0a486f73743a096578616d706c652e636f6d20200d0a782d6c6f7765723a20203d65224671426c62090d0a0d0a",
+      "input": "HEAD /6FY%2F3y./%2F%2F?g$cuCQ-s/N0!%2Fh HTTP/1.1\\r\\nHost:\\texample.com  \\r\\nx-lower:  =e\"FqBlb\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/214"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "48454144202f3f20485454502f312e310d0a4163636570743a537a6542200d0a4163636570742d456e636f64696e673a7a332c782009200d0a49662d4e6f6e652d4d617463683a20206367434e6372280d0a686f73743a096578616d706c652e636f6d20200d0a582d526571756573742d49643a20222c6d763473677548090d0a0d0a",
+      "input": "HEAD /? HTTP/1.1\\r\\nAccept:SzeB \\r\\nAccept-Encoding:z3,x \\t \\r\\nIf-None-Match:  cgCNcr(\\r\\nhost:\\texample.com  \\r\\nX-Request-Id: \",mv4sguH\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/279"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "48454144202f3f4441507e582532307e5a37446e526f5a4420485454502f312e300d0a484f53543a096578616d706c652e636f6d200d0a436f6f6b69653a0d0a4163636570743a2939526553300d0a0d0a",
+      "input": "HEAD /?DAP~X%20~Z7DnRoZD HTTP/1.0\\r\\nHOST:\\texample.com \\r\\nCookie:\\r\\nAccept:)9ReS0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/532"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "48454144202f3f4a53467331375639685720485454502f312e310d0a686f73743a6578616d706c652e636f6d2009200d0a0d0a",
+      "input": "HEAD /?JSFs17V9hW HTTP/1.1\\r\\nhost:example.com \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/483"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "48454144202f3f6c763d262c4d4c3a74264320485454502f312e310d0a484f53543a206578616d706c652e636f6d20200d0a0d0a",
+      "input": "HEAD /?lv=&,ML:t&C HTTP/1.1\\r\\nHOST: example.com  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/396"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "48454144202f423469447e6d77432f2c6a546d4b2f723275303031752f3f266e2534312620485454502f312e310d0a436f6e6e656374696f6e3a207aff3d765431090d0a582d313a2020634a0d0a486f73743a6578616d706c652e636f6d20200d0a582d413a2077555a65093230200d0a4163636570742d4c616e67756167653a204a68493076366c42573009532009200d0a0d0a",
+      "input": "HEAD /B4iD~mwC/,jTmK/r2u001u/?&n%41& HTTP/1.1\\r\\nConnection: z\\xff=vT1\\t\\r\\nX-1:  cJ\\r\\nHost:example.com  \\r\\nX-A: wUZe\\t20 \\r\\nAccept-Language: JhI0v6lBW0\\tS \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/414"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "48454144202f4b2f5256757e362f29444556337864633f41627654774427425f6a20485454502f312e300d0a43616368652d436f6e74726f6c3a092009200d0a686f73743a096578616d706c652e636f6d20200d0a0d0a",
+      "input": "HEAD /K/RVu~6/)DEV3xdc?AbvTwD'B_j HTTP/1.0\\r\\nCache-Control:\\t \\t \\r\\nhost:\\texample.com  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/353"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "48454144202f5154342563332561392f762563332561392d447920485454502f312e310d0a582e446f743a206872676e7443ffe92869334e2009200d0a436f6e6e656374696f6e3a0920200d0a4163636570743a6b4e576456676320616d760d0a436f6f6b69653a202053462009200d0a484f53543a206578616d706c652e636f6d2009200d0a0d0a",
+      "input": "HEAD /QT4%c3%a9/v%c3%a9-Dy HTTP/1.1\\r\\nX.Dot: hrgntC\\xff\\xe9(i3N \\t \\r\\nConnection:\\t  \\r\\nAccept:kNWdVgc amv\\r\\nCookie:  SF \\t \\r\\nHOST: example.com \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/129"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "48454144202f55672f73512f286720485454502f312e310d0a686f73743a6578616d706c652e636f6d20200d0a582d526571756573742d49643a200920512c50094b59517a28772009200d0a4163636570742d4c616e67756167653a2020e9786e792874224b2009200d0a436f6e74656e742d547970653a20517a61472c5ae94b677352200d0a0d0a",
+      "input": "HEAD /Ug/sQ/(g HTTP/1.1\\r\\nhost:example.com  \\r\\nX-Request-Id: \\t Q,P\\tKYQz(w \\t \\r\\nAccept-Language:  \\xe9xny(t\"K \\t \\r\\nContent-Type: QzaG,Z\\xe9KgsR \\r\\n\\r\\n",
+      "scenario": "generated/20261202/504"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "48454144202f6724275f777e323a2f445455262563332561393f2a4645562f794a3d52566b6150644a5620485454502f312e310d0a4163636570742d456e636f64696e673a20203b2228480d0a484f53543a206578616d706c652e636f6d200d0a582d526571756573742d49643a596b53414550710d0a0d0a",
+      "input": "HEAD /g$'_w~2:/DTU&%c3%a9?*FEV/yJ=RVkaPdJV HTTP/1.1\\r\\nAccept-Encoding:  ;\"(H\\r\\nHOST: example.com \\r\\nX-Request-Id:YkSAEPq\\r\\n\\r\\n",
+      "scenario": "generated/20261202/16"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "48454144202f702676542a364d20485454502f312e310d0a582d413a202051614d3a460d0a4163636570742d4c616e67756167653a200d0a582d313a20202f20456a6d6d522a720d0a4163636570743a2050350d0a486f73743a6578616d706c652e636f6d200d0a782d6c6f7765723a2020770d0a0d0a",
+      "input": "HEAD /p&vT*6M HTTP/1.1\\r\\nX-A:  QaM:F\\r\\nAccept-Language: \\r\\nX-1:  / EjmmR*r\\r\\nAccept: P5\\r\\nHost:example.com \\r\\nx-lower:  w\\r\\n\\r\\n",
+      "scenario": "generated/20261202/95"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "48454144202f7926796c6e2f732a3f4064412532302532302e42383a73784727376b20485454502f312e310d0a4163636570742d4c616e67756167653a466e4c7a6835513035e9090d0a484f53543a2009206578616d706c652e636f6d2009200d0a436f6e74656e742d547970653a20092031654b51455358586f55090d0a4163636570743a5358090d0a582d313a2020200d0a582d413a736f504639e9204d090d0a0d0a",
+      "input": "HEAD /y&yln/s*?@dA%20%20.B8:sxG'7k HTTP/1.1\\r\\nAccept-Language:FnLzh5Q05\\xe9\\t\\r\\nHOST: \\t example.com \\t \\r\\nContent-Type: \\t 1eKQESXXoU\\t\\r\\nAccept:SX\\t\\r\\nX-1:   \\r\\nX-A:soPF9\\xe9 M\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/162"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "4f5054494f4e53202f20485454502f312e310d0a582e446f743a734f285933326376330d0a684f73543a20206578616d706c652e636f6d2009200d0a43616368652d436f6e74726f6c3a335745300d0a0d0a",
+      "input": "OPTIONS / HTTP/1.1\\r\\nX.Dot:sO(Y32cv3\\r\\nhOsT:  example.com \\t \\r\\nCache-Control:3WE0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/427"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "4f5054494f4e53202f20485454502f312e310d0a684f73543a096578616d706c652e636f6d20200d0a436f6f6b69653a2038676d090d0a582142616e673a2009206367ff2f2051ff54614f200d0a526566657265723a20200d0a582d466f727761726465642d466f723a20772a556f4e327054090d0a582d413a4d3809744534527842200d0a0d0a",
+      "input": "OPTIONS / HTTP/1.1\\r\\nhOsT:\\texample.com  \\r\\nCookie: 8gm\\t\\r\\nX!Bang: \\t cg\\xff/ Q\\xffTaO \\r\\nReferer:  \\r\\nX-Forwarded-For: w*UoN2pT\\t\\r\\nX-A:M8\\ttE4RxB \\r\\n\\r\\n",
+      "scenario": "generated/20261202/431"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "4f5054494f4e53202f25323053364f334b6a262f787832453a25323028612f722563332561394825324666343f433b672120485454502f312e310d0a49662d4e6f6e652d4d617463683a203b3b29322f527a3b200d0a582e446f743a4d35200d0a486f73743a6578616d706c652e636f6d090d0a4163636570742d456e636f64696e673a20472d772a200d0a0d0a",
+      "input": "OPTIONS /%20S6O3Kj&/xx2E:%20(a/r%c3%a9H%2Ff4?C;g! HTTP/1.1\\r\\nIf-None-Match: ;;)2/Rz; \\r\\nX.Dot:M5 \\r\\nHost:example.com\\t\\r\\nAccept-Encoding: G-w* \\r\\n\\r\\n",
+      "scenario": "generated/20261202/364"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "4f5054494f4e53202f256333256139675838512f4f333f3130453d4e785058553f664c6b6e20485454502f312e310d0a684f73543a6578616d706c652e636f6d20200d0a0d0a",
+      "input": "OPTIONS /%c3%a9gX8Q/O3?10E=NxPXU?fLkn HTTP/1.1\\r\\nhOsT:example.com  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/372"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "4f5054494f4e53202f2c3425324679382532462f615068682a5a362f732720485454502f312e310d0a684f73543a6578616d706c652e636f6d200d0a49662d4e6f6e652d4d617463683a202079656934752a090d0a582142616e673a2009206d5279534b467a3a505a4a20200d0a436f6e74656e742d547970653a2068746d4c3b5a50090d0a0d0a",
+      "input": "OPTIONS /,4%2Fy8%2F/aPhh*Z6/s' HTTP/1.1\\r\\nhOsT:example.com \\r\\nIf-None-Match:  yei4u*\\t\\r\\nX!Bang: \\t mRySKFz:PZJ  \\r\\nContent-Type: htmL;ZP\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/375"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "4f5054494f4e53202f393024367a752f627829402f6d20485454502f312e310d0a684f73543a20206578616d706c652e636f6d20200d0a0d0a",
+      "input": "OPTIONS /90$6zu/bx)@/m HTTP/1.1\\r\\nhOsT:  example.com  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/205"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "4f5054494f4e53202f395a442f5f2f772124412534314f3f3f3258626d6b6f396b666940363620485454502f312e300d0a436f6f6b69653a284737534d6836396b3d6f48200d0a582d55505045523a6374696162735763647134200d0a526566657265723a2c462009200d0a4163636570742d456e636f64696e673a20092044764b48622f2a200d0a684f73543a2009206578616d706c652e636f6d200d0a436f6e6e656374696f6e3a3432090d0a0d0a",
+      "input": "OPTIONS /9ZD/_/w!$A%41O??2Xbmko9kfi@66 HTTP/1.0\\r\\nCookie:(G7SMh69k=oH \\r\\nX-UPPER:ctiabsWcdq4 \\r\\nReferer:,F \\t \\r\\nAccept-Encoding: \\t DvKHb/* \\r\\nhOsT: \\t example.com \\r\\nConnection:42\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/101"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "4f5054494f4e53202f3a644d253431536d77592f264b2d40733f4f51336e543120485454502f312e310d0a486f73743a2009206578616d706c652e636f6d2009200d0a0d0a",
+      "input": "OPTIONS /:dM%41SmwY/&K-@s?OQ3nT1 HTTP/1.1\\r\\nHost: \\t example.com \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/355"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "4f5054494f4e53202f3f6168385873487561214245507220485454502f312e310d0a486f73743a206578616d706c652e636f6d200d0a0d0a",
+      "input": "OPTIONS /?ah8XsHua!BEPr HTTP/1.1\\r\\nHost: example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/166"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "4f5054494f4e53202f3f6d4344762a4a3125343137267227352d20485454502f312e300d0a686f73743a6578616d706c652e636f6d200d0a0d0a",
+      "input": "OPTIONS /?mCDv*J1%417&r'5- HTTP/1.0\\r\\nhost:example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/392"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "4f5054494f4e53202f426a3620485454502f312e300d0a684f73543a2009206578616d706c652e636f6d20200d0a582d313a6e76794e4742433238674b20200d0a582142616e673a20766872296e7920200d0a43616368652d436f6e74726f6c3a20587877205336630d0a0d0a",
+      "input": "OPTIONS /Bj6 HTTP/1.0\\r\\nhOsT: \\t example.com  \\r\\nX-1:nvyNGBC28gK  \\r\\nX!Bang: vhr)ny  \\r\\nCache-Control: Xxw S6c\\r\\n\\r\\n",
+      "scenario": "generated/20261202/472"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "4f5054494f4e53202f4b2532467e6b2f7a6a436c495541513f28514e31712532466e4b2e747e332820485454502f312e310d0a436f6f6b69653a095a7447624b287748582009200d0a4163636570743aff296c5177467536200d0a486f73743a6578616d706c652e636f6d200d0a417574686f72697a6174696f6e3a2009205a2f54497664287173200d0a4163636570742d4c616e67756167653a20092022466a0d0a49662d4e6f6e652d4d617463683a20092071773234653b3a0d0a0d0a",
+      "input": "OPTIONS /K%2F~k/zjClIUAQ?(QN1q%2FnK.t~3( HTTP/1.1\\r\\nCookie:\\tZtGbK(wHX \\t \\r\\nAccept:\\xff)lQwFu6 \\r\\nHost:example.com \\r\\nAuthorization: \\t Z/TIvd(qs \\r\\nAccept-Language: \\t \"Fj\\r\\nIf-None-Match: \\t qw24e;:\\r\\n\\r\\n",
+      "scenario": "generated/20261202/322"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "4f5054494f4e53202f4c2d4b365334367720485454502f312e300d0a436f6e6e656374696f6e3aff3a5259453444e973563b200d0a43616368652d436f6e74726f6c3a096832204341ff744b356f4120200d0a486f73743a6578616d706c652e636f6d200d0a526566657265723a796c58377a294e2009200d0a0d0a",
+      "input": "OPTIONS /L-K6S46w HTTP/1.0\\r\\nConnection:\\xff:RYE4D\\xe9sV; \\r\\nCache-Control:\\th2 CA\\xfftK5oA  \\r\\nHost:example.com \\r\\nReferer:ylX7z)N \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/362"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "4f5054494f4e53202f4e4865573320485454502f312e300d0a486f73743a206578616d706c652e636f6d200d0a436f6e74656e742d547970653a093852472243223b0d0a0d0a",
+      "input": "OPTIONS /NHeW3 HTTP/1.0\\r\\nHost: example.com \\r\\nContent-Type:\\t8RG\"C\";\\r\\n\\r\\n",
+      "scenario": "generated/20261202/471"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "4f5054494f4e53202f6579502f366b4e2f3d256333256139623558656725324620485454502f312e310d0a417574686f72697a6174696f6e3a20092045500d0a436f6e74656e742d547970653a202052416a4b2866090d0a49662d4e6f6e652d4d617463683a413b2265476f3a53200d0a484f53543a2009206578616d706c652e636f6d20200d0a782d6c6f7765723a3a67314d29315ae931647158200d0a49662d4e6f6e652d4d617463683a09713453492009200d0a0d0a",
+      "input": "OPTIONS /eyP/6kN/=%c3%a9b5Xeg%2F HTTP/1.1\\r\\nAuthorization: \\t EP\\r\\nContent-Type:  RAjK(f\\t\\r\\nIf-None-Match:A;\"eGo:S \\r\\nHOST: \\t example.com  \\r\\nx-lower::g1M)1Z\\xe91dqX \\r\\nIf-None-Match:\\tq4SI \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/33"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "4f5054494f4e53202f6e7e6162213a702f6b2a71322534316a7920485454502f312e310d0a526566657265723a20203b63090d0a684f73543a20206578616d706c652e636f6d20200d0a0d0a",
+      "input": "OPTIONS /n~ab!:p/k*q2%41jy HTTP/1.1\\r\\nReferer:  ;c\\t\\r\\nhOsT:  example.com  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/463"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "4f5054494f4e53202f746e79793d7154702f652a586420485454502f312e310d0a557365722d4167656e743a200920327333206351546e562009200d0a436f6f6b69653a2020424c323420200d0a486f73743a20206578616d706c652e636f6d090d0a0d0a",
+      "input": "OPTIONS /tnyy=qTp/e*Xd HTTP/1.1\\r\\nUser-Agent: \\t 2s3 cQTnV \\t \\r\\nCookie:  BL24  \\r\\nHost:  example.com\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/0"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "4f5054494f4e53202f7a7e456129614d20485454502f312e310d0a686f73743a096578616d706c652e636f6d200d0a0d0a",
+      "input": "OPTIONS /z~Ea)aM HTTP/1.1\\r\\nhost:\\texample.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/130"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "5041544348202f20485454502f312e310d0a684f73543a2009206578616d706c652e636f6d20200d0a526566657265723a2009203d4745344467320d0a782d6c6f7765723a20092032752009200d0a582d55505045523a09ff64584b37762f3d595509510d0a0d0a",
+      "input": "PATCH / HTTP/1.1\\r\\nhOsT: \\t example.com  \\r\\nReferer: \\t =GE4Dg2\\r\\nx-lower: \\t 2u \\t \\r\\nX-UPPER:\\t\\xffdXK7v/=YU\\tQ\\r\\n\\r\\n",
+      "scenario": "generated/20261202/53"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "5041544348202f2532306c4a45372f673534652f4d2f3f294320485454502f312e310d0a484f53543a20206578616d706c652e636f6d090d0a0d0a",
+      "input": "PATCH /%20lJE7/g54e/M/?)C HTTP/1.1\\r\\nHOST:  example.com\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/344"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "5041544348202f2532462f28673d743b2f53696e307a716b3f6a633d762d20485454502f312e310d0a582d466f727761726465642d466f723a2009200d0a582142616e673a4d2d67e928323d592065090d0a582d526571756573742d49643a20200d0a582d55505045523a094d482d69386a365336312f3b0d0a557365722d4167656e743a2029700d0a486f73743a2009206578616d706c652e636f6d2009200d0a0d0a",
+      "input": "PATCH /%2F/(g=t;/Sin0zqk?jc=v- HTTP/1.1\\r\\nX-Forwarded-For: \\t \\r\\nX!Bang:M-g\\xe9(2=Y e\\t\\r\\nX-Request-Id:  \\r\\nX-UPPER:\\tMH-i8j6S61/;\\r\\nUser-Agent: )p\\r\\nHost: \\t example.com \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/152"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "5041544348202f26492d40253246404b2f3f25633325613975772d3f3520485454502f312e310d0a43616368652d436f6e74726f6c3a6e710d0a582d313a20470d0a484f53543a6578616d706c652e636f6d200d0a582142616e673a200d0a0d0a",
+      "input": "PATCH /&I-@%2F@K/?%c3%a9uw-?5 HTTP/1.1\\r\\nCache-Control:nq\\r\\nX-1: G\\r\\nHOST:example.com \\r\\nX!Bang: \\r\\n\\r\\n",
+      "scenario": "generated/20261202/69"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "5041544348202f272f547a4a20485454502f312e310d0a684f73543a206578616d706c652e636f6d200d0a0d0a",
+      "input": "PATCH /'/TzJ HTTP/1.1\\r\\nhOsT: example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/175"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "5041544348202f286f794d2b41402f253246263933492c6f2f253230612c784663482f20485454502f312e310d0a582d466f727761726465642d466f723a206d54394f4641286e44090d0a686f73743a6578616d706c652e636f6d200d0a582d55505045523a206d56467a7a2009200d0a436f6e74656e742d4c656e6774683a2031370d0a0d0a190d301b610a6130a8fc6161610a300d99",
+      "input": "PATCH /(oyM+A@/%2F&93I,o/%20a,xFcH/ HTTP/1.1\\r\\nX-Forwarded-For: mT9OFA(nD\\t\\r\\nhost:example.com \\r\\nX-UPPER: mVFzz \\t \\r\\nContent-Length: 17\\r\\n\\r\\n\\x19\\r0\\x1ba\\na0\\xa8\\xfcaaa\\n0\\r\\x99",
+      "scenario": "generated/20261202/303"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "5041544348202f2b7e6f457961694f2f4b256333256139732f2a256333256139553f29672920485454502f312e310d0a4163636570743a205a7636282c754b2009200d0a684f73543a206578616d706c652e636f6d200d0a436f6e74656e742d547970653a097672354b0964364e20200d0a0d0a",
+      "input": "PATCH /+~oEyaiO/K%c3%a9s/*%c3%a9U?)g) HTTP/1.1\\r\\nAccept: Zv6(,uK \\t \\r\\nhOsT: example.com \\r\\nContent-Type:\\tvr5K\\td6N  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/140"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "5041544348202f2d683b762e7a4d2a2f3f45477e4b242e79266c7e31502a2532304920485454502f312e310d0a484f53543a2009206578616d706c652e636f6d200d0a582d413a313779786c2a57624d496d20200d0a0d0a",
+      "input": "PATCH /-h;v.zM*/?EG~K$.y&l~1P*%20I HTTP/1.1\\r\\nHOST: \\t example.com \\r\\nX-A:17yxl*WbMIm  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/83"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "5041544348202f334d3951322f292f33746e526120485454502f312e310d0a486f73743a206578616d706c652e636f6d2009200d0a436f6e6e656374696f6e3a092271202d616c59200d0a0d0a",
+      "input": "PATCH /3M9Q2/)/3tnRa HTTP/1.1\\r\\nHost: example.com \\t \\r\\nConnection:\\t\"q -alY \\r\\n\\r\\n",
+      "scenario": "generated/20261202/184"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "5041544348202f3830714d65542f2532466b29557e503f44463a562120485454502f312e310d0a49662d4e6f6e652d4d617463683a296f460d0a526566657265723a31464b5420200d0a686f73743a20206578616d706c652e636f6d200d0a582e446f743a205249366d35657009626a200d0a0d0a",
+      "input": "PATCH /80qMeT/%2Fk)U~P?DF:V! HTTP/1.1\\r\\nIf-None-Match:)oF\\r\\nReferer:1FKT  \\r\\nhost:  example.com \\r\\nX.Dot: RI6m5ep\\tbj \\r\\n\\r\\n",
+      "scenario": "generated/20261202/92"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "5041544348202f3f285f404d286b41615f416b25343158704d20485454502f312e300d0a686f73743a206578616d706c652e636f6d2009200d0a5472616e736665722d456e636f64696e673a2009206368756e6b65640d0a0d0a320d0a300a0d0a310d0a0d0d0a330d0a0a0d990d0a383b6578743d310d0a0d30303030300a610d0a370d0ac00a613041300a0d0a310d0aa30d0a320d0a0a610d0a300d0a0d0a",
+      "input": "PATCH /?(_@M(kAa_Ak%41XpM HTTP/1.0\\r\\nhost: example.com \\t \\r\\nTransfer-Encoding: \\t chunked\\r\\n\\r\\n2\\r\\n0\\n\\r\\n1\\r\\n\\r\\r\\n3\\r\\n\\n\\r\\x99\\r\\n8;ext=1\\r\\n\\r00000\\na\\r\\n7\\r\\n\\xc0\\na0A0\\n\\r\\n1\\r\\n\\xa3\\r\\n2\\r\\n\\na\\r\\n0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/243"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "5041544348202f3f714d744a2b76492f494a5041452532464e20485454502f312e310d0a684f73543a206578616d706c652e636f6d2009200d0a0d0a",
+      "input": "PATCH /?qMtJ+vI/IJPAE%2FN HTTP/1.1\\r\\nhOsT: example.com \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/413"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "5041544348202f3f75282b766d6e20485454502f312e310d0a582e446f743a2067e92009200d0a557365722d4167656e743a200d0a484f53543a206578616d706c652e636f6d20200d0a0d0a",
+      "input": "PATCH /?u(+vmn HTTP/1.1\\r\\nX.Dot: g\\xe9 \\t \\r\\nUser-Agent: \\r\\nHOST: example.com  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/181"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "5041544348202f3f786536304a4c77726c697a795020485454502f312e300d0a486f73743a6578616d706c652e636f6d20200d0a4163636570742d4c616e67756167653a6b4734782f79383720200d0a436f6e74656e742d547970653a203a36320d0a582d466f727761726465642d466f723a202046493d32090d0a0d0a",
+      "input": "PATCH /?xe60JLwrlizyP HTTP/1.0\\r\\nHost:example.com  \\r\\nAccept-Language:kG4x/y87  \\r\\nContent-Type: :62\\r\\nX-Forwarded-For:  FI=2\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/420"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "5041544348202f3f795762795554426320485454502f312e310d0a684f73543a096578616d706c652e636f6d090d0a557365722d4167656e743a2075094c0d0a5472616e736665722d456e636f64696e673a20206368756e6b6564200d0a0d0a393b6578743d310d0a0aec0d0d300d6186930d0a330d0a610a920d0a310d0a0a0d0a300d0a0d0a",
+      "input": "PATCH /?yWbyUTBc HTTP/1.1\\r\\nhOsT:\\texample.com\\t\\r\\nUser-Agent: u\\tL\\r\\nTransfer-Encoding:  chunked \\r\\n\\r\\n9;ext=1\\r\\n\\n\\xec\\r\\r0\\ra\\x86\\x93\\r\\n3\\r\\na\\n\\x92\\r\\n1\\r\\n\\n\\r\\n0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/171"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "5041544348202f43687868322f583b534b6d727e20485454502f312e300d0a486f73743a6578616d706c652e636f6d20200d0a585f556e6465723a2073636f7265200d0a0d0a",
+      "input": "PATCH /Chxh2/X;SKmr~ HTTP/1.0\\r\\nHost:example.com  \\r\\nX_Under: score \\r\\n\\r\\n",
+      "scenario": "generated/20261202/234"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "5041544348202f486c37765f596b2f7944703b2f3920485454502f312e310d0a486f73743a206578616d706c652e636f6d200d0a0d0a",
+      "input": "PATCH /Hl7v_Yk/yDp;/9 HTTP/1.1\\r\\nHost: example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/508"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "5041544348202f4933274c4c58692f4c78634b20485454502f312e310d0a686f73743a206578616d706c652e636f6d200d0a436f6e74656e742d547970653a094a566c090d0a582e446f743a200920413434746d464d20280d0a436f6f6b69653a097a6e68200d0a0d0a",
+      "input": "PATCH /I3'LLXi/LxcK HTTP/1.1\\r\\nhost: example.com \\r\\nContent-Type:\\tJVl\\t\\r\\nX.Dot: \\t A44tmFM (\\r\\nCookie:\\tznh \\r\\n\\r\\n",
+      "scenario": "generated/20261202/341"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "5041544348202f4c25324621346c693f632133613f3665653f2920485454502f312e310d0a686f73743a6578616d706c652e636f6d200d0a417574686f72697a6174696f6e3a22784e33420d0a436f6f6b69653a72293d67534a2f650d0a49662d4e6f6e652d4d617463683a70480d0a582d55505045523a2079777420200d0a49662d4e6f6e652d4d617463683a09395369200d0a0d0a",
+      "input": "PATCH /L%2F!4li?c!3a?6ee?) HTTP/1.1\\r\\nhost:example.com \\r\\nAuthorization:\"xN3B\\r\\nCookie:r)=gSJ/e\\r\\nIf-None-Match:pH\\r\\nX-UPPER: ywt  \\r\\nIf-None-Match:\\t9Si \\r\\n\\r\\n",
+      "scenario": "generated/20261202/296"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "5041544348202f4c542f3256326d2f3f616e39732b264e57482920485454502f312e310d0a684f73543a6578616d706c652e636f6d200d0a0d0a",
+      "input": "PATCH /LT/2V2m/?an9s+&NWH) HTTP/1.1\\r\\nhOsT:example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/506"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "5041544348202f52636a645243412f20485454502f312e310d0a582d466f727761726465642d466f723a33397a346931622c536e382009200d0a686f73743a206578616d706c652e636f6d20200d0a4163636570742d456e636f64696e673a09676476503b200d0a0d0a",
+      "input": "PATCH /RcjdRCA/ HTTP/1.1\\r\\nX-Forwarded-For:39z4i1b,Sn8 \\t \\r\\nhost: example.com  \\r\\nAccept-Encoding:\\tgdvP; \\r\\n\\r\\n",
+      "scenario": "generated/20261202/494"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "5041544348202f592f6b2563332561394c286465293f6320485454502f312e310d0a4163636570742d4c616e67756167653a2020786120200d0a4163636570742d4c616e67756167653a2020475450293971502009200d0a486f73743a206578616d706c652e636f6d090d0a4163636570742d456e636f64696e673a2046562f72795965784b492009200d0a0d0a",
+      "input": "PATCH /Y/k%c3%a9L(de)?c HTTP/1.1\\r\\nAccept-Language:  xa  \\r\\nAccept-Language:  GTP)9qP \\t \\r\\nHost: example.com\\t\\r\\nAccept-Encoding: FV/ryYexKI \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/490"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "5041544348202f682e253246434043302f286a3f7870614d2620485454502f312e310d0a43616368652d436f6e74726f6c3a093b206471090d0a684f73543a20206578616d706c652e636f6d200d0a5472616e736665722d456e636f64696e673a206368756e6b65640d0a0d0a330d0a300a610d0a370d0a04280d0a30300a0d0a330d0a61300a0d0a300d0a0d0a",
+      "input": "PATCH /h.%2FC@C0/(j?xpaM& HTTP/1.1\\r\\nCache-Control:\\t; dq\\t\\r\\nhOsT:  example.com \\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n3\\r\\n0\\na\\r\\n7\\r\\n\\x04(\\r\\n00\\n\\r\\n3\\r\\na0\\n\\r\\n0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/178"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "5041544348202f6e342f4c364e3f6254565529327e525f407a793920485454502f312e310d0a436f6e6e656374696f6e3a206463ff3369616a6c3b6550772009200d0a486f73743a20206578616d706c652e636f6d20200d0a0d0a",
+      "input": "PATCH /n4/L6N?bTVU)2~R_@zy9 HTTP/1.1\\r\\nConnection: dc\\xff3iajl;ePw \\t \\r\\nHost:  example.com  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/487"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "5041544348202f712f6753372f45322563332561393a55282720485454502f312e310d0a686f73743a6578616d706c652e636f6d2009200d0a5472616e736665722d456e636f64696e673a2009206368756e6b65642009200d0a0d0a363b6578743d310d0a0a300a6103610d0a310d0a300d0a300d0a0d0a",
+      "input": "PATCH /q/gS7/E2%c3%a9:U(' HTTP/1.1\\r\\nhost:example.com \\t \\r\\nTransfer-Encoding: \\t chunked \\t \\r\\n\\r\\n6;ext=1\\r\\n\\n0\\na\\x03a\\r\\n1\\r\\n0\\r\\n0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/387"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "5041544348202f7e414e542532305720485454502f312e310d0a526566657265723a204d3b55200d0a486f73743a2009206578616d706c652e636f6d2009200d0a49662d4e6f6e652d4d617463683a2020200d0a49662d4e6f6e652d4d617463683a522009200d0a4163636570742d456e636f64696e673a09ff483064413062202f68594b200d0a5472616e736665722d456e636f64696e673a20206368756e6b65642009200d0a0d0a350d0a0a61300d300d0a310d0a300d0a300d0a0d0a",
+      "input": "PATCH /~ANT%20W HTTP/1.1\\r\\nReferer: M;U \\r\\nHost: \\t example.com \\t \\r\\nIf-None-Match:   \\r\\nIf-None-Match:R \\t \\r\\nAccept-Encoding:\\t\\xffH0dA0b /hYK \\r\\nTransfer-Encoding:  chunked \\t \\r\\n\\r\\n5\\r\\n\\na0\\r0\\r\\n1\\r\\n0\\r\\n0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/271"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f20485454502f312e310d0a484f53543a096578616d706c652e636f6d090d0a0d0a",
+      "input": "POST / HTTP/1.1\\r\\nHOST:\\texample.com\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/316"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f20485454502f312e310d0a486f73743a20206578616d706c652e636f6d200d0a436f6f6b69653a2f6d45525675706d200d0a0d0a",
+      "input": "POST / HTTP/1.1\\r\\nHost:  example.com \\r\\nCookie:/mERVupm \\r\\n\\r\\n",
+      "scenario": "generated/20261202/118"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f20485454502f312e310d0a486f73743a6578616d706c652e636f6d090d0a5472616e736665722d456e636f64696e673a20206368756e6b656420200d0a0d0a310d0a300d0a340d0a300dad610d0a300d0a0d0a",
+      "input": "POST / HTTP/1.1\\r\\nHost:example.com\\t\\r\\nTransfer-Encoding:  chunked  \\r\\n\\r\\n1\\r\\n0\\r\\n4\\r\\n0\\r\\xada\\r\\n0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/98"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f20485454502f312e310d0a582d526571756573742d49643a723b3d372a356f2009200d0a782d6c6f7765723a200d0a436f6f6b69653a204e494e3d6270200d0a557365722d4167656e743a4d3b4e6e5a725950200d0a486f73743a20206578616d706c652e636f6d090d0a0d0a",
+      "input": "POST / HTTP/1.1\\r\\nX-Request-Id:r;=7*5o \\t \\r\\nx-lower: \\r\\nCookie: NIN=bp \\r\\nUser-Agent:M;NnZrYP \\r\\nHost:  example.com\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/262"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f20485454502f312e310d0a684f73543a20206578616d706c652e636f6d20200d0a0d0a",
+      "input": "POST / HTTP/1.1\\r\\nhOsT:  example.com  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/163"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f253230282f26253230586b2f2c502d484e20485454502f312e310d0a4163636570742d456e636f64696e673a20e9344d4a58546c7a22094479200d0a436f6f6b69653a200920200d0a686f73743a20206578616d706c652e636f6d200d0a5472616e736665722d456e636f64696e673a2009206368756e6b65642009200d0a0d0a310d0a300d0a330d0a610a560d0a363b6578743d310d0a61613030610a0d0a300d0a582d547261696c65723a20740d0a0d0a",
+      "input": "POST /%20(/&%20Xk/,P-HN HTTP/1.1\\r\\nAccept-Encoding: \\xe94MJXTlz\"\\tDy \\r\\nCookie: \\t  \\r\\nhost:  example.com \\r\\nTransfer-Encoding: \\t chunked \\t \\r\\n\\r\\n1\\r\\n0\\r\\n3\\r\\na\\nV\\r\\n6;ext=1\\r\\naa00a\\n\\r\\n0\\r\\nX-Trailer: t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/177"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f2534312f212534313931313f64304d50253230617e6320485454502f312e310d0a582e446f743a28774f200d0a436f6e74656e742d547970653a202031595a28717141ff2f644120200d0a684f73543a206578616d706c652e636f6d200d0a436f6f6b69653a2d2d2f773d502d323a38200d0a417574686f72697a6174696f6e3a4e68473b35624c557568376c090d0a0d0a",
+      "input": "POST /%41/!%41911?d0MP%20a~c HTTP/1.1\\r\\nX.Dot:(wO \\r\\nContent-Type:  1YZ(qqA\\xff/dA  \\r\\nhOsT: example.com \\r\\nCookie:--/w=P-2:8 \\r\\nAuthorization:NhG;5bLUuh7l\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/318"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f2534316c532b772d71392f4a4429406a2c4a273f402e6267733b2c6e6220485454502f312e310d0a582142616e673a203b2f2979577a31762f500d0a526566657265723a2009202c4209ff39312d7675200d0a686f73743a6578616d706c652e636f6d2009200d0a582d55505045523a2036504956613145422009200d0a582d313a206a4f694f5a4977200d0a0d0a",
+      "input": "POST /%41lS+w-q9/JD)@j,J'?@.bgs;,nb HTTP/1.1\\r\\nX!Bang: ;/)yWz1v/P\\r\\nReferer: \\t ,B\\t\\xff91-vu \\r\\nhost:example.com \\t \\r\\nX-UPPER: 6PIVa1EB \\t \\r\\nX-1: jOiOZIw \\r\\n\\r\\n",
+      "scenario": "generated/20261202/516"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f2620485454502f312e310d0a582d413a3720206341366f363b39200d0a686f73743a206578616d706c652e636f6d090d0a5472616e736665722d456e636f64696e673a206368756e6b6564200d0a0d0a383b6578743d310d0a0a61300a613030610d0a310d0a0a0d0a300d0a0d0a",
+      "input": "POST /& HTTP/1.1\\r\\nX-A:7  cA6o6;9 \\r\\nhost: example.com\\t\\r\\nTransfer-Encoding: chunked \\r\\n\\r\\n8;ext=1\\r\\n\\na0\\na00a\\r\\n1\\r\\n\\n\\r\\n0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/239"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f2671495a7a7720485454502f312e310d0a582d526571756573742d49643a20336d38566f746b6849733d20200d0a486f73743a6578616d706c652e636f6d090d0a0d0a",
+      "input": "POST /&qIZzw HTTP/1.1\\r\\nX-Request-Id: 3m8VotkhIs=  \\r\\nHost:example.com\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/428"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f2c2b74552f274d696c2f74643d327a523f4d464b5520485454502f312e310d0a4163636570742d456e636f64696e673a20207068507a385837684838200d0a486f73743a206578616d706c652e636f6d200d0a0d0a",
+      "input": "POST /,+tU/'Mil/td=2zR?MFKU HTTP/1.1\\r\\nAccept-Encoding:  phPz8X7hH8 \\r\\nHost: example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/153"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f3a46532a722f6e6e3467552f4c70682c4c3627383f44624f6f69546a39753720485454502f312e310d0a582e446f743a200920590d0a582d526571756573742d49643a2063767430200d0a486f73743a096578616d706c652e636f6d200d0a436f6e74656e742d547970653a6a72200d0a5472616e736665722d456e636f64696e673a6368756e6b65640d0a0d0a310d0adf0d0a350d0a800d61610d0d0a350d0a61300a0d0a0d0a310d0adb0d0a300d0a0d0a",
+      "input": "POST /:FS*r/nn4gU/Lph,L6'8?DbOoiTj9u7 HTTP/1.1\\r\\nX.Dot: \\t Y\\r\\nX-Request-Id: cvt0 \\r\\nHost:\\texample.com \\r\\nContent-Type:jr \\r\\nTransfer-Encoding:chunked\\r\\n\\r\\n1\\r\\n\\xdf\\r\\n5\\r\\n\\x80\\raa\\r\\r\\n5\\r\\na0\\n\\r\\n\\r\\n1\\r\\n\\xdb\\r\\n0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/530"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f3f2120485454502f312e310d0a582142616e673a20696445534920200d0a526566657265723a096e2009200d0a484f53543a096578616d706c652e636f6d20200d0a417574686f72697a6174696f6e3a2009204c2937574c7765342009200d0a436f6e74656e742d4c656e6774683a202031330d0a0d0a7c61660d6161610d0d61f36161",
+      "input": "POST /?! HTTP/1.1\\r\\nX!Bang: idESI  \\r\\nReferer:\\tn \\t \\r\\nHOST:\\texample.com  \\r\\nAuthorization: \\t L)7WLwe4 \\t \\r\\nContent-Length:  13\\r\\n\\r\\n|af\\raaa\\r\\ra\\xf3aa",
+      "scenario": "generated/20261202/577"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f3f35394369263a686520485454502f312e310d0a684f73543a2009206578616d706c652e636f6d2009200d0a582d313a202a36280d0a0d0a",
+      "input": "POST /?59Ci&:he HTTP/1.1\\r\\nhOsT: \\t example.com \\t \\r\\nX-1: *6(\\r\\n\\r\\n",
+      "scenario": "generated/20261202/358"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f3f7430246e31474834276f484c2d20485454502f312e310d0a436f6e6e656374696f6e3a096a6b4d35772d0d0a484f53543a6578616d706c652e636f6d20200d0a436f6e6e656374696f6e3a20452d6b6933746f36504e3736090d0a5472616e736665722d456e636f64696e673a096368756e6b6564200d0a0d0a390d0a610d300d0d0d300d0a0d0a310d0a0a0d0a313b6578743d310d0a0d0d0a300d0a0d0a",
+      "input": "POST /?t0$n1GH4'oHL- HTTP/1.1\\r\\nConnection:\\tjkM5w-\\r\\nHOST:example.com  \\r\\nConnection: E-ki3to6PN76\\t\\r\\nTransfer-Encoding:\\tchunked \\r\\n\\r\\n9\\r\\na\\r0\\r\\r\\r0\\r\\n\\r\\n1\\r\\n\\n\\r\\n1;ext=1\\r\\n\\r\\r\\n0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/500"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f44574b372f6c6e5850564630412f6f584e453f46493f342a4b43596c593520485454502f312e310d0a582d466f727761726465642d466f723a2030704620200d0a582142616e673ae97858636e59692009200d0a582d55505045523a09714c36586ae93b6d792829200d0a4163636570742d4c616e67756167653a2009204c58226f6520200d0a782d6c6f7765723a2009204e2c31435a66450d0a684f73543a096578616d706c652e636f6d200d0a5472616e736665722d456e636f64696e673a6368756e6b6564090d0a0d0a330d0a610d0a0d0a360d0a610a300a0a300d0a350d0a0a610d0ac30d0a320d0ad0db0d0a310d0a610d0a310d0a610d0a300d0a0d0a",
+      "input": "POST /DWK7/lnXPVF0A/oXNE?FI?4*KCYlY5 HTTP/1.1\\r\\nX-Forwarded-For: 0pF  \\r\\nX!Bang:\\xe9xXcnYi \\t \\r\\nX-UPPER:\\tqL6Xj\\xe9;my() \\r\\nAccept-Language: \\t LX\"oe  \\r\\nx-lower: \\t N,1CZfE\\r\\nhOsT:\\texample.com \\r\\nTransfer-Encoding:chunked\\t\\r\\n\\r\\n3\\r\\na\\r\\n\\r\\n6\\r\\na\\n0\\n\\n0\\r\\n5\\r\\n\\na\\r\\n\\xc3\\r\\n2\\r\\n\\xd0\\xdb\\r\\n1\\r\\na\\r\\n1\\r\\na\\r\\n0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/89"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f44683f20485454502f312e310d0a486f73743a20206578616d706c652e636f6d200d0a0d0a",
+      "input": "POST /Dh? HTTP/1.1\\r\\nHost:  example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/513"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f4565706720485454502f312e300d0a486f73743a206578616d706c652e636f6d200d0a582d313a202c6c2009200d0a582d313a4d4e2871440d0a436f6f6b69653a2009206f49743551310954286b200d0a582d466f727761726465642d466f723a6c477978412041200d0a582d526571756573742d49643a386474594e467a4a0d0a0d0a",
+      "input": "POST /Eepg HTTP/1.0\\r\\nHost: example.com \\r\\nX-1: ,l \\t \\r\\nX-1:MN(qD\\r\\nCookie: \\t oIt5Q1\\tT(k \\r\\nX-Forwarded-For:lGyxA A \\r\\nX-Request-Id:8dtYNFzJ\\r\\n\\r\\n",
+      "scenario": "generated/20261202/203"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f47447644382f332f256333256139545771743d783f34742f4b266420485454502f312e310d0a557365722d4167656e743a20202d3a5928332f54317054200d0a684f73543a096578616d706c652e636f6d2009200d0a4163636570742d456e636f64696e673a6b4a6e6a6c2059775420200d0a49662d4e6f6e652d4d617463683a202054425677550d0a436f6f6b69653a090d0a436f6e74656e742d4c656e6774683a2031350d0a0d0a3030350d0dce240a726161956c610a",
+      "input": "POST /GDvD8/3/%c3%a9TWqt=x?4t/K&d HTTP/1.1\\r\\nUser-Agent:  -:Y(3/T1pT \\r\\nhOsT:\\texample.com \\t \\r\\nAccept-Encoding:kJnjl YwT  \\r\\nIf-None-Match:  TBVwU\\r\\nCookie:\\t\\r\\nContent-Length: 15\\r\\n\\r\\n005\\r\\r\\xce$\\nraa\\x95la\\n",
+      "scenario": "generated/20261202/297"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f522b2f686f2534313f253230455254284a262e33503d6f20485454502f312e310d0a486f73743a096578616d706c652e636f6d090d0a526566657265723a200d0a4163636570742d456e636f64696e673a2009206a22782c33513a2c5633ff090d0a0d0a",
+      "input": "POST /R+/ho%41?%20ERT(J&.3P=o HTTP/1.1\\r\\nHost:\\texample.com\\t\\r\\nReferer: \\r\\nAccept-Encoding: \\t j\"x,3Q:,V3\\xff\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/476"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f52574472442f2d5f264b40352534312f623b373f7777484c782532303142402534313532392d4c20485454502f312e300d0a582142616e673a2020623b3945ff784d576b44747a090d0a684f73543a206578616d706c652e636f6d090d0a582e446f743a20474341564e76493420e92f22090d0a0d0a",
+      "input": "POST /RWDrD/-_&K@5%41/b;7?wwHLx%201B@%41529-L HTTP/1.0\\r\\nX!Bang:  b;9E\\xffxMWkDtz\\t\\r\\nhOsT: example.com\\t\\r\\nX.Dot: GCAVNvI4 \\xe9/\"\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/331"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f5420485454502f312e310d0a486f73743a20206578616d706c652e636f6d20200d0a526566657265723a2a384b493320200d0a5472616e736665722d456e636f64696e673a206368756e6b65640d0a0d0a360d0a0d613061610a0d0a390d0a0a300a4f610a34b21a0d0a310d0a300d0a320d0a300a0d0a360d0a0a0a6761302a0d0a300d0a0d0a",
+      "input": "POST /T HTTP/1.1\\r\\nHost:  example.com  \\r\\nReferer:*8KI3  \\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n6\\r\\n\\ra0aa\\n\\r\\n9\\r\\n\\n0\\nOa\\n4\\xb2\\x1a\\r\\n1\\r\\n0\\r\\n2\\r\\n0\\n\\r\\n6\\r\\n\\n\\nga0*\\r\\n0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/312"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f566d3072302833562f635a6c534a6f2532303f26785f34766a4e7e20485454502f312e310d0a684f73543a206578616d706c652e636f6d090d0a582d55505045523a20092049666a6c2d38362d090d0a782d6c6f7765723a0920200d0a582d313a20634e66494f534f6967396220200d0a5472616e736665722d456e636f64696e673a096368756e6b6564090d0a0d0a340d0a0d30300a0d0a310d0a0d0d0a360d0a0d0a3061790d0d0a370d0a0d110de8300a610d0a340d0a614c61460d0a300d0a0d0a",
+      "input": "POST /Vm0r0(3V/cZlSJo%20?&x_4vjN~ HTTP/1.1\\r\\nhOsT: example.com\\t\\r\\nX-UPPER: \\t Ifjl-86-\\t\\r\\nx-lower:\\t  \\r\\nX-1: cNfIOSOig9b  \\r\\nTransfer-Encoding:\\tchunked\\t\\r\\n\\r\\n4\\r\\n\\r00\\n\\r\\n1\\r\\n\\r\\r\\n6\\r\\n\\r\\n0ay\\r\\r\\n7\\r\\n\\r\\x11\\r\\xe80\\na\\r\\n4\\r\\naLaF\\r\\n0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/509"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f622f69215458522f595871723220485454502f312e310d0a686f73743a096578616d706c652e636f6d2009200d0a582d313a434b48363de97244736c2d430d0a585f556e6465723a20092073636f7265090d0a0d0a",
+      "input": "POST /b/i!TXR/YXqr2 HTTP/1.1\\r\\nhost:\\texample.com \\t \\r\\nX-1:CKH6=\\xe9rDsl-C\\r\\nX_Under: \\t score\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/467"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f644a403f71352653367a4453537e20485454502f312e310d0a686f73743a2009206578616d706c652e636f6d20200d0a5472616e736665722d456e636f64696e673a206368756e6b65640d0a0d0a333b6578743d310d0a0d300a0d0a370d0a30460a0d0d2b0a0d0a310d0a150d0a340d0a3030610a0d0a340d0a0d610a7a0d0a300d0a582d547261696c65723a20740d0a0d0a",
+      "input": "POST /dJ@?q5&S6zDSS~ HTTP/1.1\\r\\nhost: \\t example.com  \\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n3;ext=1\\r\\n\\r0\\n\\r\\n7\\r\\n0F\\n\\r\\r+\\n\\r\\n1\\r\\n\\x15\\r\\n4\\r\\n00a\\n\\r\\n4\\r\\n\\ra\\nz\\r\\n0\\r\\nX-Trailer: t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/231"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f6b25323030242f4b792a337a244e7a2f5220485454502f312e310d0a582d413a20697a57647a7720200d0a686f73743a206578616d706c652e636f6d200d0a417574686f72697a6174696f6e3a204354e978517a092f566d2920200d0a782d6c6f7765723a204f573161200d0a582d466f727761726465642d466f723a5069722979ff5a4833200d0a782d6c6f7765723a093d493a6b4d716d3d2d595259090d0a0d0a",
+      "input": "POST /k%200$/Ky*3z$Nz/R HTTP/1.1\\r\\nX-A: izWdzw  \\r\\nhost: example.com \\r\\nAuthorization: CT\\xe9xQz\\t/Vm)  \\r\\nx-lower: OW1a \\r\\nX-Forwarded-For:Pir)y\\xffZH3 \\r\\nx-lower:\\t=I:kMqm=-YRY\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/108"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f6c686240762f6a4271637a20485454502f312e310d0a486f73743a206578616d706c652e636f6d090d0a5472616e736665722d456e636f64696e673a20206368756e6b6564090d0a0d0a370d0ac20d23300d61610d0a310d0a0d0d0a300d0a0d0a",
+      "input": "POST /lhb@v/jBqcz HTTP/1.1\\r\\nHost: example.com\\t\\r\\nTransfer-Encoding:  chunked\\t\\r\\n\\r\\n7\\r\\n\\xc2\\r#0\\raa\\r\\n1\\r\\n\\r\\r\\n0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/457"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f6e3032743220485454502f312e300d0a684f73543a206578616d706c652e636f6d200d0a0d0a",
+      "input": "POST /n02t2 HTTP/1.0\\r\\nhOsT: example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/293"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f7146723851332f55576c4a7421263f2f20485454502f312e310d0a417574686f72697a6174696f6e3a09304b0d0a686f73743a6578616d706c652e636f6d20200d0a782d6c6f7765723a203272612f7a507630546d725720200d0a582d55505045523a092009200d0a0d0a",
+      "input": "POST /qFr8Q3/UWlJt!&?/ HTTP/1.1\\r\\nAuthorization:\\t0K\\r\\nhost:example.com  \\r\\nx-lower: 2ra/zPv0TmrW  \\r\\nX-UPPER:\\t \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/443"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "504f5354202f73517933306520485454502f312e310d0a582d313a31506a6254200d0a4163636570743a2009206b2c4320200d0a684f73543a206578616d706c652e636f6d200d0a0d0a",
+      "input": "POST /sQy30e HTTP/1.1\\r\\nX-1:1PjbT \\r\\nAccept: \\t k,C  \\r\\nhOsT: example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/164"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "505554202f20485454502f312e300d0a484f53543a096578616d706c652e636f6d20200d0a582d526571756573742d49643a202034650d0a526566657265723a727259593d4f74703b58200d0a43616368652d436f6e74726f6c3a0956524334570d0a0d0a",
+      "input": "PUT / HTTP/1.0\\r\\nHOST:\\texample.com  \\r\\nX-Request-Id:  4e\\r\\nReferer:rrYY=Otp;X \\r\\nCache-Control:\\tVRC4W\\r\\n\\r\\n",
+      "scenario": "generated/20261202/78"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "505554202f20485454502f312e300d0a486f73743a20206578616d706c652e636f6d2009200d0a782d6c6f7765723a20092071287441393d0950200d0a0d0a",
+      "input": "PUT / HTTP/1.0\\r\\nHost:  example.com \\t \\r\\nx-lower: \\t q(tA9=\\tP \\r\\n\\r\\n",
+      "scenario": "generated/20261202/25"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "505554202f20485454502f312e310d0a782d6c6f7765723a09295a20200d0a436f6f6b69653a206d3254095229090d0a486f73743a6578616d706c652e636f6d090d0a4163636570742d4c616e67756167653a0967420d0a49662d4e6f6e652d4d617463683a4d28675a392009200d0a49662d4e6f6e652d4d617463683a0964494638200d0a0d0a",
+      "input": "PUT / HTTP/1.1\\r\\nx-lower:\\t)Z  \\r\\nCookie: m2T\\tR)\\t\\r\\nHost:example.com\\t\\r\\nAccept-Language:\\tgB\\r\\nIf-None-Match:M(gZ9 \\t \\r\\nIf-None-Match:\\tdIF8 \\r\\n\\r\\n",
+      "scenario": "generated/20261202/590"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "505554202f2a3f25323038774c7967633021763220485454502f312e310d0a582d313a202a626a697369616a4438723a2009200d0a43616368652d436f6e74726f6c3a2067786576517438ff6648444a200d0a686f73743a6578616d706c652e636f6d20200d0a582d466f727761726465642d466f723a2022732d22200d0a0d0a",
+      "input": "PUT /*?%208wLygc0!v2 HTTP/1.1\\r\\nX-1: *bjisiajD8r: \\t \\r\\nCache-Control: gxevQt8\\xfffHDJ \\r\\nhost:example.com  \\r\\nX-Forwarded-For: \"s-\" \\r\\n\\r\\n",
+      "scenario": "generated/20261202/282"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "505554202f2d2f77667e2e497a492f2a6e373520485454502f312e300d0a43616368652d436f6e74726f6c3a20092077616c4e42692009200d0a582d526571756573742d49643a20203a655170200d0a436f6e6e656374696f6e3a0943770d0a686f73743a2009206578616d706c652e636f6d200d0a582142616e673a616c370d0a0d0a",
+      "input": "PUT /-/wf~.IzI/*n75 HTTP/1.0\\r\\nCache-Control: \\t walNBi \\t \\r\\nX-Request-Id:  :eQp \\r\\nConnection:\\tCw\\r\\nhost: \\t example.com \\r\\nX!Bang:al7\\r\\n\\r\\n",
+      "scenario": "generated/20261202/276"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "505554202f2f20485454502f312e310d0a4163636570742d456e636f64696e673a20200d0a486f73743a20206578616d706c652e636f6d20200d0a0d0a",
+      "input": "PUT // HTTP/1.1\\r\\nAccept-Encoding:  \\r\\nHost:  example.com  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/194"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "505554202f2f20485454502f312e310d0a436f6e74656e742d547970653a2ce92237304d200d0a4163636570742d456e636f64696e673a463958736de9447320200d0a436f6e6e656374696f6e3a280d0a686f73743a096578616d706c652e636f6d090d0a582d413a0928700d0a0d0a",
+      "input": "PUT // HTTP/1.1\\r\\nContent-Type:,\\xe9\"70M \\r\\nAccept-Encoding:F9Xsm\\xe9Ds  \\r\\nConnection:(\\r\\nhost:\\texample.com\\t\\r\\nX-A:\\t(p\\r\\n\\r\\n",
+      "scenario": "generated/20261202/361"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "505554202f2f20485454502f312e310d0a582142616e673a202065714e352c7376200d0a484f53543a2009206578616d706c652e636f6d200d0a5472616e736665722d456e636f64696e673a206368756e6b65642009200d0a0d0a390d0a0a306130b5e10d0a010d0a320d0ac83e0d0a350d0a610d0d0d2e0d0a300d0a582d547261696c65723a20740d0a0d0a",
+      "input": "PUT // HTTP/1.1\\r\\nX!Bang:  eqN5,sv \\r\\nHOST: \\t example.com \\r\\nTransfer-Encoding: chunked \\t \\r\\n\\r\\n9\\r\\n\\n0a0\\xb5\\xe1\\r\\n\\x01\\r\\n2\\r\\n\\xc8>\\r\\n5\\r\\na\\r\\r\\r.\\r\\n0\\r\\nX-Trailer: t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/407"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "505554202f2f3f2e392e735520485454502f312e310d0a486f73743a206578616d706c652e636f6d2009200d0a0d0a",
+      "input": "PUT //?.9.sU HTTP/1.1\\r\\nHost: example.com \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/121"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "505554202f3472472f314e2f3f406925343152336930524c7820485454502f312e300d0a686f73743a206578616d706c652e636f6d200d0a0d0a",
+      "input": "PUT /4rG/1N/?@i%41R3i0RLx HTTP/1.0\\r\\nhost: example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/212"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "505554202f3a55573d582532464b762f3f20485454502f312e310d0a684f73543a20206578616d706c652e636f6d090d0a582d55505045523a092009200d0a5472616e736665722d456e636f64696e673a096368756e6b65640d0a0d0a330d0a610a300d0a370d0a0a61610a0d30610d0a310d0a140d0a300d0a0d0a",
+      "input": "PUT /:UW=X%2FKv/? HTTP/1.1\\r\\nhOsT:  example.com\\t\\r\\nX-UPPER:\\t \\t \\r\\nTransfer-Encoding:\\tchunked\\r\\n\\r\\n3\\r\\na\\n0\\r\\n7\\r\\n\\naa\\n\\r0a\\r\\n1\\r\\n\\x14\\r\\n0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/473"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "505554202f3f20485454502f312e300d0a486f73743a6578616d706c652e636f6d090d0a436f6e74656e742d4c656e6774683a202032310d0a0d0acb0d0a3061923051616130300a610a0d0d61e5e60a",
+      "input": "PUT /? HTTP/1.0\\r\\nHost:example.com\\t\\r\\nContent-Length:  21\\r\\n\\r\\n\\xcb\\r\\n0a\\x920Qaa00\\na\\n\\r\\ra\\xe5\\xe6\\n",
+      "scenario": "generated/20261202/448"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "505554202f3f72706c614135346d52784d3349277320485454502f312e310d0a4163636570742d4c616e67756167653a096a4535677864494a4320200d0a782d6c6f7765723a2009204f51433045206a4948090d0a582e446f743a09496b44374642746f50616f200d0a582d526571756573742d49643a200d0a486f73743a096578616d706c652e636f6d090d0a0d0a",
+      "input": "PUT /?rplaA54mRxM3I's HTTP/1.1\\r\\nAccept-Language:\\tjE5gxdIJC  \\r\\nx-lower: \\t OQC0E jIH\\t\\r\\nX.Dot:\\tIkD7FBtoPao \\r\\nX-Request-Id: \\r\\nHost:\\texample.com\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/186"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "505554202f407342476c2e752f784b7765443f2449737a54773d6d3d5f396d5966522920485454502f312e300d0a43616368652d436f6e74726f6c3a20206a73e9556a5553573720200d0a436f6e6e656374696f6e3a206d467262534a35790d0a436f6e6e656374696f6e3a2009200d0a436f6f6b69653a0941465136684d67206b422009200d0a582d526571756573742d49643a3047706c77202a5939410d0a484f53543a6578616d706c652e636f6d200d0a0d0a",
+      "input": "PUT /@sBGl.u/xKweD?$IszTw=m=_9mYfR) HTTP/1.0\\r\\nCache-Control:  js\\xe9UjUSW7  \\r\\nConnection: mFrbSJ5y\\r\\nConnection: \\t \\r\\nCookie:\\tAFQ6hMg kB \\t \\r\\nX-Request-Id:0Gplw *Y9A\\r\\nHOST:example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/157"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "505554202f4273442f20485454502f312e300d0a582d413a094a6165667276786846705170200d0a484f53543a206578616d706c652e636f6d200d0a557365722d4167656e743a20092032524e200d0a43616368652d436f6e74726f6c3a2009207a66206c2229502c63200d0a417574686f72697a6174696f6e3ae92aff413d6ae94373744f0d0a0d0a",
+      "input": "PUT /BsD/ HTTP/1.0\\r\\nX-A:\\tJaefrvxhFpQp \\r\\nHOST: example.com \\r\\nUser-Agent: \\t 2RN \\r\\nCache-Control: \\t zf l\")P,c \\r\\nAuthorization:\\xe9*\\xffA=j\\xe9CstO\\r\\n\\r\\n",
+      "scenario": "generated/20261202/411"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "505554202f47633867513431322f3a29613b522e20485454502f312e310d0a436f6e74656e742d547970653a2020533835e94b737055344d76280d0a486f73743a6578616d706c652e636f6d200d0a582142616e673a0935467a4c6dff42594245200d0a0d0a",
+      "input": "PUT /Gc8gQ412/:)a;R. HTTP/1.1\\r\\nContent-Type:  S85\\xe9KspU4Mv(\\r\\nHost:example.com \\r\\nX!Bang:\\t5FzLm\\xffBYBE \\r\\n\\r\\n",
+      "scenario": "generated/20261202/111"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "505554202f4b5a2f2d6b2133756454502f55565220485454502f312e310d0a486f73743a206578616d706c652e636f6d2009200d0a0d0a",
+      "input": "PUT /KZ/-k!3udTP/UVR HTTP/1.1\\r\\nHost: example.com \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/180"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "505554202f4d322532307041742f376f7563704e672f75273f2d663f7e2534316229282532304a7020485454502f312e310d0a4163636570742d4c616e67756167653a2044334867376b356e384c20200d0a582d466f727761726465642d466f723a202009200d0a582d313a4a09645528584c380d0a582d526571756573742d49643a364b2f72622d3b57663b3d2009200d0a686f73743a096578616d706c652e636f6d200d0a582d413a20765049514470094a0d0a0d0a",
+      "input": "PUT /M2%20pAt/7oucpNg/u'?-f?~%41b)(%20Jp HTTP/1.1\\r\\nAccept-Language: D3Hg7k5n8L  \\r\\nX-Forwarded-For:  \\t \\r\\nX-1:J\\tdU(XL8\\r\\nX-Request-Id:6K/rb-;Wf;= \\t \\r\\nhost:\\texample.com \\r\\nX-A: vPIQDp\\tJ\\r\\n\\r\\n",
+      "scenario": "generated/20261202/562"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "505554202f4e432f2c4427683f66374b437958616b344b6b446420485454502f312e310d0a436f6e74656e742d547970653a2037783d7420200d0a486f73743a20206578616d706c652e636f6d200d0a0d0a",
+      "input": "PUT /NC/,D'h?f7KCyXak4KkDd HTTP/1.1\\r\\nContent-Type: 7x=t  \\r\\nHost:  example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/207"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "505554202f4f706a346d2f20485454502f312e310d0a582e446f743a204a652061782d6f6a38645457200d0a486f73743a096578616d706c652e636f6d200d0a436f6e74656e742d4c656e6774683a0931300d0a0d0a0d083061ab0d0a30610a",
+      "input": "PUT /Opj4m/ HTTP/1.1\\r\\nX.Dot: Je ax-oj8dTW \\r\\nHost:\\texample.com \\r\\nContent-Length:\\t10\\r\\n\\r\\n\\r\\x080a\\xab\\r\\n0a\\n",
+      "scenario": "generated/20261202/161"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "505554202f5020485454502f312e310d0a684f73543a2009206578616d706c652e636f6d090d0a0d0a",
+      "input": "PUT /P HTTP/1.1\\r\\nhOsT: \\t example.com\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/247"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "505554202f56772f53486f24476320485454502f312e310d0a582d413a2009204733200d0a582d526571756573742d49643a204e4b624947725254220d0a486f73743a206578616d706c652e636f6d2009200d0a0d0a",
+      "input": "PUT /Vw/SHo$Gc HTTP/1.1\\r\\nX-A: \\t G3 \\r\\nX-Request-Id: NKbIGrRT\"\\r\\nHost: example.com \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/592"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "505554202f582f43576420485454502f312e300d0a686f73743a206578616d706c652e636f6d090d0a582d526571756573742d49643a202057777420746a48562053623b0d0a0d0a",
+      "input": "PUT /X/CWd HTTP/1.0\\r\\nhost: example.com\\t\\r\\nX-Request-Id:  Wwt tjHV Sb;\\r\\n\\r\\n",
+      "scenario": "generated/20261202/290"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "505554202f6f6125323071482f377731366f517a442f36444c542e6e2f20485454502f312e310d0a582d313a204a535578682f0d0a417574686f72697a6174696f6e3a622f200d0a686f73743a2009206578616d706c652e636f6d090d0a0d0a",
+      "input": "PUT /oa%20qH/7w16oQzD/6DLT.n/ HTTP/1.1\\r\\nX-1: JSUxh/\\r\\nAuthorization:b/ \\r\\nhost: \\t example.com\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/317"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "505554202f735845664353313a2f5234253431456771392f3f266739563b333920485454502f312e310d0a486f73743a206578616d706c652e636f6d20200d0a5472616e736665722d456e636f64696e673a20206368756e6b65640d0a585f556e6465723a0973636f7265090d0a0d0a330d0a0a0d0d0d0a340d0a610a0a0d0d0a300d0a0d0a",
+      "input": "PUT /sXEfCS1:/R4%41Egq9/?&g9V;39 HTTP/1.1\\r\\nHost: example.com  \\r\\nTransfer-Encoding:  chunked\\r\\nX_Under:\\tscore\\t\\r\\n\\r\\n3\\r\\n\\n\\r\\r\\r\\n4\\r\\na\\n\\n\\r\\r\\n0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/377"
+    },
+    {
+      "requirement": "RACK-SERVER-NAME",
+      "input_hex": "505554202f775a4352383f3d4c245871616770364d7e777e20485454502f312e310d0a4163636570742d456e636f64696e673a2031524d0d0a582142616e673a2077704f370d0a582d413a092c52375158304c42ff7820200d0a557365722d4167656e743a09683657630d0a417574686f72697a6174696f6e3a20205951726f2d4c30680d0a486f73743a206578616d706c652e636f6d20200d0a0d0a",
+      "input": "PUT /wZCR8?=L$Xqagp6M~w~ HTTP/1.1\\r\\nAccept-Encoding: 1RM\\r\\nX!Bang: wpO7\\r\\nX-A:\\t,R7QX0LB\\xffx  \\r\\nUser-Agent:\\th6Wc\\r\\nAuthorization:  YQro-L0h\\r\\nHost: example.com  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/295"
+    },
+    {
+      "requirement": "RACK-SERVER-PORT",
+      "input_hex": "474554202f20485454502f312e310d0a486f73743a205b3a3a315d3a383038300d0a0d0a",
+      "input": "GET / HTTP/1.1\\r\\nHost: [::1]:8080\\r\\n\\r\\n",
+      "scenario": "host/ipv6"
+    },
+    {
+      "requirement": "RACK-SERVER-PORT",
+      "input_hex": "474554202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d3a0d0a0d0a",
+      "input": "GET / HTTP/1.1\\r\\nHost: example.com:\\r\\n\\r\\n",
+      "scenario": "host/empty-port"
+    },
+    {
+      "requirement": "RACK-URL-SCHEME",
+      "input_hex": "44454c45544520485454503a2f2f6f746865722e6578616d706c652f61282f20485454502f312e310d0a686f73743a096578616d706c652e636f6d2009200d0a0d0a",
+      "input": "DELETE HTTP://other.example/a(/ HTTP/1.1\\r\\nhost:\\texample.com \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/54"
+    },
+    {
+      "requirement": "RACK-URL-SCHEME",
+      "input_hex": "47455420485454503a2f2f6f746865722e6578616d706c652f582e736c722f663520485454502f312e310d0a582d526571756573742d49643a2c773434467479436673200d0a486f73743a206578616d706c652e636f6d0d0a436f6e6e656374696f6e3a096e734e4a6d29200d0a0d0a",
+      "input": "GET HTTP://other.example/X.slr/f5 HTTP/1.1\\r\\nX-Request-Id:,w44FtyCfs \\r\\nHost: example.com\\r\\nConnection:\\tnsNJm) \\r\\n\\r\\n",
+      "scenario": "generated/20261202/228"
+    },
+    {
+      "requirement": "RACK-URL-SCHEME",
+      "input_hex": "4745542048545450533a2f2f6578616d706c652e6f72672f7820485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET HTTPS://example.org/x HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/absolute-form-https-uppercase-scheme"
     },
     {
       "requirement": "SEC-FIELD-NAME-UNDERSCORE",

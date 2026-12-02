@@ -97,6 +97,12 @@ def responseExpectJson (e : ResponseExpect) : Json :=
     ("announce_close", optReq e.announceClose),
     ("version_requirement", Req.responseVersion.id)]
 
+def envExpectJson (e : EnvExpect) : Json :=
+  Json.mkObj (([("key", Json.str e.key),
+    ("permitted", Json.arr (e.permitted.map patternJson).toArray),
+    ("requirement", Json.str e.requirement.id)] : List (String × Json)) ++ presenceJson e.presence ++
+    (match e.regex with | some r => [("regex", Json.str r)] | none => []))
+
 partial def outcomeJson : Outcome → List (String × Json)
   | .incomplete r =>
     [("verdict", "incomplete"), ("requirement", r.id)]
@@ -117,9 +123,8 @@ partial def outcomeJson : Outcome → List (String × Json)
   | .accept req headLength a =>
     [("verdict", "accept"), ("consumed", toJson (headLength + a.bodyWire)),
      ("head_length", toJson headLength), ("request", requestJson req),
-     ("env", Json.arr (a.env.map fun e => Json.mkObj ([("key", e.key),
-        ("permitted", Json.arr (e.permitted.map patternJson).toArray),
-        ("requirement", e.requirement.id)] ++ presenceJson e.presence)).toArray),
+     ("env", Json.arr (a.env.map envExpectJson).toArray),
+     ("facts", Json.arr (a.facts.map envExpectJson).toArray),
      ("absent", Json.arr (a.absent.map fun (k, r) =>
         Json.mkObj [("key", k), ("requirement", r.id)]).toArray),
      ("http_keys", Json.arr (a.httpKeys.map Json.str).toArray),

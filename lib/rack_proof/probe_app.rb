@@ -34,8 +34,12 @@ module RackProof
       observed = env.each_with_object({}) do |(key, value), out|
         out[key] = value.b.unpack1("H*") if key.is_a?(String) && value.is_a?(String)
       end
-      body = directive && !directive["reads_body"] ? "" : env["rack.input"]&.read.to_s
-      record = JSON.generate("env" => observed, "body" => body.b.unpack1("H*"))
+      facts = facts_before(env)
+      reads = !(directive && !directive["reads_body"])
+      body = reads ? env["rack.input"]&.read.to_s : ""
+      facts.merge!(facts_at_eof(env["rack.input"])) if reads && env.key?("rack.input")
+      record = JSON.generate("env" => observed, "body" => body.b.unpack1("H*"),
+                             "facts" => facts.transform_values { |v| v.b.unpack1("H*") })
       File.open(@log_path, File::WRONLY | File::APPEND | File::CREAT) { |f| f.syswrite("#{record}\n") }
       return [200, { "content-type" => "application/json", "content-length" => record.bytesize.to_s }, [record]] unless directive
 
@@ -50,6 +54,50 @@ module RackProof
     end
 
     private
+
+    # What the Rack specification says about the environment beyond its
+    # string values, reported as strings for the oracle to judge.
+    def facts_before(env)
+      facts = {
+        "env.hash" => env.is_a?(Hash).to_s,
+        "env.frozen" => env.frozen?.to_s,
+        "env.string_keys" => env.keys.all?(String).to_s,
+        "cgi.binary" => env.all? { |k, v| !k.is_a?(String) || k.include?(".") || !v.is_a?(String) || v.ascii_only? || v.encoding == Encoding::BINARY }.to_s
+      }
+      if (input = env["rack.input"])
+        facts["rack.input.responds"] = %w[each gets read].select { |m| input.respond_to?(m) }.join(",")
+        encoding = input.respond_to?(:external_encoding) && input.external_encoding
+        facts["rack.input.encoding"] = encoding.name if encoding
+      end
+      errors = env["rack.errors"]
+      facts["rack.errors.responds"] = %w[flush puts write].select { |m| errors.respond_to?(m) }.join(",") if errors
+      facts["rack.hijack.callable"] = env["rack.hijack"].respond_to?(:call).to_s if env.key?("rack.hijack")
+      facts["rack.early_hints.callable"] = env["rack.early_hints"].respond_to?(:call).to_s if env.key?("rack.early_hints")
+      if env.key?("rack.response_finished")
+        finished = env["rack.response_finished"]
+        facts["rack.response_finished.callables"] = (finished.is_a?(Array) && finished.all? { |c| c.respond_to?(:call) }).to_s
+      end
+      if env.key?("rack.protocol")
+        protocol = env["rack.protocol"]
+        facts["rack.protocol"] = protocol.is_a?(Array) && protocol.all?(String) ? protocol.join(",") : "not an Array of String: #{protocol.inspect}"
+      end
+      facts
+    end
+
+    # How rack.input behaves once the body has been read in full.
+    def facts_at_eof(input)
+      {
+        "rack.input.gets_at_eof" => probe { input.gets },
+        "rack.input.read_length_at_eof" => probe { input.read(1) },
+        "rack.input.read_at_eof" => probe { input.read }
+      }
+    end
+
+    def probe
+      yield.inspect
+    rescue StandardError => e
+      "raised #{e.class}"
+    end
 
     def load_directive(env)
       return nil unless @respond_path && File.exist?(@respond_path)

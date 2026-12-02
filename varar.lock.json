@@ -1836,7 +1836,7 @@
       ]
     },
     "docs/requirements/rack.md": {
-      "sourceHash": "fnv1a:344a8858",
+      "sourceHash": "fnv1a:fd2ad705",
       "examples": [
         {
           "name": "Requirement \"RACK-ENV-REQUEST-METHOD\"",
@@ -2353,6 +2353,334 @@
         {
           "name": "The oracle cites it",
           "line": 534
+        },
+        {
+          "name": "Requirement \"RACK-ENV-HASH\"",
+          "line": 540
+        },
+        {
+          "name": "It is a \"rack\" requirement at the \"must\" level",
+          "line": 542
+        },
+        {
+          "name": "\"Rack SPEC\" section \"The Request Environment\" says:",
+          "line": 544
+        },
+        {
+          "name": "\"Rack SPEC\" section \"The Request Environment\" says:",
+          "line": 550
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 556
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.environmentFacts\"",
+          "line": 562
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 564
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 570
+        },
+        {
+          "name": "Requirement \"RACK-URL-SCHEME\"",
+          "line": 576
+        },
+        {
+          "name": "It is a \"rack\" requirement at the \"must\" level",
+          "line": 578
+        },
+        {
+          "name": "\"Rack SPEC\" section \"rack.url_scheme\" says:",
+          "line": 580
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 586
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.expectations\"",
+          "line": 592
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 594
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 600
+        },
+        {
+          "name": "Requirement \"RACK-URL-SCHEME-LAST-HOP\"",
+          "line": 604
+        },
+        {
+          "name": "It is a \"rack\" requirement at the \"should\" level",
+          "line": 606
+        },
+        {
+          "name": "\"Rack SPEC\" section \"rack.url_scheme\" says:",
+          "line": 608
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 614
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.expectations\"",
+          "line": 620
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 622
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 628
+        },
+        {
+          "name": "Requirement \"RACK-SERVER-NAME\"",
+          "line": 632
+        },
+        {
+          "name": "It is a \"rack\" requirement at the \"must\" level",
+          "line": 634
+        },
+        {
+          "name": "\"Rack SPEC\" section \"SERVER_NAME\" says:",
+          "line": 636
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 642
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.hostRegex\"",
+          "line": 648
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.expectations\"",
+          "line": 650
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 652
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 658
+        },
+        {
+          "name": "Requirement \"RACK-SERVER-PORT\"",
+          "line": 664
+        },
+        {
+          "name": "It is a \"rack\" requirement at the \"must\" level",
+          "line": 666
+        },
+        {
+          "name": "\"Rack SPEC\" section \"SERVER_PORT\" says:",
+          "line": 668
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 674
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.expectations\"",
+          "line": 680
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 682
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 688
+        },
+        {
+          "name": "Requirement \"RACK-CGI-BINARY\"",
+          "line": 694
+        },
+        {
+          "name": "It is a \"rack\" requirement at the \"should\" level",
+          "line": 696
+        },
+        {
+          "name": "\"Rack SPEC\" section \"CGI Variables\" says:",
+          "line": 698
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 704
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.environmentFacts\"",
+          "line": 710
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 712
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 718
+        },
+        {
+          "name": "Requirement \"RACK-INPUT-INTERFACE\"",
+          "line": 722
+        },
+        {
+          "name": "It is a \"rack\" requirement at the \"must\" level",
+          "line": 724
+        },
+        {
+          "name": "\"Rack SPEC\" section \"The Input Stream\" says:",
+          "line": 726
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 732
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.environmentFacts\"",
+          "line": 738
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 740
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 746
+        },
+        {
+          "name": "Requirement \"RACK-INPUT-EOF\"",
+          "line": 750
+        },
+        {
+          "name": "It is a \"rack\" requirement at the \"must\" level",
+          "line": 752
+        },
+        {
+          "name": "\"Rack SPEC\" section \"The Input Stream\" says:",
+          "line": 754
+        },
+        {
+          "name": "\"Rack SPEC\" section \"The Input Stream\" says:",
+          "line": 760
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 766
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.environmentFacts\"",
+          "line": 772
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 774
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 780
+        },
+        {
+          "name": "Requirement \"RACK-ERRORS-INTERFACE\"",
+          "line": 786
+        },
+        {
+          "name": "It is a \"rack\" requirement at the \"must\" level",
+          "line": 788
+        },
+        {
+          "name": "\"Rack SPEC\" section \"The Error Stream\" says:",
+          "line": 790
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 796
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.environmentFacts\"",
+          "line": 802
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 804
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 810
+        },
+        {
+          "name": "Requirement \"RACK-PROTOCOL\"",
+          "line": 814
+        },
+        {
+          "name": "It is a \"rack\" requirement at the \"must\" level",
+          "line": 816
+        },
+        {
+          "name": "\"Rack SPEC\" section \"rack.protocol\" says:",
+          "line": 818
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 824
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.environmentFacts\"",
+          "line": 830
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 832
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 838
+        },
+        {
+          "name": "Requirement \"RACK-CALLABLES\"",
+          "line": 842
+        },
+        {
+          "name": "It is a \"rack\" requirement at the \"must\" level",
+          "line": 844
+        },
+        {
+          "name": "\"Rack SPEC\" section \"rack.hijack\" says:",
+          "line": 846
+        },
+        {
+          "name": "\"Rack SPEC\" section \"rack.early_hints\" says:",
+          "line": 852
+        },
+        {
+          "name": "\"Rack SPEC\" section \"rack.response_finished\" says:",
+          "line": 858
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 864
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.environmentFacts\"",
+          "line": 870
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 872
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 878
         }
       ]
     },

@@ -53,7 +53,23 @@ module RackProof
       "chunk-size-wrap" => "reads chunk sizes modulo 2^32",
       "truncated-body" => "hands the application a body that never fully arrived",
       "host-header-over-target" => "puts the Host field, not the absolute-form authority, in HTTP_HOST",
+      "frozen-env" => "hands the application a frozen environment",
+      "no-rack-errors" => "provides no rack.errors",
+      "input-eof-empty" => "returns an empty string, not nil, from rack.input.read(1) at end of input",
+      "text-input" => "gives rack.input a UTF-8 external encoding",
+      "scheme-from-target" => "copies the scheme of an absolute-form target into rack.url_scheme as written",
+      "naive-host-split" => "splits Host at its first colon into SERVER_NAME and SERVER_PORT",
+      "protocol-string" => "sets rack.protocol to the Upgrade field as a String",
+      "uncallable-hijack" => "sets rack.hijack to an object that does not respond to call",
     }.freeze
+
+    # A rack.input whose read(length) at end of input wrongly returns "".
+    class EmptyAtEofInput < StringIO
+      def read(length = nil, buffer = nil)
+        result = super
+        length && result.nil? ? +"" : result
+      end
+    end
 
     TCHAR = "!#$%&'*+\\-.^_`|~0-9A-Za-z"
     TOKEN = /\A[#{TCHAR}]+\z/n
@@ -101,17 +117,26 @@ module RackProof
     # Handle one request. Returns whether the connection may stay open.
     def handle(client, head)
       @authority = nil
+      @scheme = nil
       env, framing = parse(head)
       body = read_body(client, env, framing)
       body = body.byteslice(0, [body.bytesize - 1, 0].max) if mutant?("short-body")
-      env["rack.input"] = StringIO.new(body)
+      env["rack.input"] = input_for(body)
       env["CONTENT_LENGTH"] = body.bytesize.to_s if framing[:chunked] && !mutant?("raw-chunked-body")
+      env.freeze if mutant?("frozen-env")
       status, headers, response_body = @app.call(env)
       # A defective server that leaves an unread body in the stream.
       @buffer = body + @buffer if mutant?("unread-body-desync") && env["rack.input"].pos.zero? && !framing[:chunked]
       persist = persistent?(env, framing)
       write_response(client, env, status, headers, response_body, persist)
       persist
+    end
+
+    def input_for(body)
+      return EmptyAtEofInput.new(body) if mutant?("input-eof-empty")
+      return StringIO.new(body.dup.force_encoding(Encoding::UTF_8)) if mutant?("text-input")
+
+      StringIO.new(body)
     end
 
     def persistent?(env, framing)
@@ -308,9 +333,11 @@ module RackProof
       raise BadRequest if target.match?(/[\x00-\x20\x7f]/n) && !mutant?("control-in-target")
       raise BadRequest if target.include?("#")
 
-      if (absolute = target.match(%r{\Ahttps?://(?:[^/?@]*@)?([^/?]+)(.*)\z}in))
+      if (absolute = target.match(%r{\A(https?)://(?:[^/?@]*@)?([^/?]+)(.*)\z}in))
         raise BadRequest if mutant?("reject-absolute-form")
 
+        @scheme = absolute[1] if mutant?("scheme-from-target")
+        absolute = [nil, absolute[2], absolute[3]]
         @authority = absolute[1]
         path = absolute[2]
         target = path.start_with?("/") ? path : "/#{path}" unless mutant?("absolute-form-raw")
@@ -388,7 +415,7 @@ module RackProof
         "SERVER_NAME" => "127.0.0.1",
         "SERVER_PORT" => @port.to_s,
         "SERVER_PROTOCOL" => mutant?("protocol-always-1.1") ? "HTTP/1.1" : "HTTP/1.#{minor}",
-        "rack.url_scheme" => "http"
+        "rack.url_scheme" => @scheme || "http"
       }
       fields.each do |name, value|
         key = name.upcase.tr("-", "_")
@@ -399,6 +426,16 @@ module RackProof
         env[key] = env.key?(key) && !mutant?("last-field-wins") ? "#{env[key]},#{value}" : value
       end
       env["HTTP_HOST"] = @authority if @authority && !mutant?("host-header-over-target")
+      env["rack.errors"] = $stderr unless mutant?("no-rack-errors")
+      if (upgrade = env["HTTP_UPGRADE"])
+        tokens = upgrade.split(",").map(&:strip).reject(&:empty?)
+        env["rack.protocol"] = mutant?("protocol-string") ? upgrade : tokens
+      end
+      env["rack.hijack"] = Object.new if mutant?("uncallable-hijack")
+      if mutant?("naive-host-split") && (host = env["HTTP_HOST"])
+        env["SERVER_NAME"], env["SERVER_PORT"] = host.split(":", 2)
+        env.delete("SERVER_PORT") if env["SERVER_PORT"].nil?
+      end
       env
     end
   end

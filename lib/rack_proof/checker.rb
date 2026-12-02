@@ -53,8 +53,12 @@ module RackProof
       supported = paths.reject(&:unsupported)
       return paths.first || Path.new(findings: [], state: nil, unsupported: true) if supported.empty?
 
+      # Ties go to the reading that takes an observed invocation as a
+      # delivery, rather than as an invocation that should not have happened.
       supported.min_by do |p|
-        [satisfied?(p) ? 0 : 1, p.findings.count { |f| @mandatory.call(f.requirement) }, p.findings.length]
+        mandatory = p.findings.count { |f| @mandatory.call(f.requirement) }
+        invoked = p.findings.count { |f| f.message.match?(/\Athe application (was invoked|completed)/) }
+        [satisfied?(p) ? 0 : 1, mandatory, invoked, p.findings.length]
       end
     end
 
@@ -188,20 +192,8 @@ module RackProof
 
     def environment(verdict, record)
       env = record.fetch("env").transform_values { |hex| Bytes.unhex(hex) }
-      findings = []
-      verdict.env.each do |expectation|
-        observed = env[expectation.key]
-        next if observed && expectation.permits?(observed)
-        next if observed.nil? && expectation.presence == :optional
-
-        missing_recommended = observed.nil? && expectation.presence == :recommended
-        findings << Finding.new(
-          requirement: missing_recommended ? expectation.presence_requirement : expectation.requirement,
-          message: observed ? "#{expectation.key} is not a permitted value" : "#{expectation.key} is absent",
-          expected: expectation.values.map { |v| quote(v) }.join(" or "),
-          observed: observed ? quote(observed) : "(absent)"
-        )
-      end
+      facts = record.fetch("facts", {}).transform_values { |hex| Bytes.unhex(hex) }
+      findings = expected_values(verdict.env, env) + expected_values(verdict.facts, facts)
       verdict.absent.each do |key, requirement|
         next unless env.key?(key)
 
@@ -221,6 +213,23 @@ module RackProof
                                 expected: quote(verdict.body), observed: quote(body))
       end
       findings
+    end
+
+    # Each observed value must be one the oracle permits.
+    def expected_values(expectations, observed_values)
+      expectations.filter_map do |expectation|
+        observed = observed_values[expectation.key]
+        next if observed && expectation.permits?(observed)
+        next if observed.nil? && expectation.presence == :optional
+
+        missing_recommended = observed.nil? && expectation.presence == :recommended
+        Finding.new(
+          requirement: missing_recommended ? expectation.presence_requirement : expectation.requirement,
+          message: observed ? "#{expectation.key} is not a permitted value" : "#{expectation.key} is absent",
+          expected: expectation.values.map { |v| v.start_with?("a value matching") ? v : quote(v) }.join(" or "),
+          observed: observed ? quote(observed) : "(absent)"
+        )
+      end
     end
 
     def response_findings(verdict, response, raw_record, pos)

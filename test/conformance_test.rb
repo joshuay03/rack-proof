@@ -58,7 +58,15 @@ class ConformanceTest < Minitest::Test
     "host-not-validated" => "HTTP-HOST-INVALID",
     "chunk-size-wrap" => "HTTP-CHUNK-SIZE-OVERFLOW",
     "truncated-body" => "HTTP-BODY-INCOMPLETE",
-    "host-header-over-target" => "HTTP-TARGET-ABSOLUTE-FORM"
+    "host-header-over-target" => "HTTP-TARGET-ABSOLUTE-FORM",
+    "frozen-env" => "RACK-ENV-HASH",
+    "no-rack-errors" => "RACK-ERRORS-INTERFACE",
+    "input-eof-empty" => "RACK-INPUT-EOF",
+    "text-input" => "RACK-INPUT-INTERFACE",
+    "scheme-from-target" => "RACK-URL-SCHEME",
+    "naive-host-split" => "RACK-SERVER-NAME",
+    "protocol-string" => "RACK-PROTOCOL",
+    "uncallable-hijack" => "RACK-CALLABLES"
   }.freeze
 
   def test_every_mutation_has_an_expected_requirement

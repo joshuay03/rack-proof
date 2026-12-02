@@ -25,8 +25,15 @@ class HarnessTest < Minitest::Test
     RackProof::Checker.new(->(id) { oracle.requirements.fetch(id).level == :must }, input: input, respond: respond)
   end
 
-  def record(env, body = "")
-    JSON.generate("env" => env.transform_values { |v| RackProof::Bytes.hex(v) }, "body" => RackProof::Bytes.hex(body))
+  # What a conforming server's environment looks like beyond its string values.
+  GOOD_FACTS = { "env.hash" => "true", "env.frozen" => "false", "env.string_keys" => "true", "cgi.binary" => "true",
+                 "rack.input.responds" => "each,gets,read", "rack.input.encoding" => "ASCII-8BIT",
+                 "rack.input.gets_at_eof" => "nil", "rack.input.read_length_at_eof" => "nil",
+                 "rack.input.read_at_eof" => "\"\"", "rack.errors.responds" => "flush,puts,write" }.freeze
+
+  def record(env, body = "", facts: GOOD_FACTS)
+    JSON.generate("env" => env.merge("rack.url_scheme" => "http").transform_values { |v| RackProof::Bytes.hex(v) },
+                  "body" => RackProof::Bytes.hex(body), "facts" => facts.transform_values { |v| RackProof::Bytes.hex(v) })
   end
 
   # Findings for +input+ when the server sent +raw+ and the application logged
@@ -129,6 +136,13 @@ class HarnessTest < Minitest::Test
 
     assert_equal ["RACK-METHOD-FAITHFUL"], check(request, response(200, upcased), [upcased]).map(&:requirement)
     assert_equal ["RACK-ENV-QUERY-STRING"], check(request, response(200, wrong_query), [wrong_query]).map(&:requirement)
+  end
+
+  def test_environment_facts_are_checked
+    frozen = record(GOOD_ENV, facts: GOOD_FACTS.merge("env.frozen" => "true"))
+    findings = check(REQUEST, response(200, frozen), [frozen])
+
+    assert_equal ["RACK-ENV-HASH"], findings.map(&:requirement)
   end
 
   def test_the_request_body_must_be_the_one_sent

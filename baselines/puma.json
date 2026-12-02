@@ -271,6 +271,12 @@
       "input_hex": "474554202f20485454502f312e310d0a486f73743a0d0a0d0a",
       "input": "GET / HTTP/1.1\\r\\nHost:\\r\\n\\r\\n",
       "scenario": "host/empty"
+    },
+    {
+      "requirement": "RACK-SERVER-PORT",
+      "input_hex": "474554202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d3a0d0a0d0a",
+      "input": "GET / HTTP/1.1\\r\\nHost: example.com:\\r\\n\\r\\n",
+      "scenario": "host/empty-port"
     }
   ]
 }

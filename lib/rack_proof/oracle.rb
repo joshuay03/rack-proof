@@ -27,13 +27,15 @@ module RackProof
     # What the environment must hold for one key. +permitted+ is a list of
     # patterns; a pattern is a list of segments that must appear in order,
     # separated by one or more spaces. An ordinary value is one segment.
-    EnvExpectation = Data.define(:key, :permitted, :requirement, :presence, :presence_requirement) do
+    # +regex+, when set, is a further permitted form decided by the oracle.
+    EnvExpectation = Data.define(:key, :permitted, :requirement, :presence, :presence_requirement, :regex) do
       def permits?(value)
-        permitted.any? { |pattern| EnvExpectation.match?(pattern, value) }
+        permitted.any? { |pattern| EnvExpectation.match?(pattern, value) } ||
+          (!regex.nil? && Regexp.new(regex.b).match?(value.b))
       end
 
       # The permitted values with single spaces, for display.
-      def values = permitted.map { |pattern| pattern.join(" ") }
+      def values = permitted.map { |pattern| pattern.join(" ") } + (regex ? ["a value matching /#{regex}/"] : [])
 
       def self.match?(pattern, value)
         rest = value.b
@@ -136,13 +138,16 @@ module RackProof
         continuations.each_value { |v| v.each_on_connection(&block) }
       end
 
-      def env
-        raw.fetch("env").map do |e|
+      def env = expectations("env")
+      def facts = expectations("facts")
+
+      def expectations(name)
+        raw.fetch(name, []).map do |e|
           EnvExpectation.new(key: e.fetch("key"),
                              permitted: e.fetch("permitted").map { |p| p.map { |h| Bytes.unhex(h) } },
                              requirement: e.fetch("requirement"),
                              presence: e.fetch("presence").to_sym,
-                             presence_requirement: e["presence_requirement"])
+                             presence_requirement: e["presence_requirement"], regex: e["regex"])
         end
       end
 

@@ -41,6 +41,12 @@ def upper (b : Byte) : Byte := if 97 ≤ b && b ≤ 122 then b - 32 else b
 
 def ascii (s : String) : Bytes := s.toUTF8.toList
 
+/-- Comma-join octet strings. -/
+def asciiJoin : List Bytes → Bytes
+  | [] => []
+  | [v] => v
+  | v :: vs => v ++ [44] ++ asciiJoin vs
+
 /-- Render octets known to be ASCII (tokens) as a string. -/
 def asciiString (bs : Bytes) : String := String.ofList (bs.map fun b => Char.ofNat b.toNat)
 
@@ -115,6 +121,10 @@ structure EnvExpect where
   permitted : List Pattern
   requirement : Requirement
   presence : Presence := .required
+  /-- When set, a value is also permitted if it matches this regular
+  expression (Ruby syntax). It carries a grammar decided here to the harness,
+  which only applies it. -/
+  regex : Option String := none
 
 /-- Which responses are permitted when a request is not delivered. -/
 inductive RejectResponse where
@@ -195,6 +205,10 @@ structure Accept where
   invokeRequirement : Requirement
   after : After
   response : ResponseExpect := {}
+  /-- What the application must find about its environment beyond string
+  values: facts the probe application reports, such as which methods
+  `rack.input` responds to. Keys are fact names. -/
+  facts : List EnvExpect := []
   /-- The requirement violated if the response is missing or not the
   application's: delivery in general, or the order of pipelined responses. -/
   responseRequirement : Requirement := Req.responseDelivered
@@ -527,13 +541,41 @@ structure Shape where
 /-- Fields a server that decodes the body may remove. -/
 def framingFields : List Bytes := ["transfer-encoding"].map ascii
 
+/-- `reg-name / IP-literal` (RFC 3986 §3.2.2) as a regular expression. -/
+def hostRegex : String :=
+  "\\A(?:(?:[A-Za-z0-9\\-._~!$&'()*+,;=]|%[0-9A-Fa-f]{2})*|\\[[0-9A-Fa-f:.]+\\]|\\[[vV][0-9A-Fa-f]+\\.[A-Za-z0-9\\-._~!$&'()*+,;=:]+\\])\\z"
+
+/-- A fact the probe application reports, with the only value permitted. -/
+def fact (key value : String) (r : Requirement) (presence : Presence := .required) : EnvExpect :=
+  ⟨key, [[ascii value]], r, presence, none⟩
+
+/-- What the application must find about its environment beyond string
+values (Rack SPEC, The Request Environment, The Input Stream, The Error
+Stream, Rack-Specific Variables). -/
+def environmentFacts (s : Shape) : List EnvExpect :=
+  let upgrade := ((s.fields.filter fun f => f.name.map lower = ascii "upgrade").map (·.value)).flatMap members
+  [fact "env.hash" "true" Req.envHash,
+   fact "env.frozen" "false" Req.envHash,
+   fact "env.string_keys" "true" Req.envHash,
+   fact "cgi.binary" "true" Req.cgiBinary,
+   fact "rack.input.responds" "each,gets,read" Req.inputInterface .optional,
+   fact "rack.input.encoding" "ASCII-8BIT" Req.inputInterface .optional,
+   fact "rack.input.gets_at_eof" "nil" Req.inputEof .optional,
+   fact "rack.input.read_length_at_eof" "nil" Req.inputEof .optional,
+   fact "rack.input.read_at_eof" "\"\"" Req.inputEof .optional,
+   fact "rack.errors.responds" "flush,puts,write" Req.errorsInterface,
+   fact "rack.hijack.callable" "true" Req.callables .optional,
+   fact "rack.early_hints.callable" "true" Req.callables .optional,
+   fact "rack.response_finished.callables" "true" Req.callables .optional,
+   ⟨"rack.protocol", [[asciiJoin (upgrade.filter (· ≠ []))]], Req.protocolKey, .optional, none⟩]
+
 def expectations (s : Shape) : Accept :=
   let base : List EnvExpect :=
-    [⟨"REQUEST_METHOD", [[s.method]], s.methodRequirement, .required⟩,
-     ⟨"SCRIPT_NAME", [[[]]], Req.envScriptName, .optional⟩,
-     ⟨"PATH_INFO", s.pathInfo.map ([·]), Req.envPathInfo, s.pathInfoPresence⟩,
-     ⟨"QUERY_STRING", [[s.query]], Req.envQueryString, .required⟩,
-     ⟨"SERVER_PROTOCOL", s.protocols.map ([·]), Req.envServerProtocol, .required⟩]
+    [⟨"REQUEST_METHOD", [[s.method]], s.methodRequirement, .required, none⟩,
+     ⟨"SCRIPT_NAME", [[[]]], Req.envScriptName, .optional, none⟩,
+     ⟨"PATH_INFO", s.pathInfo.map ([·]), Req.envPathInfo, s.pathInfoPresence, none⟩,
+     ⟨"QUERY_STRING", [[s.query]], Req.envQueryString, .required, none⟩,
+     ⟨"SERVER_PROTOCOL", s.protocols.map ([·]), Req.envServerProtocol, .required, none⟩]
   let names := (fieldNames s.fields).filter fun n =>
     ¬(s.contentLength.isSome ∧ n = ascii "content-length")
   let trailerKeys := (s.trailers.map fun t => envKey (t.name.map lower)).eraseDups
@@ -550,17 +592,22 @@ def expectations (s : Shape) : Accept :=
       ⟨key, pats, governing.getD Req.envHttpFields,
         if framingFields.contains n then .optional
         else if n = ascii "host" ∧ s.hostOverride.isSome then .optional
-        else .recommended Req.envHttpCorrespondence⟩
-    else ⟨key, pats, governing.getD Req.envContentFields, .optional⟩
+        else .recommended Req.envHttpCorrespondence, none⟩
+    else ⟨key, pats, governing.getD Req.envContentFields, .optional, none⟩
   let lengthEnv : List EnvExpect :=
     match s.contentLength with
     | some vs =>
       [⟨"CONTENT_LENGTH", vs.map ([·]),
         if trailerKeys.contains "CONTENT_LENGTH" then Req.trailerNotMerged else s.lengthRequirement,
-        s.contentLengthPresence⟩]
+        s.contentLengthPresence, none⟩]
     | none => []
-  let env := base ++ fieldEnv ++ lengthEnv
-  let expected := env.map (·.key)
+  let rackEnv : List EnvExpect :=
+    [⟨"rack.url_scheme", ["http", "https", "ws", "wss"].map (fun v => [ascii v]), Req.urlScheme, .required, none⟩,
+     ⟨"rack.url_scheme", [[ascii "http"]], Req.urlSchemeLastHop, .required, none⟩,
+     ⟨"SERVER_NAME", [], Req.serverName, .optional, some hostRegex⟩,
+     ⟨"SERVER_PORT", [], Req.serverPort, .optional, some "\\A[0-9]+\\z"⟩]
+  let env := base ++ fieldEnv ++ lengthEnv ++ rackEnv
+  let expected := (base ++ fieldEnv ++ lengthEnv).map (·.key)
   let trailerAbsent := (trailerKeys.filter fun k => ¬ expected.contains k).map fun k => (k, Req.trailerNotMerged)
   { env := env
     absent := [("HTTP_CONTENT_TYPE", Req.envNoHttpContent), ("HTTP_CONTENT_LENGTH", Req.envNoHttpContent)] ++
@@ -570,7 +617,8 @@ def expectations (s : Shape) : Accept :=
     bodyWire := s.bodyWire
     bodyRequirement := s.bodyRequirement
     invokeRequirement := s.invokeRequirement
-    after := s.after }
+    after := s.after
+    facts := environmentFacts s }
 
 /-! ## Interpreting a request head -/
 

@@ -495,6 +495,76 @@ def malformedClose : Requirement :=
       [Quote.mk "RFC 9112" "2.2" "When a server listening only for HTTP request messages, or processing what appears from the start-line to be an HTTP request message, receives a sequence of octets that does not match the HTTP-message grammar aside from the robustness exceptions listed above, the server SHOULD respond with a 400 (Bad Request) response and close the connection."],
     text := "After rejecting a message that does not match the HTTP grammar, the server closes the connection rather than read further requests from it." }
 
+def envHash : Requirement :=
+  { id := "RACK-ENV-HASH", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "The Request Environment" "The environment must be an unfrozen Hash.",
+       Quote.mk "Rack SPEC" "The Request Environment" "All environment keys must be strings."],
+    text := "The application receives an unfrozen Hash whose keys are all strings." }
+
+def urlScheme : Requirement :=
+  { id := "RACK-URL-SCHEME", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "rack.url_scheme" "The URL scheme, which must be one of http, https, ws or wss. This can never be an empty string, and so is always required."],
+    text := "rack.url_scheme is present and is http, https, ws or wss." }
+
+def urlSchemeLastHop : Requirement :=
+  { id := "RACK-URL-SCHEME-LAST-HOP", category := .rack, level := .should,
+    quotes :=
+      [Quote.mk "Rack SPEC" "rack.url_scheme" "The scheme should be set according to the last hop."],
+    text := "rack.url_scheme is http, since the harness connects over plain TCP." }
+
+def serverName : Requirement :=
+  { id := "RACK-SERVER-NAME", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "SERVER_NAME" "Must be a valid host, as defined by RFC3986."],
+    text := "SERVER_NAME, when present, is a valid host: a reg-name or an IP-literal (RFC 3986 section 3.2.2)." }
+
+def serverPort : Requirement :=
+  { id := "RACK-SERVER-PORT", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "SERVER_PORT" "It must consist of digits only."],
+    text := "SERVER_PORT, when present, consists of digits only." }
+
+def cgiBinary : Requirement :=
+  { id := "RACK-CGI-BINARY", category := .rack, level := .should,
+    quotes :=
+      [Quote.mk "Rack SPEC" "CGI Variables" "If the values for CGI keys contain non-ASCII characters, they should use ASCII-8BIT encoding."],
+    text := "Every CGI value (a key without a period) that contains a non-ASCII octet has the ASCII-8BIT encoding." }
+
+def inputInterface : Requirement :=
+  { id := "RACK-INPUT-INTERFACE", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "The Input Stream" "When applicable, its external encoding must be ASCII-8BIT and it must be opened in binary mode. The input stream must respond to gets, each, and read:"],
+    text := "rack.input, when present, responds to gets, each and read, and where it has an external encoding, that encoding is ASCII-8BIT." }
+
+def inputEof : Requirement :=
+  { id := "RACK-INPUT-EOF", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "The Input Stream" "gets must be called without arguments and return a String, or nil on EOF (end-of-file).",
+       Quote.mk "Rack SPEC" "The Input Stream" "When EOF is reached, this method returns nil if length is given and not nil, or +\"\"+ if length is not given or is nil."],
+    text := "Once the whole body has been read, rack.input.gets and rack.input.read(1) return nil and rack.input.read returns an empty string." }
+
+def errorsInterface : Requirement :=
+  { id := "RACK-ERRORS-INTERFACE", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "The Error Stream" "The error stream must respond to puts, write and flush:"],
+    text := "rack.errors is present and responds to puts, write and flush." }
+
+def protocolKey : Requirement :=
+  { id := "RACK-PROTOCOL", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "rack.protocol" "An optional Array of String values, containing the protocols advertised by the client in the upgrade header (HTTP/1) or the :protocol pseudo-header (HTTP/2+)."],
+    text := "rack.protocol, when present, is an Array of the protocols the Upgrade field lists, in order." }
+
+def callables : Requirement :=
+  { id := "RACK-CALLABLES", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "rack.hijack" "If present, an object responding to call that is used to perform a full hijack.",
+       Quote.mk "Rack SPEC" "rack.early_hints" "If present, an object responding to call that is used to send early hints.",
+       Quote.mk "Rack SPEC" "rack.response_finished" "If present, an array of callables that will be run by the server after the response has been processed."],
+    text := "rack.hijack and rack.early_hints, when present, respond to call; rack.response_finished, when present, is an Array of objects that respond to call." }
+
 /-- Every requirement the oracle can cite. -/
 def all : List Requirement :=
   [fieldWsBeforeColon,
@@ -561,7 +631,18 @@ def all : List Requirement :=
    fieldsTooLarge,
    targetTooLong,
    sizeLimits,
-   malformedClose]
+   malformedClose,
+   envHash,
+   urlScheme,
+   urlSchemeLastHop,
+   serverName,
+   serverPort,
+   cgiBinary,
+   inputInterface,
+   inputEof,
+   errorsInterface,
+   protocolKey,
+   callables]
 
 end Req
 
