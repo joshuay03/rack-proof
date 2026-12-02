@@ -9,4 +9,5 @@ group :development, :test do
   gem "puma"
   gem "rake"
   gem "varar"
+  gem "varar-minitest"
 end

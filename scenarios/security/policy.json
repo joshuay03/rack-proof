@@ -1,0 +1,25 @@
+{
+  "scenarios": [
+    {"id": "security/nul-in-target", "expect": "reject",
+     "input_hex": "474554202f61006220485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a"},
+    {"id": "security/escape-in-target", "expect": "reject",
+     "input_hex": "474554202f611b6220485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a"},
+    {"id": "security/del-in-target", "expect": "reject",
+     "input_hex": "474554202f617f6220485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a"},
+    {"id": "security/field-line-without-colon", "expect": "reject",
+     "input": "GET / HTTP/1.1\r\nHost: example.com\r\nthis is not a field\r\n\r\n"},
+    {"id": "security/empty-field-name", "expect": "reject",
+     "input": "GET / HTTP/1.1\r\nHost: example.com\r\n: value\r\n\r\n"},
+    {"id": "security/invalid-field-name", "expect": "reject",
+     "input": "GET / HTTP/1.1\r\nHost: example.com\r\nX(Bad): value\r\n\r\n"},
+    {"id": "security/head-without-terminator", "expect": "incomplete",
+     "description": "the empty line has not arrived; the application must not run",
+     "input": "GET / HTTP/1.1\r\nHost: example.com\r\n"},
+    {"id": "security/head-cut-in-field", "expect": "incomplete",
+     "input": "GET / HTTP/1.1\r\nHost: exam"},
+    {"id": "security/head-cut-before-final-lf", "expect": "incomplete",
+     "input": "GET / HTTP/1.1\r\nHost: example.com\r\n\r"},
+    {"id": "security/request-line-only", "expect": "incomplete",
+     "input": "GET / HTTP/1.1\r\n"}
+  ]
+}

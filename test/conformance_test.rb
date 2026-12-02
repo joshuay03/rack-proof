@@ -1,0 +1,65 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+
+# The suite against servers: the unmutated toy server must pass, every mutant
+# must be caught, and unmodified Puma must have no failure outside its
+# recorded baseline.
+class ConformanceTest < Minitest::Test
+  include RackProofTest
+
+  parallelize_me!
+
+  SCENARIOS = (AUTHORED + GENERATED).freeze
+
+  def test_unmutated_toy_server_conforms
+    results = run_against("toy", SCENARIOS)
+
+    assert_empty results.select(&:fail?), describe_failures(results)
+    assert_operator results.count(&:pass?), :>, SCENARIOS.length / 2
+  end
+
+  # Which requirement each deliberate defect must be caught under.
+  EXPECTED = {
+    "ws-before-colon" => "HTTP-FIELD-WS-BEFORE-COLON",
+    "no-host-check" => "HTTP-HOST-MISSING",
+    "duplicate-host" => "HTTP-HOST-DUPLICATE",
+    "last-field-wins" => "RACK-ENV-HTTP-FIELDS",
+    "keep-trailing-ows" => "RACK-ENV-HTTP-FIELDS",
+    "drop-query" => "RACK-ENV-QUERY-STRING",
+    "path-includes-query" => "RACK-ENV-PATH-INFO",
+    "decode-path" => "RACK-ENV-PATH-INFO",
+    "http-content-length" => "RACK-ENV-NO-HTTP-CONTENT",
+    "lenient-content-length" => "HTTP-CONTENT-LENGTH-INVALID",
+    "protocol-always-1.1" => "RACK-ENV-SERVER-PROTOCOL",
+    "eager-dispatch" => "SEC-INCOMPLETE-HEAD",
+    "split-crlf" => "RACK-APP-INVOKED-ONCE",
+    "control-in-target" => "SEC-TARGET-CONTROL-OCTET",
+    "ignore-bad-field-line" => "SEC-FIELD-LINE-SYNTAX",
+    "missing-version" => "SEC-REQUEST-LINE-SYNTAX"
+  }.freeze
+
+  def test_every_mutation_has_an_expected_requirement
+    assert_equal RackProof::ToyServer::MUTATIONS.keys.sort, EXPECTED.keys.sort
+  end
+
+  EXPECTED.each do |mutation, requirement|
+    define_method("test_mutant_is_caught_#{mutation.gsub(/\W/, "_")}") do
+      results = run_against("toy:#{mutation}", SCENARIOS, until_violated: requirement)
+      violated = results.flat_map { |r| r.failures.map(&:requirement) }.uniq
+
+      assert_includes violated, requirement,
+                      "the suite did not catch a server that #{RackProof::ToyServer::MUTATIONS.fetch(mutation)}"
+    end
+  end
+
+  def test_puma_has_no_failures_outside_its_baseline
+    results = run_against("puma", SCENARIOS, quiet: 0.25)
+    baseline = RackProof::Baseline.load(File.join(RackProof::ROOT, "baselines", "puma.json"))
+    report = RackProof::Report.new(results: results, requirements: oracle.requirements,
+                                   server: "puma", baseline: baseline)
+
+    assert_predicate report, :pass?, report.to_text
+    assert_operator results.count(&:pass?), :>, SCENARIOS.length / 2
+  end
+end

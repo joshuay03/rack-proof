@@ -1,0 +1,16 @@
+#!/bin/sh
+# Proof-checking gate. Fails unless
+#   1. no source file of the specification contains an escape hatch,
+#   2. the specification, proofs and oracle build without warnings, and
+#   3. every declaration depends only on Lean's three standard axioms.
+set -eu
+cd "$(dirname "$0")/../formal"
+
+forbidden='(^|[^A-Za-z_.])(sorry|admit|native_decide|bv_decide|implemented_by|extern|unsafe|axiom)([^A-Za-z_]|$)'
+if grep -rnE "$forbidden" --include='*.lean' RackProof RackProof.lean; then
+  echo "check-proofs: the lines above use a construct that is not allowed in the specification" >&2
+  exit 1
+fi
+
+lake build --wfail
+lake env lean Audit.lean

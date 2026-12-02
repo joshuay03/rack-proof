@@ -1,0 +1,154 @@
+# frozen_string_literal: true
+
+require "optparse"
+require_relative "../rack_proof"
+
+module RackProof
+  # The `rack-proof` command.
+  class CLI
+    USAGE = <<~TEXT
+      Usage: rack-proof <command> [options]
+
+      Commands:
+        run            run conformance scenarios against a server
+        judge          print the oracle's verdict for one input
+        requirements   list the requirements the oracle can cite
+        servers        list the servers that can be tested
+
+      Run `rack-proof <command> --help` for a command's options.
+    TEXT
+
+    def initialize(argv, out: $stdout, err: $stderr)
+      @argv = argv.dup
+      @out = out
+      @err = err
+    end
+
+    # Returns the process exit status: 0 on success, 1 when a run has
+    # failures outside its baseline, 2 on a usage or setup error.
+    def run
+      case (command = @argv.shift)
+      when "run" then run_scenarios
+      when "judge" then judge
+      when "requirements" then requirements
+      when "servers" then servers
+      when nil, "-h", "--help", "help"
+        @out.puts USAGE
+        0
+      else
+        @err.puts "rack-proof: unknown command #{command.inspect}", USAGE
+        2
+      end
+    rescue OptionParser::ParseError, Oracle::Error, Adapters::UnknownServer, Server::StartError, ArgumentError => e
+      @err.puts "rack-proof: #{e.message}"
+      2
+    end
+
+    private
+
+    def run_scenarios
+      options = { server: "puma", count: 300, scenarios: File.join(ROOT, "scenarios"), authored: true,
+                  generated: true, format: "text", shrink: true, quiet: 0.25 }
+      OptionParser.new do |o|
+        o.banner = "Usage: rack-proof run [options]"
+        o.on("--server NAME", "server to test (default: puma; see `rack-proof servers`)") { |v| options[:server] = v }
+        o.on("--seed N", Integer, "seed for generated scenarios (default: random, printed)") { |v| options[:seed] = v }
+        o.on("--count N", Integer, "number of generated scenarios (default: 300)") { |v| options[:count] = v }
+        o.on("--scenarios DIR", "directory of hand-authored scenarios") { |v| options[:scenarios] = v }
+        o.on("--[no-]authored", "run hand-authored scenarios (default: yes)") { |v| options[:authored] = v }
+        o.on("--[no-]generated", "run generated scenarios (default: yes)") { |v| options[:generated] = v }
+        o.on("--input-hex HEX", "run only this input, given as hexadecimal octets") { |v| options[:input] = Bytes.unhex(v) }
+        o.on("--splits A,B", Array, "with --input-hex: offsets at which to split the writes") { |v| options[:splits] = v.map(&:to_i) }
+        o.on("--baseline FILE", "known failures; only failures not listed fail the run") { |v| options[:baseline] = v }
+        o.on("--update-baseline", "write the failures of this run to the baseline file") { options[:update_baseline] = true }
+        o.on("--format FORMAT", %w[text json], "report format: text or json (default: text)") { |v| options[:format] = v }
+        o.on("--[no-]shrink", "minimize failing inputs (default: yes)") { |v| options[:shrink] = v }
+        o.on("--quiet-period SECONDS", Float, "how long to watch for an invocation that must not happen (default: 0.25)") { |v| options[:quiet] = v }
+      end.parse!(@argv)
+      raise ArgumentError, "--update-baseline needs --baseline FILE" if options[:update_baseline] && !options[:baseline]
+
+      seed = options[:seed] || Random.new_seed % 1_000_000_000
+      scenarios = collect_scenarios(options, seed)
+      oracle = Oracle.new
+      server = Server.new(Adapters.fetch(options[:server])).start
+      begin
+        harness = Harness.new(oracle: oracle, server: server,
+                              timeouts: Harness::Timeouts.new(quiet: options[:quiet]))
+        results = harness.run(scenarios)
+        baseline = options[:baseline] && !options[:update_baseline] ? Baseline.load(options[:baseline]) : nil
+        report = Report.new(results: results, requirements: oracle.requirements, server: options[:server],
+                            seed: options[:generated] && !options[:input] ? seed : nil, baseline: baseline)
+        if options[:update_baseline]
+          count = Baseline.write(options[:baseline], server: options[:server], results: results)
+          @err.puts "rack-proof: recorded #{count} known failure#{"s" unless count == 1} in #{options[:baseline]}"
+          report = Report.new(results: results, requirements: oracle.requirements, server: options[:server],
+                              seed: report.seed, baseline: Baseline.load(options[:baseline]))
+        end
+        shrunk = {}
+        if options[:shrink] && options[:format] == "text"
+          shrinker = Shrinker.new(harness)
+          report.failures_by_requirement.each { |_, group| shrunk[group.first] = shrinker.shrink(group.first) }
+        end
+        @out.puts(options[:format] == "json" ? report.to_json : report.to_text(shrunk: shrunk))
+        report.pass? ? 0 : 1
+      ensure
+        server.stop
+        oracle.close
+      end
+    end
+
+    def collect_scenarios(options, seed)
+      return [Scenario.new(id: "command-line", input: options[:input], splits: options[:splits] || [])] if options[:input]
+
+      scenarios = []
+      scenarios.concat(Scenario.load_dir(options[:scenarios])) if options[:authored]
+      scenarios.concat(Generator.new(seed: seed).take(options[:count])) if options[:generated]
+      scenarios
+    end
+
+    def judge
+      input = nil
+      OptionParser.new do |o|
+        o.banner = "Usage: rack-proof judge --input-hex HEX | --input STRING\n" \
+                   "With neither option, the input is read from standard input."
+        o.on("--input-hex HEX", "the input as hexadecimal octets") { |v| input = Bytes.unhex(v) }
+        o.on("--input STRING", "the input as text; \\r, \\n, \\t and \\xNN are understood") { |v| input = unescape(v) }
+      end.parse!(@argv)
+      input ||= $stdin.binmode.read
+      oracle = Oracle.new
+      @out.puts JSON.pretty_generate(oracle.judge(input).raw.except("protocol", "id"))
+      0
+    ensure
+      oracle&.close
+    end
+
+    def unescape(text)
+      text.b.gsub(/\\(r|n|t|\\|x\h\h)/n) do
+        case (escape = Regexp.last_match(1))
+        when "r" then "\r"
+        when "n" then "\n"
+        when "t" then "\t"
+        when "\\" then "\\"
+        else [escape[1..]].pack("H2")
+        end
+      end
+    end
+
+    def requirements
+      oracle = Oracle.new
+      oracle.requirements.each_value do |r|
+        @out.puts "#{r.id} [#{r.category}, #{r.level}]", "  #{r.source}", "  #{r.text}", ""
+      end
+      0
+    ensure
+      oracle&.close
+    end
+
+    def servers
+      @out.puts "puma    unmodified Puma"
+      @out.puts "toy     a small server used to test the suite itself"
+      ToyServer::MUTATIONS.each { |name, text| @out.puts format("  toy:%-24s %s", name, text) }
+      0
+    end
+  end
+end

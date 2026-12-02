@@ -1,0 +1,20 @@
+{
+  "scenarios": [
+    {"id": "regressions/split-between-cr-and-lf", "expect": "accept",
+     "description": "a CR and its LF arrive in different reads",
+     "input": "GET /split HTTP/1.1\r\nHost: example.com\r\nAccept: */*\r\n\r\n",
+     "splits": [22, 42, 56]},
+    {"id": "regressions/split-inside-terminator", "expect": "accept",
+     "input": "GET /split HTTP/1.1\r\nHost: example.com\r\n\r\n",
+     "splits": [42, 43]},
+    {"id": "regressions/one-octet-at-a-time", "expect": "accept",
+     "input": "GET /a?b HTTP/1.1\r\nHost: h\r\n\r\n",
+     "splits": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]},
+    {"id": "regressions/split-in-field-name", "expect": "accept",
+     "input": "GET / HTTP/1.1\r\nHost: example.com\r\nX-Long-Field-Name: value\r\n\r\n",
+     "splits": [40, 47]},
+    {"id": "regressions/puma-duplicate-host", "expect": "reject",
+     "description": "found by Rack Proof in Puma 8.1.4: both Host lines are accepted and combined",
+     "input": "GET / HTTP/1.0\r\nhost:\r\nHost:\r\n\r\n"}
+  ]
+}

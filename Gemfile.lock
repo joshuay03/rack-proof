@@ -25,8 +25,15 @@ GEM
     varar (0.8.1)
       cucumber-cucumber-expressions (= 20.0.0)
       varar-core (= 0.8.1)
+    varar-config (0.8.1)
     varar-core (0.8.1)
       cucumber-cucumber-expressions (= 20.0.0)
+    varar-minitest (0.8.1)
+      minitest (~> 6.0)
+      varar-runner (= 0.8.1)
+    varar-runner (0.8.1)
+      varar (= 0.8.1)
+      varar-config (= 0.8.1)
 
 PLATFORMS
   aarch64-linux-gnu
@@ -45,6 +52,7 @@ DEPENDENCIES
   rack (~> 3.2)
   rake
   varar
+  varar-minitest
 
 CHECKSUMS
   bigdecimal (4.1.3) sha256=61ebe1e5e559bdc3cc6f2c0ee7f427321fc838f59611c294356eb04d6e21cf66
@@ -65,7 +73,10 @@ CHECKSUMS
   rack (3.2.9) sha256=8235c1d08f0c461bedcff4413bbeba888173e5b09e1332ae951c98f0ee460dcc
   rake (13.4.2) sha256=cb825b2bd5f1f8e91ca37bddb4b9aaf345551b4731da62949be002fa89283701
   varar (0.8.1) sha256=ae05bf6e1aec387f53693c6a53447f92f2d7b8ac9cc43e859b0f217a227cbf96
+  varar-config (0.8.1) sha256=41eaee28bea63185247c4fced99ceecdaea8367007e06a2ad10d9e6f2756e8d2
   varar-core (0.8.1) sha256=9ce5d518290afc0a80106ede2bc23c8e9b48e3384f07e8403eb0896863d7462b
+  varar-minitest (0.8.1) sha256=f13fa98e094163f130246fc560b197a52cfa8fe1c7d66af0e1eba5b0c904130e
+  varar-runner (0.8.1) sha256=6fb67fd8f0dcd581e5249b268679e5b77bce863e5ff81d3bc0759ef632873c64
 
 BUNDLED WITH
   4.0.20
