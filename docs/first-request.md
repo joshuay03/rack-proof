@@ -1,0 +1,86 @@
+# The first request
+
+This page follows one request through Rack Proof. Every example on it is run
+as a test: the sentences are bound to the Lean oracle and to the Ruby harness,
+so the page fails if either stops doing what it says.
+
+## What the specification permits
+
+A client sends this request head:
+
+```http
+GET /hello?name=world HTTP/1.1
+Host: example.com
+```
+
+The oracle's verdict is "accept".
+
+The head occupies exactly 53 octets.
+
+The application must observe:
+
+| key             | value       |
+| --------------- | ----------- |
+| REQUEST_METHOD  | GET         |
+| SCRIPT_NAME     |             |
+| PATH_INFO       | /hello      |
+| QUERY_STRING    | name=world  |
+| SERVER_PROTOCOL | HTTP/1.1    |
+| HTTP_HOST       | example.com |
+
+Each line of the block above is sent with a CRLF, followed by the empty line
+that ends the head. None of these expectations are written in Ruby. The oracle
+is compiled from the Lean specification in `formal/`, and the harness only
+asks it.
+
+## What a server does
+
+The harness starts an unmodified server on a free port, has it run a probe
+application, writes the request to a socket and compares what the application
+saw with what the oracle permits.
+
+A client sends this request head:
+
+```http
+GET /hello?name=world HTTP/1.1
+Host: example.com
+```
+
+The server "puma" passes.
+
+## HTTP/1.0
+
+HTTP/1.0 requests are in scope too, and need no Host field.
+
+A client sends this request head:
+
+```http
+GET /hello?name=world HTTP/1.0
+```
+
+The application must observe:
+
+| key             | value      |
+| --------------- | ---------- |
+| PATH_INFO       | /hello     |
+| QUERY_STRING    | name=world |
+| SERVER_PROTOCOL | HTTP/1.0   |
+
+The server "puma" passes.
+
+## Fragmentation
+
+How the client's writes are split must not matter. That is a theorem about the
+oracle (`receive_eq_parseHead`), and for a server it is something to test.
+
+A client sends this request head:
+
+```http
+GET /split HTTP/1.1
+Host: example.com
+Accept: text/html
+```
+
+The client writes it one octet at a time.
+
+The server "puma" passes.

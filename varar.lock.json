@@ -1,0 +1,172 @@
+{
+  "version": 2,
+  "oaths": {
+    "docs/detecting-defects.md": {
+      "sourceHash": "fnv1a:b1829585",
+      "examples": [
+        {
+          "name": "A client sends this request head:",
+          "line": 11
+        },
+        {
+          "name": "The application must observe:",
+          "line": 20
+        },
+        {
+          "name": "The server \"toy\" passes",
+          "line": 28
+        },
+        {
+          "name": "A client sends this request head:",
+          "line": 32
+        },
+        {
+          "name": "The server \"toy:decode-path\" fails, violating \"RACK-ENV-PATH-INFO\"",
+          "line": 39
+        },
+        {
+          "name": "A client sends this request head:",
+          "line": 43
+        },
+        {
+          "name": "The server \"toy:last-field-wins\" fails, violating \"RACK-ENV-HTTP-FIELDS\"",
+          "line": 52
+        },
+        {
+          "name": "A client sends these lines, but not the empty line that ends the head:",
+          "line": 56
+        },
+        {
+          "name": "The server \"toy:eager-dispatch\" fails, violating \"SEC-INCOMPLETE-HEAD\"",
+          "line": 63
+        }
+      ]
+    },
+    "docs/first-request.md": {
+      "sourceHash": "fnv1a:ca81342f",
+      "examples": [
+        {
+          "name": "A client sends this request head:",
+          "line": 9
+        },
+        {
+          "name": "The oracle's verdict is \"accept\"",
+          "line": 16
+        },
+        {
+          "name": "The head occupies exactly 53 octets",
+          "line": 18
+        },
+        {
+          "name": "The application must observe:",
+          "line": 20
+        },
+        {
+          "name": "A client sends this request head:",
+          "line": 42
+        },
+        {
+          "name": "The server \"puma\" passes",
+          "line": 49
+        },
+        {
+          "name": "A client sends this request head:",
+          "line": 55
+        },
+        {
+          "name": "The application must observe:",
+          "line": 61
+        },
+        {
+          "name": "The server \"puma\" passes",
+          "line": 69
+        },
+        {
+          "name": "A client sends this request head:",
+          "line": 76
+        },
+        {
+          "name": "The client writes it one octet at a time",
+          "line": 84
+        },
+        {
+          "name": "The server \"puma\" passes",
+          "line": 86
+        }
+      ]
+    },
+    "docs/rejections.md": {
+      "sourceHash": "fnv1a:0d57ed74",
+      "examples": [
+        {
+          "name": "A client sends this request head:",
+          "line": 12
+        },
+        {
+          "name": "The oracle requires the server to reject it, citing \"HTTP-HOST-MISSING\"",
+          "line": 19
+        },
+        {
+          "name": "The server \"puma\" passes",
+          "line": 21
+        },
+        {
+          "name": "A client sends this request head:",
+          "line": 26
+        },
+        {
+          "name": "The oracle requires the server to reject it, citing \"HTTP-FIELD-WS-BEFORE-COLON\"",
+          "line": 34
+        },
+        {
+          "name": "The server \"puma\" passes",
+          "line": 36
+        },
+        {
+          "name": "A client sends this request head:",
+          "line": 42
+        },
+        {
+          "name": "The oracle requires the server to reject it, citing \"SEC-REQUEST-LINE-SYNTAX\"",
+          "line": 49
+        },
+        {
+          "name": "The server \"puma\" passes",
+          "line": 51
+        },
+        {
+          "name": "A client sends these lines, but not the empty line that ends the head:",
+          "line": 59
+        },
+        {
+          "name": "The oracle's verdict is \"incomplete\"",
+          "line": 66
+        },
+        {
+          "name": "The server \"puma\" passes",
+          "line": 68
+        },
+        {
+          "name": "A client sends this request head:",
+          "line": 77
+        },
+        {
+          "name": "The oracle's verdict is \"unsupported\"",
+          "line": 85
+        },
+        {
+          "name": "A client sends this request head:",
+          "line": 94
+        },
+        {
+          "name": "The oracle requires the server to reject it, citing \"HTTP-HOST-DUPLICATE\"",
+          "line": 102
+        },
+        {
+          "name": "The server \"puma\" fails, violating \"HTTP-HOST-DUPLICATE\"",
+          "line": 104
+        }
+      ]
+    }
+  }
+}

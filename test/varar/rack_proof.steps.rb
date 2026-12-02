@@ -1,0 +1,90 @@
+# frozen_string_literal: true
+
+require "rack_proof"
+
+# Step definitions for the executable documentation in docs/.
+#
+# These bind sentences to the harness and the oracle. They contain no
+# expectations of their own: what a document claims is compared with what the
+# Lean oracle and a real server actually do.
+module DocSteps
+  SERVERS = {}
+  LOCK = Mutex.new
+  Minitest.after_run { SERVERS.each_value { |server, _| server.stop } }
+
+  module_function
+
+  def oracle = RackProofTest::ORACLE
+
+  def head(text, terminated:)
+    lines = text.chomp.split("\n", -1).map { |line| "#{line}\r\n" }.join
+    terminated ? "#{lines}\r\n" : lines
+  end
+
+  def scenario(state)
+    RackProof::Scenario.new(id: "documentation", input: state.fetch(:input), splits: state.fetch(:splits, []))
+  end
+
+  # Servers are started on first use and shared by all examples.
+  def run(server_spec, state)
+    LOCK.synchronize do
+      _, harness = SERVERS[server_spec] ||= begin
+        server = RackProof::Server.new(RackProof::Adapters.fetch(server_spec)).start
+        [server, RackProof::Harness.new(oracle: oracle, server: server)]
+      end
+      harness.run_one(scenario(state))
+    end
+  end
+end
+
+steps(-> { {} }) do
+  stimulus("A client sends this request head:") do |state, text|
+    state.merge(input: DocSteps.head(text, terminated: true))
+  end
+
+  stimulus("A client sends these lines, but not the empty line that ends the head:") do |state, text|
+    state.merge(input: DocSteps.head(text, terminated: false))
+  end
+
+  stimulus("The client writes it one octet at a time.") do |state|
+    state.merge(splits: (1...state.fetch(:input).bytesize).to_a)
+  end
+
+  sensor("The oracle's verdict is {string}.") do |state, _verdict|
+    DocSteps.oracle.judge(state.fetch(:input)).kind.to_s
+  end
+
+  sensor("The oracle requires the server to reject it, citing {string}.") do |state, _requirement|
+    verdict = DocSteps.oracle.judge(state.fetch(:input))
+    raise "the oracle's verdict is #{verdict.kind}, not reject" unless verdict.reject?
+
+    verdict.requirement
+  end
+
+  sensor("The head occupies exactly {int} octets.") do |state, _count|
+    DocSteps.oracle.judge(state.fetch(:input)).consumed
+  end
+
+  sensor("The application must observe:") do |state, table|
+    verdict = DocSteps.oracle.judge(state.fetch(:input))
+    raise "the oracle's verdict is #{verdict.kind}, not accept" unless verdict.accept?
+
+    permitted = verdict.env.to_h { |e| [e.key, e.permitted] }
+    table.drop(1).map do |key, value|
+      values = permitted.fetch(key) { raise "the oracle has no expectation for #{key}" }
+      [key, values.include?(value) ? value : values.join(" or ")]
+    end
+  end
+
+  sensor("The server {string} passes.") do |state, server|
+    result = DocSteps.run(server, state)
+    raise "#{server} does not pass: #{result.status} #{result.failures.map(&:message).join("; ")}" unless result.pass?
+
+    server
+  end
+
+  sensor("The server {string} fails, violating {string}.") do |state, server, _requirement|
+    result = DocSteps.run(server, state)
+    [server, result.failures.map(&:requirement).uniq.first || "nothing (#{result.status})"]
+  end
+end
