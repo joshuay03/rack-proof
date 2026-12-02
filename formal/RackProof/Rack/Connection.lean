@@ -37,6 +37,16 @@ structure ResponseSpec where
 /-- Statuses whose responses never carry content (RFC 9112 §6.3). -/
 def isNoContentStatus (s : Nat) : Bool := s < 200 || s == 204 || s == 304
 
+/-- Fields of the application's response a server may remove or replace: the
+hop-by-hop fields, those its `connection` field names (RFC 3875 §6.3.4),
+and unrecognised `x-cgi-` fields (RFC 3875 §6.3.5). -/
+def removableFields (spec : ResponseSpec) : List Bytes :=
+  ["connection", "proxy-connection", "keep-alive", "te", "transfer-encoding", "upgrade"].map ascii ++
+    ((spec.headers.filter (·.1 = ascii "connection")).flatMap fun (_, v) => (members v).map (·.map lower))
+
+def removable (spec : ResponseSpec) (name : Bytes) : Bool :=
+  (removableFields spec).contains name || (ascii "x-cgi-").isPrefixOf name
+
 /-- What the response to `req` must look like when the application answers
 with `spec`, and the connection continues as `after` says. -/
 def responseFor (spec : ResponseSpec) (req : Request) (after : After) : ResponseExpect :=
@@ -49,7 +59,7 @@ def responseFor (spec : ResponseSpec) (req : Request) (after : After) : Response
       if isHead then Req.headNoContent
       else if isNoContentStatus spec.status then Req.noContentStatus
       else Req.responseDelivered
-    headers := spec.headers
+    headers := spec.headers.filter fun (n, _) => ¬ removable spec n
     forbidden :=
       (if is10 then [(ascii "transfer-encoding", Req.noChunkedTo10)] else []) ++
       (if req.line.method = ascii "CONNECT" ∧ 200 ≤ spec.status ∧ spec.status < 300 then
@@ -71,8 +81,12 @@ def respond (spec : ResponseSpec) : Outcome → Outcome
   | .accept r n a =>
     -- After a 2xx response to CONNECT the connection is a tunnel: nothing
     -- that follows is a request (RFC 9112 §6.3).
-    let tunnel := r.line.method = ascii "CONNECT" ∧ 200 ≤ spec.status ∧ spec.status < 300
-    let after := if tunnel then .stop Req.connectResponse else a.after
+    let isConnect := r.line.method = ascii "CONNECT"
+    let tunnel := isConnect ∧ 200 ≤ spec.status ∧ spec.status < 300
+    -- A CONNECT answered otherwise is rejected; nothing after it may be read
+    -- as a request (RFC 9931 §8).
+    let after := if tunnel then .stop Req.connectResponse
+      else if isConnect then .close Req.connectRejectClose else a.after
     .accept r n { a with
       response := responseFor spec r after
       body := if spec.readsBody then a.body else []
@@ -124,6 +138,24 @@ def inOrder : Outcome → Outcome
   | .discouraged q d o => .discouraged q d (inOrder o)
   | o => o
 
+/-- The `HTTP_` keys any delivery of `o` expects. -/
+def deliveredKeys : Outcome → List String
+  | .accept _ _ a => a.httpKeys
+  | .choice _ _ alts => alts.attach.flatMap fun ⟨o, _⟩ => deliveredKeys o
+  | .discouraged _ _ o => deliveredKeys o
+  | _ => []
+
+/-- A later request must not see an earlier request's fields (RFC 9110
+§3.3): the `HTTP_` keys of earlier requests it does not carry must be absent. -/
+def noCarryover (earlier : List String) : Outcome → Outcome
+  | .accept q n a =>
+    .accept q n { a with
+      absent := a.absent ++ ((earlier.filter fun k => ¬ a.httpKeys.contains k ∧
+        ¬ a.absent.any (·.1 = k)).map fun k => (k, Req.noCarryover)) }
+  | .choice q d alts => .choice q d (alts.attach.map fun ⟨o, _⟩ => noCarryover earlier o)
+  | .discouraged q d o => .discouraged q d (noCarryover earlier o)
+  | o => o
+
 /-- What a connection may carry: the outcome of its first request, and for
 each offset at which a next request may start, what follows from there. -/
 inductive Conn where
@@ -136,18 +168,19 @@ def Conn.first : Conn → Outcome
 input length is always enough, since each request is at least one octet.
 `label`, once set, reports every failure further down the connection under one
 requirement. -/
-def judgeConnectionFuel (spec : ResponseSpec) (label : Option Requirement) (later : Bool) :
-    Nat → Bytes → Conn
-  | 0, bs => .node (labelled label (respond spec (judgeHere bs))) []
+def judgeConnectionFuel (spec : ResponseSpec) (label : Option Requirement) (later : Bool)
+    (earlier : List String) : Nat → Bytes → Conn
+  | 0, bs => .node (noCarryover earlier (labelled label (respond spec (judgeHere bs)))) []
   | fuel + 1, bs =>
-    let first := ordered later (labelled label (respond spec (judgeHere bs)))
+    let first := noCarryover earlier (ordered later (labelled label (respond spec (judgeHere bs))))
     let offsets := (nextOffsets first).eraseDups.filter fun k => 0 < k ∧ k ≤ bs.length
     let unread := if spec.readsBody then [] else offsetsAfterBodies first
+    let seen := (earlier ++ deliveredKeys first).eraseDups
     .node first (offsets.map fun k =>
       -- If the application left a body unread, the server must still find
       -- the next request where the body ends (RFC 9112 §9.3).
       let label' := if unread.contains k then some Req.readBodyOrClose else label
-      (k, judgeConnectionFuel spec label' true fuel (bs.drop k)))
+      (k, judgeConnectionFuel spec label' true seen fuel (bs.drop k)))
 where
   labelled : Option Requirement → Outcome → Outcome
     | some r, o => relabel r o
@@ -163,6 +196,6 @@ where
 
 /-- The outcome tree for a connection carrying `bs`. -/
 def judgeConnection (spec : ResponseSpec) (bs : Bytes) : Conn :=
-  judgeConnectionFuel spec none false (bs.length + 1) bs
+  judgeConnectionFuel spec none false [] (bs.length + 1) bs
 
 end RackProof.Rack

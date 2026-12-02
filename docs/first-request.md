@@ -46,7 +46,21 @@ GET /hello?name=world HTTP/1.1
 Host: example.com
 ```
 
-The server "puma" passes.
+The server "toy" passes.
+
+The toy server is Rack Proof's own small server, judged like any other. An
+unmodified Puma fails the same request: it adds keys of its own without a
+period, such as `REQUEST_URI`, and the Rack specification reserves those
+names.
+
+A client sends this request head:
+
+```http
+GET /hello?name=world HTTP/1.1
+Host: example.com
+```
+
+The server "puma" fails, violating "RACK-ENV-OWN-KEYS-DOTTED".
 
 ## HTTP/1.0
 
@@ -66,7 +80,7 @@ The application must observe:
 | QUERY_STRING    | name=world |
 | SERVER_PROTOCOL | HTTP/1.0   |
 
-The server "puma" passes.
+The server "toy" passes.
 
 ## Fragmentation
 
@@ -83,4 +97,4 @@ Accept: text/html
 
 The client writes it one octet at a time.
 
-The server "puma" passes.
+The server "toy" passes.

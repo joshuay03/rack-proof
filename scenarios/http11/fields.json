@@ -21,11 +21,14 @@
     {"id":"http11/content-length-empty","expect":"reject","input":"GET / HTTP/1.1\r\nHost: example.com\r\nContent-Length:\r\n\r\n"},
     {"id":"http11/content-length-conflict","expect":"reject","input":"GET / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 0\r\nContent-Length: 5\r\n\r\n"},
     {"id":"http11/content-length-repeated-identical","expect":"choice","description":"RFC 9110 §8.6 lets a recipient accept or reject identical repeats","input":"GET / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 0\r\nContent-Length: 0\r\n\r\n"},
-    {"id":"http11/request-with-body","expect":"accept","description":"a body framed by Content-Length","input":"POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhello"},
+    {"id":"http11/request-with-body","expect":"choice","description":"a body framed by Content-Length","input":"POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhello"},
     {"id":"http11/transfer-encoding","expect":"choice","input":"POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n","description":"an empty chunked body"},
     {"id":"http11/obs-fold","expect":"choice","input":"GET / HTTP/1.1\r\nHost: example.com\r\nX-Folded: a\r\n b\r\n\r\n"},
     {"id":"http11/underscore-field-name","expect":"choice","input":"GET / HTTP/1.1\r\nHost: example.com\r\nX_Under: 1\r\n\r\n"},
     {"id":"http11/bare-lf","expect":"choice","input":"GET / HTTP/1.1\nHost: example.com\n\n"},
-    {"id":"http11/leading-empty-line","expect":"choice","input":"\r\nGET / HTTP/1.1\r\nHost: example.com\r\n\r\n"}
+    {"id":"http11/leading-empty-line","expect":"choice","input":"\r\nGET / HTTP/1.1\r\nHost: example.com\r\n\r\n"},
+    {"id":"http11/expect-empty-element","expect":"accept","description":"an empty element before 100-continue is ignored","input":"GET / HTTP/1.1\r\nHost: example.com\r\nExpect: , 100-continue\r\n\r\n"},
+    {"id":"http11/connection-empty-element","expect":"accept","description":"an empty element in Connection is ignored","input":"GET / HTTP/1.1\r\nHost: example.com\r\nConnection: , close\r\n\r\nGET /after-close HTTP/1.1\r\nHost: example.com\r\n\r\n"},
+    {"id":"http11/accept-loose-whitespace","expect":"accept","description":"a recipient may replace a run of OWS with a single SP","input":"GET / HTTP/1.1\r\nHost: example.com\r\nAccept: text/html,\t  application/json\r\n\r\n"}
   ]
 }

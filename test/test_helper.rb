@@ -67,7 +67,7 @@ module RackProofTest
     results = []
     scenarios.each do |scenario|
       results << harness.run_one(scenario)
-      break if until_violated && results.last.failures.any? { |f| f.requirement == until_violated }
+      break if until_violated && (results.last.failures + results.last.recommendations).any? { |f| f.requirement == until_violated }
     end
     results
   ensure

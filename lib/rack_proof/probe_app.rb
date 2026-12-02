@@ -62,7 +62,9 @@ module RackProof
         "env.hash" => env.is_a?(Hash).to_s,
         "env.frozen" => env.frozen?.to_s,
         "env.string_keys" => env.keys.all?(String).to_s,
-        "cgi.binary" => env.all? { |k, v| !k.is_a?(String) || k.include?(".") || !v.is_a?(String) || v.ascii_only? || v.encoding == Encoding::BINARY }.to_s
+        "cgi.binary" => env.all? { |k, v| !k.is_a?(String) || k.include?(".") || !v.is_a?(String) || v.ascii_only? || v.encoding == Encoding::BINARY }.to_s,
+        "cgi.strings" => env.all? { |k, v| !k.is_a?(String) || k.include?(".") || v.is_a?(String) }.to_s,
+        "cgi.keys" => env.keys.select { |k| k.is_a?(String) && !k.include?(".") }.sort.join(",")
       }
       if (input = env["rack.input"])
         facts["rack.input.responds"] = %w[each gets read].select { |m| input.respond_to?(m) }.join(",")
@@ -71,6 +73,9 @@ module RackProof
       end
       errors = env["rack.errors"]
       facts["rack.errors.responds"] = %w[flush puts write].select { |m| errors.respond_to?(m) }.join(",") if errors
+      if (logger = env["rack.logger"])
+        facts["rack.logger.responds"] = %w[debug error fatal info warn].select { |m| logger.respond_to?(m) }.join(",")
+      end
       facts["rack.hijack.callable"] = env["rack.hijack"].respond_to?(:call).to_s if env.key?("rack.hijack")
       facts["rack.early_hints.callable"] = env["rack.early_hints"].respond_to?(:call).to_s if env.key?("rack.early_hints")
       if env.key?("rack.response_finished")

@@ -28,7 +28,7 @@ The permitted alternatives are:
 | reject (status-400) |
 | accept              |
 
-The server "puma" passes.
+The server "toy" passes.
 
 The server "toy" passes.
 
@@ -60,7 +60,7 @@ Host: example.com
 
 The oracle permits a choice, citing "RACK-METHOD-FAITHFUL".
 
-The server "puma" passes.
+The server "toy" passes.
 
 The server "toy:upcase-method" fails, violating "RACK-METHOD-FAITHFUL".
 
@@ -90,7 +90,7 @@ hello
 
 The oracle permits a choice, citing "HTTP-TRANSFER-ENCODING-AND-CONTENT-LENGTH".
 
-The server "puma" passes.
+The server "toy" passes.
 
 The server "toy:content-length-over-chunked" fails, violating "HTTP-TRANSFER-ENCODING-AND-CONTENT-LENGTH".
 
@@ -126,7 +126,7 @@ The oracle's verdict is "choice".
 
 The application must read the body "hello world".
 
-The server "puma" passes.
+The server "toy" passes.
 
 The server "toy:raw-chunked-body" fails, violating "RACK-INPUT-BODY".
 

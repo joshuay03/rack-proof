@@ -24,7 +24,11 @@ module RackProof
     # Where a path has got to: the invocation records not yet accounted for,
     # and the position in the response stream.
     State = Data.define(:records, :pos)
-    Path = Data.define(:findings, :state, :unsupported)
+    # +mismatch+ marks a path through a refusal that a "should"-level
+    # requirement only permits, where the server visibly did something else.
+    Path = Data.define(:findings, :state, :unsupported, :mismatch) do
+      def initialize(findings:, state:, unsupported:, mismatch: false) = super
+    end
 
     # +mandatory+ answers whether a requirement identifier is "must"-level.
     # +input+ is every octet the client sent, +respond+ the response the
@@ -52,6 +56,11 @@ module RackProof
     def choose(paths)
       supported = paths.reject(&:unsupported)
       return paths.first || Path.new(findings: [], state: nil, unsupported: true) if supported.empty?
+
+      # A permission the server did not take is no reading of what it did:
+      # failing to match it breaks no recommendation.
+      taken = supported.reject(&:mismatch)
+      supported = taken unless taken.empty?
 
       # Whether the application was invoked is a plain fact about which branch
       # the server took, so a reading that calls an observed invocation one
@@ -117,13 +126,17 @@ module RackProof
                                 message: "the response is not permitted (#{verdict.detail})",
                                 expected: expected, observed: describe(response))
       end
+      permission = !@mandatory.call(verdict.requirement)
       paths = after(verdict, verdict.after, offset, State.new(records: state.records, pos: pos), findings)
+      paths = paths.map { |p| p.with(mismatch: true) } if permission && !permitted
       return paths if state.records.empty?
 
       invoked = Finding.new(requirement: verdict.requirement, message: "the application was invoked",
                             expected: "no invocation (#{verdict.detail})", observed: "an invocation")
-      after(verdict, verdict.after, offset, State.new(records: state.records.drop(1), pos: pos),
-            findings + [invoked]) + paths
+      invoked_paths = after(verdict, verdict.after, offset, State.new(records: state.records.drop(1), pos: pos),
+                            findings + [invoked])
+      invoked_paths = invoked_paths.map { |p| p.with(mismatch: true) } if permission
+      invoked_paths + paths
     end
 
     def permitted_rejection(verdict, response)

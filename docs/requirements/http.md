@@ -287,6 +287,12 @@ A server that receives an obs-fold in a request message that is not within a "me
 Similarly, a header field that spans multiple lines MUST be merged onto a single line.
 ```
 
+"RFC 1945" section "2.2" says:
+
+```text
+CRLF = CR LF HTTP/1.0 headers may be folded onto multiple lines if each continuation line begins with a space or horizontal tab.
+```
+
 Rack Proof enforces:
 
 ```text
@@ -599,6 +605,18 @@ It is a "http" requirement at the "must" level.
 A server or client that receives an HTTP/1.0 message containing a Transfer-Encoding header field MUST treat the message as if the framing is faulty, even if a Content-Length is present, and close the connection after processing the message.
 ```
 
+"RFC 1945" section "7.2.2" says:
+
+```text
+If a request contains an entity body and Content-Length is not specified, and the server does not recognize or cannot calculate the length from other fields, then the server should send a 400 (bad request) response.
+```
+
+"RFC 1945" section "8.3" says:
+
+```text
+An HTTP/1.0 server should respond with a 400 (bad request) message if it cannot determine the length of the request message's content.
+```
+
 Rack Proof enforces:
 
 ```text
@@ -661,6 +679,12 @@ It is a "http" requirement at the "should" level.
 A server that receives a request message with a transfer coding it does not understand SHOULD respond with 501 (Not Implemented).
 ```
 
+"RFC 3875" section "4.2" says:
+
+```text
+If this is not possible (for example, because of large buffering requirements), the server SHOULD reject the client request.
+```
+
 Rack Proof enforces:
 
 ```text
@@ -687,6 +711,18 @@ It is a "http" requirement at the "must" level.
 
 ```text
 If the sender closes the connection or the recipient times out before the indicated number of octets are received, the recipient MUST consider the message to be incomplete and close the connection.
+```
+
+"RFC 9112" section "8" says:
+
+```text
+A server that receives an incomplete request message, usually due to a canceled request or a triggered timeout exception, MAY send an error response prior to closing the connection.
+```
+
+"RFC 1945" section "1.3" says:
+
+```text
+Both clients and servers should be aware that either party may close the connection prematurely, due to user action, automated time-out, or program failure, and should handle such closing in a predictable fashion.
 ```
 
 Rack Proof enforces:
@@ -757,6 +793,12 @@ It is a "http" requirement at the "must" level.
 Therefore, recipients MUST anticipate potentially large hexadecimal numerals and prevent parsing errors due to integer conversion overflows or precision loss due to integer representation.
 ```
 
+"RFC 9110" section "2.3" says:
+
+```text
+At a minimum, a recipient MUST be able to parse and process protocol element lengths that are at least as long as the values that it generates for those same protocol elements in other messages.
+```
+
 Rack Proof enforces:
 
 ```text
@@ -785,6 +827,18 @@ It is a "http" requirement at the "must" level.
 
 ```text
 A recipient MUST ignore unrecognized chunk extensions.
+```
+
+"RFC 9110" section "5.6.3" says:
+
+```text
+A recipient MUST parse for such bad whitespace and remove it before interpreting the protocol element.
+```
+
+"RFC 9110" section "5.6.4" says:
+
+```text
+Recipients that process the value of a quoted-string MUST handle a quoted-pair as if it were replaced by the octet following the backslash. quoted-pair = "\" ( HTAB / SP / VCHAR / obs-text ) A sender SHOULD NOT generate a quoted-pair in a quoted-string except where necessary to quote DQUOTE and backslash octets occurring within that string.
 ```
 
 Rack Proof enforces:
@@ -823,6 +877,18 @@ A recipient MUST NOT merge a trailer field into a header section unless the reci
 A recipient MUST NOT merge a received trailer field into the header section unless its corresponding header field definition explicitly permits and instructs how the trailer field value can be safely merged.
 ```
 
+"RFC 9110" section "6.5.2" says:
+
+```text
+At the end of a message, a recipient MAY treat the set of received trailer fields as a data structure of name/value pairs, similar to (but separate from) the header fields.
+```
+
+"RFC 9112" section "7.1.2" says:
+
+```text
+A recipient that retains a received trailer field MUST either store/ forward the trailer field separately from the received header fields or merge the received trailer field into the header section.
+```
+
 Rack Proof enforces:
 
 ```text
@@ -853,6 +919,12 @@ It is a "http" requirement at the "must" level.
 Since there is no predefined limit to the length of content, a recipient MUST anticipate potentially large decimal numerals and prevent parsing errors due to integer conversion overflows or precision loss due to integer conversion (Section 17.5).
 ```
 
+"RFC 9110" section "2.3" says:
+
+```text
+At a minimum, a recipient MUST be able to parse and process protocol element lengths that are at least as long as the values that it generates for those same protocol elements in other messages.
+```
+
 Rack Proof enforces:
 
 ```text
@@ -881,6 +953,24 @@ It is a "http" requirement at the "must" level.
 
 ```text
 A server MUST respond with a 400 (Bad Request) status code to any HTTP/1.1 request message that lacks a Host header field and to any request message that contains more than one Host header field line or a Host header field with an invalid field value.
+```
+
+"RFC 3986" section "3.2.2" says:
+
+```text
+Optionally, the least-significant two pieces may instead be represented in IPv4 address textual format.
+```
+
+"RFC 3986" section "3.2.2" says:
+
+```text
+A sequence of one or more consecutive zero-valued 16-bit pieces within the address may be elided, omitting all their digits and leaving exactly two consecutive colons in their place to mark the elision.
+```
+
+"RFC 3986" section "3.2.2" says:
+
+```text
+IPv4address = dec-octet "." dec-octet "." dec-octet "." dec-octet dec-octet = DIGIT ; 0-9 / %x31-39 DIGIT ; 10-99 / "1" 2DIGIT ; 100-199 / "2" %x30-34 DIGIT ; 200-249 / "25" %x30-35 ; 250-255 A host identified by a registered name is a sequence of characters usually intended for lookup within a locally defined host or service name registry, though the URI's scheme-specific semantics may require that a specific registry (or fixed name table) be used instead.
 ```
 
 Rack Proof enforces:
@@ -1051,6 +1141,12 @@ If a Transfer-Encoding header field is present in a request and the chunked tran
 If the unrecoverable error is in a request message, the server MUST respond with a 400 (Bad Request) status code and then close the connection.
 ```
 
+"RFC 9112" section "6.1" says:
+
+```text
+Regardless, the server MUST close the connection after responding to such a request to avoid the potential attacks.
+```
+
 Rack Proof enforces:
 
 ```text
@@ -1145,6 +1241,12 @@ The HEAD method is identical to GET except that the server MUST NOT send content
 
 ```text
 Any response to a HEAD request and any response with a 1xx (Informational), 204 (No Content), or 304 (Not Modified) status code is always terminated by the first empty line after the header fields, regardless of the header fields present in the message, and thus cannot contain a message body or trailer section.
+```
+
+"RFC 9110" section "9.1" says:
+
+```text
+This specification defines a number of standardized methods that are commonly used in HTTP, as outlined by the following table. +=========+============================================+=========+ | Method | Description | Section | | Name | | | +=========+============================================+=========+ | GET | Transfer a current representation of the | 9.3.1 | | | target resource. | | +---------+--------------------------------------------+---------+ | HEAD | Same as GET, but do not transfer the | 9.3.2 | | | response content. | | +---------+--------------------------------------------+---------+ | POST | Perform resource-specific processing on | 9.3.3 | | | the request content. | | +---------+--------------------------------------------+---------+ | PUT | Replace all current representations of the | 9.3.4 | | | target resource with the request content. | | +---------+--------------------------------------------+---------+ | DELETE | Remove all current representations of the | 9.3.5 | | | target resource. | | +---------+--------------------------------------------+---------+ | CONNECT | Establish a tunnel to the server | 9.3.6 | | | identified by the target resource. | | +---------+--------------------------------------------+---------+ | OPTIONS | Describe the communication options for the | 9.3.7 | | | target resource. | | +---------+--------------------------------------------+---------+ | TRACE | Perform a message loop-back test along the | 9.3.8 | | | path to the target resource. | | +---------+--------------------------------------------+---------+ Table 4 All general-purpose servers MUST support the methods GET and HEAD.
 ```
 
 Rack Proof enforces:
@@ -1309,6 +1411,18 @@ It is a "http" requirement at the "should" level.
 A server SHOULD send a response version equal to the highest version to which the server is conformant that has a major version less than or equal to the one received in the request.
 ```
 
+"RFC 9112" section "2.3" says:
+
+```text
+A server MAY send an HTTP/1.0 response to an HTTP/1.1 request if it is known or suspected that the client incorrectly implements the HTTP specification and is incapable of correctly processing later version responses, such as when a client fails to parse the version number correctly or when an intermediary is known to blindly forward the HTTP-version even when it doesn't conform to the given minor version of the protocol.
+```
+
+"RFC 9112" section "2.3" says:
+
+```text
+Such protocol downgrades SHOULD NOT be performed unless triggered by specific client attributes, such as when one or more of the request header fields (e.g., User-Agent) uniquely match the values sent by a client known to be in error.
+```
+
 Rack Proof enforces:
 
 ```text
@@ -1395,6 +1509,12 @@ It is a "http" requirement at the "should" level.
 When a server listening only for HTTP request messages, or processing what appears from the start-line to be an HTTP request message, receives a sequence of octets that does not match the HTTP-message grammar aside from the robustness exceptions listed above, the server SHOULD respond with a 400 (Bad Request) response and close the connection.
 ```
 
+"RFC 9110" section "2.3" says:
+
+```text
+A recipient SHOULD parse a received protocol element defensively, with only marginal expectations that the element will conform to its ABNF grammar and fit within a reasonable buffer size.
+```
+
 Rack Proof enforces:
 
 ```text
@@ -1421,6 +1541,18 @@ It is a "http" requirement at the "should" level.
 
 ```text
 An origin server that receives a request method that is unrecognized or not implemented SHOULD respond with the 501 (Not Implemented) status code.
+```
+
+"RFC 9112" section "3" says:
+
+```text
+A server that receives a method longer than any that it implements SHOULD respond with a 501 (Not Implemented) status code.
+```
+
+"RFC 1945" section "5.1.1" says:
+
+```text
+Servers should return the status code 501 (not implemented) if the method is unrecognized or not implemented.
 ```
 
 Rack Proof enforces:
@@ -1537,6 +1669,424 @@ A client sends these octets:
 
 ```text
 CONNECT example.com: HTTP/1.1\r\nHost: example.com:\r\n\r\n
+```
+
+The oracle cites it.
+
+## HTTP-URI-EMPTY-HOST
+
+Requirement "HTTP-URI-EMPTY-HOST".
+
+It is a "http" requirement at the "must" level.
+
+"RFC 9110" section "4.2.1" says:
+
+```text
+A recipient that processes such a URI reference MUST reject it as invalid.
+```
+
+"RFC 9110" section "4.2.2" says:
+
+```text
+A recipient that processes such a URI reference MUST reject it as invalid.
+```
+
+Rack Proof enforces:
+
+```text
+A request whose request-target is an http or https URI with an empty host (http:///x, http://:80/x, http://u@/x) is rejected as invalid and not delivered to the application; 400 is recommended.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.hasEmptyHost".
+
+It is formalized by the Lean definition "RackProof.Rack.decide".
+
+A client sends these octets:
+
+```text
+GET http://:80/x HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The oracle cites it.
+
+## HTTP-TARGET-USERINFO
+
+Requirement "HTTP-TARGET-USERINFO".
+
+It is a "http" requirement at the "should" level.
+
+"RFC 9110" section "4.2.4" says:
+
+```text
+Before making use of an "http" or "https" URI reference received from an untrusted source, a recipient SHOULD parse for userinfo and treat its presence as an error; it is likely being used to obscure the authority for the sake of phishing attacks.
+```
+
+"RFC 3986" section "3.1" says:
+
+```text
+When presented with a URI that violates one or more scheme-specific restrictions, the scheme-specific resolution process should flag the reference as an error rather than ignore the unused parts; doing so reduces the number of equivalent URIs and helps detect abuses of the generic syntax, which might indicate that the URI has been constructed to mislead the user (Section 7.6).
+```
+
+"RFC 3986" section "3.2.1" says:
+
+```text
+Applications may choose to ignore or reject such data when it is received as part of a reference and should reject the storage of such data in unencrypted form.
+```
+
+"RFC 3986" section "7.5" says:
+
+```text
+A password appearing within the userinfo component is deprecated and should be considered an error (or simply ignored) except in those rare cases where the 'password' parameter is intended to be public.
+```
+
+Rack Proof enforces:
+
+```text
+A request whose absolute-form request-target carries userinfo (http://u:p@host/) is treated as an error: answered with 400 and not delivered. Delivering it, with the userinfo dropped from the authority, is permitted but goes against the recommendation.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.hasUserinfo".
+
+It is formalized by the Lean definition "RackProof.Rack.decide".
+
+A client sends these octets:
+
+```text
+GET http://user:pass@example.com/x HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The oracle cites it.
+
+## HTTP-HTTPS-TARGET-UNSECURED
+
+Requirement "HTTP-HTTPS-TARGET-UNSECURED".
+
+It is a "http" requirement at the "must" level.
+
+"RFC 9110" section "7.4" says:
+
+```text
+Unless the connection is from a trusted gateway, an origin server MUST reject a request if any scheme-specific requirements for the target URI are not met.
+```
+
+"RFC 9110" section "7.4" says:
+
+```text
+In particular, a request for an "https" resource MUST be rejected unless it has been received over a connection that has been secured via a certificate valid for that target URI's origin, as defined by Section 4.2.2.
+```
+
+Rack Proof enforces:
+
+```text
+A request for an https URI in absolute-form, received over the harness's plain TCP connection, which is not secured and not from a trusted gateway, is rejected: the application is not invoked and the server answers with an error status or closes the connection.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.isHttpsURI".
+
+It is formalized by the Lean definition "RackProof.Rack.decide".
+
+A client sends these octets:
+
+```text
+GET https://example.com/x HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The oracle cites it.
+
+The harness reaches the server over plain TCP and is not a gateway the server has been told to trust.
+
+## HTTP-LIST-EMPTY-ELEMENTS
+
+Requirement "HTTP-LIST-EMPTY-ELEMENTS".
+
+It is a "http" requirement at the "must" level.
+
+"RFC 9110" section "5.6.1.2" says:
+
+```text
+A recipient MUST parse and ignore a reasonable number of empty list elements: enough to handle common mistakes by senders that merge values, but not so much that they could be used as a denial-of-service mechanism.
+```
+
+"RFC 9110" section "5.6.1.2" says:
+
+```text
+In other words, a recipient MUST accept lists that satisfy the following syntax: #element => [ element ] *( OWS "," OWS [ element ] ) Note that because of the potential presence of empty list elements, the RFC 5234 ABNF cannot enforce the cardinality of list elements, and consequently all cases are mapped as if there was no cardinality specified.
+```
+
+Rack Proof enforces:
+
+```text
+Empty elements in a list-valued field the server interprets (Transfer-Encoding, Connection, Expect), such as a leading, trailing or doubled comma, are ignored: the request is handled as if they were absent.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.decide".
+
+It is formalized by the Lean definition "RackProof.Rack.frame".
+
+A client sends these octets:
+
+```text
+POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: , chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n
+```
+
+The oracle cites it.
+
+## HTTP-CHUNKED-PARAMETERS
+
+Requirement "HTTP-CHUNKED-PARAMETERS".
+
+It is a "http" requirement at the "should" level.
+
+"RFC 9112" section "7.1" says:
+
+```text
+Their presence SHOULD be treated as an error.
+```
+
+Rack Proof enforces:
+
+```text
+A request whose Transfer-Encoding gives the chunked coding parameters (chunked;foo=bar) is treated as an error and refused. Delivering it with the chunks decoded is permitted but goes against the recommendation.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.frame".
+
+It is formalized by the Lean definition "RackProof.Rack.decide".
+
+A client sends these octets:
+
+```text
+POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked;foo=bar\r\n\r\n5\r\nhello\r\n0\r\n\r\n
+```
+
+The oracle cites it.
+
+## HTTP-CONNECT-REJECT-CLOSE
+
+Requirement "HTTP-CONNECT-REJECT-CLOSE".
+
+It is a "http" requirement at the "must" level.
+
+"RFC 9931" section "8" says:
+
+```text
+As a mitigation, proxy servers MUST close the underlying connection when rejecting a CONNECT request without processing any further requests on that connection.
+```
+
+"RFC 9931" section "8" says:
+
+```text
+As a performance optimization, proxy servers MAY disable this mitigation if the client is known to wait for a 2xx (Successful) response before forwarding untrusted TCP payload data (i.e., complying with item 1 above).
+```
+
+Rack Proof enforces:
+
+```text
+When a CONNECT request is not answered with a 2xx status, whether the server refuses it or the application answers otherwise, the server closes the connection after the response and processes nothing further on it.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.decide".
+
+It is formalized by the Lean definition "RackProof.Rack.respond".
+
+A client sends these octets:
+
+```text
+CONNECT example.com: HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The oracle cites it.
+
+RFC 9931 states the rule for proxy servers. A Rack server that hands CONNECT to its application can act as one, and the rule's reason, that octets after a refused CONNECT may be a tunnel's payload rather than a request, holds for any server.
+
+## HTTP-CONNECTION-NO-CARRYOVER
+
+Requirement "HTTP-CONNECTION-NO-CARRYOVER".
+
+It is a "http" requirement at the "must" level.
+
+"RFC 9110" section "3.3" says:
+
+```text
+As a result, a server MUST NOT assume that two requests on the same connection are from the same user agent unless the connection is secured and specific to that agent.
+```
+
+Rack Proof enforces:
+
+```text
+A later request on a connection is delivered without the HTTP_ variables of an earlier request's fields that it does not carry itself: nothing of one request's head reaches the environment of the next.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.noCarryover".
+
+It is formalized by the Lean definition "RackProof.Rack.judgeConnectionFuel".
+
+A client sends these octets:
+
+```text
+GET /one HTTP/1.1\r\nHost: example.com\r\nX-First: one\r\n\r\nGET /two HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The oracle cites it.
+
+## HTTP-REQUEST-LINE-8000
+
+Requirement "HTTP-REQUEST-LINE-8000".
+
+It is a "http" requirement at the "should" level.
+
+"RFC 9110" section "4.1" says:
+
+```text
+It is RECOMMENDED that all senders and recipients support, at a minimum, URIs with lengths of 8000 octets in protocol elements.
+```
+
+"RFC 9112" section "3" says:
+
+```text
+It is RECOMMENDED that all HTTP senders and recipients support, at a minimum, request-line lengths of 8000 octets.
+```
+
+Rack Proof enforces:
+
+```text
+A request line of more than 1024 and at most 8000 octets, which the recommendation says every recipient should support, is delivered. Refusing it with an error status, as a server that limits request lines may, goes against the recommendation.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.decide".
+
+A client sends these octets:
+
+```text
+GET /aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The oracle cites it.
+
+The oracle takes a refusal of a request line longer than 1024 octets as a length limit; a shorter line is taken to be refused for some other reason, which the general rules judge.
+
+## HTTP-CONTENT-TOO-LARGE
+
+Requirement "HTTP-CONTENT-TOO-LARGE".
+
+It is a "http" requirement at the "should" level.
+
+"RFC 9110" section "15.5.14" says:
+
+```text
+The server MAY terminate the request, if the protocol version in use allows it; otherwise, the server MAY close the connection.
+```
+
+Rack Proof enforces:
+
+```text
+A request with content may be refused with 413 (Content Too Large), as content larger than the server is willing to process; the server may then close the connection. Otherwise the request is delivered.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.frame".
+
+A client sends these octets:
+
+```text
+POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhello
+```
+
+The oracle cites it.
+
+## HTTP-1.0-REQUEST-LINE-TOLERANT
+
+Requirement "HTTP-1.0-REQUEST-LINE-TOLERANT".
+
+It is a "http" requirement at the "should" level.
+
+"RFC 1945" section "B" says:
+
+```text
+Clients should be tolerant in parsing the Status-Line and servers tolerant when parsing the Request-Line.
+```
+
+"RFC 1945" section "B" says:
+
+```text
+In particular, they should accept any amount of SP or HT characters between fields, even though only a single SP is required.
+```
+
+Rack Proof enforces:
+
+```text
+An HTTP/1.0 request line that differs from the grammar only in its whitespace is accepted as the request it reads as. Rejecting it is permitted by RFC 9112 but goes against RFC 1945's recommendation.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.lenientOutcome".
+
+A client sends these octets:
+
+```text
+GET  /path HTTP/1.0\r\n\r\n
+```
+
+The oracle cites it.
+
+## HTTP-FIELD-WHITESPACE-NORMALIZED
+
+Requirement "HTTP-FIELD-WHITESPACE-NORMALIZED".
+
+It is a "http" requirement at the "should" level.
+
+"RFC 9110" section "5.6.3" says:
+
+```text
+Any content known to be defined as OWS or RWS MAY be replaced with a single SP before interpreting it or forwarding the message downstream.
+```
+
+"RFC 9110" section "5.6.3" says:
+
+```text
+Any content known to be defined as BWS MAY be removed before interpreting it or forwarding the message downstream.
+```
+
+Rack Proof enforces:
+
+```text
+For a field whose grammar uses OWS or RWS (Accept, Accept-Encoding, Accept-Language, Cache-Control, Connection, Content-Encoding, Expect, TE, Transfer-Encoding, Upgrade, User-Agent, Via), the HTTP_ variable may hold the value with each run of whitespace replaced by a single SP, besides the value as sent.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.normalizedPattern".
+
+It is formalized by the Lean definition "RackProof.Rack.expectations".
+
+A client sends these octets:
+
+```text
+GET / HTTP/1.1\r\nHost: example.com\r\nAccept: text/html,  application/json\r\n\r\n
+```
+
+The oracle cites it.
+
+## HTTP-UPGRADE-IGNORED-IN-1.0
+
+Requirement "HTTP-UPGRADE-IGNORED-IN-1.0".
+
+It is a "http" requirement at the "must" level.
+
+"RFC 9110" section "7.8" says:
+
+```text
+A server that receives an Upgrade header field in an HTTP/1.0 request MUST ignore that Upgrade field.
+```
+
+Rack Proof enforces:
+
+```text
+The Upgrade field of an HTTP/1.0 request is ignored: rack.protocol is absent or empty, and the server does not switch protocols (no 101 response).
+```
+
+It is formalized by the Lean definition "RackProof.Rack.environmentFacts".
+
+A client sends these octets:
+
+```text
+GET /chat HTTP/1.0\r\nConnection: upgrade\r\nUpgrade: websocket\r\n\r\n
 ```
 
 The oracle cites it.

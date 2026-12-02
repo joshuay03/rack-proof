@@ -70,7 +70,23 @@ class ConformanceTest < Minitest::Test
     "connect-length" => "HTTP-CONNECT-RESPONSE",
     "deliver-asterisk" => "RACK-PATH-INFO-FORM",
     "connect-any-port" => "HTTP-CONNECT-PORT",
-    "expect-400" => "HTTP-EXPECT-UNKNOWN"
+    "expect-400" => "HTTP-EXPECT-UNKNOWN",
+    "accept-empty-host" => "HTTP-URI-EMPTY-HOST",
+    "accept-https-target" => "HTTP-HTTPS-TARGET-UNSECURED",
+    "strict-list" => "HTTP-LIST-EMPTY-ELEMENTS",
+    "connect-keep-open" => "HTTP-CONNECT-REJECT-CLOSE",
+    "carry-fields" => "HTTP-CONNECTION-NO-CARRYOVER",
+    "content-length-zero" => "RACK-ENV-CONTENT-LENGTH-PRESENCE",
+    "upgrade-in-1.0" => "HTTP-UPGRADE-IGNORED-IN-1.0",
+    "symbol-cgi-value" => "RACK-ENV-CGI-STRING-VALUES",
+    "undotted-key" => "RACK-ENV-OWN-KEYS-DOTTED",
+    "bad-logger" => "RACK-ENV-LOGGER",
+    "loose-ipv6" => "HTTP-HOST-INVALID",
+    "deliver-userinfo" => "HTTP-TARGET-USERINFO",
+    "deliver-chunked-params" => "HTTP-CHUNKED-PARAMETERS",
+    "strict-http10-line" => "HTTP-1.0-REQUEST-LINE-TOLERANT",
+    "unknown-coding-400" => "HTTP-TRANSFER-CODING-UNKNOWN",
+    "short-request-line" => "HTTP-REQUEST-LINE-8000"
   }.freeze
 
   def test_every_mutation_has_an_expected_requirement
@@ -80,7 +96,8 @@ class ConformanceTest < Minitest::Test
   EXPECTED.each do |mutation, requirement|
     define_method("test_mutant_is_caught_#{mutation.gsub(/\W/, "_")}") do
       results = run_against("toy:#{mutation}", SCENARIOS, until_violated: requirement)
-      violated = results.flat_map { |r| r.failures.map(&:requirement) }.uniq
+      # A recommendation the mutant ignores counts too.
+      violated = results.flat_map { |r| (r.failures + r.recommendations).map(&:requirement) }.uniq
 
       assert_includes violated, requirement,
                       "the suite did not catch a server that #{RackProof::ToyServer::MUTATIONS.fetch(mutation)}"

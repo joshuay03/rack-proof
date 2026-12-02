@@ -8,7 +8,7 @@
     {"id":"http11/options-origin-form","expect":"accept","input":"OPTIONS /items HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/empty-query","expect":"accept","description":"a question mark with nothing after it is an empty query, not part of the path","input":"GET /search? HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/question-mark-in-query","expect":"accept","description":"only the first question mark separates path and query","input":"GET /a?b?c=d HTTP/1.1\r\nHost: example.com\r\n\r\n"},
-    {"id":"http11/percent-encoded-path","expect":"accept","description":"percent-encoding is passed through, not decoded","input":"GET /a%2Fb/%41?x=%20 HTTP/1.1\r\nHost: example.com\r\n\r\n"},
+    {"id":"http11/percent-encoded-path","expect":"choice","description":"percent-encoding is passed through, not decoded","input":"GET /a%2Fb/%41?x=%20 HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/sub-delims-in-path","expect":"accept","input":"GET /a;v=1/b,c/(d)'e'!*$&+=:@ HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/trailing-slash","expect":"accept","input":"GET /dir/ HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/missing-version","expect":"choice","description":"an HTTP/0.9-style request line","input":"GET /\r\nHost: example.com\r\n\r\n"},

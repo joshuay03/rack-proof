@@ -215,6 +215,9 @@ structure Accept where
   /-- The requirement violated if the response is missing or not the
   application's: delivery in general, or the order of pipelined responses. -/
   responseRequirement : Requirement := Req.responseDelivered
+  /-- Requirements whose latitude the expectations include: a value they
+  permit besides the plain one. -/
+  permissions : List Requirement := []
 
 inductive Outcome where
   /-- More input is needed. The application must not complete; any response
@@ -291,13 +294,69 @@ def isSubDelim (b : Byte) : Bool :=
 def isRegName (bs : Bytes) : Bool :=
   bs.all (fun b => isUnreserved b || isSubDelim b || b == 37) && validPct bs
 
-/-- `IP-literal = "[" ( IPv6address / IPvFuture ) "]"`, checked for its
-alphabet: hexadecimal digits, colons and dots, or `v` followed by a version and
-unreserved, sub-delims or colon. -/
-def isIPLiteral (inner : Bytes) : Bool :=
-  inner ≠ [] &&
-    (inner.all (fun b => isHex b || b == 58 || b == 46) ||
-      ((inner.head?.map lower) = some 118 && inner.all (fun b => isUnreserved b || isSubDelim b || b == 58)))
+/-- Split at every occurrence of `sep`. -/
+def splitAt (sep : Byte) (bs : Bytes) : List Bytes :=
+  let step (acc : List Bytes × Bytes) (b : Byte) : List Bytes × Bytes :=
+    if b = sep then (acc.1 ++ [acc.2], []) else (acc.1, acc.2 ++ [b])
+  let (ps, cur) := bs.foldl step ([], [])
+  ps ++ [cur]
+
+/-- `h16 = 1*4HEXDIG`. -/
+def isH16 (g : Bytes) : Bool := 1 ≤ g.length && g.length ≤ 4 && g.all isHex
+
+/-- `dec-octet`: a decimal number from 0 to 255 without a leading zero. -/
+def isDecOctet (g : Bytes) : Bool :=
+  1 ≤ g.length && g.length ≤ 3 && g.all isDigit && (g.length = 1 || g.head? ≠ some 48) &&
+    (decimal? g).any (· ≤ 255)
+
+/-- `IPv4address = dec-octet "." dec-octet "." dec-octet "." dec-octet`. -/
+def isIPv4 (bs : Bytes) : Bool :=
+  let ps := splitAt 46 bs
+  ps.length = 4 && ps.all isDecOctet
+
+/-- How many 16-bit pieces a colon-separated run of `h16` stands for, the last
+of which may be an `IPv4address` (two pieces) if `last`; none if it is not
+such a run. -/
+def h16Pieces (gs : List Bytes) (last : Bool) : Option Nat :=
+  match gs.getLast? with
+  | none => some 0
+  | some g =>
+    if gs.dropLast.all isH16 then
+      if isH16 g then some gs.length
+      else if last && isIPv4 g then some (gs.length + 1)
+      else none
+    else none
+
+/-- The octets before and after the first `::`. -/
+def splitElision : Bytes → Option (Bytes × Bytes)
+  | 58 :: 58 :: rest => some ([], rest)
+  | b :: rest => (splitElision rest).map fun (l, r) => (b :: l, r)
+  | [] => none
+
+/-- `IPv6address` (RFC 3986 §3.2.2): eight pieces, or fewer with exactly one
+`::` standing for at least one. -/
+def isIPv6 (bs : Bytes) : Bool :=
+  match splitElision bs with
+  | none => h16Pieces (splitAt 58 bs) true = some 8
+  | some (l, r) =>
+    let left := if l = [] then [] else splitAt 58 l
+    let right := if r = [] then [] else splitAt 58 r
+    match h16Pieces left false, h16Pieces right true with
+    | some a, some b => a + b ≤ 7
+    | _, _ => false
+
+/-- `IPvFuture = "v" 1*HEXDIG "." 1*( unreserved / sub-delims / ":" )`. -/
+def isIPvFuture : Bytes → Bool
+  | v :: rest =>
+    lower v = 118 &&
+      (match rest.dropWhile isHex with
+       | 46 :: tail =>
+         rest.takeWhile isHex ≠ [] && tail ≠ [] && tail.all (fun b => isUnreserved b || isSubDelim b || b == 58)
+       | _ => false)
+  | [] => false
+
+/-- `IP-literal = "[" ( IPv6address / IPvFuture ) "]"`, without the brackets. -/
+def isIPLiteral (inner : Bytes) : Bool := isIPv6 inner || isIPvFuture inner
 
 /-- `Host = uri-host [ ":" port ]` (RFC 9110 §7.2), `port = *DIGIT`. -/
 def isHostValue (v : Bytes) : Bool :=
@@ -327,6 +386,42 @@ def hasBadPort (t : Bytes) : Bool :=
   let host := t.takeWhile (· != 58)
   let port := (t.dropWhile (· != 58)).drop 1
   t.contains 58 && host ≠ [] && isRegName host && (port = [] || ¬ port.all isDigit)
+
+/-- The authority of an http or https URI target. -/
+def uriAuthority (t : Bytes) : Option Bytes :=
+  (stripScheme t).map fun rest => rest.takeWhile (fun b => b != 47 && b != 63 && b != 35)
+
+/-- An http or https URI whose host is empty: `http:///x`, `http://:80/x`,
+`http://u@/x` (RFC 9110 §4.2.1). -/
+def hasEmptyHost (t : Bytes) : Bool :=
+  match uriAuthority t with
+  | some a => (authorityHost a).takeWhile (· != 58) = []
+  | none => false
+
+/-- An http or https URI whose authority carries userinfo (RFC 9110 §4.2.4). -/
+def hasUserinfo (t : Bytes) : Bool := (uriAuthority t).any (·.contains 64)
+
+/-- An https URI. -/
+def isHttpsURI (t : Bytes) : Bool := (ascii "https://").isPrefixOf (t.map lower)
+
+/-- The values of `%XX` escapes in `bs`. -/
+def escapedOctets : Bytes → List Nat
+  | 37 :: a :: b :: r =>
+    (match hexValue a, hexValue b with
+     | some x, some y => [x * 16 + y]
+     | _, _ => []) ++ escapedOctets r
+  | _ :: r => escapedOctets r
+  | [] => []
+
+/-- A path a server may find objectionable for `PATH_INFO` (RFC 3875 §4.1.5):
+one with an encoded slash, a dot-segment (also percent-encoded) or an encoded
+control octet. -/
+def objectionablePath (t : Bytes) : Bool :=
+  let path := t.takeWhile (· != 63)
+  let dots : List Bytes := [".", "..", "%2e", "%2e%2e", ".%2e", "%2e."].map ascii
+  path.head? = some 47 &&
+    ((escapedOctets path).any (fun v => v = 47 || v < 32 || v = 127) ||
+      (splitAt 47 path).any (fun seg => dots.contains (seg.map lower)))
 
 /-- Classify a request-target (RFC 9112 §3.2). -/
 def classifyTarget (t : Bytes) : Target :=
@@ -463,6 +558,11 @@ inductive Frame where
 def coding (member : Bytes) : Bytes × Bool :=
   ((member.takeWhile isTchar).map lower, (member.dropWhile isTchar) ≠ [])
 
+/-- Transfer codings a server may understand and remove (RFC 9112 §7.2,
+§7.3): it may deliver content coded with them decoded, which the oracle does
+not model. -/
+def knownCodings : List Bytes := ["gzip", "x-gzip", "deflate", "compress", "x-compress"].map ascii
+
 /-- Frame the body of a request (RFC 9112 §6.3). -/
 def frame (req : Request) (rest : Bytes) : Frame :=
   let te := fieldValues req.fields (ascii "transfer-encoding")
@@ -491,24 +591,41 @@ def frame (req : Request) (rest : Bytes) : Frame :=
           (advising Req.chunkedMalformed .errorOrClose [400] Req.malformedClose detail (.stop Req.chunkedMalformed)))
       | (.done content trailers ext wire, lf) =>
         let minor := req.line.minor
+        let others := names.dropLast
+        if others ≠ [] then
+          -- A coding before chunked must be removed before the application
+          -- reads the content (RFC 3875 §4.2); one the server cannot remove
+          -- leaves it nothing to deliver.
+          let detail := "a transfer coding other than chunked"
+          let after : After := if minor = 48 ∨ cl ≠ [] then .close Req.teCloseAfter else .next wire
+          if others.all knownCodings.contains then
+            .refuse (.choice Req.teUnknown detail
+              (advising Req.teUnknown .errorOrClose [501] Req.teUnknown detail after ++
+                [.unsupported "content coded with gzip, deflate or compress, which the oracle does not decode"]))
+          else
+            .refuse (.choice Req.inputBody detail
+              (advising Req.inputBody .errorOrClose [501] Req.teUnknown detail after))
+        else
         .body content trailers wire (some [decimalText content.length]) .optional
-          ((if codings.length > 1 then
-              [(Req.teUnknown, .errorOrClose, "a transfer coding other than chunked")] else []) ++
+          -- Latitudes that apply to any such body come first, so that the
+          -- outermost choice is the rule most specific to this request.
+          ((if cl = [] then
+              [(Req.lengthRequired, .exactly [411], "a chunked body without Content-Length")] else []) ++
+           (if content ≠ [] then
+              [(Req.contentTooLarge, .exactly [413], "content the server may find too large")] else []) ++
            (if codings.any (·.2) then
-              [(Req.teUnknown, .errorOrClose, "parameters on the chunked transfer coding")] else []) ++
+              [(Req.chunkedParams, .errorOrClose, "parameters on the chunked transfer coding")] else []) ++
            (if minor = 48 then
               [(Req.teHttp10, .errorOrClose, "Transfer-Encoding in an HTTP/1.0 request")] else []) ++
            (if cl ≠ [] then
               [(Req.teAndCl, .errorOrClose, "both Transfer-Encoding and Content-Length")] else []) ++
            (if ext > limitChunkExt then
-              [(Req.sizeLimits, .clientError, "chunk extensions longer than 4096 octets")] else []) ++
-           (if cl = [] then
-              [(Req.lengthRequired, .exactly [411], "a chunked body without Content-Length")] else []))
+              [(Req.sizeLimits, .clientError, "chunk extensions longer than 4096 octets")] else []))
           (if minor = 48 ∨ cl ≠ [] then close else none) lf
   else
     let ms := cl.flatMap members
     match ms with
-    | [] => .body [] [] 0 (some [ascii "0"]) .optional [] none false
+    | [] => .body [] [] 0 (some [[]]) .optional [] none false
     | first :: _ =>
       if ms.any (fun v => (decimal? v).isNone) then
         .refuse (.reject Req.contentLengthInvalid .status400 "Content-Length is not a decimal number"
@@ -523,9 +640,12 @@ def frame (req : Request) (rest : Bytes) : Frame :=
         else
           .body (rest.take n) [] n (some ([first, decimalText n].eraseDups))
             (if n = 0 then .optional else .required)
-            (if ms.length > 1 then
+            ((if n > 0 then
+               [(Req.contentTooLarge, .exactly [413], "content the server may find too large")] else []) ++
+             (if ms.length > 1 then
                [(Req.contentLengthRepeated, .status400, "Content-Length repeated with the same value")]
-             else []) none false
+             else []))
+            none false
 
 /-- Whether a chunked body at the start of `bs` has a chunk extension. -/
 def hasChunkExtensions (bs : Bytes) : Bool :=
@@ -572,6 +692,38 @@ def framingFields : List Bytes := ["transfer-encoding"].map ascii
 def hostRegex : String :=
   "\\A(?:(?:[A-Za-z0-9\\-._~!$&'()*+,;=]|%[0-9A-Fa-f]{2})*|\\[[0-9A-Fa-f:.]+\\]|\\[[vV][0-9A-Fa-f]+\\.[A-Za-z0-9\\-._~!$&'()*+,;=:]+\\])\\z"
 
+/-- `media-type` (RFC 9110 §8.3.1) as a regular expression. -/
+def mediaTypeRegex : String :=
+  "\\A[!#$%&'*+.^_`|~0-9A-Za-z-]+/[!#$%&'*+.^_`|~0-9A-Za-z-]+(?:[ \\t]*;[ \\t]*[!#$%&'*+.^_`|~0-9A-Za-z-]+=(?:[!#$%&'*+.^_`|~0-9A-Za-z-]+|\"(?:[^\"\\\\]|\\\\.)*\"))*\\z"
+
+/-- The meta-variables RFC 3875 §4.1 defines: the only environment keys
+without a period besides the `HTTP_` variables. -/
+def cgiVariables : List String :=
+  ["AUTH_TYPE", "CONTENT_LENGTH", "CONTENT_TYPE", "GATEWAY_INTERFACE", "PATH_INFO", "PATH_TRANSLATED",
+   "QUERY_STRING", "REMOTE_ADDR", "REMOTE_HOST", "REMOTE_IDENT", "REMOTE_USER", "REQUEST_METHOD",
+   "SCRIPT_NAME", "SERVER_NAME", "SERVER_PORT", "SERVER_PROTOCOL", "SERVER_SOFTWARE"]
+
+/-- The keys without a period the probe application lists, comma-separated,
+as a regular expression that admits only CGI variables. -/
+def cgiKeysRegex : String :=
+  "\\A(?:(?:" ++ "|".intercalate cgiVariables ++ "|HTTP_[^,]+)(?:,(?!\\z)|\\z))*\\z"
+
+/-- Fields whose grammar is built from `OWS` or `RWS`, whose whitespace a
+recipient may replace with a single `SP` (RFC 9110 §5.6.3). -/
+def owsFields : List Bytes :=
+  ["accept", "accept-charset", "accept-encoding", "accept-language", "cache-control", "connection",
+   "content-encoding", "content-language", "expect", "te", "transfer-encoding", "upgrade",
+   "user-agent", "via"].map ascii
+
+/-- A pattern whose every run of whitespace may be any run of `SP`. -/
+def normalizedPattern (p : Pattern) : Pattern :=
+  (p.flatMap (splitAt 32 ∘ List.map (fun b => if b = 9 then 32 else b))).filter (· ≠ [])
+
+/-- Whether a pattern holds whitespace a recipient may normalize: an HTAB or
+a run of more than one `SP` within a segment. -/
+def hasLooseWhitespace (p : Pattern) : Bool :=
+  p.any fun seg => seg.contains 9 || (seg.zip (seg.drop 1)).any (fun (a, b) => a = 32 ∧ b = 32)
+
 /-- A fact the probe application reports, with the only value permitted. -/
 def fact (key value : String) (r : Requirement) (presence : Presence := .required) : EnvExpect :=
   ⟨key, [[ascii value]], r, presence, none⟩
@@ -594,7 +746,13 @@ def environmentFacts (s : Shape) : List EnvExpect :=
    fact "rack.hijack.callable" "true" Req.callables .optional,
    fact "rack.early_hints.callable" "true" Req.callables .optional,
    fact "rack.response_finished.callables" "true" Req.callables .optional,
-   ⟨"rack.protocol", [[asciiJoin (upgrade.filter (· ≠ []))]], Req.protocolKey, .optional, none⟩]
+   fact "rack.logger.responds" "debug,error,fatal,info,warn" Req.envLogger .optional,
+   fact "cgi.strings" "true" Req.cgiStringValues,
+   ⟨"cgi.keys", [], Req.ownKeysDotted, .required, some cgiKeysRegex⟩,
+   -- An HTTP/1.0 server ignores Upgrade (RFC 9110 §7.8).
+   if s.protocols = [ascii "HTTP/1.0"] ∧ upgrade.any (· ≠ []) then
+     ⟨"rack.protocol", [[[]]], Req.upgradeIgnored10, .optional, none⟩
+   else ⟨"rack.protocol", [[asciiJoin (upgrade.filter (· ≠ []))]], Req.protocolKey, .optional, none⟩]
 
 def expectations (s : Shape) : Accept :=
   let base : List EnvExpect :=
@@ -609,6 +767,9 @@ def expectations (s : Shape) : Accept :=
   let fieldEnv : List EnvExpect := names.map fun n =>
     let key := envKey n
     let pats := combined (fieldPatterns s.fields n)
+    let pats := if owsFields.contains n then
+        pats ++ ((pats.filter hasLooseWhitespace).map normalizedPattern).filter (¬ pats.contains ·)
+      else pats
     let governing : Option Requirement :=
       ((s.keyRequirements.find? fun kr => kr.1 = key).map (·.2)).orElse fun _ =>
         if trailerKeys.contains key then some Req.trailerNotMerged
@@ -620,7 +781,8 @@ def expectations (s : Shape) : Accept :=
         if framingFields.contains n then .optional
         else if n = ascii "host" ∧ s.hostOverride.isSome then .optional
         else .recommended Req.envHttpCorrespondence, none⟩
-    else ⟨key, pats, governing.getD Req.envContentFields, .optional, none⟩
+    else ⟨key, pats, governing.getD Req.envContentFields,
+      if key = "CONTENT_TYPE" ∧ (fieldValues s.fields n).any (· ≠ []) then .required else .optional, none⟩
   let lengthEnv : List EnvExpect :=
     match s.contentLength with
     | some vs =>
@@ -633,7 +795,15 @@ def expectations (s : Shape) : Accept :=
      ⟨"rack.url_scheme", [[ascii "http"]], Req.urlSchemeLastHop, .required, none⟩,
      ⟨"SERVER_NAME", [], Req.serverName, .optional, some hostRegex⟩,
      ⟨"SERVER_PORT", [], Req.serverPort, .optional, some "\\A[0-9]+\\z"⟩]
-  let env := base ++ fieldEnv ++ lengthEnv ++ rackEnv
+  -- Without a Content-Type field, a server may determine the type of a
+  -- body (RFC 3875 §4.1.3); without a body there is none.
+  let typeEnv : List EnvExpect :=
+    if names.contains (ascii "content-type") then []
+    else if s.body = [] then [⟨"CONTENT_TYPE", [[[]]], Req.envContentFields, .optional, none⟩]
+    else [⟨"CONTENT_TYPE", [[[]]], Req.envContentFields, .optional, some mediaTypeRegex⟩]
+  let env := base ++ fieldEnv ++ lengthEnv ++ typeEnv ++ rackEnv
+  let normalized := names.filter fun n =>
+    owsFields.contains n ∧ (fieldPatterns s.fields n).any hasLooseWhitespace
   let expected := (base ++ fieldEnv ++ lengthEnv).map (·.key)
   let trailerAbsent := (trailerKeys.filter fun k => ¬ expected.contains k).map fun k => (k, Req.trailerNotMerged)
   { env := env
@@ -646,7 +816,8 @@ def expectations (s : Shape) : Accept :=
     bodyRequirement := s.bodyRequirement
     invokeRequirement := s.invokeRequirement
     after := s.after
-    facts := environmentFacts s }
+    facts := environmentFacts s
+    permissions := if normalized = [] then [] else [Req.whitespaceNormalized] }
 
 /-! ## Interpreting a request head -/
 
@@ -661,13 +832,19 @@ structure Wrapper where
   requirement : Requirement
   detail : String
   alternatives : List Outcome
+  /-- Whether delivering goes against the recommendation of `requirement`. -/
+  discourageInner : Bool := false
 
 def mayReject (r : Requirement) (response : RejectResponse) (detail : String) (after : After) : Wrapper :=
-  ⟨r, detail, [.reject r response detail after]⟩
+  ⟨r, detail, [.reject r response detail after], false⟩
+
+/-- What a wrapper leaves of the outcome it wraps. -/
+def Wrapper.inner (w : Wrapper) (o : Outcome) : Outcome :=
+  if w.discourageInner then .discouraged w.requirement w.detail o else o
 
 /-- Apply wrappers innermost first. -/
 def wrapAll (ws : List Wrapper) (inner : Outcome) : Outcome :=
-  ws.foldl (fun o w => .choice w.requirement w.detail (w.alternatives ++ [o])) inner
+  ws.foldl (fun o w => .choice w.requirement w.detail (w.alternatives ++ [w.inner o])) inner
 
 /-- Permitted `PATH_INFO` values, whether it may be absent, the query, and an
 overriding authority, for a target a request may carry. An absolute-form
@@ -676,7 +853,7 @@ slash, for which the Rack specification allows an empty `PATH_INFO`. -/
 def targetParts : Target → Option (List Bytes × Presence × Bytes × Option Bytes)
   | .origin p q => some ([p], .required, q, none)
   | .absolute a p q emptyPath =>
-    some (if emptyPath then [p, []] else [p], if emptyPath then .optional else .required, q, some a)
+    some (if emptyPath then [p, []] else [p], .required, q, some a)
   | _ => none
 
 /-- Decide what a server must do with a request head and the octets after it.
@@ -703,6 +880,9 @@ def decide (req : Request) (rest : Bytes) : Decision :=
       else none
   -- What may follow a refusal that does not itself require closing.
   let afterRefusal (r : Requirement) : After :=
+    -- A refused CONNECT may be followed by tunnel octets a client sent
+    -- optimistically; nothing after it may be read as a request (RFC 9931 §8).
+    if isConnect then .close Req.connectRejectClose else
     match closeAfter, framed with
     | some c, _ => .close c
     | none, .body _ _ wire _ _ _ _ _ => .next wire
@@ -722,7 +902,7 @@ def decide (req : Request) (rest : Bytes) : Decision :=
     (if singletonFields.any (fun n => (fieldValues fs n).length > 1) then
        [simply Req.singletonRepeated .errorOrClose "a field defined to carry a single value is repeated"]
      else []) ++
-    (if ((fieldValues fs (ascii "expect")).flatMap members).any
+    (if (((fieldValues fs (ascii "expect")).flatMap members).filter (· ≠ [])).any
           (fun m => m.map lower ≠ ascii "100-continue") then
        [simply Req.expectUnknown (.exactly [417]) "an expectation other than 100-continue"] else []) ++
     (if ¬ supportedMethods.contains line.method then
@@ -731,6 +911,8 @@ def decide (req : Request) (rest : Bytes) : Decision :=
             "a method the server need not implement" after)] else []) ++
     (if line.minor ≠ 48 ∧ line.minor ≠ 49 then
        [simply Req.versionMinor .errorOrClose "HTTP/1 minor version above 1"] else []) ++
+    (if objectionablePath line.target then
+       [simply Req.pathInfoRestricted .errorOrClose "a path the server may find objectionable"] else []) ++
     (sizeRefusals req).map (fun (r, resp, d) => simply r resp d)
   -- A required rejection, when the server may also decline for another
   -- reason: either response is permitted.
@@ -749,6 +931,12 @@ def decide (req : Request) (rest : Bytes) : Decision :=
   else if line.target.any isControl then
     refuseAdvising Req.targetControl [400, 301] Req.targetInvalid "the request-target contains a control octet"
       (afterRefusal Req.targetControl)
+  else if hasEmptyHost line.target then
+    refuseAdvising Req.uriEmptyHost [400] Req.targetInvalid "an http or https URI with an empty host"
+      (afterRefusal Req.uriEmptyHost)
+  else if isHttpsURI line.target && (match parts with | some (_, _, _, some _) => true | _ => false) then
+    refuse Req.httpsUnsecured .errorOrClose "an https target received over an unsecured connection"
+      (afterRefusal Req.httpsUnsecured)
   else
   match parts with
   | none =>
@@ -774,6 +962,15 @@ def decide (req : Request) (rest : Bytes) : Decision :=
   -- Chunk extensions are present when the chunk-size lines hold more than
   -- the sizes: the wire carries more than content, CRLFs and the last chunk.
   let hasExtensions := contentLength.isSome ∧ hasChunkExtensions rest
+  -- Framing alternatives that only grant a latitude: a body delivered
+  -- wrongly is still reported under the general rule.
+  let permissionOnly (r : Requirement) : Bool :=
+    [Req.contentLengthRepeated, Req.sizeLimits, Req.lengthRequired, Req.chunkedParams,
+     Req.contentTooLarge].any (·.id = r.id)
+  let listHas (n : String) : Bool := ((fieldValues fs (ascii n)).flatMap members).any (· = [])
+  let teEmptyElements := listHas "transfer-encoding"
+  let emptyListElements := teEmptyElements ∨ listHas "connection" ∨ listHas "expect"
+  let noBody := fieldValues fs (ascii "transfer-encoding") = [] ∧ fieldValues fs (ascii "content-length") = []
   let after : After := match closeAfter with
     | some c => .close c
     | none => .next wire
@@ -795,20 +992,21 @@ def decide (req : Request) (rest : Bytes) : Decision :=
       invokeRequirement :=
         if authority.isSome then Req.targetAbsolute
         else if hasExtensions then Req.chunkExtIgnored
+        else if emptyListElements then Req.listEmptyElements
         else Req.invokeOnce,
       methodRequirement :=
         if supportedMethods.contains line.method then Req.envRequestMethod else Req.methodUnrecognized,
       bodyRequirement :=
-        match framingRejects.head? with
-        | some (r, _, _) =>
-          if r.id = Req.contentLengthRepeated.id ∨ r.id = Req.sizeLimits.id ∨ r.id = Req.lengthRequired.id then
-            Req.inputBody
-          else r
-        | none => if hasExtensions then Req.chunkExtIgnored else Req.inputBody,
+        match framingRejects.find? (fun (r, _, _) => ¬ permissionOnly r) with
+        | some (r, _, _) => r
+        | none =>
+          if hasExtensions then Req.chunkExtIgnored
+          else if teEmptyElements then Req.listEmptyElements
+          else Req.inputBody,
       lengthRequirement :=
-        match framingRejects.head? with
-        | some (r, _, _) =>
-          if r.id = Req.sizeLimits.id ∨ r.id = Req.lengthRequired.id then Req.envContentFields else r
+        if noBody then Req.contentLengthPresence
+        else match framingRejects.find? (fun (r, _, _) => ¬ permissionOnly r ∨ r.id = Req.contentLengthRepeated.id) with
+        | some (r, _, _) => r
         | none => Req.envContentFields,
       keyRequirements := underscored.map fun u => (key u, Req.fieldNameUnderscore),
       after := after,
@@ -820,7 +1018,7 @@ def decide (req : Request) (rest : Bytes) : Decision :=
       [⟨Req.fieldNameUnderscore, "a field name contains an underscore",
         [.reject Req.fieldNameUnderscore .errorOrClose "a field name contains an underscore"
           (afterRefusal Req.fieldNameUnderscore)] ++
-          (if collides then [] else [dropped])⟩]
+          (if collides then [] else [dropped]), false⟩]
   let framingAfter (r : Requirement) : After :=
     if r.id = Req.teAndCl.id ∨ r.id = Req.teHttp10.id then .close Req.teCloseAfter
     else if r.id = Req.contentLengthRepeated.id then .close Req.framingErrorClose
@@ -831,18 +1029,35 @@ def decide (req : Request) (rest : Bytes) : Decision :=
        [mayReject Req.lineTerminator .errorOrClose "a trailer field line ended by a bare LF"
          (.stop Req.chunkedMalformed)]
      else []) ++
-    framingRejects.map (fun (r, response, detail) => mayReject r response detail (framingAfter r)) ++
+    framingRejects.map (fun (r, response, detail) =>
+      if r.id = Req.chunkedParams.id then
+        ⟨r, detail, [.reject r response detail (framingAfter r)], true⟩
+      else if r.id = Req.teHttp10.id then
+        ⟨r, detail, advising r response [400] r detail (framingAfter r), false⟩
+      else mayReject r response detail (framingAfter r)) ++
+    (if hasUserinfo line.target then
+       [⟨Req.targetUserinfo, "userinfo in the request-target",
+         [.reject Req.targetUserinfo (.exactly [400]) "userinfo in the request-target"
+           (afterRefusal Req.targetUserinfo)], true⟩]
+     else []) ++
+    (let n := line.method.length + line.target.length + 10
+     if 1024 < n ∧ n ≤ limitRequestLine then
+       [⟨Req.requestLine8000, "a request line longer than 1024 octets",
+         [.discouraged Req.requestLine8000 "refusing a request line of at most 8000 octets"
+           (.reject Req.requestLine8000 .errorOrClose "a request line longer than 1024 octets"
+             (afterRefusal Req.requestLine8000))], false⟩]
+     else []) ++
     (if target matches .asterisk then
        [mayReject Req.optionsAsterisk .anyResponse "OPTIONS in asterisk-form" (afterRefusal Req.optionsAsterisk)]
      else []) ++
     (declines.filter fun (q, _, _) => q.id ≠ Req.fieldNameUnderscore.id).map
-      (fun (r, detail, alts) => ⟨r, detail, alts (afterRefusal r)⟩)
+      (fun (r, detail, alts) => ⟨r, detail, alts (afterRefusal r), false⟩)
   let expect := expectations (shape (if collides then plain else fs))
   match wrappers.reverse with
   | [] => .deliver expect
   | last :: earlier =>
     .refuse (.choice last.requirement last.detail
-      (last.alternatives ++ [wrapAll earlier.reverse (.accept req 0 expect)]))
+      (last.alternatives ++ [last.inner (wrapAll earlier.reverse (.accept req 0 expect))]))
 
 /-- Strip a fragment and percent-encode every octet an origin-form target may
 not contain: the correction RFC 9112 §3.2 advises against making silently. -/
@@ -1058,12 +1273,18 @@ def lenientOutcome (bs : Bytes) : Outcome :=
         | .incomplete => [.incomplete Req.incompleteHead]
         | .fail _ => []
       else []
-    .choice primary.requirement primary.describe
-      ((match response with
-        | .status400 => [.reject primary.requirement response primary.describe (.stop Req.malformedClose)]
-        | _ => advising primary.requirement .errorOrClose [400] Req.malformedClose primary.describe
-                 (.stop Req.malformedClose)) ++
-       [interpret req n rest] ++ asSpace)
+    let rejections : List Outcome :=
+      match response with
+      | .status400 => [.reject primary.requirement response primary.describe (.stop Req.malformedClose)]
+      | _ => advising primary.requirement .errorOrClose [400] Req.malformedClose primary.describe
+               (.stop Req.malformedClose)
+    -- RFC 1945 asks HTTP/1.0 servers to be tolerant of whitespace in the
+    -- request line.
+    let rejections :=
+      if req.line.minor = 48 ∧ devs.all (· == .requestLineWhitespace) then
+        rejections.map (.discouraged Req.tolerant10 "rejecting an HTTP/1.0 request line for its whitespace")
+      else rejections
+    .choice primary.requirement primary.describe (rejections ++ [interpret req n rest] ++ asSpace)
 
 /-- Whether the first line of `bs` is complete and is not a request line even
 by the lenient reading RFC 9112 §3 permits. -/

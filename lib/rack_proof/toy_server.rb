@@ -65,6 +65,22 @@ module RackProof
       "deliver-asterisk" => "delivers a GET request for *",
       "connect-any-port" => "delivers a CONNECT request whose port is empty",
       "expect-400" => "refuses an unknown expectation with 400 rather than 417",
+      "accept-empty-host" => "delivers an http URI target whose host is empty",
+      "accept-https-target" => "delivers an https target received over plain TCP",
+      "strict-list" => "rejects empty elements in Transfer-Encoding",
+      "connect-keep-open" => "keeps the connection open after a CONNECT the application refuses",
+      "carry-fields" => "keeps the previous request's header variables on a persistent connection",
+      "content-length-zero" => "sets CONTENT_LENGTH to 0 for a request without a body",
+      "upgrade-in-1.0" => "honors Upgrade in an HTTP/1.0 request",
+      "symbol-cgi-value" => "sets a CGI variable to a Symbol",
+      "undotted-key" => "adds a REQUEST_URI key of its own",
+      "bad-logger" => "sets rack.logger to an object without logging methods",
+      "loose-ipv6" => "accepts any hexadecimal digits, colons and dots in brackets as a Host",
+      "deliver-userinfo" => "delivers an absolute-form target with userinfo",
+      "deliver-chunked-params" => "delivers a chunked body whose coding has parameters",
+      "strict-http10-line" => "rejects an HTTP/1.0 request line with extra whitespace",
+      "unknown-coding-400" => "refuses an unknown transfer coding with 400 rather than 501",
+      "short-request-line" => "refuses request lines longer than 1024 octets",
     }.freeze
 
     # A rack.input whose read(length) at end of input wrongly returns "".
@@ -79,6 +95,7 @@ module RackProof
     TOKEN = /\A[#{TCHAR}]+\z/n
     REG_NAME = /\A(?:[A-Za-z0-9\-._~!$&'()*+,;=]|%\h\h)*\z/n
     BadRequest = Class.new(StandardError)
+    NotImplemented = Class.new(StandardError)
     Closed = Class.new(StandardError)
 
     def initialize(port:, mutation: nil, app: ProbeApp.new)
@@ -106,6 +123,7 @@ module RackProof
     # Serve requests on one connection until it must close.
     def serve(client)
       @buffer = String.new(encoding: Encoding::BINARY)
+      @previous_http = {}
       loop do
         @buffer = @buffer.sub(/\A(?:\r\n)+/n, "") # RFC 9112 §2.2: ignore empty lines before a request
         head = read_head(client) or return
@@ -114,6 +132,8 @@ module RackProof
       end
     rescue BadRequest
       client.write("HTTP/1.1 400 Bad Request\r\ncontent-length: 0\r\nconnection: close\r\n\r\n")
+    rescue NotImplemented
+      client.write("HTTP/1.1 501 Not Implemented\r\ncontent-length: 0\r\nconnection: close\r\n\r\n")
     rescue Closed
       nil
     end
@@ -127,11 +147,15 @@ module RackProof
       body = body.byteslice(0, [body.bytesize - 1, 0].max) if mutant?("short-body")
       env["rack.input"] = input_for(body)
       env["CONTENT_LENGTH"] = body.bytesize.to_s if framing[:chunked] && !mutant?("raw-chunked-body")
+      env = @previous_http.merge(env) if mutant?("carry-fields")
+      @previous_http = env.select { |k, _| k.start_with?("HTTP_") }
       env.freeze if mutant?("frozen-env")
       status, headers, response_body = @app.call(env)
       # A defective server that leaves an unread body in the stream.
       @buffer = body + @buffer if mutant?("unread-body-desync") && env["rack.input"].pos.zero? && !framing[:chunked]
       persist = persistent?(env, framing)
+      # A refused CONNECT may be followed by tunnel octets (RFC 9931 §8).
+      persist = false if env["REQUEST_METHOD"] == "CONNECT" && !status.between?(200, 299) && !mutant?("connect-keep-open")
       write_response(client, env, status, headers, response_body, persist)
       persist
     end
@@ -315,6 +339,7 @@ module RackProof
       raise BadRequest if head.match?(/\r(?!\n)|(?<!\r)\n/n)
 
       request_line, *field_lines = head.split("\r\n", -1)
+      raise BadRequest if mutant?("short-request-line") && request_line.to_s.bytesize > 1024
       method, target, minor = parse_request_line(request_line.to_s)
       fields = parse_fields(unfold(field_lines))
       raise BadRequest if mutant?("expect-400") && fields.any? { |n, v| n == "expect" && !v.casecmp?("100-continue") }
@@ -335,17 +360,24 @@ module RackProof
         return [m[1], m[2], "1"]
       end
 
-      m = line.match(%r{\A([#{TCHAR}]+) ([^ ]+) HTTP/1\.(\d)\z}n) or raise BadRequest
+      m = line.match(%r{\A([#{TCHAR}]+) ([^ ]+) HTTP/1\.(\d)\z}n)
+      # RFC 1945 Appendix B: be tolerant of whitespace in an HTTP/1.0 request line.
+      m ||= line.match(%r{\A[ \t\v\f]*([#{TCHAR}]+)[ \t\v\f]+([^ \t\v\f]+)[ \t\v\f]+HTTP/1\.(0)[ \t\v\f]*\z}n) unless mutant?("strict-http10-line")
+      raise BadRequest unless m
       method, target, minor = m.captures
       minor = "1" if minor.to_i > 1
       raise BadRequest if target.match?(/[\x00-\x20\x7f]/n) && !mutant?("control-in-target")
       raise BadRequest if target.include?("#")
 
-      if (absolute = target.match(%r{\A(https?)://(?:[^/?@]*@)?([^/?]+)(.*)\z}in))
+      if (absolute = target.match(%r{\A(https?)://([^/?@]*@)?([^/?]+)(.*)\z}in))
         raise BadRequest if mutant?("reject-absolute-form")
+        raise BadRequest if absolute[3].start_with?(":") && !mutant?("accept-empty-host")
+        raise BadRequest if absolute[1].casecmp?("https") && !mutant?("accept-https-target")
+        raise BadRequest if absolute[2] && !mutant?("deliver-userinfo")
 
-        @scheme = absolute[1] if mutant?("scheme-from-target")
-        absolute = [nil, absolute[2], absolute[3]]
+        absolute = [absolute[1], absolute[3], absolute[4]]
+
+        @scheme = absolute[0] if mutant?("scheme-from-target")
         @authority = absolute[1]
         path = absolute[2]
         target = path.start_with?("/") ? path : "/#{path}" unless mutant?("absolute-form-raw")
@@ -397,14 +429,53 @@ module RackProof
         return { chunked: false, length: lengths.first.to_i, close: false }
       end
       return { chunked: false, length: 0, close: false } if mutant?("ignore-transfer-coding") && codings.map(&:downcase) != ["chunked"] && minor == "1"
-      raise BadRequest unless codings.map(&:downcase) == ["chunked"] && minor == "1" && lengths.empty?
+      members = codings.flat_map { |c| c.split(",", -1) }.map(&:strip)
+      raise BadRequest if mutant?("strict-list") && members.any?(&:empty?)
+
+      members = members.reject(&:empty?)
+      names = members.map { |m| m[/\A[#{TCHAR}]*/n].downcase }
+      raise BadRequest unless names.last == "chunked" && minor == "1" && lengths.empty?
+      raise BadRequest if !members.last.match?(TOKEN) && !mutant?("deliver-chunked-params")
+      raise(mutant?("unknown-coding-400") ? BadRequest : NotImplemented) if names.length > 1
 
       { chunked: true, length: nil, close: false }
     end
 
+    H16 = /\A\h{1,4}\z/n
+    DEC_OCTET = /\A(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\z/n
+
+    # IPv6address or IPvFuture (RFC 3986 §3.2.2).
+    def ip_literal?(inner)
+      return inner.match?(/\A[vV]\h+\.[A-Za-z0-9\-._~!$&'()*+,;=:]+\z/n) if inner.match?(/\A[vV]/n)
+
+      left, right, extra = inner.split("::", -1)
+      return false if extra
+
+      pieces = lambda do |part, last|
+        return 0 if part.nil? || part.empty?
+
+        groups = part.split(":", -1)
+        tail = groups.last
+        ipv4 = last && tail.include?(".") && tail.split(".", -1).then { |o| o.length == 4 && o.all? { |x| x.match?(DEC_OCTET) } }
+        return nil unless groups[0...-1].all? { |g| g.match?(H16) } && (ipv4 || tail.match?(H16))
+
+        groups.length + (ipv4 ? 1 : 0)
+      end
+      if right.nil?
+        pieces.call(left, true) == 8
+      else
+        a = pieces.call(left, false)
+        b = pieces.call(right, true)
+        !a.nil? && !b.nil? && a + b <= 7
+      end
+    end
+
     def valid_host?(value)
       if value.start_with?("[")
-        value.match?(/\A\[[0-9A-Fa-f:.]+\](?::\d*)?\z/n)
+        return value.match?(/\A\[[0-9A-Fa-f:.]+\](?::\d*)?\z/n) if mutant?("loose-ipv6")
+
+        m = value.match(/\A\[([^\]]*)\](?::\d*)?\z/n)
+        !m.nil? && ip_literal?(m[1])
       else
         host, port = value.split(":", 2)
         host.to_s.match?(REG_NAME) && (port.nil? || port.match?(/\A\d*\z/))
@@ -425,6 +496,10 @@ module RackProof
         "SERVER_PROTOCOL" => mutant?("protocol-always-1.1") ? "HTTP/1.1" : "HTTP/1.#{minor}",
         "rack.url_scheme" => @scheme || "http"
       }
+      env["CONTENT_LENGTH"] = "0" if mutant?("content-length-zero") && fields.none? { |n, _| %w[content-length transfer-encoding].include?(n) }
+      env["GATEWAY_INTERFACE"] = :"CGI/1.1" if mutant?("symbol-cgi-value")
+      env["REQUEST_URI"] = target if mutant?("undotted-key")
+      env["rack.logger"] = Object.new if mutant?("bad-logger")
       fields.each do |name, value|
         key = name.upcase.tr("-", "_")
         next if key == "CONTENT_LENGTH" && env.key?("CONTENT_LENGTH") && !mutant?("lenient-content-length")
@@ -435,7 +510,7 @@ module RackProof
       end
       env["HTTP_HOST"] = @authority if @authority && !mutant?("host-header-over-target")
       env["rack.errors"] = $stderr unless mutant?("no-rack-errors")
-      if (upgrade = env["HTTP_UPGRADE"])
+      if (upgrade = env["HTTP_UPGRADE"]) && (minor == "1" || mutant?("upgrade-in-1.0"))
         tokens = upgrade.split(",").map(&:strip).reject(&:empty?)
         env["rack.protocol"] = mutant?("protocol-string") ? upgrade : tokens
       end

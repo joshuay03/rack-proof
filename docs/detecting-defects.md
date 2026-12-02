@@ -11,7 +11,7 @@ defects. This page shows three. Every example is run as a test.
 A client sends this request head:
 
 ```http
-GET /a%2Fb?x=1 HTTP/1.1
+GET /a%20b?x=1 HTTP/1.1
 Host: example.com
 Accept: text/html
 accept: application/json
@@ -21,7 +21,7 @@ The application must observe:
 
 | key          | value                      |
 | ------------ | -------------------------- |
-| PATH_INFO    | /a%2Fb                     |
+| PATH_INFO    | /a%20b                     |
 | QUERY_STRING | x=1                        |
 | HTTP_ACCEPT  | text/html,application/json |
 
@@ -32,7 +32,7 @@ The server "toy" passes.
 A client sends this request head:
 
 ```http
-GET /a%2Fb?x=1 HTTP/1.1
+GET /a%20b?x=1 HTTP/1.1
 Host: example.com
 ```
 

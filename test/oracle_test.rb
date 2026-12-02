@@ -130,10 +130,11 @@ class OracleTest < Minitest::Test
   end
 
   def test_bodies_are_framed
-    by_length = oracle.judge(crlf("POST / HTTP/1.1\nHost: a\nContent-Length: 5\n\n") + "helloNEXT")
+    by_length = oracle.judge(crlf("POST / HTTP/1.1\nHost: a\nContent-Length: 5\n\n") + "helloNEXT").leaves.find(&:accept?)
     chunked_verdict = oracle.judge(crlf("POST / HTTP/1.1\nHost: a\nTransfer-Encoding: chunked\n\n3\nhel\n2;x\nlo\n0\n\n") + "NEXT")
     # A chunked body without Content-Length may be refused with 411.
-    assert_equal [411], chunked_verdict.leaves.find(&:reject?).raw.fetch("statuses")
+    # or, like any request with content, with 413.
+    assert_equal [[411], [413]], chunked_verdict.leaves.select(&:reject?).map { |r| r.raw.fetch("statuses") }.sort
     chunked = chunked_verdict.leaves.find(&:accept?)
 
     assert_equal "hello", by_length.body
@@ -154,8 +155,9 @@ class OracleTest < Minitest::Test
     first = crlf("POST / HTTP/1.1\nHost: a\nContent-Length: 3\n\n") + "abc"
     verdict = oracle.judge(first + crlf("GET /next HTTP/1.1\nHost: a\n\n"))
 
-    assert_equal :next, verdict.after.kind
-    assert_equal first.bytesize, verdict.after.offset
+    delivery = verdict.leaves.find(&:accept?)
+    assert_equal :next, delivery.after.kind
+    assert_equal first.bytesize, delivery.after.offset
     following = verdict.continuations.fetch(first.bytesize)
     assert_equal "/next", following.request.target
   end

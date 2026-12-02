@@ -134,7 +134,8 @@ partial def outcomeJson : Outcome → List (String × Json)
      ("invoke_requirement", a.invokeRequirement.id),
      ("response_requirement", a.responseRequirement.id),
      ("after", afterJson a.after),
-     ("response", responseExpectJson a.response)]
+     ("response", responseExpectJson a.response),
+     ("permissions", Json.arr (a.permissions.map fun r => Json.str r.id).toArray)]
 
 partial def connJson : Conn → Json
   | .node o cs =>

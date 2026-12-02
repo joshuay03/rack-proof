@@ -107,6 +107,18 @@ It is a "security" requirement at the "must" level.
 
 It is project policy: section "4" of the Rack Proof Security Policy.
 
+"RFC 9112" section "8" says:
+
+```text
+A server that receives an incomplete request message, usually due to a canceled request or a triggered timeout exception, MAY send an error response prior to closing the connection.
+```
+
+"RFC 1945" section "1.3" says:
+
+```text
+Both clients and servers should be aware that either party may close the connection prematurely, due to user action, automated time-out, or program failure, and should handle such closing in a predictable fashion.
+```
+
 Rack Proof enforces:
 
 ```text

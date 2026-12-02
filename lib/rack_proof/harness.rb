@@ -88,7 +88,9 @@ module RackProof
     # verdict produces, whether each answers a HEAD request, and whether that
     # path ends with a required close. Purely a reading of the verdict tree.
     def expectation(verdict, input)
-      best = paths(verdict, 0, input).max_by { |count, _, _| count } || [0, [], false]
+      # The most responses, and among those a path that ends with a required
+      # close, so the client waits long enough to see it.
+      best = paths(verdict, 0, input).max_by { |count, _, close| [count, close ? 1 : 0] } || [0, [], false]
       Client::Expectation.new(responses: best[0], head: best[1], close: best[2])
     end
 
