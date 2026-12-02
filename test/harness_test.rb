@@ -108,13 +108,13 @@ class HarnessTest < Minitest::Test
     assert_equal 2, check(missing_host, response(200, "x"), [record(GOOD_ENV)]).length
   end
 
-  def test_policy_rejections_permit_any_error_or_a_closed_connection
+  def test_grammar_rejections_recommend_400_but_permit_any_error_or_a_closed_connection
     no_version = "GET /\nHost: h\n\n"
 
     assert_empty check(no_version, response(400), [])
-    assert_empty check(no_version, response(505), [])
-    assert_empty check(no_version, "", [])
-    assert_equal 1, check(no_version, "", [], closed: false).length
+    assert_equal ["HTTP-MALFORMED-CLOSE"], check(no_version, response(505), []).map(&:requirement)
+    assert_equal ["HTTP-MALFORMED-CLOSE"], check(no_version, "", []).map(&:requirement)
+    refute_includes check(no_version, "", [], closed: false).map(&:requirement), "HTTP-MALFORMED-CLOSE"
   end
 
   def test_a_choice_is_satisfied_by_any_one_alternative

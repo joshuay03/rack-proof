@@ -113,7 +113,8 @@ module RackProof
     module_function
 
     # How many complete final responses +raw+ holds, framing the i-th as a
-    # response to a HEAD request when head[i] is set.
+    # response to a HEAD request when head[i] is true, and to a CONNECT
+    # request when it is :connect.
     def count(raw, head)
       pos = 0
       n = 0
@@ -171,7 +172,11 @@ module RackProof
       }
       te = headers.select { |n, _| n.casecmp?("transfer-encoding") }.map(&:last).join(",")
       lengths = headers.select { |n, _| n.casecmp?("content-length") }.map(&:last)
-      if head || status == 204 || status == 304 || status == 101
+      if head == :connect && status.between?(200, 299)
+        # The connection is now a tunnel: what follows is not a response.
+        [Response.new(version: version, status: status, headers: headers, body: "".b, interim: interim,
+                      complete: true, malformed: nil), raw.bytesize]
+      elsif head == true || status == 204 || status == 304 || status == 101
         response.call("".b, true, start)
       elsif !te.empty?
         if te.split(",").last.to_s.strip.casecmp?("chunked")

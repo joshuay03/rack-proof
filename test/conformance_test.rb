@@ -66,7 +66,11 @@ class ConformanceTest < Minitest::Test
     "scheme-from-target" => "RACK-URL-SCHEME",
     "naive-host-split" => "RACK-SERVER-NAME",
     "protocol-string" => "RACK-PROTOCOL",
-    "uncallable-hijack" => "RACK-CALLABLES"
+    "uncallable-hijack" => "RACK-CALLABLES",
+    "connect-length" => "HTTP-CONNECT-RESPONSE",
+    "deliver-asterisk" => "RACK-PATH-INFO-FORM",
+    "connect-any-port" => "HTTP-CONNECT-PORT",
+    "expect-400" => "HTTP-EXPECT-UNKNOWN"
   }.freeze
 
   def test_every_mutation_has_an_expected_requirement

@@ -171,6 +171,12 @@ It is RECOMMENDED that all HTTP senders and recipients support, at a minimum, re
 A server that receives a request header field line, field value, or set of fields larger than it wishes to process MUST respond with an appropriate 4xx (Client Error) status code.
 ```
 
+"RFC 9112" section "7.1.1" says:
+
+```text
+A server ought to limit the total length of chunk extensions received in a request to an amount reasonable for the services provided, in the same way that it applies length limitations and timeouts for other parts of a message, and generate an appropriate 4xx (Client Error) response if that amount is exceeded.
+```
+
 Rack Proof enforces:
 
 ```text

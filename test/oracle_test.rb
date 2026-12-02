@@ -131,7 +131,10 @@ class OracleTest < Minitest::Test
 
   def test_bodies_are_framed
     by_length = oracle.judge(crlf("POST / HTTP/1.1\nHost: a\nContent-Length: 5\n\n") + "helloNEXT")
-    chunked = oracle.judge(crlf("POST / HTTP/1.1\nHost: a\nTransfer-Encoding: chunked\n\n3\nhel\n2;x\nlo\n0\n\n") + "NEXT")
+    chunked_verdict = oracle.judge(crlf("POST / HTTP/1.1\nHost: a\nTransfer-Encoding: chunked\n\n3\nhel\n2;x\nlo\n0\n\n") + "NEXT")
+    # A chunked body without Content-Length may be refused with 411.
+    assert_equal [411], chunked_verdict.leaves.find(&:reject?).raw.fetch("statuses")
+    chunked = chunked_verdict.leaves.find(&:accept?)
 
     assert_equal "hello", by_length.body
     assert_equal by_length.raw.fetch("head_length") + 5, by_length.consumed

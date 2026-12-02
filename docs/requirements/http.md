@@ -373,10 +373,16 @@ It is a "http" requirement at the "should" level.
 Recipients of an invalid request-line SHOULD respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded.
 ```
 
+"RFC 9112" section "3.2" says:
+
+```text
+A recipient SHOULD NOT attempt to autocorrect and then process the request without a redirect, since the invalid request-line might be deliberately crafted to bypass security filters along the request chain.
+```
+
 Rack Proof enforces:
 
 ```text
-A request whose request-target matches none of the four forms, or a form not valid for its method, is answered with 400 and not delivered to the application.
+A request whose request-target is invalid is answered with 400 or a 301 redirect, and is not autocorrected and processed.
 ```
 
 It is formalized by the Lean definition "RackProof.Rack.classifyTarget".
@@ -495,7 +501,7 @@ The oracle cites it.
 
 Requirement "HTTP-EXPECT-UNKNOWN".
 
-It is a "http" requirement at the "should" level.
+It is a "http" requirement at the "must" level.
 
 "RFC 9110" section "10.1.1" says:
 
@@ -506,7 +512,7 @@ A server that receives an Expect field value containing a member other than 100-
 Rack Proof enforces:
 
 ```text
-A request with an expectation other than 100-continue is delivered, or answered with an error.
+A request with an expectation other than 100-continue is delivered, or refused with 417.
 ```
 
 It is formalized by the Lean definition "RackProof.Rack.decide".
@@ -1241,10 +1247,16 @@ It is a "http" requirement at the "must" level.
 Since HTTP/1.0 did not define any 1xx status codes, a server MUST NOT send a 1xx response to an HTTP/1.0 client.
 ```
 
+"RFC 9110" section "10.1.1" says:
+
+```text
+A server that receives a 100-continue expectation in an HTTP/1.0 request MUST ignore that expectation.
+```
+
 Rack Proof enforces:
 
 ```text
-No 1xx response is sent to an HTTP/1.0 request.
+No 1xx response is sent to an HTTP/1.0 request, even one that carries Expect: 100-continue.
 ```
 
 It is formalized by the Lean definition "RackProof.Rack.responseFor".
@@ -1386,7 +1398,7 @@ When a server listening only for HTTP request messages, or processing what appea
 Rack Proof enforces:
 
 ```text
-After rejecting a message that does not match the HTTP grammar, the server closes the connection rather than read further requests from it.
+A message that does not match the HTTP grammar is answered with 400, and the server then closes the connection rather than read further requests from it.
 ```
 
 It is formalized by the Lean definition "RackProof.Rack.lenientOutcome".
@@ -1395,6 +1407,136 @@ A client sends these octets:
 
 ```text
 GET / HTTP/1.1\nHost: example.com\n\n
+```
+
+The oracle cites it.
+
+## HTTP-METHOD-NOT-IMPLEMENTED
+
+Requirement "HTTP-METHOD-NOT-IMPLEMENTED".
+
+It is a "http" requirement at the "should" level.
+
+"RFC 9110" section "9.1" says:
+
+```text
+An origin server that receives a request method that is unrecognized or not implemented SHOULD respond with the 501 (Not Implemented) status code.
+```
+
+Rack Proof enforces:
+
+```text
+A server that declines a request method answers 501, or 405 for a method it knows but does not allow.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.decide".
+
+A client sends these octets:
+
+```text
+BREW / HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The oracle cites it.
+
+## HTTP-LENGTH-REQUIRED
+
+Requirement "HTTP-LENGTH-REQUIRED".
+
+It is a "http" requirement at the "should" level.
+
+"RFC 9112" section "6.3" says:
+
+```text
+A server MAY reject a request that contains a message body but not a Content-Length by responding with 411 (Length Required).
+```
+
+Rack Proof enforces:
+
+```text
+A server may refuse a chunked request body with 411 instead of processing it.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.frame".
+
+A client sends these octets:
+
+```text
+POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n
+```
+
+The oracle cites it.
+
+A server may refuse a chunked body it does not want to read with 411 (Length Required); the oracle lists that refusal as one permitted alternative.
+
+## HTTP-CONNECT-RESPONSE
+
+Requirement "HTTP-CONNECT-RESPONSE".
+
+It is a "http" requirement at the "must" level.
+
+"RFC 9110" section "9.3.6" says:
+
+```text
+A server MUST NOT send any Transfer-Encoding or Content-Length header fields in a 2xx (Successful) response to CONNECT.
+```
+
+"RFC 9110" section "8.6" says:
+
+```text
+A server MUST NOT send a Content-Length header field in any 2xx (Successful) response to a CONNECT request (Section 9.3.6).
+```
+
+"RFC 9112" section "6.1" says:
+
+```text
+A server MUST NOT send a Transfer-Encoding header field in any 2xx (Successful) response to a CONNECT request (Section 9.3.6 of [HTTP]).
+```
+
+Rack Proof enforces:
+
+```text
+A 2xx response to a CONNECT request carries no Content-Length or Transfer-Encoding field.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.responseFor".
+
+It is formalized by the Lean definition "RackProof.Rack.respond".
+
+A client sends these octets:
+
+```text
+CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\n\r\n
+```
+
+The oracle cites it.
+
+After a 2xx response to CONNECT the connection is a tunnel, so nothing that follows on it is judged as a request.
+
+## HTTP-CONNECT-PORT
+
+Requirement "HTTP-CONNECT-PORT".
+
+It is a "http" requirement at the "must" level.
+
+"RFC 9110" section "9.3.6" says:
+
+```text
+For example, CONNECT server.example.com:80 HTTP/1.1 Host: server.example.com A server MUST reject a CONNECT request that targets an empty or invalid port number, typically by responding with a 400 (Bad Request) status code.
+```
+
+Rack Proof enforces:
+
+```text
+A CONNECT request whose target has an empty or invalid port is not delivered to the application, and the response is an error.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.decide".
+
+A client sends these octets:
+
+```text
+CONNECT example.com: HTTP/1.1\r\nHost: example.com:\r\n\r\n
 ```
 
 The oracle cites it.

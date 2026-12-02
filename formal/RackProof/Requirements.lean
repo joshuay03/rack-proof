@@ -148,8 +148,9 @@ def fieldValueControl : Requirement :=
 def targetInvalid : Requirement :=
   { id := "HTTP-REQUEST-TARGET-INVALID", category := .http, level := .should,
     quotes :=
-      [Quote.mk "RFC 9112" "3.2" "Recipients of an invalid request-line SHOULD respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded."],
-    text := "A request whose request-target matches none of the four forms, or a form not valid for its method, is answered with 400 and not delivered to the application." }
+      [Quote.mk "RFC 9112" "3.2" "Recipients of an invalid request-line SHOULD respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded.",
+       Quote.mk "RFC 9112" "3.2" "A recipient SHOULD NOT attempt to autocorrect and then process the request without a redirect, since the invalid request-line might be deliberately crafted to bypass security filters along the request chain."],
+    text := "A request whose request-target is invalid is answered with 400 or a 301 redirect, and is not autocorrected and processed." }
 
 def targetAbsolute : Requirement :=
   { id := "HTTP-TARGET-ABSOLUTE-FORM", category := .http, level := .must,
@@ -172,10 +173,10 @@ def versionMinor : Requirement :=
     text := "A request naming HTTP/1.2 or higher is processed as HTTP/1.1, or refused." }
 
 def expectUnknown : Requirement :=
-  { id := "HTTP-EXPECT-UNKNOWN", category := .http, level := .should,
+  { id := "HTTP-EXPECT-UNKNOWN", category := .http, level := .must,
     quotes :=
       [Quote.mk "RFC 9110" "10.1.1" "A server that receives an Expect field value containing a member other than 100-continue MAY respond with a 417 (Expectation Failed) status code to indicate that the unexpected expectation cannot be met."],
-    text := "A request with an expectation other than 100-continue is delivered, or answered with an error." }
+    text := "A request with an expectation other than 100-continue is delivered, or refused with 417." }
 
 def contentLengthRepeated : Requirement :=
   { id := "HTTP-CONTENT-LENGTH-REPEATED", category := .http, level := .must,
@@ -455,8 +456,9 @@ def noContentStatus : Requirement :=
 def noInterimTo10 : Requirement :=
   { id := "HTTP-NO-1XX-TO-1.0", category := .http, level := .must,
     quotes :=
-      [Quote.mk "RFC 9110" "15.2" "Since HTTP/1.0 did not define any 1xx status codes, a server MUST NOT send a 1xx response to an HTTP/1.0 client."],
-    text := "No 1xx response is sent to an HTTP/1.0 request." }
+      [Quote.mk "RFC 9110" "15.2" "Since HTTP/1.0 did not define any 1xx status codes, a server MUST NOT send a 1xx response to an HTTP/1.0 client.",
+       Quote.mk "RFC 9110" "10.1.1" "A server that receives a 100-continue expectation in an HTTP/1.0 request MUST ignore that expectation."],
+    text := "No 1xx response is sent to an HTTP/1.0 request, even one that carries Expect: 100-continue." }
 
 def noChunkedTo10 : Requirement :=
   { id := "HTTP-NO-CHUNKED-TO-1.0", category := .http, level := .must,
@@ -486,14 +488,15 @@ def sizeLimits : Requirement :=
   { id := "SEC-SIZE-LIMITS", category := .security, level := .must, policy := some "6",
     quotes :=
       [Quote.mk "RFC 9112" "3" "It is RECOMMENDED that all HTTP senders and recipients support, at a minimum, request-line lengths of 8000 octets.",
-       Quote.mk "RFC 9110" "5.4" "A server that receives a request header field line, field value, or set of fields larger than it wishes to process MUST respond with an appropriate 4xx (Client Error) status code."],
+       Quote.mk "RFC 9110" "5.4" "A server that receives a request header field line, field value, or set of fields larger than it wishes to process MUST respond with an appropriate 4xx (Client Error) status code.",
+       Quote.mk "RFC 9112" "7.1.1" "A server ought to limit the total length of chunk extensions received in a request to an amount reasonable for the services provided, in the same way that it applies length limitations and timeouts for other parts of a message, and generate an appropriate 4xx (Client Error) response if that amount is exceeded."],
     text := "Requests within these limits are processed, not refused for their size: a request line of at most 8000 octets, field names of at most 256 octets, field lines of at most 8000 octets, at most 100 field lines totalling at most 16000 octets, and chunk extensions totalling at most 4096 octets per body. Beyond a limit a server may refuse the request with an error status." }
 
 def malformedClose : Requirement :=
   { id := "HTTP-MALFORMED-CLOSE", category := .http, level := .should,
     quotes :=
       [Quote.mk "RFC 9112" "2.2" "When a server listening only for HTTP request messages, or processing what appears from the start-line to be an HTTP request message, receives a sequence of octets that does not match the HTTP-message grammar aside from the robustness exceptions listed above, the server SHOULD respond with a 400 (Bad Request) response and close the connection."],
-    text := "After rejecting a message that does not match the HTTP grammar, the server closes the connection rather than read further requests from it." }
+    text := "A message that does not match the HTTP grammar is answered with 400, and the server then closes the connection rather than read further requests from it." }
 
 def envHash : Requirement :=
   { id := "RACK-ENV-HASH", category := .rack, level := .must,
@@ -564,6 +567,38 @@ def callables : Requirement :=
        Quote.mk "Rack SPEC" "rack.early_hints" "If present, an object responding to call that is used to send early hints.",
        Quote.mk "Rack SPEC" "rack.response_finished" "If present, an array of callables that will be run by the server after the response has been processed."],
     text := "rack.hijack and rack.early_hints, when present, respond to call; rack.response_finished, when present, is an Array of objects that respond to call." }
+
+def pathInfoForm : Requirement :=
+  { id := "RACK-PATH-INFO-FORM", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "PATH_INFO" "The PATH_INFO, if provided, must be a valid request target or an empty string, as defined by RFC9110. Only OPTIONS requests may have PATH_INFO set to * (asterisk-form). Only CONNECT requests may have PATH_INFO set to an authority (authority-form)."],
+    text := "A request whose request-target is not valid for its method (not in origin-form, absolute-form, asterisk-form for OPTIONS or authority-form for CONNECT, or outside the RFC 3986 grammar) is not delivered with that target as PATH_INFO: the server refuses it, or, against RFC 9112's advice, delivers it with the target percent-encoded into a valid one." }
+
+def methodNotImplemented : Requirement :=
+  { id := "HTTP-METHOD-NOT-IMPLEMENTED", category := .http, level := .should,
+    quotes :=
+      [Quote.mk "RFC 9110" "9.1" "An origin server that receives a request method that is unrecognized or not implemented SHOULD respond with the 501 (Not Implemented) status code."],
+    text := "A server that declines a request method answers 501, or 405 for a method it knows but does not allow." }
+
+def lengthRequired : Requirement :=
+  { id := "HTTP-LENGTH-REQUIRED", category := .http, level := .should,
+    quotes :=
+      [Quote.mk "RFC 9112" "6.3" "A server MAY reject a request that contains a message body but not a Content-Length by responding with 411 (Length Required)."],
+    text := "A server may refuse a chunked request body with 411 instead of processing it." }
+
+def connectResponse : Requirement :=
+  { id := "HTTP-CONNECT-RESPONSE", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9110" "9.3.6" "A server MUST NOT send any Transfer-Encoding or Content-Length header fields in a 2xx (Successful) response to CONNECT.",
+       Quote.mk "RFC 9110" "8.6" "A server MUST NOT send a Content-Length header field in any 2xx (Successful) response to a CONNECT request (Section 9.3.6).",
+       Quote.mk "RFC 9112" "6.1" "A server MUST NOT send a Transfer-Encoding header field in any 2xx (Successful) response to a CONNECT request (Section 9.3.6 of [HTTP])."],
+    text := "A 2xx response to a CONNECT request carries no Content-Length or Transfer-Encoding field." }
+
+def connectPort : Requirement :=
+  { id := "HTTP-CONNECT-PORT", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9110" "9.3.6" "For example, CONNECT server.example.com:80 HTTP/1.1 Host: server.example.com A server MUST reject a CONNECT request that targets an empty or invalid port number, typically by responding with a 400 (Bad Request) status code."],
+    text := "A CONNECT request whose target has an empty or invalid port is not delivered to the application, and the response is an error." }
 
 /-- Every requirement the oracle can cite. -/
 def all : List Requirement :=
@@ -642,7 +677,12 @@ def all : List Requirement :=
    inputEof,
    errorsInterface,
    protocolKey,
-   callables]
+   callables,
+   pathInfoForm,
+   methodNotImplemented,
+   lengthRequired,
+   connectResponse,
+   connectPort]
 
 end Req
 

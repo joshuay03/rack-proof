@@ -53,12 +53,15 @@ module RackProof
       supported = paths.reject(&:unsupported)
       return paths.first || Path.new(findings: [], state: nil, unsupported: true) if supported.empty?
 
-      # Ties go to the reading that takes an observed invocation as a
-      # delivery, rather than as an invocation that should not have happened.
+      # Whether the application was invoked is a plain fact about which branch
+      # the server took, so a reading that calls an observed invocation one
+      # that should not have happened loses to one that takes it as a
+      # delivery, whatever the level of the requirement that grants the
+      # refusal.
       supported.min_by do |p|
         mandatory = p.findings.count { |f| @mandatory.call(f.requirement) }
         invoked = p.findings.count { |f| f.message.match?(/\Athe application (was invoked|completed)/) }
-        [satisfied?(p) ? 0 : 1, mandatory, invoked, p.findings.length]
+        [invoked, satisfied?(p) ? 0 : 1, mandatory, p.findings.length]
       end
     end
 
@@ -97,7 +100,7 @@ module RackProof
       end
 
       findings = environment(verdict, record)
-      response, pos = parse(state.pos, head: verdict.request.method == "HEAD")
+      response, pos = parse(state.pos, head: head_kind(verdict.request.method))
       findings.concat(response_findings(verdict, response, raw_record, pos))
       after(verdict, verdict.after, offset, State.new(records: state.records.drop(1), pos: pos), findings)
     end
@@ -294,6 +297,10 @@ module RackProof
     def trailing_content?(pos)
       rest = @exchange.raw.byteslice(pos..).to_s
       !rest.empty? && !rest.start_with?("HTTP/")
+    end
+
+    def head_kind(method)
+      { "HEAD" => true, "CONNECT" => :connect }.fetch(method, false)
     end
 
     def parse(pos, head:)

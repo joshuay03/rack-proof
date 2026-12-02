@@ -133,7 +133,11 @@ def decodeChunks (lf : Bool) (total : Nat) : Nat → Bytes → Nat → Bytes →
   | 0, _, _, _ => .incomplete false
   | fuel + 1, acc, ext, bs =>
     match takeLine false bs with
-    | .incomplete => .incomplete false
+    | .incomplete =>
+      -- A chunk-size line starts with a hexadecimal digit; no later octet can
+      -- make up for one that does not.
+      if (bs.head?.map isHexDigit) = some false then .malformed "a chunk-size line does not start with a hexadecimal digit"
+      else .incomplete false
     | .malformed => .malformed "a chunk-size line is not terminated by CRLF"
     | .line line rest _ =>
       match chunkSizeLine line with

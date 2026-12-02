@@ -99,6 +99,10 @@ The server "toy:content-length-over-chunked" fails, violating "HTTP-TRANSFER-ENC
 A body is framed by Content-Length or by the chunked transfer coding. Either
 way the application must read exactly the content the client sent.
 
+RFC 9112 §6.3 lets a server refuse a body that has no Content-Length with 411
+(Length Required), so the verdict is a choice; if the server delivers the
+request instead, the application reads the decoded content.
+
 A client sends this request head:
 
 ```http
@@ -118,7 +122,7 @@ hello
 
 ```
 
-The oracle's verdict is "accept".
+The oracle's verdict is "choice".
 
 The application must read the body "hello world".
 

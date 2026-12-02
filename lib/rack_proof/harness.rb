@@ -100,7 +100,11 @@ module RackProof
       when :discouraged
         paths(Oracle::Verdict.from(verdict.outcome.raw.merge("continuations" => verdict.raw.fetch("continuations", []))), offset, input)
       when :accept, :reject
-        head = verdict.accept? ? verdict.request.method == "HEAD" : input.byteslice(offset..).to_s.start_with?("HEAD ")
+        head = if verdict.accept?
+                 { "HEAD" => true, "CONNECT" => :connect }.fetch(verdict.request.method, false)
+               else
+                 input.byteslice(offset..).to_s.start_with?("HEAD ")
+               end
         after = verdict.after
         rest = if after&.kind == :next && (next_verdict = verdict.continuations[after.offset])
                  paths(next_verdict, offset + after.offset, input)

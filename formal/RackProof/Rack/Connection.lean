@@ -42,8 +42,9 @@ with `spec`, and the connection continues as `after` says. -/
 def responseFor (spec : ResponseSpec) (req : Request) (after : After) : ResponseExpect :=
   let isHead := req.line.method = ascii "HEAD"
   let is10 := req.line.minor = 48
+  let tunnel := req.line.method = ascii "CONNECT" ∧ 200 ≤ spec.status ∧ spec.status < 300
   { status := spec.status
-    content := if isHead || isNoContentStatus spec.status then .none else .application
+    content := if tunnel then .tunnel else if isHead || isNoContentStatus spec.status then .none else .application
     contentRequirement :=
       if isHead then Req.headNoContent
       else if isNoContentStatus spec.status then Req.noContentStatus
@@ -51,6 +52,9 @@ def responseFor (spec : ResponseSpec) (req : Request) (after : After) : Response
     headers := spec.headers
     forbidden :=
       (if is10 then [(ascii "transfer-encoding", Req.noChunkedTo10)] else []) ++
+      (if req.line.method = ascii "CONNECT" ∧ 200 ≤ spec.status ∧ spec.status < 300 then
+         [(ascii "content-length", Req.connectResponse), (ascii "transfer-encoding", Req.connectResponse)]
+       else []) ++
       (if spec.status < 200 || spec.status == 204 then
          [(ascii "content-length", Req.noContentStatus), (ascii "transfer-encoding", Req.noContentStatus)]
        else [])
@@ -65,9 +69,14 @@ def responseFor (spec : ResponseSpec) (req : Request) (after : After) : Response
 not read the body observes none. -/
 def respond (spec : ResponseSpec) : Outcome → Outcome
   | .accept r n a =>
+    -- After a 2xx response to CONNECT the connection is a tunnel: nothing
+    -- that follows is a request (RFC 9112 §6.3).
+    let tunnel := r.line.method = ascii "CONNECT" ∧ 200 ≤ spec.status ∧ spec.status < 300
+    let after := if tunnel then .stop Req.connectResponse else a.after
     .accept r n { a with
-      response := responseFor spec r a.after
-      body := if spec.readsBody then a.body else [] }
+      response := responseFor spec r after
+      body := if spec.readsBody then a.body else []
+      after := after }
   | .choice r d alts => .choice r d (alts.attach.map fun ⟨o, _⟩ => respond spec o)
   | .discouraged r d o => .discouraged r d (respond spec o)
   | o => o

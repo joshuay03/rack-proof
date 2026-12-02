@@ -25,7 +25,7 @@ theorem NonAccept.toOutcome_ne_accept (r : NonAccept) {req : Request} {n : Nat} 
 theorem interpret_accept {req req' : Request} {n n' : Nat} {rest : Bytes} {a : Accept}
     (hi : interpret req n rest = .accept req' n' a) : req' = req ∧ n' = n := by
   unfold interpret at hi
-  cases hd : decide req rest with
+  cases hd : decideCorrecting req rest with
   | refuse r => rw [hd] at hi; exact absurd hi (NonAccept.toOutcome_ne_accept _)
   | deliver a' =>
     rw [hd] at hi
@@ -51,7 +51,9 @@ theorem judge_accept_sound {bs : Bytes} {req : Request} {n : Nat} {a : Accept}
     ∃ h pre rest, req = Request.ofHead h ∧ bs = pre ++ rest ∧ n = pre.length ∧ Encodes h pre := by
   unfold judge ofParse at hj
   cases hp : parseHead bs with
-  | incomplete => rw [hp] at hj; cases hj
+  | incomplete =>
+    rw [hp] at hj
+    by_cases hf : firstLineInvalid bs <;> simp [hf] at hj
   | invalid why => rw [hp] at hj; exact absurd hj (lenientOutcome_ne_accept bs)
   | head h₀ n₀ =>
     rw [hp] at hj

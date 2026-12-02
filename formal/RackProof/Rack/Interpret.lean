@@ -168,6 +168,9 @@ inductive Content where
   | none
   /-- Exactly the body the application returned. -/
   | application
+  /-- The connection becomes a tunnel after the header section (a 2xx
+  response to CONNECT, RFC 9112 §6.3); what follows is not checked. -/
+  | tunnel
 
 /-- What the response to a delivered request must look like. Filled in by
 `RackProof.Rack.respond` from the response the application returns. -/
@@ -224,6 +227,18 @@ inductive Outcome where
   /-- Permitted, but against a recommendation: a server that takes this path
   is reported as not following `requirement`. -/
   | discouraged (requirement : Requirement) (detail : String) (outcome : Outcome)
+
+/-- A required rejection for which the standards recommend particular
+statuses: answering with one of `recommended` follows the recommendation, any
+other refusal `fallback` permits is reported as not following `advice`. -/
+def advising (r : Requirement) (fallback : RejectResponse) (recommended : List Nat)
+    (advice : Requirement) (detail : String) (after : After) : List Outcome :=
+  [.reject r (.exactly recommended) detail after,
+   .discouraged advice detail (.reject r fallback detail after)]
+
+def rejectAdvising (r : Requirement) (fallback : RejectResponse) (recommended : List Nat)
+    (advice : Requirement) (detail : String) (after : After) : Outcome :=
+  .choice r detail (advising r fallback recommended advice detail after)
 
 /-- Every outcome except delivering the request as it stands. -/
 inductive NonAccept where
@@ -306,6 +321,12 @@ def isAuthorityForm (t : Bytes) : Bool :=
 /-- The host and port of an authority, without userinfo. -/
 def authorityHost (authority : Bytes) : Bytes :=
   if authority.contains 64 then (authority.reverse.takeWhile (· != 64)).reverse else authority
+
+/-- An authority with a host and a colon but an empty or non-numeric port. -/
+def hasBadPort (t : Bytes) : Bool :=
+  let host := t.takeWhile (· != 58)
+  let port := (t.dropWhile (· != 58)).drop 1
+  t.contains 58 && host ≠ [] && isRegName host && (port = [] || ¬ port.all isDigit)
 
 /-- Classify a request-target (RFC 9112 §3.2). -/
 def classifyTarget (t : Bytes) : Target :=
@@ -451,8 +472,9 @@ def frame (req : Request) (rest : Bytes) : Frame :=
     let names := codings.map (·.1)
     let close := some Req.teCloseAfter
     if names.getLast? ≠ some (ascii "chunked") then
-      -- §6.3 asks for 400; §6.1 asks for 501 when the coding is not understood.
-      .refuse (.reject Req.teNotChunked .errorOrClose "chunked is not the final transfer coding"
+      -- §6.3 requires 400; §6.1's recommendation of 501 for a coding not
+      -- understood cannot weaken that.
+      .refuse (.reject Req.teNotChunked .status400 "chunked is not the final transfer coding"
         (.close Req.framingErrorClose))
     else
       let decoded := match decodeChunked false rest with
@@ -465,7 +487,8 @@ def frame (req : Request) (rest : Bytes) : Frame :=
       | (.incomplete huge, _) =>
         .refuse (.incomplete (if huge then Req.chunkSizeOverflow else Req.bodyIncomplete))
       | (.malformed detail, _) =>
-        .refuse (.reject Req.chunkedMalformed .errorOrClose detail (.stop Req.chunkedMalformed))
+        .refuse (.choice Req.chunkedMalformed detail
+          (advising Req.chunkedMalformed .errorOrClose [400] Req.malformedClose detail (.stop Req.chunkedMalformed)))
       | (.done content trailers ext wire, lf) =>
         let minor := req.line.minor
         .body content trailers wire (some [decimalText content.length]) .optional
@@ -478,12 +501,14 @@ def frame (req : Request) (rest : Bytes) : Frame :=
            (if cl ≠ [] then
               [(Req.teAndCl, .errorOrClose, "both Transfer-Encoding and Content-Length")] else []) ++
            (if ext > limitChunkExt then
-              [(Req.sizeLimits, .clientError, "chunk extensions longer than 4096 octets")] else []))
+              [(Req.sizeLimits, .clientError, "chunk extensions longer than 4096 octets")] else []) ++
+           (if cl = [] then
+              [(Req.lengthRequired, .exactly [411], "a chunked body without Content-Length")] else []))
           (if minor = 48 ∨ cl ≠ [] then close else none) lf
   else
     let ms := cl.flatMap members
     match ms with
-    | [] => .body [] [] 0 none .optional [] none false
+    | [] => .body [] [] 0 (some [ascii "0"]) .optional [] none false
     | first :: _ =>
       if ms.any (fun v => (decimal? v).isNone) then
         .refuse (.reject Req.contentLengthInvalid .status400 "Content-Length is not a decimal number"
@@ -537,6 +562,8 @@ structure Shape where
   /-- Environment keys governed by a rule other than the general one. -/
   keyRequirements : List (String × Requirement)
   after : After
+  /-- Keys that must not be present, with the requirement forbidding each. -/
+  forbiddenKeys : List (String × Requirement) := []
 
 /-- Fields a server that decodes the body may remove. -/
 def framingFields : List Bytes := ["transfer-encoding"].map ascii
@@ -611,7 +638,8 @@ def expectations (s : Shape) : Accept :=
   let trailerAbsent := (trailerKeys.filter fun k => ¬ expected.contains k).map fun k => (k, Req.trailerNotMerged)
   { env := env
     absent := [("HTTP_CONTENT_TYPE", Req.envNoHttpContent), ("HTTP_CONTENT_LENGTH", Req.envNoHttpContent)] ++
-      trailerAbsent.filter fun (k, _) => k ≠ "HTTP_CONTENT_TYPE" ∧ k ≠ "HTTP_CONTENT_LENGTH"
+      (trailerAbsent ++ s.forbiddenKeys.filter (fun (k, _) => ¬ expected.contains k)).filter
+        fun (k, _) => k ≠ "HTTP_CONTENT_TYPE" ∧ k ≠ "HTTP_CONTENT_LENGTH"
     httpKeys := expected.filter (·.startsWith "HTTP_")
     body := s.body
     bodyWire := s.bodyWire
@@ -685,35 +713,51 @@ def decide (req : Request) (rest : Bytes) : Decision :=
     | .asterisk => if isOptions then some ([[42]], .required, [], none) else none
     | t => targetParts t
   -- Reasons that let the server decline whatever else is true of the request.
-  let declines : List (Requirement × RejectResponse × String) :=
+  let simply (r : Requirement) (resp : RejectResponse) (d : String) :
+      Requirement × String × (After → List Outcome) :=
+    (r, d, fun after => [.reject r resp d after])
+  let declines : List (Requirement × String × (After → List Outcome)) :=
     (if fs.any (fun f => f.name.contains 95) then
-       [(Req.fieldNameUnderscore, .errorOrClose, "a field name contains an underscore")] else []) ++
+       [simply Req.fieldNameUnderscore .errorOrClose "a field name contains an underscore"] else []) ++
     (if singletonFields.any (fun n => (fieldValues fs n).length > 1) then
-       [(Req.singletonRepeated, .errorOrClose, "a field defined to carry a single value is repeated")]
+       [simply Req.singletonRepeated .errorOrClose "a field defined to carry a single value is repeated"]
      else []) ++
     (if ((fieldValues fs (ascii "expect")).flatMap members).any
           (fun m => m.map lower ≠ ascii "100-continue") then
-       [(Req.expectUnknown, .errorOrClose, "an expectation other than 100-continue")] else []) ++
+       [simply Req.expectUnknown (.exactly [417]) "an expectation other than 100-continue"] else []) ++
     (if ¬ supportedMethods.contains line.method then
-       [(Req.methodUnrecognized, .errorOrClose, "a method the server need not implement")] else []) ++
+       [(Req.methodUnrecognized, "a method the server need not implement", fun after =>
+          advising Req.methodUnrecognized .errorOrClose [501, 405] Req.methodNotImplemented
+            "a method the server need not implement" after)] else []) ++
     (if line.minor ≠ 48 ∧ line.minor ≠ 49 then
-       [(Req.versionMinor, .errorOrClose, "HTTP/1 minor version above 1")] else []) ++
-    sizeRefusals req
+       [simply Req.versionMinor .errorOrClose "HTTP/1 minor version above 1"] else []) ++
+    (sizeRefusals req).map (fun (r, resp, d) => simply r resp d)
   -- A required rejection, when the server may also decline for another
   -- reason: either response is permitted.
   let refuse (r : Requirement) (response : RejectResponse) (detail : String) (after : After) : Decision :=
     if declines = [] then .refuse (.reject r response detail after)
     else .refuse (.choice r detail
-      (.reject r response detail after :: declines.map (fun (q, resp, d) => Outcome.reject q resp d after)))
+      (.reject r response detail after :: declines.flatMap (fun (_, _, alts) => alts after)))
+  -- A required rejection where particular statuses are recommended.
+  let refuseAdvising (r : Requirement) (recommended : List Nat) (advice : Requirement) (detail : String)
+      (after : After) (also : List Outcome := []) : Decision :=
+    .refuse (.choice r detail
+      (advising r .errorOrClose recommended advice detail after ++ also ++
+        declines.flatMap (fun (_, _, alts) => alts after)))
   if line.major ≠ 49 then
     .refuse (.reject Req.versionMajor .errorOrClose "HTTP major version other than 1" (.stop Req.versionMajor))
   else if line.target.any isControl then
-    .refuse (.reject Req.targetControl .errorOrClose "the request-target contains a control octet"
-      (afterRefusal Req.targetControl))
+    refuseAdvising Req.targetControl [400, 301] Req.targetInvalid "the request-target contains a control octet"
+      (afterRefusal Req.targetControl)
   else
   match parts with
-  | none => refuse Req.targetInvalid .status400 "the request-target is not valid for this method"
-      (afterRefusal Req.targetInvalid)
+  | none =>
+    if isConnect ∧ hasBadPort line.target then
+      refuse Req.connectPort .errorOrClose "a CONNECT target with an empty or invalid port"
+        (afterRefusal Req.connectPort)
+    else
+      refuseAdvising Req.pathInfoForm [400, 301] Req.targetInvalid "the request-target is not valid for this method"
+        (afterRefusal Req.pathInfoForm)
   | some (paths, pathPresence, query, authority) =>
   if hosts.length > 1 then
     refuse Req.hostDuplicate .status400 "more than one Host field line" (afterRefusal Req.hostDuplicate)
@@ -757,14 +801,18 @@ def decide (req : Request) (rest : Bytes) : Decision :=
       bodyRequirement :=
         match framingRejects.head? with
         | some (r, _, _) =>
-          if r.id = Req.contentLengthRepeated.id ∨ r.id = Req.sizeLimits.id then Req.inputBody else r
+          if r.id = Req.contentLengthRepeated.id ∨ r.id = Req.sizeLimits.id ∨ r.id = Req.lengthRequired.id then
+            Req.inputBody
+          else r
         | none => if hasExtensions then Req.chunkExtIgnored else Req.inputBody,
       lengthRequirement :=
         match framingRejects.head? with
-        | some (r, _, _) => if r.id = Req.sizeLimits.id then Req.envContentFields else r
+        | some (r, _, _) =>
+          if r.id = Req.sizeLimits.id ∨ r.id = Req.lengthRequired.id then Req.envContentFields else r
         | none => Req.envContentFields,
       keyRequirements := underscored.map fun u => (key u, Req.fieldNameUnderscore),
-      after := after }
+      after := after,
+      forbiddenKeys := if fields.length < fs.length then underscored.map fun u => (key u, Req.fieldNameUnderscore) else [] }
   let dropped := Outcome.accept req 0 (expectations (shape plain))
   let underscoreWrappers : List Wrapper :=
     if underscored = [] then []
@@ -788,13 +836,47 @@ def decide (req : Request) (rest : Bytes) : Decision :=
        [mayReject Req.optionsAsterisk .anyResponse "OPTIONS in asterisk-form" (afterRefusal Req.optionsAsterisk)]
      else []) ++
     (declines.filter fun (q, _, _) => q.id ≠ Req.fieldNameUnderscore.id).map
-      (fun (r, response, detail) => mayReject r response detail (afterRefusal r))
+      (fun (r, detail, alts) => ⟨r, detail, alts (afterRefusal r)⟩)
   let expect := expectations (shape (if collides then plain else fs))
   match wrappers.reverse with
   | [] => .deliver expect
   | last :: earlier =>
     .refuse (.choice last.requirement last.detail
       (last.alternatives ++ [wrapAll earlier.reverse (.accept req 0 expect)]))
+
+/-- Strip a fragment and percent-encode every octet an origin-form target may
+not contain: the correction RFC 9112 §3.2 advises against making silently. -/
+def autocorrect (t : Bytes) : Bytes :=
+  go (t.takeWhile (· != 35))
+where
+  hexUpper (n : Nat) : Byte := UInt8.ofNat (if n < 10 then 48 + n else 55 + n)
+  encode (b : Byte) : Bytes := [37, hexUpper (b.toNat / 16), hexUpper (b.toNat % 16)]
+  go : Bytes → Bytes
+    | [] => []
+    | 37 :: h1 :: h2 :: rest =>
+      if isHex h1 && isHex h2 then 37 :: h1 :: h2 :: go rest else encode 37 ++ go (h1 :: h2 :: rest)
+    | b :: rest =>
+      if (isPcharByte b && b != 37) || b == 47 || b == 63 then b :: go rest else encode b ++ go rest
+
+/-- `decide`, and where an origin-form target is invalid only for octets it
+should have encoded or a fragment it should not carry, the further alternative
+of delivering it autocorrected, which RFC 9112 §3.2 advises against. -/
+def decideCorrecting (req : Request) (rest : Bytes) : Decision :=
+  let line := req.line
+  let corrected := autocorrect line.target
+  match decide req rest with
+  | .refuse (.choice r d alts) =>
+    if r.id = Req.pathInfoForm.id ∧ line.target.head? = some 47 ∧ corrected ≠ line.target then
+      match decide { req with line := { line with target := corrected } } rest with
+      | .deliver a =>
+        .refuse (.choice r d (alts ++
+          [.discouraged Req.targetInvalid "an invalid request-target, autocorrected"
+            (.accept { req with line := { line with target := corrected } } 0
+              { a with env := a.env.map fun e =>
+                  if e.key = "PATH_INFO" ∨ e.key = "QUERY_STRING" then { e with requirement := Req.pathInfoForm } else e })]))
+      | _ => .refuse (.choice r d alts)
+    else .refuse (.choice r d alts)
+  | other => other
 
 /-- Give every delivery inside an outcome its head length, and make every
 offset count from the start of the request. -/
@@ -812,7 +894,7 @@ def NonAccept.withHeadLength (n : Nat) : NonAccept → NonAccept
 
 /-- The outcome for a request head occupying `n` octets, followed by `rest`. -/
 def interpret (req : Request) (n : Nat) (rest : Bytes) : Outcome :=
-  match decide req rest with
+  match decideCorrecting req rest with
   | .refuse r => (r.withHeadLength n).toOutcome
   | .deliver a => .accept req n { a with after := a.after.shift n }
 
@@ -921,16 +1003,16 @@ def lenientFields : List Bytes → Folded → List Deviation → Except NonAccep
     else
       let name := l.takeWhile isTchar
       match l.dropWhile isTchar with
-      | [] => .error (.reject Req.fieldLineSyntax .errorOrClose "a field line has no colon" (.stop Req.malformedClose))
+      | [] => .error (.choice Req.fieldLineSyntax "a field line has no colon" (advising Req.fieldLineSyntax .errorOrClose [400] Req.malformedClose "a field line has no colon" (.stop Req.malformedClose)))
       | c :: r =>
         if name = [] then
-          .error (.reject Req.fieldLineSyntax .errorOrClose "a field line has an empty or invalid field name" (.stop Req.malformedClose))
+          .error (.choice Req.fieldLineSyntax "a field line has an empty or invalid field name" (advising Req.fieldLineSyntax .errorOrClose [400] Req.malformedClose "a field line has an empty or invalid field name" (.stop Req.malformedClose)))
         else if c = 58 then
           let (piece, d) := cleanValue r
           lenientFields ls ((name, [piece], r.contains 0) :: acc) (devs ++ d)
         else if isOWS c && ((c :: r).dropWhile isOWS).head? = some 58 then
           .error (.reject Req.fieldWsBeforeColon .status400 "whitespace between a field name and the colon" (.stop Req.malformedClose))
-        else .error (.reject Req.fieldLineSyntax .errorOrClose "a field line has an invalid field name" (.stop Req.malformedClose))
+        else .error (.choice Req.fieldLineSyntax "a field line has an invalid field name" (advising Req.fieldLineSyntax .errorOrClose [400] Req.malformedClose "a field line has an invalid field name" (.stop Req.malformedClose)))
 
 def foldedField (f : Bytes × List Bytes × Bool) : PField :=
   let pieces := (f.2.1.map trimOWS).filter (· ≠ [])
@@ -950,7 +1032,9 @@ def lenient (lfTerminates : Bool) (bs : Bytes) : Lenient :=
   | some ([], _, _) => .incomplete
   | some (first :: ls, rest, d₁) =>
     match lenientRequestLine first with
-    | none => .fail (.reject Req.requestLineSyntax .errorOrClose "the first line is not a request line" (.stop Req.malformedClose))
+    | none => .fail (.choice Req.requestLineSyntax "the first line is not a request line"
+        (advising Req.requestLineSyntax .errorOrClose [400] Req.malformedClose "the first line is not a request line"
+          (.stop Req.malformedClose)))
     | some (rl, d₂) =>
       match lenientFields ls [] [] with
       | .error r => .fail r
@@ -975,12 +1059,23 @@ def lenientOutcome (bs : Bytes) : Outcome :=
         | .fail _ => []
       else []
     .choice primary.requirement primary.describe
-      ([.reject primary.requirement response primary.describe (.stop Req.malformedClose), interpret req n rest] ++ asSpace)
+      ((match response with
+        | .status400 => [.reject primary.requirement response primary.describe (.stop Req.malformedClose)]
+        | _ => advising primary.requirement .errorOrClose [400] Req.malformedClose primary.describe
+                 (.stop Req.malformedClose)) ++
+       [interpret req n rest] ++ asSpace)
+
+/-- Whether the first line of `bs` is complete and is not a request line even
+by the lenient reading RFC 9112 §3 permits. -/
+def firstLineInvalid (bs : Bytes) : Bool :=
+  let skipped := bs.dropWhile (fun b => b == 13 || b == 10)
+  let line := skipped.takeWhile (fun b => b != 13 && b != 10)
+  line ≠ [] && line.length < skipped.length && (lenientRequestLine line).isNone
 
 /-- The outcome a server is held to, given the syntactic verdict on `bs`. -/
 def ofParse (p : Parse) (bs : Bytes) : Outcome :=
   match p with
-  | .incomplete => .incomplete Req.incompleteHead
+  | .incomplete => .incomplete (if firstLineInvalid bs then Req.requestLineSyntax else Req.incompleteHead)
   | .invalid _ => lenientOutcome bs
   | .head h consumed => interpret (Request.ofHead h) consumed (bs.drop consumed)
 

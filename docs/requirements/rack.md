@@ -876,3 +876,35 @@ GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
 The oracle cites it.
+
+## RACK-PATH-INFO-FORM
+
+Requirement "RACK-PATH-INFO-FORM".
+
+It is a "rack" requirement at the "must" level.
+
+"Rack SPEC" section "PATH_INFO" says:
+
+```text
+The PATH_INFO, if provided, must be a valid request target or an empty string, as defined by RFC9110. Only OPTIONS requests may have PATH_INFO set to * (asterisk-form). Only CONNECT requests may have PATH_INFO set to an authority (authority-form).
+```
+
+Rack Proof enforces:
+
+```text
+A request whose request-target is not valid for its method (not in origin-form, absolute-form, asterisk-form for OPTIONS or authority-form for CONNECT, or outside the RFC 3986 grammar) is not delivered with that target as PATH_INFO: the server refuses it, or, against RFC 9112's advice, delivers it with the target percent-encoded into a valid one.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.decide".
+
+It is formalized by the Lean definition "RackProof.Rack.decideCorrecting".
+
+A client sends these octets:
+
+```text
+GET * HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The oracle cites it.
+
+A server may instead deliver a corrected origin-form target (a fragment removed, invalid octets percent-encoded); the oracle lists that delivery as a discouraged alternative.

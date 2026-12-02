@@ -61,6 +61,10 @@ module RackProof
       "naive-host-split" => "splits Host at its first colon into SERVER_NAME and SERVER_PORT",
       "protocol-string" => "sets rack.protocol to the Upgrade field as a String",
       "uncallable-hijack" => "sets rack.hijack to an object that does not respond to call",
+      "connect-length" => "keeps Content-Length in a 2xx response to CONNECT",
+      "deliver-asterisk" => "delivers a GET request for *",
+      "connect-any-port" => "delivers a CONNECT request whose port is empty",
+      "expect-400" => "refuses an unknown expectation with 400 rather than 417",
     }.freeze
 
     # A rack.input whose read(length) at end of input wrongly returns "".
@@ -155,6 +159,9 @@ module RackProof
       head_request = env["REQUEST_METHOD"] == "HEAD"
       no_content = head_request || status == 204 || status == 304 || status < 200
       http10 = env["SERVER_PROTOCOL"] == "HTTP/1.0"
+      connect_ok = env["REQUEST_METHOD"] == "CONNECT" && status.between?(200, 299) && !mutant?("connect-length")
+      headers = headers.reject { |name, _| %w[content-length transfer-encoding].include?(name.downcase) } if connect_ok
+      no_content ||= connect_ok
       lines = headers.flat_map { |name, value| Array(value).map { |v| "#{name}: #{v}\r\n" } }.join
       framing = ""
       if status == 204 && mutant?("length-in-204")
@@ -310,6 +317,7 @@ module RackProof
       request_line, *field_lines = head.split("\r\n", -1)
       method, target, minor = parse_request_line(request_line.to_s)
       fields = parse_fields(unfold(field_lines))
+      raise BadRequest if mutant?("expect-400") && fields.any? { |n, v| n == "expect" && !v.casecmp?("100-continue") }
       framing = check_fields(fields, minor)
       [build_env(method, target, minor, fields), framing]
     end
@@ -342,9 +350,9 @@ module RackProof
         path = absolute[2]
         target = path.start_with?("/") ? path : "/#{path}" unless mutant?("absolute-form-raw")
       elsif target == "*"
-        raise BadRequest unless method == "OPTIONS"
+        raise BadRequest unless method == "OPTIONS" || mutant?("deliver-asterisk")
       elsif method == "CONNECT"
-        raise BadRequest unless target.match?(/\A[A-Za-z0-9.\-]+:\d+\z/n)
+        raise BadRequest unless target.match?(mutant?("connect-any-port") ? /\A[A-Za-z0-9.\-]+:\d*\z/n : /\A[A-Za-z0-9.\-]+:\d+\z/n)
       else
         raise BadRequest unless target.start_with?("/")
       end

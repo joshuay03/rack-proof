@@ -150,7 +150,9 @@ steps(-> { {} }) do
 
   sensor("The oracle requires the server to reject it, citing {string}.") do |state, _requirement|
     verdict = DocSteps.oracle.judge(state.fetch(:input))
-    raise "the oracle's verdict is #{verdict.kind}, not reject" unless verdict.reject?
+    # A choice among rejections (one recommended, others discouraged) still
+    # requires the server to reject.
+    raise "the oracle's verdict is #{verdict.kind}, not reject" unless verdict.leaves.all?(&:reject?)
 
     verdict.requirement
   end
@@ -169,7 +171,7 @@ steps(-> { {} }) do
   end
 
   sensor("The application must read the body {string}.") do |state, _body|
-    DocSteps.oracle.judge(state.fetch(:input)).body
+    DocSteps.oracle.judge(state.fetch(:input)).leaves.find(&:accept?)&.body
   end
 
   sensor("The head occupies exactly {int} octets.") do |state, _count|

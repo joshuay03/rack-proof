@@ -86,7 +86,7 @@ def optReq : Option Requirement → Json
 def responseExpectJson (e : ResponseExpect) : Json :=
   Json.mkObj [
     ("status", toJson e.status),
-    ("content", match e.content with | .none => "none" | .application => "application"),
+    ("content", match e.content with | .none => "none" | .application => "application" | .tunnel => "tunnel"),
     ("content_requirement", e.contentRequirement.id),
     ("headers", Json.arr (e.headers.map fun (n, v) => Json.arr #[hex n, hex v]).toArray),
     ("headers_requirement", Req.responseDelivered.id),
