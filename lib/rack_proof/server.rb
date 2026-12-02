@@ -62,8 +62,11 @@ module RackProof
     def respond_with(response)
       return unless @respond_file
 
+      # The application counts the requests it answers under a list.
+      FileUtils.rm_f("#{@respond_file}.count")
       if response
-        File.write("#{@respond_file}.tmp", JSON.generate(response.to_h_for_app))
+        directive = response.is_a?(Array) ? response.map(&:to_h_for_app) : response.to_h_for_app
+        File.write("#{@respond_file}.tmp", JSON.generate(directive))
         File.rename("#{@respond_file}.tmp", @respond_file)
       else
         FileUtils.rm_f(@respond_file)

@@ -1,12 +1,12 @@
 {
   "scenarios": [
-    {"id":"http10/simple-get","expect":"accept","description":"HTTP/1.0 does not require Host","input":"GET /hello?name=world HTTP/1.0\r\n\r\n"},
+    {"id":"http10/simple-get","expect":"choice","description":"HTTP/1.0 does not require Host: the request is delivered, or, its target URI's authority being empty, refused with a 4xx status (HTTP-EMPTY-AUTHORITY)","input":"GET /hello?name=world HTTP/1.0\r\n\r\n"},
     {"id":"http10/with-host","expect":"accept","input":"GET / HTTP/1.0\r\nHost: example.com\r\n\r\n"},
-    {"id":"http10/with-fields","expect":"accept","input":"GET /page HTTP/1.0\r\nUser-Agent: test/1.0\r\nAccept: */*\r\n\r\n"},
-    {"id":"http10/head","expect":"accept","input":"HEAD / HTTP/1.0\r\n\r\n"},
-    {"id":"http10/keep-alive","expect":"accept","input":"GET / HTTP/1.0\r\nConnection: keep-alive\r\n\r\n"},
+    {"id":"http10/with-fields","expect":"choice","input":"GET /page HTTP/1.0\r\nUser-Agent: test/1.0\r\nAccept: */*\r\n\r\n"},
+    {"id":"http10/head","expect":"choice","input":"HEAD / HTTP/1.0\r\n\r\n"},
+    {"id":"http10/keep-alive","expect":"choice","input":"GET / HTTP/1.0\r\nConnection: keep-alive\r\n\r\n"},
     {"id":"http10/duplicate-host","expect":"reject","description":"more than one Host field line is an error in any request","input":"GET / HTTP/1.0\r\nHost: example.com\r\nHost: example.org\r\n\r\n"},
     {"id":"http10/request-line-extra-whitespace","expect":"choice","description":"an HTTP/1.0 server should be tolerant of whitespace in the request line","input":"GET  /path\tHTTP/1.0\r\n\r\n"},
-    {"id":"http10/upgrade-ignored","expect":"accept","description":"an HTTP/1.0 server ignores Upgrade","input":"GET /chat HTTP/1.0\r\nConnection: upgrade\r\nUpgrade: websocket\r\n\r\n"}
+    {"id":"http10/upgrade-ignored","expect":"choice","description":"an HTTP/1.0 server ignores Upgrade","input":"GET /chat HTTP/1.0\r\nConnection: upgrade\r\nUpgrade: websocket\r\n\r\n"}
   ]
 }

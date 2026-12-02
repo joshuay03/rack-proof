@@ -162,6 +162,38 @@ class OracleTest < Minitest::Test
     assert_equal "/next", following.request.target
   end
 
+  # Every outcome a verdict permits, alternatives and discouraged ones
+  # unwrapped.
+  def leaves(verdict)
+    case verdict.kind
+    when :choice then verdict.alternatives.flat_map { |a| leaves(a) }
+    when :discouraged then leaves(verdict.outcome)
+    else [verdict]
+    end
+  end
+
+  # RFC 9112 §6.1: "Regardless, the server MUST close the connection after
+  # responding to such a request", a refusal for another reason included.
+  def test_any_refusal_of_a_request_with_transfer_encoding_and_content_length_closes
+    folded = crlf("POST / HTTP/1.1\nHost: a\nTransfer-Encoding: chunked\nContent-Length: 5\nX-F: a\n b\n\n0\n\n")
+    refusals = leaves(oracle.judge(folded)).select { |v| v.kind == :reject }
+
+    refute_empty refusals
+    refusals.each do |refusal|
+      assert_equal [:close, "HTTP-TRANSFER-ENCODING-CLOSE"], [refusal.after.kind, refusal.after.requirement]
+    end
+  end
+
+  # RFC 9112 §3.3: without Host, the target URI's authority is empty.
+  def test_an_http10_request_without_host_may_be_refused_for_its_empty_authority
+    without = leaves(oracle.judge(crlf("GET / HTTP/1.0\n\n")))
+
+    assert(without.any? { |v| v.kind == :reject && v.requirement == "HTTP-EMPTY-AUTHORITY" })
+    assert(without.any? { |v| v.kind == :accept })
+    assert_equal :accept, oracle.judge(crlf("GET / HTTP/1.0\nHost: a\n\n")).kind
+    assert_equal "HTTP-HOST-MISSING", oracle.judge(crlf("GET / HTTP/1.1\n\n")).requirement
+  end
+
   def test_a_close_ends_the_connection
     verdict = oracle.judge(crlf("GET / HTTP/1.1\nHost: a\nConnection: close\n\nGET / HTTP/1.1\nHost: a\n\n"))
 
@@ -172,7 +204,7 @@ class OracleTest < Minitest::Test
 
   def test_responses_follow_from_what_the_application_returns
     respond = RackProof::Response.new(status: 204, headers: [], body: "")
-    verdict = oracle.judge(crlf("DELETE / HTTP/1.0\n\n"), respond: respond)
+    verdict = oracle.judge(crlf("DELETE / HTTP/1.0\nHost: a\n\n"), respond: respond)
     expected = verdict.expected_response
 
     assert_equal 204, expected.status

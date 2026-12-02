@@ -16,7 +16,7 @@ Servers participate without modification, regardless of their language, parser, 
 
 Our long-term objective is to make correctness a mechanically verifiable property of Ruby web servers rather than a matter of convention, implementation history, or reviewer confidence.
 
-**Status:** The first vertical slice is implemented: milestones M0 and M1, most of M2, and the multi-server part of M3 (see [Implementation plan](#implementation-plan)). The specification covers HTTP/1.0 and HTTP/1.1 connections: every request a connection carries, pipelined or sequential; request heads, every request-target form, bodies framed by Content-Length or chunked coding with trailers; incomplete input; persistence and closing; and how responses must be framed for what the application returns (HEAD, 204, 304, HTTP/1.0). Where the RFCs let a server choose, the oracle lists the alternatives. TLS, HTTP/2, HTTP/3 and hijacking are not modeled. V1's success criterion, adoption into Puma CI, has not been met. The security policy rules are provisional and await review by the specification authority.
+**Status:** The first vertical slice is implemented: milestones M0 and M1, most of M2, and the multi-server part of M3 (see [Implementation plan](#implementation-plan)). The specification covers HTTP/1.0 and HTTP/1.1 connections: every request a connection carries, pipelined or sequential; request heads, every request-target form, bodies framed by Content-Length or chunked coding with trailers; incomplete input; persistence and closing; `Expect: 100-continue`; every response as the server writes it (grammar, `Date`, framing, hop-by-hop fields, the statuses that need a field); the Rack bodies, streaming, hijacking and callbacks; and how responses must be framed for what the application returns (HEAD, 204, 304, HTTP/1.0, a list of responses on one connection). Where the RFCs let a server choose, the oracle lists the alternatives. Two audits keep it complete: every normative statement of every pinned text has a disposition in [docs/inventory/](docs/inventory/), and every test of [Http11Probe](https://github.com/http-arena/Http11Probe) has an equivalent scenario in [docs/http11probe.md](docs/http11probe.md). TLS, HTTP/2 and HTTP/3 are not modeled. V1's success criterion, adoption into Puma CI, has not been met. The security policy rules are provisional and await review by the specification authority.
 
 ## Using Rack Proof
 
@@ -38,6 +38,8 @@ bundle exec exe/rack-proof requirements
 - [docs/alternatives.md](docs/alternatives.md) shows `choice`: what happens where the standards permit several behaviors, and request bodies.
 - [docs/detecting-defects.md](docs/detecting-defects.md) shows deliberately broken servers being caught.
 - [docs/requirements/](docs/requirements/) has one section per requirement: [HTTP](docs/requirements/http.md), [Rack](docs/requirements/rack.md) and [security policy](docs/requirements/security.md). Each quotes its source verbatim, or states project policy in plain words, and is wired to the Lean registry, the Lean declarations that formalize it, and an input for which the oracle cites it.
+- [docs/inventory/](docs/inventory/) is the first audit: every sentence of every pinned text that states a requirement, quoted word for word, with what Rack Proof does with it (enforced by a named requirement, binding another party, not a requirement, outside the charter, or not observable from outside the server, each with its reason).
+- [docs/http11probe.md](docs/http11probe.md) is the second audit: every Http11Probe test, the Rack Proof scenario that covers it, and why the two judge differently where they do.
 - [docs/theorems.md](docs/theorems.md) explains each machine-checked theorem in plain words.
 - [docs/security-policy.md](docs/security-policy.md) is the provisional security policy.
 - [RESULTS.md](RESULTS.md) has current results for Puma, Falcon and Pitchfork.
@@ -63,11 +65,11 @@ These are theorems about the specification and its oracle. They say nothing abou
 
 ### What the suite found
 
-With seed 20261202, over 778 scenarios including pipelined and sequential requests on one connection and responses the application is told to give (see [RESULTS.md](RESULTS.md)):
+With seed 20261202, over 1043 scenarios including pipelined and sequential requests on one connection, responses the application is told to give, and an equivalent of every Http11Probe test (see [RESULTS.md](RESULTS.md)):
 
 - **Puma 8.1.4** accepts duplicate `Host` lines and invalid `Host` values (`user@host`, `host/path`) and rejects an empty one; puts the `Host` field rather than an absolute-form target's authority in `HTTP_HOST`; accepts chunk-size lines the chunked grammar forbids (trailing whitespace, a bare `;`, a bare LF) and rejects ones it allows (whitespace around `;` and `=`); answers 400 rather than 414 for a request-target beyond 8000 octets; sends `100 Continue` to HTTP/1.0 clients; and waits forever on a trailer ended by a bare LF. It also answers HTTP/1.0 requests with an `HTTP/1.0` status line, against a recommendation.
-- **Pitchfork 0.19.0** sends the application's body in response to HEAD, which desynchronizes a persistent connection; hangs instead of answering 400 to conflicting `Content-Length` values and keeps such connections open; and fails the `Host`, absolute-form and `Transfer-Encoding` rules above and in the earlier list.
-- **Falcon 0.57.0** leaves trailing whitespace on field values, including `Host`, which then fails `SERVER_NAME`; sets `SERVER_NAME` to something other than a String when an HTTP/1.0 request has no `Host`; sends `Content-Length: 0` in 204 responses; keeps the connection open after a request whose framing it must not trust; splits an IPv6 `Host` such as `[::1]:8080` at its first colon, giving `SERVER_NAME` `[`; copies an uppercase `HTTPS` scheme into `rack.url_scheme`; and fails several `Host`, `Transfer-Encoding` and security-policy rules.
+- **Pitchfork 0.19.0** sends the application's body in response to HEAD, which desynchronizes a persistent connection; answers `GET /` with no HTTP version as HTTP/0.9, with the body and no status line; hangs instead of answering 400 to conflicting `Content-Length` values and keeps such connections open; and fails the `Host`, absolute-form and `Transfer-Encoding` rules above and in the earlier list.
+- **Falcon 0.57.0** leaves trailing whitespace on field values, including `Host`, which then fails `SERVER_NAME`; sets `SERVER_NAME` to something other than a String when an HTTP/1.0 request has no `Host`; sends `Content-Length: 0` in 204 responses, and in a 304 although the 200 to the same request had content, which RFC 9110 §8.6 forbids; adds `Vary` to a 200 but leaves it out of the 304 to the same request, which RFC 9110 §15.4.5 requires it to repeat; keeps the connection open after a request whose framing it must not trust; splits an IPv6 `Host` such as `[::1]:8080` at its first colon, giving `SERVER_NAME` `[`; copies an uppercase `HTTPS` scheme into `rack.url_scheme`; and fails several `Host`, `Transfer-Encoding` and security-policy rules.
 - **Puma and Falcon** send no `Date` field, which RFC 9110 requires of an origin server in every 2xx, 3xx and 4xx response; Pitchfork omits it from the error responses it writes itself.
 - **All three** add keys of their own without a period, `REQUEST_URI` and `REQUEST_PATH` (and Pitchfork `HTTP_VERSION`), although the Rack specification reserves keys without a period and requires a server's own keys to contain one. This fails nearly every delivered request, so it hides most other differences in the counts.
 - **All three** deliver `GET *` with `PATH_INFO` set to `*`, which the Rack specification allows only for OPTIONS; Puma and Falcon also deliver request-targets with invalid percent-encoding or a scheme other than http and https, and Puma an authority-form target on a method other than CONNECT.
@@ -140,10 +142,11 @@ The first vertical slice is request-head parsing and Rack environment correspond
 - [RFC 1945](https://www.rfc-editor.org/rfc/rfc1945.html) — HTTP/1.0.
 - [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html) — HTTP semantics.
 - [RFC 9112](https://www.rfc-editor.org/rfc/rfc9112.html) — HTTP/1.1 messaging.
+- RFC 9931, RFC 3875, RFC 3986, RFC 6265, RFC 6455, RFC 6585, RFC 5234, RFC 7405, RFC 2119 and RFC 8174 — the texts these build on; [sources/README.md](sources/README.md) says why each is pinned and why others are not.
 - [Rack 3 specification](https://rack.github.io/rack/3.2/SPEC_rdoc.html) — application-facing contract.
 - Rack Proof Security Policy — project-specific requirements where justified; to be written as requirements are identified.
 
-Pin authoritative document versions rather than silently tracking moving specifications. Give each normative requirement a stable identifier, a citation, and an executable definition. The pinned texts are in `sources/`: RFC 9110, RFC 9112, RFC 3875 (which the Rack specification adopts its CGI variables from) and the Rack specification shipped with rack 3.2.9.
+Pin authoritative document versions rather than silently tracking moving specifications. Give each normative requirement a stable identifier, a citation, and an executable definition. The pinned texts are in `sources/`, with the Rack specification shipped with rack 3.2.9; [docs/inventory/](docs/inventory/) accounts for every normative statement in them.
 
 Allow every standards-compliant outcome when the standards permit alternatives. Where standards are silent, Rack Proof may introduce explicitly documented requirements, particularly for security. Do not silently treat project-specific policy as an RFC or Rack requirement.
 
@@ -269,6 +272,9 @@ rack-proof/
   baselines/             known failures per server
   docs/                  executable acceptance documentation; security policy
   docs/requirements/     every requirement, quoted from its source and wired to Lean
+  docs/inventory/        audit 1: every normative statement of every pinned text, with its disposition
+  docs/http11probe.md    audit 2: every Http11Probe test and the scenario that covers it
+  audits/                the pinned Http11Probe test list
   sources/               pinned RFC and Rack specification texts
   test/                  Minitest suites and Varar step definitions
   script/check-proofs    proof-checking gate

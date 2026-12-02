@@ -10,7 +10,10 @@ class ConformanceTest < Minitest::Test
 
   parallelize_me!
 
-  SCENARIOS = (AUTHORED + GENERATED).freeze
+  # The Http11Probe scenarios mostly repeat what the others cover, and many
+  # wait out a timeout, so a mutant is looked for in them last.
+  PROBE, OWN = AUTHORED.partition { |s| s.http11probe.any? }
+  SCENARIOS = (OWN + GENERATED + PROBE).freeze
 
   def test_unmutated_toy_server_conforms
     results = run_against("toy", SCENARIOS)
@@ -141,7 +144,8 @@ class ConformanceTest < Minitest::Test
     "hijack-preamble" => "RACK-FULL-HIJACK",
     "partial-sends-body" => "RACK-PARTIAL-HIJACK",
     "finished-not-called" => "RACK-RESPONSE-FINISHED",
-    "ignore-rack-protocol" => "RACK-RESPONSE-PROTOCOL-UPGRADE"
+    "ignore-rack-protocol" => "RACK-RESPONSE-PROTOCOL-UPGRADE",
+    "drop-if-none-match" => "HTTP-PRECONDITION-FIELDS-DELIVERED"
   }.freeze
 
   def test_every_mutation_has_an_expected_requirement

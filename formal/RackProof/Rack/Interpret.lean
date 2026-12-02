@@ -112,6 +112,9 @@ inductive Presence where
   | optional
   /-- The key may be absent, but a recommendation says it should be present. -/
   | recommended (requirement : Requirement)
+  /-- The key must be present, and `requirement` is the one its absence
+  breaks; a wrong value breaks the expectation's own requirement. -/
+  | requiredBy (requirement : Requirement)
 
 /-- What an observed Rack environment must contain for one key. -/
 structure EnvExpect where
@@ -204,6 +207,12 @@ structure ResponseExpect where
   /-- The request announced content and asked for 100 (Continue): a client
   that holds the content back must get an answer without sending it. -/
   expectContinue : Option Requirement := none
+  /-- A Content-Length, if the response carries one, must have this value. -/
+  contentLengthMustBe : Option (Nat × Requirement) := none
+  /-- For a 304 after a 200 for the same target on the connection: the
+  offset in the input of that request, whose response's fields of these
+  names the 304 must carry too. -/
+  sameValidatorsAs : Option (Nat × Requirement × List Bytes) := none
 
 /-- What the application must observe for a delivered request, and what may
 happen on the connection afterwards. -/
@@ -231,6 +240,9 @@ structure Accept where
   /-- Requirements whose latitude the expectations include: a value they
   permit besides the plain one. -/
   permissions : List Requirement := []
+  /-- Which of the scenario's responses the application gives this request:
+  the application answers the requests on a connection in turn. -/
+  respondIndex : Nat := 0
 
 inductive Outcome where
   /-- More input is needed. The application must not complete; any response
@@ -767,6 +779,10 @@ as a regular expression that admits only CGI variables. -/
 def cgiKeysRegex : String :=
   "\\A(?:(?:" ++ "|".intercalate cgiVariables ++ "|HTTP_[^,]+)(?:,(?!\\z)|\\z))*\\z"
 
+/-- Conditional request fields the origin server must evaluate (RFC 9110
+§13.1). Under Rack the application evaluates them, so it must see them. -/
+def preconditionFields : List Bytes := ["if-match", "if-none-match", "if-unmodified-since", "if-range"].map ascii
+
 /-- Fields whose grammar is built from `OWS` or `RWS`, whose whitespace a
 recipient may replace with a single `SP` (RFC 9110 §5.6.3). -/
 def owsFields : List Bytes :=
@@ -890,6 +906,7 @@ def expectations (s : Shape) : Accept :=
         -- A field the server may refuse for its size, or must clean of NUL,
         -- may not be dropped instead.
         if governing.any (fun r => r.id = Req.fieldsTooLarge.id ∨ r.id = Req.fieldValueNul.id) then .required
+        else if preconditionFields.contains n then .requiredBy Req.preconditionFields
         else if framingFields.contains n then .optional
         else if n = ascii "host" ∧ s.hostOverride.isSome then .optional
         else .recommended Req.envHttpCorrespondence, none⟩
@@ -1046,7 +1063,11 @@ def decide (req : Request) (rest : Bytes) : Decision :=
           ([.discouraged Req.versionMinor "refusing an HTTP/1 minor version above 1"
             (.reject Req.versionMinor .errorOrClose "HTTP/1 minor version above 1" after)] : List Outcome))] else []) ++
     (if hosts.any (· = []) then
-       [simply Req.emptyAuthority .clientError "an empty Host, so the target URI's authority is empty"] else []) ++
+       [simply Req.emptyAuthority .clientError "an empty Host, so the target URI's authority is empty"]
+     -- An HTTP/1.0 request may lack Host; with no authority in its target,
+     -- the target URI's authority is then empty too (RFC 9112 §3.3).
+     else if hosts.isEmpty && line.minor == 48 && (match target with | .origin _ _ | .asterisk => true | _ => false) then
+       [simply Req.emptyAuthority .clientError "no Host, so the target URI's authority is empty"] else []) ++
     (if objectionablePath line.target then
        [simply Req.pathInfoRestricted .errorOrClose "a path the server may find objectionable"] else []) ++
     (sizeRefusals req).map (fun (r, resp, d) => simply r resp d)
@@ -1426,10 +1447,14 @@ def lenientOutcome (bs : Bytes) : Outcome :=
         | .incomplete => [.incomplete Req.incompleteHead]
         | .fail _ => []
       else []
+    -- An invalid request line is answered with 400 or a 301 redirect to the
+    -- target properly encoded (RFC 9112 §3.2); other malformed heads with 400
+    -- (RFC 9112 §2.2).
+    let recommended : List Nat := if devs.all (· == .requestLineWhitespace) then [400, 301] else [400]
     let rejections : List Outcome :=
       match response with
       | .status400 => [.reject primary.requirement response primary.describe (.stop Req.malformedClose)]
-      | _ => advising primary.requirement .errorOrClose [400] Req.malformedClose primary.describe
+      | _ => advising primary.requirement .errorOrClose recommended Req.malformedClose primary.describe
                (.stop Req.malformedClose)
     -- RFC 1945 asks HTTP/1.0 servers to be tolerant of whitespace in the
     -- request line.
@@ -1438,6 +1463,14 @@ def lenientOutcome (bs : Bytes) : Outcome :=
         rejections.map (.discouraged Req.tolerant10 "rejecting an HTTP/1.0 request line for its whitespace")
       else if devs.all (· == .leadingEmptyLine) ∧ singleLeadingEmptyLine bs then
         rejections.map (.discouraged Req.leadingEmptyLine "rejecting a request after one empty line")
+      else rejections
+    -- A request with Transfer-Encoding and Content-Length, or an HTTP/1.0
+    -- request with Transfer-Encoding, must be followed by a close however it
+    -- is answered (RFC 9112 §6.1), a refusal for another reason included.
+    let named (n : String) := req.fields.any (·.name.map lower = ascii n)
+    let rejections :=
+      if named "transfer-encoding" ∧ (named "content-length" ∨ req.line.minor = 48) then
+        rejections.map (forceClose Req.teCloseAfter)
       else rejections
     .choice primary.requirement primary.describe (rejections ++ [interpret req n rest] ++ asSpace)
 

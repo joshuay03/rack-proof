@@ -71,7 +71,7 @@ module RackProof
     ResponseExpectation = Data.define(:status, :content, :content_requirement, :headers, :headers_requirement,
                                       :forbidden, :length_of_application_body, :no_interim,
                                       :announce_close, :version_requirement, :same_fields_as,
-                                      :expect_continue) do
+                                      :expect_continue, :content_length_must_be, :same_validators_as) do
       def self.from(raw)
         new(status: raw.fetch("status"), content: raw.fetch("content").to_sym,
             content_requirement: raw.fetch("content_requirement"),
@@ -80,7 +80,8 @@ module RackProof
             forbidden: raw.fetch("forbidden").map { |f| [Bytes.unhex(f.fetch("name")), f.fetch("requirement")] },
             length_of_application_body: raw["length_of_application_body"], no_interim: raw["no_interim"],
             announce_close: raw["announce_close"], version_requirement: raw.fetch("version_requirement"),
-            same_fields_as: raw["same_fields_as"], expect_continue: raw["expect_continue"])
+            same_fields_as: raw["same_fields_as"], expect_continue: raw["expect_continue"],
+            content_length_must_be: raw["content_length_must_be"], same_validators_as: raw["same_validators_as"])
       end
     end
 
@@ -224,11 +225,13 @@ module RackProof
 
     def respond_args(respond)
       return {} unless respond
+      return { "respond" => respond.map { |one| respond_args(one).fetch("respond") } } if respond.is_a?(Array)
 
       { "respond" => { "status" => respond.status, "reads_body" => respond.reads_body, "body_kind" => respond.body_kind,
                        "response_finished" => respond.response_finished,
                        "headers" => respond.headers.map { |n, v| [Bytes.hex(n), Bytes.hex(v)] } }
-                     .merge(respond.protocol ? { "protocol" => Bytes.hex(respond.protocol) } : {}) }
+                     .merge(respond.protocol ? { "protocol" => Bytes.hex(respond.protocol) } : {})
+                     .merge(respond.body ? { "body" => Bytes.hex(respond.body) } : {}) }
     end
 
     # How the octets a server wrote for one request break the rules for a

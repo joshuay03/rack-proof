@@ -222,9 +222,25 @@ module RackProof
       return nil unless @respond_path && File.exist?(@respond_path)
       return nil if env["PATH_INFO"].to_s.start_with?(SYNC_PREFIX)
 
-      JSON.parse(File.read(@respond_path))
+      directive = JSON.parse(File.read(@respond_path))
+      directive.is_a?(Array) ? directive.fetch([next_index, directive.length - 1].min) : directive
     rescue JSON::ParserError, SystemCallError
       nil
+    end
+
+    # Which response of a list this invocation gives: invocations are counted
+    # in a file, under a lock, so that every worker process of a server
+    # shares the count.
+    def next_index
+      File.open("#{@respond_path}.count", File::RDWR | File::CREAT) do |f|
+        f.flock(File::LOCK_EX)
+        n = f.read.to_i
+        f.rewind
+        f.write((n + 1).to_s)
+        f.flush
+        f.truncate(f.pos)
+        n
+      end
     end
   end
 end

@@ -45,6 +45,8 @@ structure ResponseSpec where
   /-- The protocol the application asks to switch to with a rack.protocol
   response header, when the environment offers it. -/
   protocol : Option Bytes := none
+  /-- The length of the body the application returns, when given. -/
+  bodyLength : Option Nat := none
 
 /-- Whether the body is an Array, whose size is known before the head is
 sent. -/
@@ -86,10 +88,7 @@ def responseFor (spec : ResponseSpec) (req : Request) (after : After) : Response
       (if spec.status < 200 || spec.status == 204 then
          [(ascii "content-length", Req.noContentStatus), (ascii "transfer-encoding", Req.noContentStatus)]
        else [])
-    lengthOfApplicationBody :=
-      if isHead then some Req.headContentLength
-      else if spec.status = 304 then some Req.resp304ContentLength
-      else none
+    lengthOfApplicationBody := if isHead then some Req.headContentLength else none
     headersRequirement := if spec.status = 304 then Req.resp304Fields else Req.responseDelivered
     noInterim := if is10 then some Req.noInterimTo10 else none
     announceClose :=
@@ -268,6 +267,35 @@ def sameFields (gets : List (Bytes × Nat)) : Outcome → Outcome
   | .discouraged q d o => .discouraged q d (sameFields gets o)
   | o => o
 
+/-- Apply `f` to every delivery in `o`. -/
+def mapAccepts (f : Accept → Accept) : Outcome → Outcome
+  | .accept q n a => .accept q n (f a)
+  | .choice q d alts => .choice q d (alts.attach.map fun ⟨o, _⟩ => mapAccepts f o)
+  | .discouraged q d o => .discouraged q d (mapAccepts f o)
+  | o => o
+
+/-- Fields a 304 must repeat from the 200 to the same request (RFC 9110
+§15.4.5), and Date (RFC 9110 §6.6.1). -/
+def validatorFields : List Bytes :=
+  ["content-location", "date", "etag", "vary", "cache-control", "expires"].map ascii
+
+/-- A 304 to a GET for a target an earlier 200 on the connection answered:
+its Content-Length, if any, is that 200's content length (RFC 9110 §8.6),
+and it repeats the 200's validator fields (RFC 9110 §15.4.5). -/
+def notModified (spec : ResponseSpec) (oks : List (Bytes × Nat × Option Nat)) : Outcome → Outcome
+  | .accept q n a =>
+    if spec.status = 304 ∧ q.line.method = ascii "GET" then
+      match oks.find? (·.1 = q.line.target) with
+      | some (_, at_, len) =>
+        .accept q n { a with response := { a.response with
+          contentLengthMustBe := len.map (·, Req.resp304ContentLength)
+          sameValidatorsAs := some (at_, Req.resp304Fields, validatorFields) } }
+      | none => .accept q n a
+    else .accept q n a
+  | .choice q d alts => .choice q d (alts.attach.map fun ⟨o, _⟩ => notModified spec oks o)
+  | .discouraged q d o => .discouraged q d (notModified spec oks o)
+  | o => o
+
 /-- What a connection may carry: the outcome of its first request, and for
 each offset at which a next request may start, what follows from there. -/
 inductive Conn where
@@ -280,20 +308,31 @@ def Conn.first : Conn → Outcome
 input length is always enough, since each request is at least one octet.
 `label`, once set, reports every failure further down the connection under one
 requirement. -/
-def judgeConnectionFuel (spec : ResponseSpec) (label : Option Requirement) (later : Bool)
-    (earlier : List String) (gets : List (Bytes × Nat)) (pos : Nat) : Nat → Bytes → Conn
-  | 0, bs => .node (sameFields gets (noCarryover earlier (labelled label (respond spec (judgeHere bs))))) []
+def judgeConnectionFuel (specs : List ResponseSpec) (index : Nat) (label : Option Requirement) (later : Bool)
+    (earlier : List String) (gets : List (Bytes × Nat)) (oks : List (Bytes × Nat × Option Nat)) (pos : Nat) :
+    Nat → Bytes → Conn
+  | 0, bs =>
+    let spec := specs.headD {}
+    .node (indexed index (notModified spec oks (sameFields gets (noCarryover earlier
+      (labelled label (respond spec (judgeHere bs))))))) []
   | fuel + 1, bs =>
-    let first := sameFields gets (noCarryover earlier (ordered later (labelled label (respond spec (judgeHere bs)))))
+    let spec := specs.headD {}
+    let first := indexed index (notModified spec oks (sameFields gets (noCarryover earlier
+      (ordered later (labelled label (respond spec (judgeHere bs)))))))
     let offsets := (nextOffsets first).eraseDups.filter fun k => 0 < k ∧ k ≤ bs.length
     let unread := if spec.readsBody then [] else offsetsAfterBodies first
     let seen := (earlier ++ deliveredKeys first).eraseDups
-    let gets' := gets ++ ((deliveredTargets first).filter (·.1 = ascii "GET")).eraseDups.map (·.2, pos)
+    let getTargets := ((deliveredTargets first).filter (·.1 = ascii "GET")).eraseDups.map (·.2)
+    let gets' := gets ++ getTargets.map (·, pos)
+    let oks' := if spec.status = 200 then oks ++ getTargets.map (·, pos, spec.bodyLength) else oks
+    -- The application answers the requests on the connection in turn; the
+    -- last response it was given answers any further ones.
+    let rest := if specs.length > 1 then specs.tail else specs
     .node first (offsets.map fun k =>
       -- If the application left a body unread, the server must still find
       -- the next request where the body ends (RFC 9112 §9.3).
       let label' := if unread.contains k then some Req.readBodyOrClose else label
-      (k, judgeConnectionFuel spec label' true seen gets' (pos + k) fuel (bs.drop k)))
+      (k, judgeConnectionFuel rest (index + 1) label' true seen gets' oks' (pos + k) fuel (bs.drop k)))
 where
   labelled : Option Requirement → Outcome → Outcome
     | some r, o => relabel r o
@@ -306,6 +345,7 @@ where
   ordered : Bool → Outcome → Outcome
     | true, o => inOrder o
     | false, o => o
+  indexed (i : Nat) : Outcome → Outcome := mapAccepts fun a => { a with respondIndex := i }
 
 /-- What may follow any response on a connection: a response with the close
 option must be the last, and where a further request may follow, a server
@@ -325,7 +365,7 @@ def clientCloseRule : Requirement := Req.clientCloseHonored
 def resetRule : Requirement := Req.lingeringClose
 
 /-- The outcome tree for a connection carrying `bs`. -/
-def judgeConnection (spec : ResponseSpec) (bs : Bytes) : Conn :=
-  judgeConnectionFuel spec none false [] [] 0 (bs.length + 1) bs
+def judgeConnection (specs : List ResponseSpec) (bs : Bytes) : Conn :=
+  judgeConnectionFuel specs 0 none false [] [] [] 0 (bs.length + 1) bs
 
 end RackProof.Rack

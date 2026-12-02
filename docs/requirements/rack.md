@@ -35,6 +35,42 @@ The environment is required to include these variables, adopted from The Common 
 This specification defines a number of standardized methods that are commonly used in HTTP, as outlined by the following table. +=========+============================================+=========+ | Method | Description | Section | | Name | | | +=========+============================================+=========+ | GET | Transfer a current representation of the | 9.3.1 | | | target resource. | | +---------+--------------------------------------------+---------+ | HEAD | Same as GET, but do not transfer the | 9.3.2 | | | response content. | | +---------+--------------------------------------------+---------+ | POST | Perform resource-specific processing on | 9.3.3 | | | the request content. | | +---------+--------------------------------------------+---------+ | PUT | Replace all current representations of the | 9.3.4 | | | target resource with the request content. | | +---------+--------------------------------------------+---------+ | DELETE | Remove all current representations of the | 9.3.5 | | | target resource. | | +---------+--------------------------------------------+---------+ | CONNECT | Establish a tunnel to the server | 9.3.6 | | | identified by the target resource. | | +---------+--------------------------------------------+---------+ | OPTIONS | Describe the communication options for the | 9.3.7 | | | target resource. | | +---------+--------------------------------------------+---------+ | TRACE | Perform a message loop-back test along the | 9.3.8 | | | path to the target resource. | | +---------+--------------------------------------------+---------+ Table 4 All general-purpose servers MUST support the methods GET and HEAD.
 ```
 
+"RFC 9110" section "2.4" says:
+
+```text
+A recipient MUST interpret a received protocol element according to the semantics defined for it by this specification, including extensions to this specification, unless the recipient has determined (through experience or configuration) that the sender incorrectly implements what is implied by those semantics.
+```
+
+"RFC 9110" section "8.7" says:
+
+```text
+However, an origin server MUST NOT use such context information to alter the request semantics.
+```
+
+"RFC 3875" section "3.1" says:
+
+```text
+The server MUST perform translations and protocol conversions on the client request data required by this specification.
+```
+
+"RFC 3875" section "4.1" says:
+
+```text
+Meta-variable values MUST be considered case-sensitive except as noted otherwise.
+```
+
+"RFC 3875" section "4.1" says:
+
+```text
+The representation of the characters in the meta-variables is system-defined; the server MUST convert values to that representation.
+```
+
+"RFC 3875" section "4.1.12" says:
+
+```text
+The REQUEST_METHOD meta-variable MUST be set to the method which should be used by the script to process the request, as described in section 4.3.
+```
+
 Rack Proof enforces:
 
 ```text
@@ -79,6 +115,30 @@ The environment is required to include these variables, adopted from The Common 
 In addition, SCRIPT_NAME MUST not be /, but instead be empty, and one of SCRIPT_NAME or PATH_INFO must be set, e.g. PATH_INFO can be / if SCRIPT_NAME is empty.
 ```
 
+"RFC 3875" section "3.3" says:
+
+```text
+MAY preserve the URI in the particular client request; or 2. it MAY select a canonical URI from the set of possible values for each script; or 3. it can implement any other selection of URI from the set.
+```
+
+"RFC 3875" section "3.3" says:
+
+```text
+This MUST have the property that if the client had accessed this URI instead, then the script would have been executed with the same values for the SCRIPT_NAME, PATH_INFO and QUERY_STRING meta-variables.
+```
+
+"RFC 3875" section "4.1.13" says:
+
+```text
+The SCRIPT_NAME variable MUST be set to a URI path (not URL-encoded) which could identify the CGI script (rather than the script's output).
+```
+
+"Rack SPEC" section "SCRIPT_NAME" says:
+
+```text
+If non-empty, the string must start with /, but should not end with /.
+```
+
 Rack Proof enforces:
 
 ```text
@@ -117,6 +177,114 @@ Otherwise, PATH_INFO must start with a / and must not include a fragment part st
 
 ```text
 The authority component is preceded by a double slash ("//") and is terminated by the next slash ("/"), question mark ("?"), or number sign ("#") character, or by the end of the URI. authority = [ userinfo "@" ] host [ ":" port ] URI producers and normalizers should omit the ":" delimiter that separates host from port if the port component is empty.
+```
+
+"RFC 9110" section "2.4" says:
+
+```text
+A recipient MUST interpret a received protocol element according to the semantics defined for it by this specification, including extensions to this specification, unless the recipient has determined (through experience or configuration) that the sender incorrectly implements what is implied by those semantics.
+```
+
+"RFC 9110" section "8.7" says:
+
+```text
+However, an origin server MUST NOT use such context information to alter the request semantics.
+```
+
+"RFC 1945" section "5.1.2" says:
+
+```text
+The Request-URI is transmitted as an encoded string, where some characters may be escaped using the "% HEX HEX" encoding defined by RFC 1738 [4].
+```
+
+"RFC 3875" section "2.3" says:
+
+```text
+In any particular context, a sub-set of these characters will be reserved; the other characters from this set MUST NOT be encoded when a string is URL-encoded in that context.
+```
+
+"RFC 3875" section "3.1" says:
+
+```text
+The server MUST perform translations and protocol conversions on the client request data required by this specification.
+```
+
+"RFC 3875" section "3.3" says:
+
+```text
+MAY preserve the URI in the particular client request; or 2. it MAY select a canonical URI from the set of possible values for each script; or 3. it can implement any other selection of URI from the set.
+```
+
+"RFC 3875" section "3.3" says:
+
+```text
+This MUST have the property that if the client had accessed this URI instead, then the script would have been executed with the same values for the SCRIPT_NAME, PATH_INFO and QUERY_STRING meta-variables.
+```
+
+"RFC 3875" section "4.1" says:
+
+```text
+Meta-variable values MUST be considered case-sensitive except as noted otherwise.
+```
+
+"RFC 3875" section "4.1" says:
+
+```text
+The representation of the characters in the meta-variables is system-defined; the server MUST convert values to that representation.
+```
+
+"RFC 3875" section "4.1.5" says:
+
+```text
+PATH_INFO = "" | ( "/" path ) path = lsegment *( "/" lsegment ) lsegment = *lchar lchar = <any TEXT or CTL except "/"> The value is considered case-sensitive and the server MUST preserve the case of the path as presented in the request URI.
+```
+
+"RFC 3986" section "2.2" says:
+
+```text
+If a reserved character is found in a URI component and no delimiting role is known for that character, then it must be interpreted as representing the data octet corresponding to that character's encoding in US-ASCII.
+```
+
+"RFC 3986" section "2.4" says:
+
+```text
+When a URI is dereferenced, the components and subcomponents significant to the scheme-specific dereferencing process (if any) must be parsed and separated before the percent-encoded octets within those components can be safely decoded, as otherwise the data may be mistaken for component delimiters.
+```
+
+"RFC 3986" section "2.4" says:
+
+```text
+Implementations must not percent-encode or decode the same string more than once, as decoding an already decoded string might lead to misinterpreting a percent data octet as the beginning of a percent-encoding, or vice versa in the case of percent-encoding an already percent-encoded string.
+```
+
+"RFC 3986" section "3" says:
+
+```text
+URI = scheme ":" hier-part [ "?" query ] [ "#" fragment ] hier-part = "//" authority path-abempty / path-absolute / path-rootless / path-empty The scheme and path components are required, though the path may be empty (no characters).
+```
+
+"RFC 3986" section "3" says:
+
+```text
+When authority is present, the path must either be empty or begin with a slash ("/") character.
+```
+
+"RFC 3986" section "3.2" says:
+
+```text
+If a URI contains an authority component, then the path component must either be empty or begin with a slash ("/") character.
+```
+
+"RFC 3986" section "7.3" says:
+
+```text
+Applications must split the URI into its components and subcomponents prior to decoding the octets, as otherwise the decoded octets might be mistaken for delimiters.
+```
+
+"Rack SPEC" section "PATH_INFO" says:
+
+```text
+CONNECT and OPTIONS requests must not have PATH_INFO set to a URI (absolute-form).
 ```
 
 Rack Proof enforces:
@@ -161,6 +329,78 @@ The query component is indicated by the first question mark ("?") character and 
 The authority component is preceded by a double slash ("//") and is terminated by the next slash ("/"), question mark ("?"), or number sign ("#") character, or by the end of the URI. authority = [ userinfo "@" ] host [ ":" port ] URI producers and normalizers should omit the ":" delimiter that separates host from port if the port component is empty.
 ```
 
+"RFC 9110" section "2.4" says:
+
+```text
+A recipient MUST interpret a received protocol element according to the semantics defined for it by this specification, including extensions to this specification, unless the recipient has determined (through experience or configuration) that the sender incorrectly implements what is implied by those semantics.
+```
+
+"RFC 9110" section "8.7" says:
+
+```text
+However, an origin server MUST NOT use such context information to alter the request semantics.
+```
+
+"RFC 3875" section "2.3" says:
+
+```text
+In any particular context, a sub-set of these characters will be reserved; the other characters from this set MUST NOT be encoded when a string is URL-encoded in that context.
+```
+
+"RFC 3875" section "3.1" says:
+
+```text
+The server MUST perform translations and protocol conversions on the client request data required by this specification.
+```
+
+"RFC 3875" section "3.3" says:
+
+```text
+This MUST have the property that if the client had accessed this URI instead, then the script would have been executed with the same values for the SCRIPT_NAME, PATH_INFO and QUERY_STRING meta-variables.
+```
+
+"RFC 3875" section "4.1" says:
+
+```text
+Meta-variable values MUST be considered case-sensitive except as noted otherwise.
+```
+
+"RFC 3875" section "4.1" says:
+
+```text
+The representation of the characters in the meta-variables is system-defined; the server MUST convert values to that representation.
+```
+
+"RFC 3875" section "4.1.7" says:
+
+```text
+The server MUST set this variable; if the Script-URI does not include a query component, the QUERY_STRING MUST be defined as an empty string ("").
+```
+
+"RFC 3986" section "2.2" says:
+
+```text
+If a reserved character is found in a URI component and no delimiting role is known for that character, then it must be interpreted as representing the data octet corresponding to that character's encoding in US-ASCII.
+```
+
+"RFC 3986" section "2.4" says:
+
+```text
+When a URI is dereferenced, the components and subcomponents significant to the scheme-specific dereferencing process (if any) must be parsed and separated before the percent-encoded octets within those components can be safely decoded, as otherwise the data may be mistaken for component delimiters.
+```
+
+"RFC 3986" section "2.4" says:
+
+```text
+Implementations must not percent-encode or decode the same string more than once, as decoding an already decoded string might lead to misinterpreting a percent data octet as the beginning of a percent-encoding, or vice versa in the case of percent-encoding an already percent-encoded string.
+```
+
+"RFC 3986" section "7.3" says:
+
+```text
+Applications must split the URI into its components and subcomponents prior to decoding the octets, as otherwise the decoded octets might be mistaken for delimiters.
+```
+
 Rack Proof enforces:
 
 ```text
@@ -189,6 +429,48 @@ It is a "rack" requirement at the "must" level.
 
 ```text
 The HTTP version used for the request. It must match the regular expression HTTP\/\d(\.\d)?.
+```
+
+"RFC 9110" section "2.4" says:
+
+```text
+A recipient MUST interpret a received protocol element according to the semantics defined for it by this specification, including extensions to this specification, unless the recipient has determined (through experience or configuration) that the sender incorrectly implements what is implied by those semantics.
+```
+
+"RFC 3875" section "3.1" says:
+
+```text
+The server MUST perform translations and protocol conversions on the client request data required by this specification.
+```
+
+"RFC 3875" section "4.1" says:
+
+```text
+Meta-variable values MUST be considered case-sensitive except as noted otherwise.
+```
+
+"RFC 3875" section "4.1" says:
+
+```text
+The representation of the characters in the meta-variables is system-defined; the server MUST convert values to that representation.
+```
+
+"RFC 3875" section "4.1.16" says:
+
+```text
+The SERVER_PROTOCOL variable MUST be set to the name and version of the application protocol used for this CGI request.
+```
+
+"RFC 3875" section "4.1.16" says:
+
+```text
+This MAY differ from the protocol version used by the server in its communication with the client.
+```
+
+"RFC 3875" section "4.1.16" says:
+
+```text
+A well-known value for SERVER_PROTOCOL which the server MAY use is "INCLUDED", which signals that the current document is being included as part of a composite document, rather than being the direct target of the client request.
 ```
 
 Rack Proof enforces:
@@ -237,15 +519,131 @@ The field line value does not include that leading or trailing whitespace: OWS o
 A recipient MAY combine multiple field lines within a field section that have the same field name into one field line, without changing the semantics of the message, by appending each subsequent field line value to the initial field line value in order, separated by a comma (",") and optional whitespace (OWS, defined in Section 5.6.3).
 ```
 
+"RFC 9110" section "2.4" says:
+
+```text
+A recipient MUST interpret a received protocol element according to the semantics defined for it by this specification, including extensions to this specification, unless the recipient has determined (through experience or configuration) that the sender incorrectly implements what is implied by those semantics.
+```
+
+"RFC 9110" section "5.5" says:
+
+```text
+When a specific version of HTTP allows such whitespace to appear in a message, a field parsing implementation MUST exclude such whitespace prior to evaluating the field value.
+```
+
+"RFC 9110" section "5.5" says:
+
+```text
+A recipient SHOULD treat other allowed octets in field content (i.e., obs-text) as opaque data.
+```
+
+"RFC 9110" section "7.6.2" says:
+
+```text
+A recipient MAY ignore a Max-Forwards header field received with any other request methods.
+```
+
+"RFC 9110" section "7.8" says:
+
+```text
+A server MAY ignore a received Upgrade header field if it wishes to continue using the current protocol on that connection.
+```
+
+"RFC 9110" section "14.1.2" says:
+
+```text
+Since there is no predefined limit to the length of content, recipients MUST anticipate potentially large decimal numerals and prevent parsing errors due to integer conversion overflows.
+```
+
+"RFC 9112" section "2.2" says:
+
+```text
+A recipient MUST parse an HTTP message as a sequence of octets in an encoding that is a superset of US-ASCII [USASCII].
+```
+
+"RFC 1945" section "2.2" says:
+
+```text
+Words of *TEXT may contain octets from character sets other than US-ASCII.
+```
+
+"RFC 1945" section "4.2" says:
+
+```text
+It must be possible to combine the multiple header fields into one "field-name: field-value" pair, without changing the semantics of the message, by appending each subsequent field-value to the first, each separated by a comma.
+```
+
+"RFC 1945" section "10.12" says:
+
+```text
+It is not possible to specify a pragma for a specific recipient; however, any pragma directive not relevant to a recipient should be ignored by that recipient.
+```
+
+"RFC 3875" section "3.1" says:
+
+```text
+The server MAY also function in a 'non-transparent' manner, modifying the request or response in order to provide some additional service, such as media type transformation or protocol reduction.
+```
+
+"RFC 3875" section "3.1" says:
+
+```text
+The server MUST perform translations and protocol conversions on the client request data required by this specification.
+```
+
+"RFC 3875" section "4.1" says:
+
+```text
+Meta-variable values MUST be considered case-sensitive except as noted otherwise.
+```
+
+"RFC 3875" section "4.1" says:
+
+```text
+The representation of the characters in the meta-variables is system-defined; the server MUST convert values to that representation.
+```
+
+"RFC 3875" section "4.1.18" says:
+
+```text
+The server SHOULD set meta-variables specific to the protocol and scheme for the request.
+```
+
+"RFC 6455" section "9.1" says:
+
+```text
+Note that like other HTTP header fields, this header field MAY be split or combined across multiple lines.
+```
+
+"RFC 6455" section "11.3.2" says:
+
+```text
+The |Sec-WebSocket-Extensions| header field MAY appear multiple times in an HTTP request (which is logically the same as a single |Sec-WebSocket-Extensions| header field that contains all values.
+```
+
+"RFC 6455" section "11.3.4" says:
+
+```text
+The |Sec-WebSocket-Protocol| header field MAY appear multiple times in an HTTP request (which is logically the same as a single |Sec-WebSocket-Protocol| header field that contains all values).
+```
+
+"RFC 6265" section "5.4" says:
+
+```text
+If there is an unprocessed cookie in the cookie-list, output the characters %x3B and %x20 ("; ").
+```
+
 Rack Proof enforces:
 
 ```text
-An HTTP_ variable, when present, holds the value of the request field of that name: without surrounding whitespace, and with repeated field lines combined in order, separated by a comma or a comma and a space.
+An HTTP_ variable, when present, holds the value of the request field of that name: without surrounding whitespace, and with repeated field lines combined in order, separated by a comma or a comma and a space. Cookie field lines are the exception: a Cookie value is a cookie-string, not a list, so to keep its semantics they are combined with a semicolon and a space.
 ```
 
 It is formalized by the Lean definition "RackProof.Rack.expectations".
 
 It is formalized by the Lean definition "RackProof.Rack.combined".
+
+It is formalized by the Lean definition "RackProof.Rack.combinedFor".
 
 It is formalized by the Lean definition "RackProof.Rack.envKey".
 
@@ -297,6 +695,54 @@ If the server receives a request with an attached entity but no Content-Type hea
 Any recipient along the request/response chain MAY decode the received transfer coding(s) or apply additional transfer coding(s) to the message body, assuming that corresponding changes are made to the Transfer-Encoding field value.
 ```
 
+"RFC 9110" section "2.4" says:
+
+```text
+A recipient MUST interpret a received protocol element according to the semantics defined for it by this specification, including extensions to this specification, unless the recipient has determined (through experience or configuration) that the sender incorrectly implements what is implied by those semantics.
+```
+
+"RFC 9110" section "5.5" says:
+
+```text
+When a specific version of HTTP allows such whitespace to appear in a message, a field parsing implementation MUST exclude such whitespace prior to evaluating the field value.
+```
+
+"RFC 9110" section "8.3.1" says:
+
+```text
+The type/subtype MAY be followed by semicolon-delimited parameters (Section 5.6.6) in the form of name/value pairs.
+```
+
+"RFC 1945" section "3.6" says:
+
+```text
+HTTP uses Internet Media Types [13] in the Content-Type header field (Section 10.5) in order to provide open and extensible data typing. media-type = type "/" subtype *( ";" parameter ) type = token subtype = token Parameters may follow the type/subtype in the form of attribute/value pairs. parameter = attribute "=" value attribute = token value = token | quoted-string The type, subtype, and parameter attribute names are case-insensitive.
+```
+
+"RFC 3875" section "3.1" says:
+
+```text
+The server MUST perform translations and protocol conversions on the client request data required by this specification.
+```
+
+"RFC 3875" section "4.1" says:
+
+```text
+Meta-variable values MUST be considered case-sensitive except as noted otherwise.
+```
+
+"RFC 3875" section "4.1" says:
+
+```text
+The representation of the characters in the meta-variables is system-defined; the server MUST convert values to that representation.
+```
+
+"RFC 3875" section "4.2" says:
+
+```text
+The server MUST make at least that many bytes available for the script to read.
+```
+
 Rack Proof enforces:
 
 ```text
@@ -327,6 +773,12 @@ It is a "rack" requirement at the "must" level.
 For compatibility with the CGI specifiction, the environment must not contain the keys HTTP_CONTENT_TYPE or HTTP_CONTENT_LENGTH.
 ```
 
+"RFC 3875" section "3.1" says:
+
+```text
+The server MUST perform translations and protocol conversions on the client request data required by this specification.
+```
+
 Rack Proof enforces:
 
 ```text
@@ -353,6 +805,24 @@ It is a "rack" requirement at the "should" level.
 
 ```text
 The presence or absence of these variables should correspond with the presence or absence of the appropriate HTTP header in the request, and those headers have no specific interpretation or validation by the Rack specification.
+```
+
+"RFC 9110" section "5.1" says:
+
+```text
+Other recipients SHOULD ignore unrecognized header and trailer fields.
+```
+
+"RFC 1945" section "7.1" says:
+
+```text
+Unrecognized header fields should be ignored by the recipient and forwarded by proxies.
+```
+
+"RFC 3875" section "4.1.18" says:
+
+```text
+The server SHOULD set meta-variables specific to the protocol and scheme for the request.
 ```
 
 Rack Proof enforces:
@@ -405,6 +875,168 @@ This specification defines a number of standardized methods that are commonly us
 
 ```text
 Requirements for servers: * A server that receives a 100-continue expectation in an HTTP/1.0 request MUST ignore that expectation.
+```
+
+"RFC 9110" section "5.1" says:
+
+```text
+Other recipients SHOULD ignore unrecognized header and trailer fields.
+```
+
+"RFC 9110" section "5.5" says:
+
+```text
+When a specific version of HTTP allows such whitespace to appear in a message, a field parsing implementation MUST exclude such whitespace prior to evaluating the field value.
+```
+
+"RFC 9110" section "5.5" says:
+
+```text
+A recipient SHOULD treat other allowed octets in field content (i.e., obs-text) as opaque data.
+```
+
+"RFC 9110" section "7.6.2" says:
+
+```text
+A recipient MAY ignore a Max-Forwards header field received with any other request methods.
+```
+
+"RFC 9110" section "7.8" says:
+
+```text
+A server MAY ignore a received Upgrade header field if it wishes to continue using the current protocol on that connection.
+```
+
+"RFC 9110" section "8.3.1" says:
+
+```text
+The type/subtype MAY be followed by semicolon-delimited parameters (Section 5.6.6) in the form of name/value pairs.
+```
+
+"RFC 9110" section "14.1.2" says:
+
+```text
+Since there is no predefined limit to the length of content, recipients MUST anticipate potentially large decimal numerals and prevent parsing errors due to integer conversion overflows.
+```
+
+"RFC 9112" section "2.2" says:
+
+```text
+A recipient MUST parse an HTTP message as a sequence of octets in an encoding that is a superset of US-ASCII [USASCII].
+```
+
+"RFC 9112" section "6.1" says:
+
+```text
+A recipient MUST be able to parse the chunked transfer coding (Section 7.1) because it plays a crucial role in framing messages when the content size is not known in advance.
+```
+
+"RFC 9112" section "7.1" says:
+
+```text
+The chunked transfer coding wraps content in order to transfer it as a series of chunks, each with its own size indicator, followed by an OPTIONAL trailer section containing trailer fields.
+```
+
+"RFC 9112" section "7.1" says:
+
+```text
+A recipient MUST be able to parse and decode the chunked transfer coding.
+```
+
+"RFC 9112" section "7.1.2" says:
+
+```text
+The proper use and limitations of trailer fields are defined in Section 6.5 of [HTTP]. trailer-section = *( field-line CRLF ) A recipient that removes the chunked coding from a message MAY selectively retain or discard the received trailer fields.
+```
+
+"RFC 1945" section "2.2" says:
+
+```text
+Words of *TEXT may contain octets from character sets other than US-ASCII.
+```
+
+"RFC 1945" section "3.6" says:
+
+```text
+HTTP uses Internet Media Types [13] in the Content-Type header field (Section 10.5) in order to provide open and extensible data typing. media-type = type "/" subtype *( ";" parameter ) type = token subtype = token Parameters may follow the type/subtype in the form of attribute/value pairs. parameter = attribute "=" value attribute = token value = token | quoted-string The type, subtype, and parameter attribute names are case-insensitive.
+```
+
+"RFC 1945" section "3.6.1" says:
+
+```text
+HTTP applications must accept CRLF, bare CR, and bare LF as being representative of a line break in text media received via HTTP.
+```
+
+"RFC 1945" section "5.1.2" says:
+
+```text
+The Request-URI is transmitted as an encoded string, where some characters may be escaped using the "% HEX HEX" encoding defined by RFC 1738 [4].
+```
+
+"RFC 1945" section "7.1" says:
+
+```text
+Unrecognized header fields should be ignored by the recipient and forwarded by proxies.
+```
+
+"RFC 1945" section "7.2.2" says:
+
+```text
+Closing the connection cannot be used to indicate the end of a request body, since it leaves no possibility for the server to send back a response.
+```
+
+"RFC 1945" section "8.2" says:
+
+```text
+If an If-Modified-Since header field is included with a HEAD request, it should be ignored.
+```
+
+"RFC 1945" section "10.1" says:
+
+```text
+The Allow header field is not permitted in a request using the POST method, and thus should be ignored if it is received as part of a POST entity.
+```
+
+"RFC 1945" section "10.12" says:
+
+```text
+It is not possible to specify a pragma for a specific recipient; however, any pragma directive not relevant to a recipient should be ignored by that recipient.
+```
+
+"RFC 3986" section "2.2" says:
+
+```text
+If a reserved character is found in a URI component and no delimiting role is known for that character, then it must be interpreted as representing the data octet corresponding to that character's encoding in US-ASCII.
+```
+
+"RFC 6455" section "9.1" says:
+
+```text
+Note that like other HTTP header fields, this header field MAY be split or combined across multiple lines.
+```
+
+"RFC 6455" section "11.3.2" says:
+
+```text
+The |Sec-WebSocket-Extensions| header field MAY appear multiple times in an HTTP request (which is logically the same as a single |Sec-WebSocket-Extensions| header field that contains all values.
+```
+
+"RFC 6455" section "11.3.4" says:
+
+```text
+The |Sec-WebSocket-Protocol| header field MAY appear multiple times in an HTTP request (which is logically the same as a single |Sec-WebSocket-Protocol| header field that contains all values).
+```
+
+"RFC 2119" section "5" says:
+
+```text
+An implementation which does not include a particular option MUST be prepared to interoperate with another implementation which does include the option, though perhaps with reduced functionality.
+```
+
+"RFC 2119" section "5" says:
+
+```text
+In the same vein an implementation which does include a particular option MUST be prepared to interoperate with another implementation which does not include the option (except, of course, for the feature the option provides.)
 ```
 
 Rack Proof enforces:
@@ -475,6 +1107,66 @@ A server that sends a 426 (Upgrade Required) response MUST send an Upgrade heade
 The server MUST send an Upgrade header field in a 426 response to indicate the required protocol(s) (Section 7.8).
 ```
 
+"RFC 9110" section "7.8" says:
+
+```text
+A server MAY ignore a received Upgrade header field if it wishes to continue using the current protocol on that connection.
+```
+
+"RFC 9110" section "14.1.2" says:
+
+```text
+Since there is no predefined limit to the length of content, recipients MUST anticipate potentially large decimal numerals and prevent parsing errors due to integer conversion overflows.
+```
+
+"RFC 1945" section "6" says:
+
+```text
+Response = Simple-Response | Full-Response Simple-Response = [ Entity-Body ] Full-Response = Status-Line ; Section 6.1 *( General-Header ; Section 4.3 | Response-Header ; Section 6.2 | Entity-Header ) ; Section 7.1 CRLF [ Entity-Body ] ; Section 7.2 A Simple-Response should only be sent in response to an HTTP/0.9 Simple-Request or if the server only supports the more limited HTTP/0.9 protocol.
+```
+
+"RFC 1945" section "8.2" says:
+
+```text
+If an If-Modified-Since header field is included with a HEAD request, it should be ignored.
+```
+
+"RFC 3875" section "3.1" says:
+
+```text
+The server MAY also function in a 'non-transparent' manner, modifying the request or response in order to provide some additional service, such as media type transformation or protocol reduction.
+```
+
+"RFC 3875" section "6.2.1" says:
+
+```text
+The server MUST make any appropriate modifications to the script's output to ensure that the response to the client complies with the response protocol version.
+```
+
+"RFC 3875" section "6.2.4" says:
+
+```text
+The server MUST make any appropriate modifications to the script's output to ensure that the response to the client complies with the response protocol version.
+```
+
+"RFC 3875" section "6.3.4" says:
+
+```text
+The server MUST translate the header data from the CGI header syntax to the HTTP header syntax if these differ.
+```
+
+"RFC 3875" section "6.4" says:
+
+```text
+The server MUST read all the data provided by the script, until the script signals the end of the message-body by way of an end-of-file condition.
+```
+
+"RFC 3875" section "6.4" says:
+
+```text
+The message-body SHOULD be sent unmodified to the client, except for HEAD requests or any required transfer-codings, content-codings or charset conversions. response-body = *OCTET
+```
+
 Rack Proof enforces:
 
 ```text
@@ -527,6 +1219,18 @@ The server MAY decide that some methods are not appropriate or permitted for a s
 
 ```text
 All other methods are OPTIONAL.
+```
+
+"RFC 9110" section "9.3.6" says:
+
+```text
+An origin server MAY accept a CONNECT request, but most origin servers do not implement CONNECT.
+```
+
+"RFC 3875" section "4.1.12" says:
+
+```text
+The REQUEST_METHOD meta-variable MUST be set to the method which should be used by the script to process the request, as described in section 4.3.
 ```
 
 Rack Proof enforces:
@@ -681,6 +1385,108 @@ Requirements for servers: * A server that receives a 100-continue expectation in
 
 ```text
 Any recipient along the request/response chain MAY decode the received transfer coding(s) or apply additional transfer coding(s) to the message body, assuming that corresponding changes are made to the Transfer-Encoding field value.
+```
+
+"RFC 9110" section "2.4" says:
+
+```text
+A recipient MUST interpret a received protocol element according to the semantics defined for it by this specification, including extensions to this specification, unless the recipient has determined (through experience or configuration) that the sender incorrectly implements what is implied by those semantics.
+```
+
+"RFC 9110" section "5.1" says:
+
+```text
+Other recipients SHOULD ignore unrecognized header and trailer fields.
+```
+
+"RFC 9110" section "5.5" says:
+
+```text
+When a specific version of HTTP allows such whitespace to appear in a message, a field parsing implementation MUST exclude such whitespace prior to evaluating the field value.
+```
+
+"RFC 9112" section "6.1" says:
+
+```text
+A recipient MUST be able to parse the chunked transfer coding (Section 7.1) because it plays a crucial role in framing messages when the content size is not known in advance.
+```
+
+"RFC 9112" section "7.1" says:
+
+```text
+The chunked transfer coding wraps content in order to transfer it as a series of chunks, each with its own size indicator, followed by an OPTIONAL trailer section containing trailer fields.
+```
+
+"RFC 9112" section "7.1.2" says:
+
+```text
+The proper use and limitations of trailer fields are defined in Section 6.5 of [HTTP]. trailer-section = *( field-line CRLF ) A recipient that removes the chunked coding from a message MAY selectively retain or discard the received trailer fields.
+```
+
+"RFC 1945" section "3.6.1" says:
+
+```text
+HTTP applications must accept CRLF, bare CR, and bare LF as being representative of a line break in text media received via HTTP.
+```
+
+"RFC 1945" section "3.6.2" says:
+
+```text
+The multipart types registered by IANA [15] do not have any special meaning for HTTP/1.0, though user agents may need to understand each type in order to correctly interpret the purpose of each body-part.
+```
+
+"RFC 1945" section "7.2.2" says:
+
+```text
+Closing the connection cannot be used to indicate the end of a request body, since it leaves no possibility for the server to send back a response.
+```
+
+"RFC 1945" section "10.1" says:
+
+```text
+The Allow header field is not permitted in a request using the POST method, and thus should be ignored if it is received as part of a POST entity.
+```
+
+"RFC 3875" section "3.1" says:
+
+```text
+The server MAY also function in a 'non-transparent' manner, modifying the request or response in order to provide some additional service, such as media type transformation or protocol reduction.
+```
+
+"RFC 3875" section "3.1" says:
+
+```text
+The server MUST perform translations and protocol conversions on the client request data required by this specification.
+```
+
+"RFC 3875" section "4.2" says:
+
+```text
+The server MUST make at least that many bytes available for the script to read.
+```
+
+"RFC 3875" section "4.2" says:
+
+```text
+The server MAY signal an end-of-file condition after CONTENT_LENGTH bytes have been read or it MAY supply extension data.
+```
+
+"RFC 3875" section "4.2" says:
+
+```text
+For non-parsed header (NPH) scripts (section 5), the server SHOULD attempt to ensure that the data supplied to the script is precisely as supplied by the client and is unaltered by the server.
+```
+
+"RFC 3875" section "4.2" says:
+
+```text
+It MAY also remove content-codings from the message-body.
+```
+
+"RFC 2119" section "5" says:
+
+```text
+An implementation which does not include a particular option MUST be prepared to interoperate with another implementation which does include the option, though perhaps with reduced functionality.
 ```
 
 Rack Proof enforces:

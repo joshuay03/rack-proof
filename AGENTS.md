@@ -62,6 +62,17 @@ Toolchains are pinned in `mise.toml` (Ruby) and `formal/lean-toolchain`
 - **The toy server is a test subject.** `lib/rack_proof/toy_server.rb` is
   judged by the oracle like any other server. A new requirement that can be
   violated needs a mutation there and a line in `test/conformance_test.rb`.
+- **Every normative statement has a disposition.** `docs/inventory/` lists
+  each sentence of each pinned text that states a requirement, quoted word
+  for word, and says what becomes of it: enforced by a requirement (which
+  must quote it), binding another party, not a requirement, outside the
+  charter, or not observable, each with its reason. A new pinned text needs
+  its page; a requirement that quotes a statement must be listed against it.
+  `test/audit_test.rb` fails otherwise.
+- **Every Http11Probe test has a scenario.** Each test in
+  `audits/http11probe-tests.json` has a scenario under
+  `scenarios/http11probe/`, tagged with its id and judged by the oracle, and
+  a section in `docs/http11probe.md`.
 - **Documentation under `docs/` is executable.** Varar runs its examples. If
   you change behavior, change the page; if you intend a changed example, accept
   it with `VARAR_UPDATE=1 bundle exec rake test`.
@@ -77,6 +88,8 @@ formal/RackProof/Proofs/             soundness, completeness, boundaries, fragme
 formal/RackProof/Requirements.lean   requirement registry with citations
 formal/RackProof/Rack/Interpret.lean head and body -> reject / choice / Rack expectations;
                                      lenient parser (no proofs)
+formal/RackProof/Rack/Connection.lean every request on a connection; what each response must be
+formal/RackProof/Rack/Response.lean  every response as written: grammar, Date, framing, fields
 formal/Main.lean                     JSON protocol for the oracle executable
 formal/Audit.lean                    axiom audit
 formal/Declarations.lean             lists declarations, for the documentation tests
@@ -88,5 +101,9 @@ baselines/                           known failures per server
 docs/                                executable acceptance documentation and policy
 docs/requirements/                   every requirement: quotation, statement, Lean, example
 docs/theorems.md                     every headline theorem in plain words
+docs/inventory/                      audit 1: every normative statement and its disposition
+docs/http11probe.md                  audit 2: every Http11Probe test and its scenario
+audits/http11probe-tests.json        the pinned Http11Probe test list
+scenarios/http11probe/               one scenario per Http11Probe test
 test/                                Minitest suites and Varar step definitions
 ```

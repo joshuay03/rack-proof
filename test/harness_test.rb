@@ -148,6 +148,53 @@ class HarnessTest < Minitest::Test
     # close undone.
     assert_equal %w[HTTP-MALFORMED-CLOSE SEC-REQUEST-LINE-SYNTAX],
                  check(no_version, "", [], closed: false).map(&:requirement).sort
+    # RFC 9112 §3.2 recommends 400 or a 301 redirect for an invalid request
+    # line.
+    assert_empty check("GET  /p?q HTTP/1.1\nHost: h\n\n", response(301), [])
+  end
+
+  def explained(status)
+    "HTTP/1.1 #{status} X\r\ndate: #{Time.now.httpdate}\r\ncontent-type: text/plain\r\ncontent-length: 3\r\n\r\nbad"
+  end
+
+  # Each alternative judges the same written response on its own: the
+  # 400-only alternative's objection to a 500 must not carry into the
+  # alternative that permits it.
+  def test_one_alternatives_objection_does_not_leak_into_another
+    assert_equal ["HTTP-MALFORMED-CLOSE"], check_written("GET /\nHost: h\n\n", explained(500), [])
+  end
+
+  # A server's answer to a request that never completed is still its own
+  # response, held to the rules for responses.
+  def test_an_answer_to_an_incomplete_request_is_judged_as_written
+    assert_includes check_written("GET / HTTP/1.1\r\nHost: h\r\n", response(408), []), "HTTP-DATE-ORIGIN"
+  end
+
+  # With nothing after the refused head, an invocation can only have been
+  # for the refused request itself.
+  def test_an_invocation_with_nothing_after_a_refused_head_breaks_the_refusal
+    assert_includes check("GET /\nHost: h\n\n", response(400), ["{}"]).map(&:requirement), "SEC-REQUEST-LINE-SYNTAX"
+  end
+
+  # A refusal that leaves the connection open and then serves the next
+  # request breaks only the recommendation to close: that reading passes, and
+  # passing readings win over failing ones.
+  def test_a_refusal_followed_by_the_next_request_is_read_as_the_refusal
+    input = "GET /p?q HTTP/1.1\nHost: h\nX-F: a\n b\n\nGET /p?q HTTP/1.1\nHost: h\n\n"
+    later = record(GOOD_ENV)
+    findings = check(input, response(400) + response(200, later), [later], closed: false).map(&:requirement)
+
+    refute_empty findings
+    assert(findings.none? { |id| oracle.requirements.fetch(id).level == :must }, findings.inspect)
+  end
+
+  # No 1xx may precede the server's own refusal of an HTTP/1.0 request,
+  # any more than it may precede a delivered response.
+  def test_no_1xx_precedes_a_refusal_of_an_http10_request
+    request = "POST / HTTP/1.0\nHost: h\nContent-Length: x\n\n"
+
+    refute_includes check_written(request, explained(400), []), "HTTP-NO-1XX-TO-1.0"
+    assert_includes check_written(request, "HTTP/1.1 100 Continue\r\n\r\n#{explained(400)}", []), "HTTP-NO-1XX-TO-1.0"
   end
 
   def test_a_choice_is_satisfied_by_any_one_alternative

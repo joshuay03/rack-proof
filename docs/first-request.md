@@ -64,12 +64,16 @@ The server "puma" fails, violating "RACK-ENV-OWN-KEYS-DOTTED".
 
 ## HTTP/1.0
 
-HTTP/1.0 requests are in scope too, and need no Host field.
+HTTP/1.0 requests are in scope too. HTTP/1.0 does not require a Host field,
+but without one the target URI's authority is empty, and RFC 9112 §3.3 lets a
+server refuse such a request with a 4xx status (`HTTP-EMPTY-AUTHORITY`). This
+example sends one, so the request must be delivered.
 
 A client sends this request head:
 
 ```http
 GET /hello?name=world HTTP/1.0
+Host: example.com
 ```
 
 The application must observe:

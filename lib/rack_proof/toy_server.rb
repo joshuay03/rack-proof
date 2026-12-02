@@ -137,6 +137,7 @@ module RackProof
       "partial-sends-body" => "sends the body as well as what the rack.hijack callable writes",
       "finished-not-called" => "never calls the rack.response_finished callables",
       "ignore-rack-protocol" => "does not switch protocols when the application asks to with rack.protocol",
+      "drop-if-none-match" => "drops If-None-Match from the environment",
     }.freeze
 
     # The stream a Streaming Body writes to.
@@ -174,6 +175,7 @@ module RackProof
     BadRequest = Class.new(StandardError)
     NotImplemented = Class.new(StandardError)
     Misdirected = Class.new(StandardError)
+    UriTooLong = Class.new(StandardError)
     Closed = Class.new(StandardError)
 
     def initialize(port:, mutation: nil, app: ProbeApp.new)
@@ -237,6 +239,8 @@ module RackProof
       client.write(error_response(501, "Not Implemented"))
     rescue Misdirected
       client.write(error_response(421, "Misdirected Request"))
+    rescue UriTooLong
+      client.write(error_response(414, "URI Too Long"))
     rescue Closed
       sleep 2 if mutant?("linger-incomplete")
       nil
@@ -467,7 +471,13 @@ module RackProof
         chunk = read_more(client) or return nil
         @buffer.chomp!("\r") if mutant?("split-crlf")
         @buffer << chunk
-        raise BadRequest if @buffer.bytesize > 65_536
+        # RFC 9112 §2.2: ignore empty lines before a request, however they arrive.
+        @buffer = @buffer.sub(/\A(?:\r\n)+/n, "")
+        if @buffer.bytesize > 65_536
+          raise UriTooLong if @buffer[/\A[^\r\n]*/n].bytesize > 8000
+
+          raise BadRequest
+        end
       end
       head = @buffer.byteslice(0, index)
       @buffer = @buffer.byteslice(index + 4..)
@@ -642,7 +652,10 @@ module RackProof
       elsif method == "CONNECT"
         raise BadRequest unless target.match?(mutant?("connect-any-port") ? /\A[A-Za-z0-9.\-]+:\d*\z/n : /\A[A-Za-z0-9.\-]+:\d+\z/n)
       else
-        raise BadRequest unless target.start_with?("/")
+        # Origin-form: path and query of pchar, "/" and "?" (RFC 9112 §3.2.1).
+        # The mutant lets control octets through this check too.
+        checked = mutant?("control-in-target") ? target.gsub(/[\x00-\x1f\x7f]/n, "") : target
+        raise BadRequest unless checked.match?(%r{\A/[A-Za-z0-9\-._~!$&'()*+,;=:@/%]*(?:\?[A-Za-z0-9\-._~!$&'()*+,;=:@/?%]*)?\z}n)
       end
       raise BadRequest if target.match?(/%(?!\h\h)/n)
 
@@ -776,6 +789,7 @@ module RackProof
         env["CONTENT_LENGTH"] = env["CONTENT_LENGTH"].split(",").map(&:strip).reject(&:empty?).first
       end
       env["HTTP_HOST"] = @authority if @authority && !mutant?("host-header-over-target")
+      env.delete("HTTP_IF_NONE_MATCH") if mutant?("drop-if-none-match")
       env["rack.errors"] = $stderr unless mutant?("no-rack-errors")
       if (upgrade = env["HTTP_UPGRADE"]) && (minor == "1" || mutant?("upgrade-in-1.0"))
         tokens = upgrade.split(",").map(&:strip).reject(&:empty?)

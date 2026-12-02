@@ -88,8 +88,11 @@ the sizes every server must process:
 | field lines | 100, totalling 16000 octets |
 | chunk extensions | 4096 octets per body |
 
-A request within every limit must be processed like any other. Beyond a limit
-the oracle also permits refusing it: with 414 for a long request-target (RFC
+A request within every limit must be processed like any other, with one
+exception: a request line longer than 1024 octets may be refused with an error
+status, which RFC 9112 §3 recommends against and Rack Proof reports as a
+recommendation not followed (`HTTP-REQUEST-LINE-8000`), not as a failure.
+Beyond a limit the oracle also permits refusing it: with 414 for a long request-target (RFC
 9112 §3), with a 4xx status for large fields (RFC 9110 §5.4), and with a 4xx
 status for long chunk extensions (RFC 9112 §7.1.1). The limits are
 deliberately modest, so that they describe what any server ought to handle

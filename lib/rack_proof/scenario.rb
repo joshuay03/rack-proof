@@ -78,7 +78,7 @@ module RackProof
       data = JSON.parse(File.read(path, encoding: "UTF-8"))
       data.fetch("scenarios").map do |s|
         new(id: s.fetch("id"), input: s.key?("steps") ? nil : octets(s), splits: s.fetch("splits", []),
-            steps: s["steps"]&.map { |step| step_from(step) }, respond: s["respond"] && response_from(s["respond"]),
+            steps: s["steps"]&.map { |step| step_from(step) }, respond: responses_from(s["respond"]),
             description: s["description"], expect: s["expect"]&.to_sym, http11probe: s.fetch("http11probe", []),
             half_close: s.fetch("half_close", false))
       end
@@ -98,6 +98,16 @@ module RackProof
                 [[octets(step, "send"), step.fetch("pause_ms", 0) / 1000.0]]
               end
       { parts: parts, wait_for_response: step.fetch("wait_for_response", false) }
+    end
+
+    # "respond" is one response, or a list the application gives the
+    # requests on a connection in turn (the last one answering any more).
+    def self.responses_from(r)
+      case r
+      when nil then nil
+      when Array then r.map { |one| response_from(one) }
+      else response_from(r)
+      end
     end
 
     def self.response_from(r)

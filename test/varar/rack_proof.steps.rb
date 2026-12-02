@@ -73,6 +73,11 @@ steps(-> { {} }) do
     state.merge(respond: RackProof::Response.new(status: status, headers: [], body: ""))
   end
 
+  stimulus("The application answers with status {int} and then with status {int}.") do |state, first, second|
+    state.merge(respond: [RackProof::Response.new(status: first, headers: [%w[content-type text/plain]], body: "hello"),
+                          RackProof::Response.new(status: second, headers: [], body: "")])
+  end
+
   stimulus("The application returns a {string} body.") do |state, kind|
     state.merge(respond: RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "hello",
                                                  body_kind: kind))

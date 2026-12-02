@@ -70,18 +70,18 @@ module RackProof
       taken = supported.reject(&:mismatch)
       supported = taken unless taken.empty?
 
-      # Whether the application was invoked is a plain fact about which branch
-      # the server took, so a reading that calls an observed invocation one
-      # that should not have happened loses to one that takes it as a
-      # delivery, whatever the level of the requirement that grants the
-      # refusal.
+      # A server conforms if any reading the verdict permits passes, so a
+      # passing reading always wins. Among the rest, whether the application
+      # was invoked is a plain fact about which branch the server took, so a
+      # reading that calls an observed invocation one that should not have
+      # happened loses to one that takes it as a delivery.
       # How the response was written does not tell which branch the server
       # took, so those findings do not count here.
       supported.min_by do |p|
         branch = p.findings.reject { |f| @written_findings.key?(f) }
         mandatory = branch.count { |f| @mandatory.call(f.requirement) }
         invoked = branch.count { |f| f.message.match?(/\Athe application (was invoked|completed)/) }
-        [invoked, mandatory.zero? ? 0 : 1, mandatory, branch.length]
+        [mandatory.zero? ? 0 : 1, invoked, mandatory, branch.length]
       end
     end
 
@@ -92,13 +92,14 @@ module RackProof
         verdict.alternatives.flat_map { |alternative| node(with_continuations(alternative, verdict), offset, state) }
       when :discouraged
         node(with_continuations(verdict.outcome, verdict), offset, state).map do |path|
-          note = Finding.new(requirement: verdict.requirement, message: "the server #{verdict.detail.sub(/\Aa /, "chose to answer ")}",
+          note = Finding.new(requirement: verdict.requirement,
+                             message: "the server took a permitted course a recommendation advises against (#{verdict.detail})",
                              expected: "the recommended behavior", observed: "the discouraged behavior")
           path.with(findings: path.findings + [note])
         end
       when :accept then accept(verdict, offset, state)
       when :reject then reject(verdict, offset, state)
-      when :incomplete then [incomplete(verdict, state)]
+      when :incomplete then [incomplete(verdict, offset, state)]
       when :unsupported then [Path.new(findings: [], state: state, unsupported: true)]
       else raise ArgumentError, "unknown verdict #{verdict.kind}"
       end
@@ -125,6 +126,7 @@ module RackProof
       findings = environment(verdict, record)
       response, pos = parse(state.pos, head: head_kind(verdict.request.method))
       @responses[offset] = response
+      @current_respond = respond_for(verdict)
       @head_end = offset + verdict.raw.fetch("head_length", 0)
       @response_start = state.pos
       findings.concat(response_findings(verdict, response, raw_record, pos))
@@ -142,7 +144,7 @@ module RackProof
       response, pos = parse(state.pos, head: @input.byteslice(offset..).to_s.start_with?("HEAD "))
       @responses[offset] = response
       permitted, expected = permitted_rejection(verdict, response)
-      findings = response ? written(offset, state.pos, response.complete ? pos : @exchange.raw.bytesize, own: true) : []
+      findings = response ? written(offset, state.pos, response.complete ? pos : @exchange.raw.bytesize, own: true).dup : []
       if (announce = verdict.raw["announce_close"]) && response&.complete && !response.connection_options.include?("close")
         findings << Finding.new(requirement: announce, message: "the response does not carry the close connection option",
                                 expected: "Connection: close", observed: response.header("connection").join(", ").then { |v| v.empty? ? "(absent)" : v })
@@ -162,7 +164,19 @@ module RackProof
       invoked_paths = after(verdict, verdict.after, offset, State.new(records: state.records.drop(1), pos: pos),
                             findings + [invoked])
       invoked_paths = invoked_paths.map { |p| p.with(mismatch: true) } if permission
+      # An invocation can be for a later request only if octets follow the
+      # refused head; otherwise it was for the refused request itself.
+      return invoked_paths unless verdict.after&.kind == :next || octets_after_head?(offset)
+
       invoked_paths + paths
+    end
+
+    # Whether the input holds anything after the end of the head that starts
+    # at +offset+ (its first empty line).
+    def octets_after_head?(offset)
+      rest = @input.byteslice(offset..).to_s
+      ends = [rest.index("\r\n\r\n")&.+(4), rest.index("\n\n")&.+(2)].compact
+      !ends.empty? && ends.min < rest.bytesize
     end
 
     def permitted_rejection(verdict, response)
@@ -178,7 +192,7 @@ module RackProof
       end
     end
 
-    def incomplete(verdict, state)
+    def incomplete(verdict, offset, state)
       findings = []
       if (requirement = verdict.raw["close_on_eof"]) && @exchange.half_closed && !@exchange.closed
         findings << Finding.new(requirement: requirement, message: "the connection was not closed after the client closed its side",
@@ -191,8 +205,17 @@ module RackProof
       end
       pos = state.pos
       while pos < @exchange.raw.bytesize
+        from = pos
         response, pos = parse(pos, head: false)
         break unless response
+
+        # The server's answer to an incomplete request is its own, and is
+        # judged as written like any other. Octets with no status line are
+        # no answer (content left over from an earlier response, say), and
+        # are reported below instead.
+        if response.status
+          findings.concat(written(offset, from, response.complete ? pos : @exchange.raw.bytesize, own: true))
+        end
         next if response.status && response.status >= 400
 
         findings << Finding.new(requirement: verdict.requirement,
@@ -334,9 +357,12 @@ module RackProof
         next if observed && expectation.permits?(observed)
         next if observed.nil? && expectation.presence == :optional
 
-        missing_recommended = observed.nil? && expectation.presence == :recommended
+        # An absent key breaks the requirement that says it must (or should)
+        # be there, when the oracle names one; a wrong value breaks the
+        # expectation's own requirement.
+        absent_requirement = observed.nil? && expectation.presence_requirement
         Finding.new(
-          requirement: missing_recommended ? expectation.presence_requirement : expectation.requirement,
+          requirement: absent_requirement || expectation.requirement,
           message: observed ? "#{expectation.key} is not a permitted value" : "#{expectation.key} is absent",
           expected: expectation.values.map { |v| v.start_with?("a value matching") ? v : quote(v) }.join(" or "),
           observed: observed ? quote(observed) : "(absent)"
@@ -357,9 +383,10 @@ module RackProof
         findings << Finding.new(requirement: requirement, message: "the response status is not the application's",
                                 expected: expect.status.to_s, observed: response.status.to_s)
       end
-      application_body = @respond&.body || raw_record
+      respond = respond_for(verdict)
+      application_body = respond&.body || raw_record
       if expect.content == :verbatim
-        octets = ProbeApp.hijack_octets(@respond.status, @respond.headers.to_h, application_body)
+        octets = ProbeApp.hijack_octets(respond.status, respond.headers.to_h, application_body)
         unless @exchange.raw.byteslice(@response_start, octets.bytesize + 1) == octets
           findings << Finding.new(requirement: expect.content_requirement, message: "the client did not receive exactly what the application wrote",
                                   expected: quote(octets), observed: quote(@exchange.raw.byteslice(@response_start..).to_s))
@@ -402,6 +429,20 @@ module RackProof
         findings << Finding.new(requirement: expect.announce_close, message: "the response does not carry the close connection option",
                                 expected: "Connection: close", observed: response.header("connection").join(", ").then { |v| v.empty? ? "(absent)" : v })
       end
+      if (must = expect.content_length_must_be) && response.header?("content-length") &&
+         response.header("content-length").first.to_i != must.fetch("value")
+        findings << Finding.new(requirement: must.fetch("requirement"),
+                                message: "the Content-Length is not the length of the content of the 200 to the same request",
+                                expected: must.fetch("value").to_s, observed: response.header("content-length").first)
+      end
+      if (same = expect.same_validators_as) && (earlier = @responses[same.fetch("offset")])&.complete
+        missing = same.fetch("fields").select { |n| earlier.header?(n) && !response.header?(n) }
+        unless missing.empty?
+          findings << Finding.new(requirement: same.fetch("requirement"),
+                                  message: "the 304 lacks fields the 200 to the same request carried",
+                                  expected: missing.join(", "), observed: "(absent)")
+        end
+      end
       if (same = expect.same_fields_as) && (earlier = @responses[same.fetch("offset")])&.complete
         except = same.fetch("except")
         names = ->(r) { r.headers.map { |n, _| n.downcase }.uniq.reject { |n| except.include?(n) }.sort }
@@ -441,11 +482,20 @@ module RackProof
     def written(offset, from, to, own:)
       return [] unless @judge_response && to > from
 
+      # Frozen, since paths share it: each adds its own findings to a copy.
       @written[[offset, from, to, own]] ||= @judge_response.call(
         request: @input.byteslice(offset..).to_s, message: @exchange.raw.byteslice(from, to - from),
         own: own, closed: @exchange.closed && to >= @exchange.raw.bytesize,
-        from: @exchange.from, to: @exchange.to, respond: own ? nil : @respond
-      ).each { |f| @written_findings[f] = true }
+        from: @exchange.from, to: @exchange.to, respond: own ? nil : @current_respond
+      ).each { |f| @written_findings[f] = true }.freeze
+    end
+
+    # The response the application gave this request: one for all, or the
+    # verdict's turn in a list.
+    def respond_for(verdict)
+      return @respond unless @respond.is_a?(Array)
+
+      @respond.fetch([verdict.raw.fetch("respond_index", 0), @respond.length - 1].min)
     end
 
     def parse(pos, head:)

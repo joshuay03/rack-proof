@@ -96,7 +96,8 @@ def contentLengthInvalid : Requirement :=
   { id := "HTTP-CONTENT-LENGTH-INVALID", category := .http, level := .must,
     quotes :=
       [Quote.mk "RFC 9112" "6.3" "If a message is received without Transfer-Encoding and with an invalid Content-Length header field, then the message framing is invalid and the recipient MUST treat it as an unrecoverable error, unless the field value can be successfully parsed as a comma-separated list (Section 5.6.1 of [HTTP]), all values in the list are valid, and all values in the list are the same (in which case, the message is processed with that single value used as the Content-Length field value).",
-       Quote.mk "RFC 9112" "6.3" "If the unrecoverable error is in a request message, the server MUST respond with a 400 (Bad Request) status code and then close the connection."],
+       Quote.mk "RFC 9112" "6.3" "If the unrecoverable error is in a request message, the server MUST respond with a 400 (Bad Request) status code and then close the connection.",
+       Quote.mk "RFC 1945" "10.4" "A valid Content-Length field value is required on all HTTP/1.0 request messages containing an entity body."],
     text := "A request whose Content-Length is not a decimal number, or whose Content-Length values disagree, is not delivered to the application, and the response status is 400." }
 
 def lineTerminator : Requirement :=
@@ -104,26 +105,30 @@ def lineTerminator : Requirement :=
     quotes :=
       [Quote.mk "RFC 9112" "2.2" "Although the line terminator for the start-line and fields is the sequence CRLF, a recipient MAY recognize a single LF as a line terminator and ignore any preceding CR.",
        Quote.mk "RFC 9112" "2.2" "A recipient of such a bare CR MUST consider that element to be invalid or replace each bare CR with SP before processing the element or forwarding the message.",
-       Quote.mk "RFC 9110" "5.5" "Field values containing CR, LF, or NUL characters are invalid and dangerous, due to the varying ways that implementations might parse and interpret those characters; a recipient of CR, LF, or NUL within a field value MUST either reject the message or replace each of those characters with SP before further processing or forwarding of that message."],
+       Quote.mk "RFC 9110" "5.5" "Field values containing CR, LF, or NUL characters are invalid and dangerous, due to the varying ways that implementations might parse and interpret those characters; a recipient of CR, LF, or NUL within a field value MUST either reject the message or replace each of those characters with SP before further processing or forwarding of that message.",
+       Quote.mk "RFC 9110" "2.4" "Unless noted otherwise, a recipient MAY attempt to recover a usable protocol element from an invalid construct."],
     text := "A CR without LF is rejected or read as SP. An LF without CR is rejected, read as a line terminator, or read as SP. Neither is ever delivered as part of a value." }
 
 def leadingEmptyLine : Requirement :=
   { id := "HTTP-LEADING-EMPTY-LINE", category := .http, level := .should,
     quotes :=
-      [Quote.mk "RFC 9112" "2.2" "In the interest of robustness, a server that is expecting to receive and parse a request-line SHOULD ignore at least one empty line (CRLF) received prior to the request-line."],
+      [Quote.mk "RFC 9112" "2.2" "In the interest of robustness, a server that is expecting to receive and parse a request-line SHOULD ignore at least one empty line (CRLF) received prior to the request-line.",
+       Quote.mk "RFC 9110" "2.4" "Unless noted otherwise, a recipient MAY attempt to recover a usable protocol element from an invalid construct."],
     text := "Empty lines before the request line are ignored, or the request is rejected." }
 
 def requestLineWhitespace : Requirement :=
   { id := "HTTP-REQUEST-LINE-WHITESPACE", category := .http, level := .should,
     quotes :=
       [Quote.mk "RFC 9112" "3" "Although the request-line grammar rule requires that each of the component elements be separated by a single SP octet, recipients MAY instead parse on whitespace-delimited word boundaries and, aside from the CRLF terminator, treat any form of whitespace as the SP separator while ignoring preceding or trailing whitespace; such whitespace includes one or more of the following octets: SP, HTAB, VT (%x0B), FF (%x0C), or bare CR.",
-       Quote.mk "RFC 9112" "3.2" "Recipients of an invalid request-line SHOULD respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded."],
-    text := "A request line whose three components are separated or surrounded by other whitespace is rejected, or parsed on whitespace-delimited word boundaries." }
+       Quote.mk "RFC 9112" "3.2" "Recipients of an invalid request-line SHOULD respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded.",
+       Quote.mk "RFC 9110" "2.4" "Unless noted otherwise, a recipient MAY attempt to recover a usable protocol element from an invalid construct."],
+    text := "A request line whose three components are separated or surrounded by other whitespace is rejected, with 400 or a 301 redirect recommended, or parsed on whitespace-delimited word boundaries." }
 
 def whitespaceBeforeFields : Requirement :=
   { id := "HTTP-WHITESPACE-BEFORE-FIELDS", category := .http, level := .must,
     quotes :=
-      [Quote.mk "RFC 9112" "2.2" "A recipient that receives whitespace between the start-line and the first header field MUST either reject the message as invalid or consume each whitespace-preceded line without further processing of it (i.e., ignore the entire line, along with any subsequent lines preceded by whitespace, until a properly formed header field is received or the header section is terminated)."],
+      [Quote.mk "RFC 9112" "2.2" "A recipient that receives whitespace between the start-line and the first header field MUST either reject the message as invalid or consume each whitespace-preceded line without further processing of it (i.e., ignore the entire line, along with any subsequent lines preceded by whitespace, until a properly formed header field is received or the header section is terminated).",
+       Quote.mk "RFC 9110" "2.4" "Unless noted otherwise, a recipient MAY attempt to recover a usable protocol element from an invalid construct."],
     text := "Lines that start with whitespace between the request line and the first field are dropped, or the request is rejected." }
 
 def obsFold : Requirement :=
@@ -131,19 +136,22 @@ def obsFold : Requirement :=
     quotes :=
       [Quote.mk "RFC 9112" "5.2" "A server that receives an obs-fold in a request message that is not within a \"message/http\" container MUST either reject the message by sending a 400 (Bad Request), preferably with a representation explaining that obsolete line folding is unacceptable, or replace each received obs-fold with one or more SP octets prior to interpreting the field value or forwarding the message downstream.",
        Quote.mk "RFC 3875" "4.1.18" "Similarly, a header field that spans multiple lines MUST be merged onto a single line.",
-       Quote.mk "RFC 1945" "2.2" "CRLF = CR LF HTTP/1.0 headers may be folded onto multiple lines if each continuation line begins with a space or horizontal tab."],
+       Quote.mk "RFC 1945" "2.2" "CRLF = CR LF HTTP/1.0 headers may be folded onto multiple lines if each continuation line begins with a space or horizontal tab.",
+       Quote.mk "RFC 9110" "2.4" "Unless noted otherwise, a recipient MAY attempt to recover a usable protocol element from an invalid construct."],
     text := "A folded field line is rejected with status 400, or delivered with each fold replaced by one or more SP." }
 
 def fieldValueNul : Requirement :=
   { id := "HTTP-FIELD-VALUE-NUL", category := .http, level := .must,
     quotes :=
-      [Quote.mk "RFC 9110" "5.5" "Field values containing CR, LF, or NUL characters are invalid and dangerous, due to the varying ways that implementations might parse and interpret those characters; a recipient of CR, LF, or NUL within a field value MUST either reject the message or replace each of those characters with SP before further processing or forwarding of that message."],
+      [Quote.mk "RFC 9110" "5.5" "Field values containing CR, LF, or NUL characters are invalid and dangerous, due to the varying ways that implementations might parse and interpret those characters; a recipient of CR, LF, or NUL within a field value MUST either reject the message or replace each of those characters with SP before further processing or forwarding of that message.",
+       Quote.mk "RFC 9110" "2.4" "Unless noted otherwise, a recipient MAY attempt to recover a usable protocol element from an invalid construct."],
     text := "A request with a NUL octet in a field value is rejected, or delivered with each NUL replaced by SP." }
 
 def fieldValueControl : Requirement :=
   { id := "HTTP-FIELD-VALUE-CONTROL", category := .http, level := .should,
     quotes :=
-      [Quote.mk "RFC 9110" "5.5" "Field values containing other CTL characters are also invalid; however, recipients MAY retain such characters for the sake of robustness when they appear within a safe context (e.g., an application-specific quoted string that will not be processed by any downstream HTTP parser)."],
+      [Quote.mk "RFC 9110" "5.5" "Field values containing other CTL characters are also invalid; however, recipients MAY retain such characters for the sake of robustness when they appear within a safe context (e.g., an application-specific quoted string that will not be processed by any downstream HTTP parser).",
+       Quote.mk "RFC 9110" "2.4" "Unless noted otherwise, a recipient MAY attempt to recover a usable protocol element from an invalid construct."],
     text := "A request with another control octet in a field value is rejected, or delivered with the octet retained." }
 
 def targetInvalid : Requirement :=
@@ -151,7 +159,13 @@ def targetInvalid : Requirement :=
     quotes :=
       [Quote.mk "RFC 9112" "3.2" "Recipients of an invalid request-line SHOULD respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded.",
        Quote.mk "RFC 9112" "3.2" "A recipient SHOULD NOT attempt to autocorrect and then process the request without a redirect, since the invalid request-line might be deliberately crafted to bypass security filters along the request chain.",
-       Quote.mk "RFC 3986" "3.2" "The authority component is preceded by a double slash (\"//\") and is terminated by the next slash (\"/\"), question mark (\"?\"), or number sign (\"#\") character, or by the end of the URI. authority = [ userinfo \"@\" ] host [ \":\" port ] URI producers and normalizers should omit the \":\" delimiter that separates host from port if the port component is empty."],
+       Quote.mk "RFC 3986" "3.2" "The authority component is preceded by a double slash (\"//\") and is terminated by the next slash (\"/\"), question mark (\"?\"), or number sign (\"#\") character, or by the end of the URI. authority = [ userinfo \"@\" ] host [ \":\" port ] URI producers and normalizers should omit the \":\" delimiter that separates host from port if the port component is empty.",
+       Quote.mk "RFC 9112" "2.2" "A recipient MUST parse an HTTP message as a sequence of octets in an encoding that is a superset of US-ASCII [USASCII].",
+       Quote.mk "RFC 3986" "3" "URI = scheme \":\" hier-part [ \"?\" query ] [ \"#\" fragment ] hier-part = \"//\" authority path-abempty / path-absolute / path-rootless / path-empty The scheme and path components are required, though the path may be empty (no characters).",
+       Quote.mk "RFC 3986" "3" "When authority is present, the path must either be empty or begin with a slash (\"/\") character.",
+       Quote.mk "RFC 3986" "3.2" "If a URI contains an authority component, then the path component must either be empty or begin with a slash (\"/\") character.",
+       Quote.mk "RFC 3986" "3.2.2" "Non-ASCII characters must first be encoded according to UTF-8 [STD63], and then each octet of the corresponding UTF-8 sequence must be percent-encoded to be represented as URI characters.",
+       Quote.mk "RFC 3986" "3.2.3" "The port subcomponent of authority is designated by an optional port number in decimal following the host and delimited from it by a single colon (\":\") character. port = *DIGIT A scheme may define a default port."],
     text := "A request whose request-target is invalid is answered with 400 or a 301 redirect, and is not autocorrected and processed." }
 
 def targetAbsolute : Requirement :=
@@ -159,7 +173,8 @@ def targetAbsolute : Requirement :=
     quotes :=
       [Quote.mk "RFC 9112" "3.2.2" "A server MUST accept the absolute-form in requests even though most HTTP/1.1 clients will only send the absolute-form to a proxy.",
        Quote.mk "RFC 9112" "3.2.2" "When an origin server receives a request with an absolute-form of request-target, the origin server MUST ignore the received Host header field (if any) and instead use the host information of the request-target.",
-       Quote.mk "RFC 3986" "3.2" "The authority component is preceded by a double slash (\"//\") and is terminated by the next slash (\"/\"), question mark (\"?\"), or number sign (\"#\") character, or by the end of the URI. authority = [ userinfo \"@\" ] host [ \":\" port ] URI producers and normalizers should omit the \":\" delimiter that separates host from port if the port component is empty."],
+       Quote.mk "RFC 3986" "3.2" "The authority component is preceded by a double slash (\"//\") and is terminated by the next slash (\"/\"), question mark (\"?\"), or number sign (\"#\") character, or by the end of the URI. authority = [ userinfo \"@\" ] host [ \":\" port ] URI producers and normalizers should omit the \":\" delimiter that separates host from port if the port component is empty.",
+       Quote.mk "RFC 3986" "3" "URI = scheme \":\" hier-part [ \"?\" query ] [ \"#\" fragment ] hier-part = \"//\" authority path-abempty / path-absolute / path-rootless / path-empty The scheme and path components are required, though the path may be empty (no characters)."],
     text := "A request with an http or https URI as its request-target is delivered to the application." }
 
 def versionMajor : Requirement :=
@@ -185,7 +200,8 @@ def contentLengthRepeated : Requirement :=
   { id := "HTTP-CONTENT-LENGTH-REPEATED", category := .http, level := .must,
     quotes :=
       [Quote.mk "RFC 9110" "8.6" "a recipient of a Content-Length header field value consisting of the same decimal value repeated as a comma-separated list (e.g, \"Content-Length: 42, 42\") MAY either reject the message as invalid or replace that invalid field value with a single instance of the decimal value, since this likely indicates that a duplicate was generated or combined by an upstream message processor.",
-       Quote.mk "RFC 9112" "6.3" "If a message is received without Transfer-Encoding and with an invalid Content-Length header field, then the message framing is invalid and the recipient MUST treat it as an unrecoverable error, unless the field value can be successfully parsed as a comma-separated list (Section 5.6.1 of [HTTP]), all values in the list are valid, and all values in the list are the same (in which case, the message is processed with that single value used as the Content-Length field value)."],
+       Quote.mk "RFC 9112" "6.3" "If a message is received without Transfer-Encoding and with an invalid Content-Length header field, then the message framing is invalid and the recipient MUST treat it as an unrecoverable error, unless the field value can be successfully parsed as a comma-separated list (Section 5.6.1 of [HTTP]), all values in the list are valid, and all values in the list are the same (in which case, the message is processed with that single value used as the Content-Length field value).",
+       Quote.mk "RFC 9110" "2.4" "Unless noted otherwise, a recipient MAY attempt to recover a usable protocol element from an invalid construct."],
     text := "A request whose Content-Length repeats one decimal value is rejected with status 400, or delivered with CONTENT_LENGTH holding that value once." }
 
 def teAndCl : Requirement :=
@@ -200,22 +216,27 @@ def teHttp10 : Requirement :=
     quotes :=
       [Quote.mk "RFC 9112" "6.1" "A server or client that receives an HTTP/1.0 message containing a Transfer-Encoding header field MUST treat the message as if the framing is faulty, even if a Content-Length is present, and close the connection after processing the message.",
        Quote.mk "RFC 1945" "7.2.2" "If a request contains an entity body and Content-Length is not specified, and the server does not recognize or cannot calculate the length from other fields, then the server should send a 400 (bad request) response.",
-       Quote.mk "RFC 1945" "8.3" "An HTTP/1.0 server should respond with a 400 (bad request) message if it cannot determine the length of the request message's content."],
+       Quote.mk "RFC 1945" "8.3" "An HTTP/1.0 server should respond with a 400 (bad request) message if it cannot determine the length of the request message's content.",
+       Quote.mk "RFC 1945" "10.4" "A valid Content-Length field value is required on all HTTP/1.0 request messages containing an entity body."],
     text := "An HTTP/1.0 request with Transfer-Encoding is rejected, or processed with its body framed by the Transfer-Encoding." }
 
 def teNotChunked : Requirement :=
   { id := "HTTP-TRANSFER-ENCODING-NOT-CHUNKED", category := .http, level := .must,
     quotes :=
       [Quote.mk "RFC 9112" "6.3" "If a Transfer-Encoding header field is present in a request and the chunked transfer coding is not the final encoding, the message body length cannot be determined reliably; the server MUST respond with the 400 (Bad Request) status code and then close the connection.",
-       Quote.mk "RFC 9112" "6.1" "A server that receives a request message with a transfer coding it does not understand SHOULD respond with 501 (Not Implemented)."],
-    text := "A request whose final transfer coding is not chunked is not delivered to the application. The oracle accepts any error response, because section 6.1 asks for 501 where section 6.3 asks for 400." }
+       Quote.mk "RFC 9112" "6.1" "A server that receives a request message with a transfer coding it does not understand SHOULD respond with 501 (Not Implemented).",
+       Quote.mk "RFC 9110" "8.4.1.1" "A recipient SHOULD consider \"x-compress\" to be equivalent to \"compress\".",
+       Quote.mk "RFC 9110" "8.4.1.3" "A recipient SHOULD consider \"x-gzip\" to be equivalent to \"gzip\"."],
+    text := "A request whose final transfer coding is not chunked is not delivered to the application. It is answered with 400 and the connection closed. When one of its codings is other than chunked, gzip, x-gzip, deflate, compress and x-compress, a coding the server may not understand, 501 is permitted instead of 400, because section 6.1 asks for 501 where section 6.3 asks for 400." }
 
 def teUnknown : Requirement :=
   { id := "HTTP-TRANSFER-CODING-UNKNOWN", category := .http, level := .should,
     quotes :=
       [Quote.mk "RFC 9112" "6.1" "A server that receives a request message with a transfer coding it does not understand SHOULD respond with 501 (Not Implemented).",
        Quote.mk "RFC 3875" "4.2" "If this is not possible (for example, because of large buffering requirements), the server SHOULD reject the client request.",
-       Quote.mk "RFC 9112" "7.2" "The presence of parameters with any of these compression codings SHOULD be treated as an error."],
+       Quote.mk "RFC 9112" "7.2" "The presence of parameters with any of these compression codings SHOULD be treated as an error.",
+       Quote.mk "RFC 9110" "8.4.1.1" "A recipient SHOULD consider \"x-compress\" to be equivalent to \"compress\".",
+       Quote.mk "RFC 9110" "8.4.1.3" "A recipient SHOULD consider \"x-gzip\" to be equivalent to \"gzip\"."],
     text := "A request with a transfer coding before chunked is answered with an error and not delivered to the application." }
 
 def envRequestMethod : Requirement :=
@@ -224,7 +245,13 @@ def envRequestMethod : Requirement :=
       [Quote.mk "Rack SPEC" "REQUEST_METHOD" "The HTTP request method, such as \"GET\" or \"POST\". This cannot ever be an empty string, and so is always required.",
        Quote.mk "RFC 9112" "3.1" "The request method is case-sensitive.",
        Quote.mk "Rack SPEC" "CGI Variables" "The environment is required to include these variables, adopted from The Common Gateway Interface (CGI), except when they'd be empty, but see below.",
-       Quote.mk "RFC 9110" "9.1" "This specification defines a number of standardized methods that are commonly used in HTTP, as outlined by the following table. +=========+============================================+=========+ | Method | Description | Section | | Name | | | +=========+============================================+=========+ | GET | Transfer a current representation of the | 9.3.1 | | | target resource. | | +---------+--------------------------------------------+---------+ | HEAD | Same as GET, but do not transfer the | 9.3.2 | | | response content. | | +---------+--------------------------------------------+---------+ | POST | Perform resource-specific processing on | 9.3.3 | | | the request content. | | +---------+--------------------------------------------+---------+ | PUT | Replace all current representations of the | 9.3.4 | | | target resource with the request content. | | +---------+--------------------------------------------+---------+ | DELETE | Remove all current representations of the | 9.3.5 | | | target resource. | | +---------+--------------------------------------------+---------+ | CONNECT | Establish a tunnel to the server | 9.3.6 | | | identified by the target resource. | | +---------+--------------------------------------------+---------+ | OPTIONS | Describe the communication options for the | 9.3.7 | | | target resource. | | +---------+--------------------------------------------+---------+ | TRACE | Perform a message loop-back test along the | 9.3.8 | | | path to the target resource. | | +---------+--------------------------------------------+---------+ Table 4 All general-purpose servers MUST support the methods GET and HEAD."],
+       Quote.mk "RFC 9110" "9.1" "This specification defines a number of standardized methods that are commonly used in HTTP, as outlined by the following table. +=========+============================================+=========+ | Method | Description | Section | | Name | | | +=========+============================================+=========+ | GET | Transfer a current representation of the | 9.3.1 | | | target resource. | | +---------+--------------------------------------------+---------+ | HEAD | Same as GET, but do not transfer the | 9.3.2 | | | response content. | | +---------+--------------------------------------------+---------+ | POST | Perform resource-specific processing on | 9.3.3 | | | the request content. | | +---------+--------------------------------------------+---------+ | PUT | Replace all current representations of the | 9.3.4 | | | target resource with the request content. | | +---------+--------------------------------------------+---------+ | DELETE | Remove all current representations of the | 9.3.5 | | | target resource. | | +---------+--------------------------------------------+---------+ | CONNECT | Establish a tunnel to the server | 9.3.6 | | | identified by the target resource. | | +---------+--------------------------------------------+---------+ | OPTIONS | Describe the communication options for the | 9.3.7 | | | target resource. | | +---------+--------------------------------------------+---------+ | TRACE | Perform a message loop-back test along the | 9.3.8 | | | path to the target resource. | | +---------+--------------------------------------------+---------+ Table 4 All general-purpose servers MUST support the methods GET and HEAD.",
+       Quote.mk "RFC 9110" "2.4" "A recipient MUST interpret a received protocol element according to the semantics defined for it by this specification, including extensions to this specification, unless the recipient has determined (through experience or configuration) that the sender incorrectly implements what is implied by those semantics.",
+       Quote.mk "RFC 9110" "8.7" "However, an origin server MUST NOT use such context information to alter the request semantics.",
+       Quote.mk "RFC 3875" "3.1" "The server MUST perform translations and protocol conversions on the client request data required by this specification.",
+       Quote.mk "RFC 3875" "4.1" "Meta-variable values MUST be considered case-sensitive except as noted otherwise.",
+       Quote.mk "RFC 3875" "4.1" "The representation of the characters in the meta-variables is system-defined; the server MUST convert values to that representation.",
+       Quote.mk "RFC 3875" "4.1.12" "The REQUEST_METHOD meta-variable MUST be set to the method which should be used by the script to process the request, as described in section 4.3."],
     text := "REQUEST_METHOD is the method of the request line, octet for octet." }
 
 def envScriptName : Requirement :=
@@ -232,7 +259,11 @@ def envScriptName : Requirement :=
     quotes :=
       [Quote.mk "Rack SPEC" "SCRIPT_NAME" "The initial portion of the request URL's path that corresponds to the application object, so that the application knows its virtual location. This may be an empty string, if the application corresponds to the root of the server.",
        Quote.mk "Rack SPEC" "CGI Variables" "The environment is required to include these variables, adopted from The Common Gateway Interface (CGI), except when they'd be empty, but see below.",
-       Quote.mk "Rack SPEC" "SCRIPT_NAME" "In addition, SCRIPT_NAME MUST not be /, but instead be empty, and one of SCRIPT_NAME or PATH_INFO must be set, e.g. PATH_INFO can be / if SCRIPT_NAME is empty."],
+       Quote.mk "Rack SPEC" "SCRIPT_NAME" "In addition, SCRIPT_NAME MUST not be /, but instead be empty, and one of SCRIPT_NAME or PATH_INFO must be set, e.g. PATH_INFO can be / if SCRIPT_NAME is empty.",
+       Quote.mk "RFC 3875" "3.3" "MAY preserve the URI in the particular client request; or 2. it MAY select a canonical URI from the set of possible values for each script; or 3. it can implement any other selection of URI from the set.",
+       Quote.mk "RFC 3875" "3.3" "This MUST have the property that if the client had accessed this URI instead, then the script would have been executed with the same values for the SCRIPT_NAME, PATH_INFO and QUERY_STRING meta-variables.",
+       Quote.mk "RFC 3875" "4.1.13" "The SCRIPT_NAME variable MUST be set to a URI path (not URL-encoded) which could identify the CGI script (rather than the script's output).",
+       Quote.mk "Rack SPEC" "SCRIPT_NAME" "If non-empty, the string must start with /, but should not end with /."],
     text := "SCRIPT_NAME is empty or absent, because the harness runs the probe application at the root of the server." }
 
 def envPathInfo : Requirement :=
@@ -240,7 +271,25 @@ def envPathInfo : Requirement :=
     quotes :=
       [Quote.mk "Rack SPEC" "PATH_INFO" "The remainder of the request URL's \"path\", designating the virtual \"location\" of the request's target within the application. This may be an empty string, if the request URL targets the application root and does not have a trailing slash. This value may be percent-encoded when originating from a URL.",
        Quote.mk "Rack SPEC" "PATH_INFO" "Otherwise, PATH_INFO must start with a / and must not include a fragment part starting with # (origin-form).",
-       Quote.mk "RFC 3986" "3.2" "The authority component is preceded by a double slash (\"//\") and is terminated by the next slash (\"/\"), question mark (\"?\"), or number sign (\"#\") character, or by the end of the URI. authority = [ userinfo \"@\" ] host [ \":\" port ] URI producers and normalizers should omit the \":\" delimiter that separates host from port if the port component is empty."],
+       Quote.mk "RFC 3986" "3.2" "The authority component is preceded by a double slash (\"//\") and is terminated by the next slash (\"/\"), question mark (\"?\"), or number sign (\"#\") character, or by the end of the URI. authority = [ userinfo \"@\" ] host [ \":\" port ] URI producers and normalizers should omit the \":\" delimiter that separates host from port if the port component is empty.",
+       Quote.mk "RFC 9110" "2.4" "A recipient MUST interpret a received protocol element according to the semantics defined for it by this specification, including extensions to this specification, unless the recipient has determined (through experience or configuration) that the sender incorrectly implements what is implied by those semantics.",
+       Quote.mk "RFC 9110" "8.7" "However, an origin server MUST NOT use such context information to alter the request semantics.",
+       Quote.mk "RFC 1945" "5.1.2" "The Request-URI is transmitted as an encoded string, where some characters may be escaped using the \"% HEX HEX\" encoding defined by RFC 1738 [4].",
+       Quote.mk "RFC 3875" "2.3" "In any particular context, a sub-set of these characters will be reserved; the other characters from this set MUST NOT be encoded when a string is URL-encoded in that context.",
+       Quote.mk "RFC 3875" "3.1" "The server MUST perform translations and protocol conversions on the client request data required by this specification.",
+       Quote.mk "RFC 3875" "3.3" "MAY preserve the URI in the particular client request; or 2. it MAY select a canonical URI from the set of possible values for each script; or 3. it can implement any other selection of URI from the set.",
+       Quote.mk "RFC 3875" "3.3" "This MUST have the property that if the client had accessed this URI instead, then the script would have been executed with the same values for the SCRIPT_NAME, PATH_INFO and QUERY_STRING meta-variables.",
+       Quote.mk "RFC 3875" "4.1" "Meta-variable values MUST be considered case-sensitive except as noted otherwise.",
+       Quote.mk "RFC 3875" "4.1" "The representation of the characters in the meta-variables is system-defined; the server MUST convert values to that representation.",
+       Quote.mk "RFC 3875" "4.1.5" "PATH_INFO = \"\" | ( \"/\" path ) path = lsegment *( \"/\" lsegment ) lsegment = *lchar lchar = <any TEXT or CTL except \"/\"> The value is considered case-sensitive and the server MUST preserve the case of the path as presented in the request URI.",
+       Quote.mk "RFC 3986" "2.2" "If a reserved character is found in a URI component and no delimiting role is known for that character, then it must be interpreted as representing the data octet corresponding to that character's encoding in US-ASCII.",
+       Quote.mk "RFC 3986" "2.4" "When a URI is dereferenced, the components and subcomponents significant to the scheme-specific dereferencing process (if any) must be parsed and separated before the percent-encoded octets within those components can be safely decoded, as otherwise the data may be mistaken for component delimiters.",
+       Quote.mk "RFC 3986" "2.4" "Implementations must not percent-encode or decode the same string more than once, as decoding an already decoded string might lead to misinterpreting a percent data octet as the beginning of a percent-encoding, or vice versa in the case of percent-encoding an already percent-encoded string.",
+       Quote.mk "RFC 3986" "3" "URI = scheme \":\" hier-part [ \"?\" query ] [ \"#\" fragment ] hier-part = \"//\" authority path-abempty / path-absolute / path-rootless / path-empty The scheme and path components are required, though the path may be empty (no characters).",
+       Quote.mk "RFC 3986" "3" "When authority is present, the path must either be empty or begin with a slash (\"/\") character.",
+       Quote.mk "RFC 3986" "3.2" "If a URI contains an authority component, then the path component must either be empty or begin with a slash (\"/\") character.",
+       Quote.mk "RFC 3986" "7.3" "Applications must split the URI into its components and subcomponents prior to decoding the octets, as otherwise the decoded octets might be mistaken for delimiters.",
+       Quote.mk "Rack SPEC" "PATH_INFO" "CONNECT and OPTIONS requests must not have PATH_INFO set to a URI (absolute-form)."],
     text := "PATH_INFO is the path of the request-target, as sent and without percent-decoding. For an absolute-form target with an empty path it is / or empty." }
 
 def envQueryString : Requirement :=
@@ -248,13 +297,32 @@ def envQueryString : Requirement :=
     quotes :=
       [Quote.mk "Rack SPEC" "QUERY_STRING" "The portion of the request URL that follows the ?, if any. May be empty, but is always required!",
        Quote.mk "RFC 3986" "3.4" "The query component is indicated by the first question mark (\"?\") character and terminated by a number sign (\"#\") character or by the end of the URI. query = *( pchar / \"/\" / \"?\" ) The characters slash (\"/\") and question mark (\"?\") may represent data within the query component.",
-       Quote.mk "RFC 3986" "3.2" "The authority component is preceded by a double slash (\"//\") and is terminated by the next slash (\"/\"), question mark (\"?\"), or number sign (\"#\") character, or by the end of the URI. authority = [ userinfo \"@\" ] host [ \":\" port ] URI producers and normalizers should omit the \":\" delimiter that separates host from port if the port component is empty."],
+       Quote.mk "RFC 3986" "3.2" "The authority component is preceded by a double slash (\"//\") and is terminated by the next slash (\"/\"), question mark (\"?\"), or number sign (\"#\") character, or by the end of the URI. authority = [ userinfo \"@\" ] host [ \":\" port ] URI producers and normalizers should omit the \":\" delimiter that separates host from port if the port component is empty.",
+       Quote.mk "RFC 9110" "2.4" "A recipient MUST interpret a received protocol element according to the semantics defined for it by this specification, including extensions to this specification, unless the recipient has determined (through experience or configuration) that the sender incorrectly implements what is implied by those semantics.",
+       Quote.mk "RFC 9110" "8.7" "However, an origin server MUST NOT use such context information to alter the request semantics.",
+       Quote.mk "RFC 3875" "2.3" "In any particular context, a sub-set of these characters will be reserved; the other characters from this set MUST NOT be encoded when a string is URL-encoded in that context.",
+       Quote.mk "RFC 3875" "3.1" "The server MUST perform translations and protocol conversions on the client request data required by this specification.",
+       Quote.mk "RFC 3875" "3.3" "This MUST have the property that if the client had accessed this URI instead, then the script would have been executed with the same values for the SCRIPT_NAME, PATH_INFO and QUERY_STRING meta-variables.",
+       Quote.mk "RFC 3875" "4.1" "Meta-variable values MUST be considered case-sensitive except as noted otherwise.",
+       Quote.mk "RFC 3875" "4.1" "The representation of the characters in the meta-variables is system-defined; the server MUST convert values to that representation.",
+       Quote.mk "RFC 3875" "4.1.7" "The server MUST set this variable; if the Script-URI does not include a query component, the QUERY_STRING MUST be defined as an empty string (\"\").",
+       Quote.mk "RFC 3986" "2.2" "If a reserved character is found in a URI component and no delimiting role is known for that character, then it must be interpreted as representing the data octet corresponding to that character's encoding in US-ASCII.",
+       Quote.mk "RFC 3986" "2.4" "When a URI is dereferenced, the components and subcomponents significant to the scheme-specific dereferencing process (if any) must be parsed and separated before the percent-encoded octets within those components can be safely decoded, as otherwise the data may be mistaken for component delimiters.",
+       Quote.mk "RFC 3986" "2.4" "Implementations must not percent-encode or decode the same string more than once, as decoding an already decoded string might lead to misinterpreting a percent data octet as the beginning of a percent-encoding, or vice versa in the case of percent-encoding an already percent-encoded string.",
+       Quote.mk "RFC 3986" "7.3" "Applications must split the URI into its components and subcomponents prior to decoding the octets, as otherwise the decoded octets might be mistaken for delimiters."],
     text := "QUERY_STRING is everything after the first question mark of the request-target, or empty." }
 
 def envServerProtocol : Requirement :=
   { id := "RACK-ENV-SERVER-PROTOCOL", category := .rack, level := .must,
     quotes :=
-      [Quote.mk "Rack SPEC" "SERVER_PROTOCOL" "The HTTP version used for the request. It must match the regular expression HTTP\\/\\d(\\.\\d)?."],
+      [Quote.mk "Rack SPEC" "SERVER_PROTOCOL" "The HTTP version used for the request. It must match the regular expression HTTP\\/\\d(\\.\\d)?.",
+       Quote.mk "RFC 9110" "2.4" "A recipient MUST interpret a received protocol element according to the semantics defined for it by this specification, including extensions to this specification, unless the recipient has determined (through experience or configuration) that the sender incorrectly implements what is implied by those semantics.",
+       Quote.mk "RFC 3875" "3.1" "The server MUST perform translations and protocol conversions on the client request data required by this specification.",
+       Quote.mk "RFC 3875" "4.1" "Meta-variable values MUST be considered case-sensitive except as noted otherwise.",
+       Quote.mk "RFC 3875" "4.1" "The representation of the characters in the meta-variables is system-defined; the server MUST convert values to that representation.",
+       Quote.mk "RFC 3875" "4.1.16" "The SERVER_PROTOCOL variable MUST be set to the name and version of the application protocol used for this CGI request.",
+       Quote.mk "RFC 3875" "4.1.16" "This MAY differ from the protocol version used by the server in its communication with the client.",
+       Quote.mk "RFC 3875" "4.1.16" "A well-known value for SERVER_PROTOCOL which the server MAY use is \"INCLUDED\", which signals that the current document is being included as part of a composite document, rather than being the direct target of the client request."],
     text := "SERVER_PROTOCOL is the HTTP version of the request line." }
 
 def envHttpFields : Requirement :=
@@ -263,8 +331,27 @@ def envHttpFields : Requirement :=
       [Quote.mk "Rack SPEC" "HTTP_ Headers" "Unless specified above, the environment can contain any number of additional headers, each starting with HTTP_.",
        Quote.mk "RFC 3875" "4.1.18" "If multiple header fields with the same field-name are received then the server MUST rewrite them as a single value having the same semantics.",
        Quote.mk "RFC 9112" "5.1" "The field line value does not include that leading or trailing whitespace: OWS occurring before the first non-whitespace octet of the field line value, or after the last non-whitespace octet of the field line value, is excluded by parsers when extracting the field line value from a field line.",
-       Quote.mk "RFC 9110" "5.3" "A recipient MAY combine multiple field lines within a field section that have the same field name into one field line, without changing the semantics of the message, by appending each subsequent field line value to the initial field line value in order, separated by a comma (\",\") and optional whitespace (OWS, defined in Section 5.6.3)."],
-    text := "An HTTP_ variable, when present, holds the value of the request field of that name: without surrounding whitespace, and with repeated field lines combined in order, separated by a comma or a comma and a space." }
+       Quote.mk "RFC 9110" "5.3" "A recipient MAY combine multiple field lines within a field section that have the same field name into one field line, without changing the semantics of the message, by appending each subsequent field line value to the initial field line value in order, separated by a comma (\",\") and optional whitespace (OWS, defined in Section 5.6.3).",
+       Quote.mk "RFC 9110" "2.4" "A recipient MUST interpret a received protocol element according to the semantics defined for it by this specification, including extensions to this specification, unless the recipient has determined (through experience or configuration) that the sender incorrectly implements what is implied by those semantics.",
+       Quote.mk "RFC 9110" "5.5" "When a specific version of HTTP allows such whitespace to appear in a message, a field parsing implementation MUST exclude such whitespace prior to evaluating the field value.",
+       Quote.mk "RFC 9110" "5.5" "A recipient SHOULD treat other allowed octets in field content (i.e., obs-text) as opaque data.",
+       Quote.mk "RFC 9110" "7.6.2" "A recipient MAY ignore a Max-Forwards header field received with any other request methods.",
+       Quote.mk "RFC 9110" "7.8" "A server MAY ignore a received Upgrade header field if it wishes to continue using the current protocol on that connection.",
+       Quote.mk "RFC 9110" "14.1.2" "Since there is no predefined limit to the length of content, recipients MUST anticipate potentially large decimal numerals and prevent parsing errors due to integer conversion overflows.",
+       Quote.mk "RFC 9112" "2.2" "A recipient MUST parse an HTTP message as a sequence of octets in an encoding that is a superset of US-ASCII [USASCII].",
+       Quote.mk "RFC 1945" "2.2" "Words of *TEXT may contain octets from character sets other than US-ASCII.",
+       Quote.mk "RFC 1945" "4.2" "It must be possible to combine the multiple header fields into one \"field-name: field-value\" pair, without changing the semantics of the message, by appending each subsequent field-value to the first, each separated by a comma.",
+       Quote.mk "RFC 1945" "10.12" "It is not possible to specify a pragma for a specific recipient; however, any pragma directive not relevant to a recipient should be ignored by that recipient.",
+       Quote.mk "RFC 3875" "3.1" "The server MAY also function in a 'non-transparent' manner, modifying the request or response in order to provide some additional service, such as media type transformation or protocol reduction.",
+       Quote.mk "RFC 3875" "3.1" "The server MUST perform translations and protocol conversions on the client request data required by this specification.",
+       Quote.mk "RFC 3875" "4.1" "Meta-variable values MUST be considered case-sensitive except as noted otherwise.",
+       Quote.mk "RFC 3875" "4.1" "The representation of the characters in the meta-variables is system-defined; the server MUST convert values to that representation.",
+       Quote.mk "RFC 3875" "4.1.18" "The server SHOULD set meta-variables specific to the protocol and scheme for the request.",
+       Quote.mk "RFC 6455" "9.1" "Note that like other HTTP header fields, this header field MAY be split or combined across multiple lines.",
+       Quote.mk "RFC 6455" "11.3.2" "The |Sec-WebSocket-Extensions| header field MAY appear multiple times in an HTTP request (which is logically the same as a single |Sec-WebSocket-Extensions| header field that contains all values.",
+       Quote.mk "RFC 6455" "11.3.4" "The |Sec-WebSocket-Protocol| header field MAY appear multiple times in an HTTP request (which is logically the same as a single |Sec-WebSocket-Protocol| header field that contains all values).",
+       Quote.mk "RFC 6265" "5.4" "If there is an unprocessed cookie in the cookie-list, output the characters %x3B and %x20 (\"; \")."],
+    text := "An HTTP_ variable, when present, holds the value of the request field of that name: without surrounding whitespace, and with repeated field lines combined in order, separated by a comma or a comma and a space. Cookie field lines are the exception: a Cookie value is a cookie-string, not a list, so to keep its semantics they are combined with a semicolon and a space." }
 
 def envContentFields : Requirement :=
   { id := "RACK-ENV-CONTENT-FIELDS", category := .rack, level := .must,
@@ -273,19 +360,31 @@ def envContentFields : Requirement :=
        Quote.mk "Rack SPEC" "CONTENT_LENGTH" "The length of the request body, if any. It must consist of digits only.",
        Quote.mk "RFC 3875" "4.1.3" "The server MUST set this meta-variable if an HTTP Content-Type field is present in the client request header.",
        Quote.mk "RFC 3875" "4.1.3" "If the server receives a request with an attached entity but no Content-Type header field, it MAY attempt to determine the correct content type, otherwise it should omit this meta-variable.",
-       Quote.mk "RFC 9112" "6.1" "Any recipient along the request/response chain MAY decode the received transfer coding(s) or apply additional transfer coding(s) to the message body, assuming that corresponding changes are made to the Transfer-Encoding field value."],
+       Quote.mk "RFC 9112" "6.1" "Any recipient along the request/response chain MAY decode the received transfer coding(s) or apply additional transfer coding(s) to the message body, assuming that corresponding changes are made to the Transfer-Encoding field value.",
+       Quote.mk "RFC 9110" "2.4" "A recipient MUST interpret a received protocol element according to the semantics defined for it by this specification, including extensions to this specification, unless the recipient has determined (through experience or configuration) that the sender incorrectly implements what is implied by those semantics.",
+       Quote.mk "RFC 9110" "5.5" "When a specific version of HTTP allows such whitespace to appear in a message, a field parsing implementation MUST exclude such whitespace prior to evaluating the field value.",
+       Quote.mk "RFC 9110" "8.3.1" "The type/subtype MAY be followed by semicolon-delimited parameters (Section 5.6.6) in the form of name/value pairs.",
+       Quote.mk "RFC 1945" "3.6" "HTTP uses Internet Media Types [13] in the Content-Type header field (Section 10.5) in order to provide open and extensible data typing. media-type = type \"/\" subtype *( \";\" parameter ) type = token subtype = token Parameters may follow the type/subtype in the form of attribute/value pairs. parameter = attribute \"=\" value attribute = token value = token | quoted-string The type, subtype, and parameter attribute names are case-insensitive.",
+       Quote.mk "RFC 3875" "3.1" "The server MUST perform translations and protocol conversions on the client request data required by this specification.",
+       Quote.mk "RFC 3875" "4.1" "Meta-variable values MUST be considered case-sensitive except as noted otherwise.",
+       Quote.mk "RFC 3875" "4.1" "The representation of the characters in the meta-variables is system-defined; the server MUST convert values to that representation.",
+       Quote.mk "RFC 3875" "4.2" "The server MUST make at least that many bytes available for the script to read."],
     text := "CONTENT_TYPE and CONTENT_LENGTH, when present, hold the values of the Content-Type field and of the body's length." }
 
 def envNoHttpContent : Requirement :=
   { id := "RACK-ENV-NO-HTTP-CONTENT", category := .rack, level := .must,
     quotes :=
-      [Quote.mk "Rack SPEC" "HTTP_ Headers" "For compatibility with the CGI specifiction, the environment must not contain the keys HTTP_CONTENT_TYPE or HTTP_CONTENT_LENGTH."],
+      [Quote.mk "Rack SPEC" "HTTP_ Headers" "For compatibility with the CGI specifiction, the environment must not contain the keys HTTP_CONTENT_TYPE or HTTP_CONTENT_LENGTH.",
+       Quote.mk "RFC 3875" "3.1" "The server MUST perform translations and protocol conversions on the client request data required by this specification."],
     text := "The environment has no HTTP_CONTENT_TYPE and no HTTP_CONTENT_LENGTH." }
 
 def envHttpCorrespondence : Requirement :=
   { id := "RACK-ENV-HTTP-CORRESPONDENCE", category := .rack, level := .should,
     quotes :=
-      [Quote.mk "Rack SPEC" "HTTP_ Headers" "The presence or absence of these variables should correspond with the presence or absence of the appropriate HTTP header in the request, and those headers have no specific interpretation or validation by the Rack specification."],
+      [Quote.mk "Rack SPEC" "HTTP_ Headers" "The presence or absence of these variables should correspond with the presence or absence of the appropriate HTTP header in the request, and those headers have no specific interpretation or validation by the Rack specification.",
+       Quote.mk "RFC 9110" "5.1" "Other recipients SHOULD ignore unrecognized header and trailer fields.",
+       Quote.mk "RFC 1945" "7.1" "Unrecognized header fields should be ignored by the recipient and forwarded by proxies.",
+       Quote.mk "RFC 3875" "4.1.18" "The server SHOULD set meta-variables specific to the protocol and scheme for the request."],
     text := "Every request field has its HTTP_ variable, and there is no HTTP_ variable without a request field." }
 
 def invokeOnce : Requirement :=
@@ -295,7 +394,34 @@ def invokeOnce : Requirement :=
        Quote.mk "RFC 9110" "2.3" "At a minimum, a recipient MUST be able to parse and process protocol element lengths that are at least as long as the values that it generates for those same protocol elements in other messages.",
        Quote.mk "RFC 9110" "8.6" "Since there is no predefined limit to the length of content, a recipient MUST anticipate potentially large decimal numerals and prevent parsing errors due to integer conversion overflows or precision loss due to integer conversion (Section 17.5).",
        Quote.mk "RFC 9110" "9.1" "This specification defines a number of standardized methods that are commonly used in HTTP, as outlined by the following table. +=========+============================================+=========+ | Method | Description | Section | | Name | | | +=========+============================================+=========+ | GET | Transfer a current representation of the | 9.3.1 | | | target resource. | | +---------+--------------------------------------------+---------+ | HEAD | Same as GET, but do not transfer the | 9.3.2 | | | response content. | | +---------+--------------------------------------------+---------+ | POST | Perform resource-specific processing on | 9.3.3 | | | the request content. | | +---------+--------------------------------------------+---------+ | PUT | Replace all current representations of the | 9.3.4 | | | target resource with the request content. | | +---------+--------------------------------------------+---------+ | DELETE | Remove all current representations of the | 9.3.5 | | | target resource. | | +---------+--------------------------------------------+---------+ | CONNECT | Establish a tunnel to the server | 9.3.6 | | | identified by the target resource. | | +---------+--------------------------------------------+---------+ | OPTIONS | Describe the communication options for the | 9.3.7 | | | target resource. | | +---------+--------------------------------------------+---------+ | TRACE | Perform a message loop-back test along the | 9.3.8 | | | path to the target resource. | | +---------+--------------------------------------------+---------+ Table 4 All general-purpose servers MUST support the methods GET and HEAD.",
-       Quote.mk "RFC 9110" "10.1.1" "Requirements for servers: * A server that receives a 100-continue expectation in an HTTP/1.0 request MUST ignore that expectation."],
+       Quote.mk "RFC 9110" "10.1.1" "Requirements for servers: * A server that receives a 100-continue expectation in an HTTP/1.0 request MUST ignore that expectation.",
+       Quote.mk "RFC 9110" "5.1" "Other recipients SHOULD ignore unrecognized header and trailer fields.",
+       Quote.mk "RFC 9110" "5.5" "When a specific version of HTTP allows such whitespace to appear in a message, a field parsing implementation MUST exclude such whitespace prior to evaluating the field value.",
+       Quote.mk "RFC 9110" "5.5" "A recipient SHOULD treat other allowed octets in field content (i.e., obs-text) as opaque data.",
+       Quote.mk "RFC 9110" "7.6.2" "A recipient MAY ignore a Max-Forwards header field received with any other request methods.",
+       Quote.mk "RFC 9110" "7.8" "A server MAY ignore a received Upgrade header field if it wishes to continue using the current protocol on that connection.",
+       Quote.mk "RFC 9110" "8.3.1" "The type/subtype MAY be followed by semicolon-delimited parameters (Section 5.6.6) in the form of name/value pairs.",
+       Quote.mk "RFC 9110" "14.1.2" "Since there is no predefined limit to the length of content, recipients MUST anticipate potentially large decimal numerals and prevent parsing errors due to integer conversion overflows.",
+       Quote.mk "RFC 9112" "2.2" "A recipient MUST parse an HTTP message as a sequence of octets in an encoding that is a superset of US-ASCII [USASCII].",
+       Quote.mk "RFC 9112" "6.1" "A recipient MUST be able to parse the chunked transfer coding (Section 7.1) because it plays a crucial role in framing messages when the content size is not known in advance.",
+       Quote.mk "RFC 9112" "7.1" "The chunked transfer coding wraps content in order to transfer it as a series of chunks, each with its own size indicator, followed by an OPTIONAL trailer section containing trailer fields.",
+       Quote.mk "RFC 9112" "7.1" "A recipient MUST be able to parse and decode the chunked transfer coding.",
+       Quote.mk "RFC 9112" "7.1.2" "The proper use and limitations of trailer fields are defined in Section 6.5 of [HTTP]. trailer-section = *( field-line CRLF ) A recipient that removes the chunked coding from a message MAY selectively retain or discard the received trailer fields.",
+       Quote.mk "RFC 1945" "2.2" "Words of *TEXT may contain octets from character sets other than US-ASCII.",
+       Quote.mk "RFC 1945" "3.6" "HTTP uses Internet Media Types [13] in the Content-Type header field (Section 10.5) in order to provide open and extensible data typing. media-type = type \"/\" subtype *( \";\" parameter ) type = token subtype = token Parameters may follow the type/subtype in the form of attribute/value pairs. parameter = attribute \"=\" value attribute = token value = token | quoted-string The type, subtype, and parameter attribute names are case-insensitive.",
+       Quote.mk "RFC 1945" "3.6.1" "HTTP applications must accept CRLF, bare CR, and bare LF as being representative of a line break in text media received via HTTP.",
+       Quote.mk "RFC 1945" "5.1.2" "The Request-URI is transmitted as an encoded string, where some characters may be escaped using the \"% HEX HEX\" encoding defined by RFC 1738 [4].",
+       Quote.mk "RFC 1945" "7.1" "Unrecognized header fields should be ignored by the recipient and forwarded by proxies.",
+       Quote.mk "RFC 1945" "7.2.2" "Closing the connection cannot be used to indicate the end of a request body, since it leaves no possibility for the server to send back a response.",
+       Quote.mk "RFC 1945" "8.2" "If an If-Modified-Since header field is included with a HEAD request, it should be ignored.",
+       Quote.mk "RFC 1945" "10.1" "The Allow header field is not permitted in a request using the POST method, and thus should be ignored if it is received as part of a POST entity.",
+       Quote.mk "RFC 1945" "10.12" "It is not possible to specify a pragma for a specific recipient; however, any pragma directive not relevant to a recipient should be ignored by that recipient.",
+       Quote.mk "RFC 3986" "2.2" "If a reserved character is found in a URI component and no delimiting role is known for that character, then it must be interpreted as representing the data octet corresponding to that character's encoding in US-ASCII.",
+       Quote.mk "RFC 6455" "9.1" "Note that like other HTTP header fields, this header field MAY be split or combined across multiple lines.",
+       Quote.mk "RFC 6455" "11.3.2" "The |Sec-WebSocket-Extensions| header field MAY appear multiple times in an HTTP request (which is logically the same as a single |Sec-WebSocket-Extensions| header field that contains all values.",
+       Quote.mk "RFC 6455" "11.3.4" "The |Sec-WebSocket-Protocol| header field MAY appear multiple times in an HTTP request (which is logically the same as a single |Sec-WebSocket-Protocol| header field that contains all values).",
+       Quote.mk "RFC 2119" "5" "An implementation which does not include a particular option MUST be prepared to interoperate with another implementation which does include the option, though perhaps with reduced functionality.",
+       Quote.mk "RFC 2119" "5" "In the same vein an implementation which does include a particular option MUST be prepared to interoperate with another implementation which does not include the option (except, of course, for the feature the option provides.)"],
     text := "A request the specification accepts is delivered to the application exactly once, within the harness time limit." }
 
 def responseDelivered : Requirement :=
@@ -307,7 +433,17 @@ def responseDelivered : Requirement :=
        Quote.mk "RFC 3875" "6.3.5" "The server MAY ignore (and delete) any unrecognised header fields with names beginning \"X-CGI-\" that are received from the script.",
        Quote.mk "RFC 9110" "7.8" "A server that sends a 426 (Upgrade Required) response MUST send an Upgrade header field to indicate the acceptable protocols, in order of descending preference.",
        Quote.mk "RFC 9110" "10.1.1" "* A server that sends a 100 (Continue) response MUST ultimately send a final status code, once it receives and processes the request content, unless the connection is closed prematurely.",
-       Quote.mk "RFC 9110" "15.5.22" "The server MUST send an Upgrade header field in a 426 response to indicate the required protocol(s) (Section 7.8)."],
+       Quote.mk "RFC 9110" "15.5.22" "The server MUST send an Upgrade header field in a 426 response to indicate the required protocol(s) (Section 7.8).",
+       Quote.mk "RFC 9110" "7.8" "A server MAY ignore a received Upgrade header field if it wishes to continue using the current protocol on that connection.",
+       Quote.mk "RFC 9110" "14.1.2" "Since there is no predefined limit to the length of content, recipients MUST anticipate potentially large decimal numerals and prevent parsing errors due to integer conversion overflows.",
+       Quote.mk "RFC 1945" "6" "Response = Simple-Response | Full-Response Simple-Response = [ Entity-Body ] Full-Response = Status-Line ; Section 6.1 *( General-Header ; Section 4.3 | Response-Header ; Section 6.2 | Entity-Header ) ; Section 7.1 CRLF [ Entity-Body ] ; Section 7.2 A Simple-Response should only be sent in response to an HTTP/0.9 Simple-Request or if the server only supports the more limited HTTP/0.9 protocol.",
+       Quote.mk "RFC 1945" "8.2" "If an If-Modified-Since header field is included with a HEAD request, it should be ignored.",
+       Quote.mk "RFC 3875" "3.1" "The server MAY also function in a 'non-transparent' manner, modifying the request or response in order to provide some additional service, such as media type transformation or protocol reduction.",
+       Quote.mk "RFC 3875" "6.2.1" "The server MUST make any appropriate modifications to the script's output to ensure that the response to the client complies with the response protocol version.",
+       Quote.mk "RFC 3875" "6.2.4" "The server MUST make any appropriate modifications to the script's output to ensure that the response to the client complies with the response protocol version.",
+       Quote.mk "RFC 3875" "6.3.4" "The server MUST translate the header data from the CGI header syntax to the HTTP header syntax if these differ.",
+       Quote.mk "RFC 3875" "6.4" "The server MUST read all the data provided by the script, until the script signals the end of the message-body by way of an end-of-file condition.",
+       Quote.mk "RFC 3875" "6.4" "The message-body SHOULD be sent unmodified to the client, except for HEAD requests or any required transfer-codings, content-codings or charset conversions. response-body = *OCTET"],
     text := "The client receives the status and the body the application returned." }
 
 def methodUnrecognized : Requirement :=
@@ -317,7 +453,9 @@ def methodUnrecognized : Requirement :=
        Quote.mk "Rack SPEC" "REQUEST_METHOD" "The HTTP request method, such as \"GET\" or \"POST\". This cannot ever be an empty string, and so is always required.",
        Quote.mk "RFC 9110" "9.1" "An origin server that receives a request method that is unrecognized or not implemented SHOULD respond with the 501 (Not Implemented) status code.",
        Quote.mk "RFC 3875" "4.3.4" "The server MAY decide that some methods are not appropriate or permitted for a script, and may handle the methods itself or return an error to the client.",
-       Quote.mk "RFC 9110" "9.1" "All other methods are OPTIONAL."],
+       Quote.mk "RFC 9110" "9.1" "All other methods are OPTIONAL.",
+       Quote.mk "RFC 9110" "9.3.6" "An origin server MAY accept a CONNECT request, but most origin servers do not implement CONNECT.",
+       Quote.mk "RFC 3875" "4.1.12" "The REQUEST_METHOD meta-variable MUST be set to the method which should be used by the script to process the request, as described in section 4.3."],
     text := "A request with a method other than GET, HEAD, POST, PUT, DELETE, OPTIONS or PATCH is delivered with REQUEST_METHOD unchanged, or answered with an error. The method is never altered." }
 
 def optionsAsterisk : Requirement :=
@@ -346,19 +484,39 @@ def inputBody : Requirement :=
        Quote.mk "RFC 9110" "2.3" "At a minimum, a recipient MUST be able to parse and process protocol element lengths that are at least as long as the values that it generates for those same protocol elements in other messages.",
        Quote.mk "RFC 9110" "8.6" "Since there is no predefined limit to the length of content, a recipient MUST anticipate potentially large decimal numerals and prevent parsing errors due to integer conversion overflows or precision loss due to integer conversion (Section 17.5).",
        Quote.mk "RFC 9110" "10.1.1" "Requirements for servers: * A server that receives a 100-continue expectation in an HTTP/1.0 request MUST ignore that expectation.",
-       Quote.mk "RFC 9112" "6.1" "Any recipient along the request/response chain MAY decode the received transfer coding(s) or apply additional transfer coding(s) to the message body, assuming that corresponding changes are made to the Transfer-Encoding field value."],
+       Quote.mk "RFC 9112" "6.1" "Any recipient along the request/response chain MAY decode the received transfer coding(s) or apply additional transfer coding(s) to the message body, assuming that corresponding changes are made to the Transfer-Encoding field value.",
+       Quote.mk "RFC 9110" "2.4" "A recipient MUST interpret a received protocol element according to the semantics defined for it by this specification, including extensions to this specification, unless the recipient has determined (through experience or configuration) that the sender incorrectly implements what is implied by those semantics.",
+       Quote.mk "RFC 9110" "5.1" "Other recipients SHOULD ignore unrecognized header and trailer fields.",
+       Quote.mk "RFC 9110" "5.5" "When a specific version of HTTP allows such whitespace to appear in a message, a field parsing implementation MUST exclude such whitespace prior to evaluating the field value.",
+       Quote.mk "RFC 9112" "6.1" "A recipient MUST be able to parse the chunked transfer coding (Section 7.1) because it plays a crucial role in framing messages when the content size is not known in advance.",
+       Quote.mk "RFC 9112" "7.1" "The chunked transfer coding wraps content in order to transfer it as a series of chunks, each with its own size indicator, followed by an OPTIONAL trailer section containing trailer fields.",
+       Quote.mk "RFC 9112" "7.1.2" "The proper use and limitations of trailer fields are defined in Section 6.5 of [HTTP]. trailer-section = *( field-line CRLF ) A recipient that removes the chunked coding from a message MAY selectively retain or discard the received trailer fields.",
+       Quote.mk "RFC 1945" "3.6.1" "HTTP applications must accept CRLF, bare CR, and bare LF as being representative of a line break in text media received via HTTP.",
+       Quote.mk "RFC 1945" "3.6.2" "The multipart types registered by IANA [15] do not have any special meaning for HTTP/1.0, though user agents may need to understand each type in order to correctly interpret the purpose of each body-part.",
+       Quote.mk "RFC 1945" "7.2.2" "Closing the connection cannot be used to indicate the end of a request body, since it leaves no possibility for the server to send back a response.",
+       Quote.mk "RFC 1945" "10.1" "The Allow header field is not permitted in a request using the POST method, and thus should be ignored if it is received as part of a POST entity.",
+       Quote.mk "RFC 3875" "3.1" "The server MAY also function in a 'non-transparent' manner, modifying the request or response in order to provide some additional service, such as media type transformation or protocol reduction.",
+       Quote.mk "RFC 3875" "3.1" "The server MUST perform translations and protocol conversions on the client request data required by this specification.",
+       Quote.mk "RFC 3875" "4.2" "The server MUST make at least that many bytes available for the script to read.",
+       Quote.mk "RFC 3875" "4.2" "The server MAY signal an end-of-file condition after CONTENT_LENGTH bytes have been read or it MAY supply extension data.",
+       Quote.mk "RFC 3875" "4.2" "For non-parsed header (NPH) scripts (section 5), the server SHOULD attempt to ensure that the data supplied to the script is precisely as supplied by the client and is unaltered by the server.",
+       Quote.mk "RFC 3875" "4.2" "It MAY also remove content-codings from the message-body.",
+       Quote.mk "RFC 2119" "5" "An implementation which does not include a particular option MUST be prepared to interoperate with another implementation which does include the option, though perhaps with reduced functionality."],
     text := "The application reads exactly the request body: the octets framed by Content-Length, or the content of the chunks of a chunked body." }
 
 def requestLineSyntax : Requirement :=
   { id := "SEC-REQUEST-LINE-SYNTAX", category := .security, level := .must, policy := some "1",
     quotes :=
-      [Quote.mk "RFC 9112" "2.2" "When a server listening only for HTTP request messages, or processing what appears from the start-line to be an HTTP request message, receives a sequence of octets that does not match the HTTP-message grammar aside from the robustness exceptions listed above, the server SHOULD respond with a 400 (Bad Request) response and close the connection."],
+      [Quote.mk "RFC 9112" "2.2" "When a server listening only for HTTP request messages, or processing what appears from the start-line to be an HTTP request message, receives a sequence of octets that does not match the HTTP-message grammar aside from the robustness exceptions listed above, the server SHOULD respond with a 400 (Bad Request) response and close the connection.",
+       Quote.mk "RFC 9112" "3" "A request-line begins with a method token, followed by a single space (SP), the request-target, and another single space (SP), and ends with the protocol version. request-line = method SP request-target SP HTTP-version Although the request-line grammar rule requires that each of the component elements be separated by a single SP octet, recipients MAY instead parse on whitespace-delimited word boundaries and, aside from the CRLF terminator, treat any form of whitespace as the SP separator while ignoring preceding or trailing whitespace; such whitespace includes one or more of the following octets: SP, HTAB, VT (%x0B), FF (%x0C), or bare CR.",
+       Quote.mk "RFC 9112" "3.2" "A recipient SHOULD NOT attempt to autocorrect and then process the request without a redirect, since the invalid request-line might be deliberately crafted to bypass security filters along the request chain."],
     text := "A message whose first line is not a request line, even under the lenient whitespace parsing RFC 9112 permits, must not be delivered to the application." }
 
 def targetControl : Requirement :=
   { id := "SEC-TARGET-CONTROL-OCTET", category := .security, level := .must, policy := some "2",
     quotes :=
-      [Quote.mk "RFC 9112" "3.2" "Recipients of an invalid request-line SHOULD respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded."],
+      [Quote.mk "RFC 9112" "3.2" "Recipients of an invalid request-line SHOULD respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded.",
+       Quote.mk "RFC 9112" "3.2" "A recipient SHOULD NOT attempt to autocorrect and then process the request without a redirect, since the invalid request-line might be deliberately crafted to bypass security filters along the request chain."],
     text := "A request whose request-target contains a control octet (0x00-0x1F or 0x7F) must not be delivered to the application." }
 
 def fieldLineSyntax : Requirement :=
@@ -371,7 +529,8 @@ def incompleteHead : Requirement :=
   { id := "SEC-INCOMPLETE-HEAD", category := .security, level := .must, policy := some "4",
     quotes :=
       [Quote.mk "RFC 9112" "8" "A server that receives an incomplete request message, usually due to a canceled request or a triggered timeout exception, MAY send an error response prior to closing the connection.",
-       Quote.mk "RFC 1945" "1.3" "Both clients and servers should be aware that either party may close the connection prematurely, due to user action, automated time-out, or program failure, and should handle such closing in a predictable fashion."],
+       Quote.mk "RFC 1945" "1.3" "Both clients and servers should be aware that either party may close the connection prematurely, due to user action, automated time-out, or program failure, and should handle such closing in a predictable fashion.",
+       Quote.mk "RFC 9110" "5.3" "A server MUST NOT apply a request to the target resource until it receives the entire request header section, since later header field lines might include conditionals, authentication credentials, or deliberately misleading duplicate header fields that could impact request processing."],
     text := "The application must not be invoked before the complete request head, including its terminating empty line, has been received." }
 
 def fieldNameUnderscore : Requirement :=
@@ -385,7 +544,8 @@ def bodyIncomplete : Requirement :=
     quotes :=
       [Quote.mk "RFC 9112" "6.3" "If the sender closes the connection or the recipient times out before the indicated number of octets are received, the recipient MUST consider the message to be incomplete and close the connection.",
        Quote.mk "RFC 9112" "8" "A server that receives an incomplete request message, usually due to a canceled request or a triggered timeout exception, MAY send an error response prior to closing the connection.",
-       Quote.mk "RFC 1945" "1.3" "Both clients and servers should be aware that either party may close the connection prematurely, due to user action, automated time-out, or program failure, and should handle such closing in a predictable fashion."],
+       Quote.mk "RFC 1945" "1.3" "Both clients and servers should be aware that either party may close the connection prematurely, due to user action, automated time-out, or program failure, and should handle such closing in a predictable fashion.",
+       Quote.mk "RFC 9112" "9.5" "A client, server, or proxy MAY close the transport connection at any time."],
     text := "While fewer octets of a body have arrived than its framing announces, the application does not complete reading the body, and no successful response is sent. The server may answer with an error status, or wait, or close." }
 
 def chunkedMalformed : Requirement :=
@@ -399,7 +559,8 @@ def chunkSizeOverflow : Requirement :=
   { id := "HTTP-CHUNK-SIZE-OVERFLOW", category := .http, level := .must,
     quotes :=
       [Quote.mk "RFC 9112" "7.1" "Therefore, recipients MUST anticipate potentially large hexadecimal numerals and prevent parsing errors due to integer conversion overflows or precision loss due to integer representation.",
-       Quote.mk "RFC 9110" "2.3" "At a minimum, a recipient MUST be able to parse and process protocol element lengths that are at least as long as the values that it generates for those same protocol elements in other messages."],
+       Quote.mk "RFC 9110" "2.3" "At a minimum, a recipient MUST be able to parse and process protocol element lengths that are at least as long as the values that it generates for those same protocol elements in other messages.",
+       Quote.mk "RFC 9112" "7.1" "A recipient MUST be able to parse and decode the chunked transfer coding."],
     text := "A chunk size larger than the octets that follow is never read as a smaller number: the body is incomplete, and the application does not complete reading it. The server may refuse it with an error status." }
 
 def chunkExtIgnored : Requirement :=
@@ -407,7 +568,9 @@ def chunkExtIgnored : Requirement :=
     quotes :=
       [Quote.mk "RFC 9112" "7.1.1" "A recipient MUST ignore unrecognized chunk extensions.",
        Quote.mk "RFC 9110" "5.6.3" "A recipient MUST parse for such bad whitespace and remove it before interpreting the protocol element.",
-       Quote.mk "RFC 9110" "5.6.4" "Recipients that process the value of a quoted-string MUST handle a quoted-pair as if it were replaced by the octet following the backslash. quoted-pair = \"\\\" ( HTAB / SP / VCHAR / obs-text ) A sender SHOULD NOT generate a quoted-pair in a quoted-string except where necessary to quote DQUOTE and backslash octets occurring within that string."],
+       Quote.mk "RFC 9110" "5.6.4" "Recipients that process the value of a quoted-string MUST handle a quoted-pair as if it were replaced by the octet following the backslash. quoted-pair = \"\\\" ( HTAB / SP / VCHAR / obs-text ) A sender SHOULD NOT generate a quoted-pair in a quoted-string except where necessary to quote DQUOTE and backslash octets occurring within that string.",
+       Quote.mk "RFC 9112" "7.1" "A recipient MUST be able to parse and decode the chunked transfer coding.",
+       Quote.mk "RFC 2119" "5" "An implementation which does not include a particular option MUST be prepared to interoperate with another implementation which does include the option, though perhaps with reduced functionality."],
     text := "Chunk extensions do not change the body the application reads, and a request is not refused for carrying them (unless they exceed the size limits of the security policy)." }
 
 def trailerNotMerged : Requirement :=
@@ -416,7 +579,8 @@ def trailerNotMerged : Requirement :=
       [Quote.mk "RFC 9110" "6.5.1" "A recipient MUST NOT merge a trailer field into a header section unless the recipient understands the corresponding header field definition and that definition explicitly permits and defines how trailer field values can be safely merged.",
        Quote.mk "RFC 9112" "7.1.2" "A recipient MUST NOT merge a received trailer field into the header section unless its corresponding header field definition explicitly permits and instructs how the trailer field value can be safely merged.",
        Quote.mk "RFC 9110" "6.5.2" "At the end of a message, a recipient MAY treat the set of received trailer fields as a data structure of name/value pairs, similar to (but separate from) the header fields.",
-       Quote.mk "RFC 9112" "7.1.2" "A recipient that retains a received trailer field MUST either store/ forward the trailer field separately from the received header fields or merge the received trailer field into the header section."],
+       Quote.mk "RFC 9112" "7.1.2" "A recipient that retains a received trailer field MUST either store/ forward the trailer field separately from the received header fields or merge the received trailer field into the header section.",
+       Quote.mk "RFC 9112" "7.1.2" "The proper use and limitations of trailer fields are defined in Section 6.5 of [HTTP]. trailer-section = *( field-line CRLF ) A recipient that removes the chunked coding from a message MAY selectively retain or discard the received trailer fields."],
     text := "Fields received in the trailer section of a chunked body do not appear in the Rack environment as request header fields, and do not change the value of a header field received in the header section." }
 
 def contentLengthOverflow : Requirement :=
@@ -432,14 +596,18 @@ def hostInvalid : Requirement :=
       [Quote.mk "RFC 9112" "3.2" "A server MUST respond with a 400 (Bad Request) status code to any HTTP/1.1 request message that lacks a Host header field and to any request message that contains more than one Host header field line or a Host header field with an invalid field value.",
        Quote.mk "RFC 3986" "3.2.2" "Optionally, the least-significant two pieces may instead be represented in IPv4 address textual format.",
        Quote.mk "RFC 3986" "3.2.2" "A sequence of one or more consecutive zero-valued 16-bit pieces within the address may be elided, omitting all their digits and leaving exactly two consecutive colons in their place to mark the elision.",
-       Quote.mk "RFC 3986" "3.2.2" "IPv4address = dec-octet \".\" dec-octet \".\" dec-octet \".\" dec-octet dec-octet = DIGIT ; 0-9 / %x31-39 DIGIT ; 10-99 / \"1\" 2DIGIT ; 100-199 / \"2\" %x30-34 DIGIT ; 200-249 / \"25\" %x30-35 ; 250-255 A host identified by a registered name is a sequence of characters usually intended for lookup within a locally defined host or service name registry, though the URI's scheme-specific semantics may require that a specific registry (or fixed name table) be used instead."],
+       Quote.mk "RFC 3986" "3.2.2" "IPv4address = dec-octet \".\" dec-octet \".\" dec-octet \".\" dec-octet dec-octet = DIGIT ; 0-9 / %x31-39 DIGIT ; 10-99 / \"1\" 2DIGIT ; 100-199 / \"2\" %x30-34 DIGIT ; 200-249 / \"25\" %x30-35 ; 250-255 A host identified by a registered name is a sequence of characters usually intended for lookup within a locally defined host or service name registry, though the URI's scheme-specific semantics may require that a specific registry (or fixed name table) be used instead.",
+       Quote.mk "RFC 3986" "3.2.2" "The rightmost domain label of a fully qualified domain name in DNS may be followed by a single \".\" and should be if it is necessary to distinguish between the complete domain name and some local domain. reg-name = *( unreserved / pct-encoded / sub-delims ) If the URI scheme defines a default for host, then that default applies when the host subcomponent is undefined or when the registered name is empty (zero length).",
+       Quote.mk "RFC 3986" "3.2.2" "Non-ASCII characters must first be encoded according to UTF-8 [STD63], and then each octet of the corresponding UTF-8 sequence must be percent-encoded to be represented as URI characters.",
+       Quote.mk "RFC 3986" "3.2.3" "The port subcomponent of authority is designated by an optional port number in decimal following the host and delimited from it by a single colon (\":\") character. port = *DIGIT A scheme may define a default port."],
     text := "A request whose Host value is not uri-host with an optional port (RFC 9110 section 7.2, RFC 3986 section 3.2.2) is not delivered to the application, and the response status is 400. An empty Host value is valid." }
 
 def connectionClose : Requirement :=
   { id := "HTTP-CONNECTION-CLOSE", category := .http, level := .must,
     quotes :=
       [Quote.mk "RFC 9112" "9.6" "A server that receives a \"close\" connection option MUST initiate closure of the connection (see below) after it sends the final response to the request that contained the \"close\" connection option.",
-       Quote.mk "RFC 9112" "9.6" "The server MUST NOT process any further requests received on that connection."],
+       Quote.mk "RFC 9112" "9.6" "The server MUST NOT process any further requests received on that connection.",
+       Quote.mk "RFC 9110" "5.5" "When a specific version of HTTP allows such whitespace to appear in a message, a field parsing implementation MUST exclude such whitespace prior to evaluating the field value."],
     text := "After the response to a request carrying the close connection option, the server closes the connection and delivers no further request from it." }
 
 def connectionCloseAnnounced : Requirement :=
@@ -451,7 +619,8 @@ def connectionCloseAnnounced : Requirement :=
 def http10Close : Requirement :=
   { id := "HTTP-1.0-CLOSE", category := .http, level := .must,
     quotes :=
-      [Quote.mk "RFC 9112" "9.3" "A client MAY send additional requests on a persistent connection until it sends or receives a \"close\" connection option or receives an HTTP/1.0 response without a \"keep-alive\" connection option."],
+      [Quote.mk "RFC 9112" "9.3" "A client MAY send additional requests on a persistent connection until it sends or receives a \"close\" connection option or receives an HTTP/1.0 response without a \"keep-alive\" connection option.",
+       Quote.mk "RFC 2119" "5" "In the same vein an implementation which does include a particular option MUST be prepared to interoperate with another implementation which does not include the option (except, of course, for the feature the option provides.)"],
     text := "An HTTP/1.0 request without the keep-alive connection option ends the connection: the server closes it after the response and delivers no further request from it." }
 
 def teCloseAfter : Requirement :=
@@ -472,13 +641,16 @@ def framingErrorClose : Requirement :=
 def pipelineOrder : Requirement :=
   { id := "HTTP-PIPELINE-ORDER", category := .http, level := .must,
     quotes :=
-      [Quote.mk "RFC 9112" "9.3.2" "A server MAY process a sequence of pipelined requests in parallel if they all have safe methods (Section 9.2.1 of [HTTP]), but it MUST send the corresponding responses in the same order that the requests were received."],
+      [Quote.mk "RFC 9112" "9.3.2" "A server MAY process a sequence of pipelined requests in parallel if they all have safe methods (Section 9.2.1 of [HTTP]), but it MUST send the corresponding responses in the same order that the requests were received.",
+       Quote.mk "RFC 9112" "9.5" "A client, server, or proxy MAY close the transport connection at any time.",
+       Quote.mk "RFC 2119" "5" "An implementation which does not include a particular option MUST be prepared to interoperate with another implementation which does include the option, though perhaps with reduced functionality."],
     text := "Requests sent on one connection without waiting for responses are answered in the order they were sent. A server may close the connection instead of answering later ones." }
 
 def readBodyOrClose : Requirement :=
   { id := "HTTP-READ-BODY-OR-CLOSE", category := .http, level := .must,
     quotes :=
-      [Quote.mk "RFC 9112" "9.3" "A server MUST read the entire request message body or close the connection after sending its response; otherwise, the remaining data on a persistent connection would be misinterpreted as the next request."],
+      [Quote.mk "RFC 9112" "9.3" "A server MUST read the entire request message body or close the connection after sending its response; otherwise, the remaining data on a persistent connection would be misinterpreted as the next request.",
+       Quote.mk "RFC 9112" "9.5" "A client, server, or proxy MAY close the transport connection at any time."],
     text := "When the application does not read the request body, the next request on the connection still starts where the body ends: the server discards the rest of the body, or closes the connection." }
 
 def headNoContent : Requirement :=
@@ -487,7 +659,13 @@ def headNoContent : Requirement :=
       [Quote.mk "RFC 9110" "9.3.2" "The HEAD method is identical to GET except that the server MUST NOT send content in the response.",
        Quote.mk "RFC 9112" "6.3" "Any response to a HEAD request and any response with a 1xx (Informational), 204 (No Content), or 304 (Not Modified) status code is always terminated by the first empty line after the header fields, regardless of the header fields present in the message, and thus cannot contain a message body or trailer section.",
        Quote.mk "RFC 9110" "9.1" "This specification defines a number of standardized methods that are commonly used in HTTP, as outlined by the following table. +=========+============================================+=========+ | Method | Description | Section | | Name | | | +=========+============================================+=========+ | GET | Transfer a current representation of the | 9.3.1 | | | target resource. | | +---------+--------------------------------------------+---------+ | HEAD | Same as GET, but do not transfer the | 9.3.2 | | | response content. | | +---------+--------------------------------------------+---------+ | POST | Perform resource-specific processing on | 9.3.3 | | | the request content. | | +---------+--------------------------------------------+---------+ | PUT | Replace all current representations of the | 9.3.4 | | | target resource with the request content. | | +---------+--------------------------------------------+---------+ | DELETE | Remove all current representations of the | 9.3.5 | | | target resource. | | +---------+--------------------------------------------+---------+ | CONNECT | Establish a tunnel to the server | 9.3.6 | | | identified by the target resource. | | +---------+--------------------------------------------+---------+ | OPTIONS | Describe the communication options for the | 9.3.7 | | | target resource. | | +---------+--------------------------------------------+---------+ | TRACE | Perform a message loop-back test along the | 9.3.8 | | | path to the target resource. | | +---------+--------------------------------------------+---------+ Table 4 All general-purpose servers MUST support the methods GET and HEAD.",
-       Quote.mk "RFC 1945" "8.2" "The HEAD method is identical to GET except that the server must not return any Entity-Body in the response."],
+       Quote.mk "RFC 1945" "8.2" "The HEAD method is identical to GET except that the server must not return any Entity-Body in the response.",
+       Quote.mk "RFC 1945" "7.2" "All responses to the HEAD request method must not include a body, even though the presence of entity header fields may lead one to believe they do.",
+       Quote.mk "RFC 1945" "9.2" "The information returned with the response is dependent on the method used in the request, as follows: GET an entity corresponding to the requested resource is sent in the response; HEAD the response must only contain the header information and no Entity-Body; POST an entity describing or containing the result of the action. 201 Created The request has been fulfilled and resulted in a new resource being created.",
+       Quote.mk "RFC 3875" "4.3.3" "If it does, then the server MUST discard the message-body when reading the response from the script.",
+       Quote.mk "RFC 3875" "6.2.1" "The server MUST make any appropriate modifications to the script's output to ensure that the response to the client complies with the response protocol version.",
+       Quote.mk "RFC 3875" "6.2.4" "The server MUST make any appropriate modifications to the script's output to ensure that the response to the client complies with the response protocol version.",
+       Quote.mk "RFC 3875" "6.4" "The message-body SHOULD be sent unmodified to the client, except for HEAD requests or any required transfer-codings, content-codings or charset conversions. response-body = *OCTET"],
     text := "The response to a HEAD request carries no content, even when the application returns a body. Framing messages is the server's job: the Rack specification leaves HEAD to the server, and an application commonly returns the body it would have returned for GET." }
 
 def headContentLength : Requirement :=
@@ -501,7 +679,11 @@ def noContentStatus : Requirement :=
     quotes :=
       [Quote.mk "RFC 9112" "6.3" "Any response to a HEAD request and any response with a 1xx (Informational), 204 (No Content), or 304 (Not Modified) status code is always terminated by the first empty line after the header fields, regardless of the header fields present in the message, and thus cannot contain a message body or trailer section.",
        Quote.mk "RFC 9110" "8.6" "A server MUST NOT send a Content-Length header field in any response with a status code of 1xx (Informational) or 204 (No Content).",
-       Quote.mk "RFC 9112" "6.1" "A server MUST NOT send a Transfer-Encoding header field in any response with a status code of 1xx (Informational) or 204 (No Content)."],
+       Quote.mk "RFC 9112" "6.1" "A server MUST NOT send a Transfer-Encoding header field in any response with a status code of 1xx (Informational) or 204 (No Content).",
+       Quote.mk "RFC 1945" "7.2" "All 1xx (informational), 204 (no content), and 304 (not modified) responses must not include a body.",
+       Quote.mk "RFC 1945" "9.3" "Note: When automatically redirecting a POST request after receiving a 302 status code, some existing user agents will erroneously change it into a GET request. 304 Not Modified If the client has performed a conditional GET request and access is allowed, but the document has not been modified since the date and time specified in the If-Modified-Since field, the server must respond with this status code and not send an Entity-Body to the client.",
+       Quote.mk "RFC 3875" "6.2.1" "The server MUST make any appropriate modifications to the script's output to ensure that the response to the client complies with the response protocol version.",
+       Quote.mk "RFC 3875" "6.2.4" "The server MUST make any appropriate modifications to the script's output to ensure that the response to the client complies with the response protocol version."],
     text := "A 204 or 304 response carries no content, and a 204 response carries no Content-Length or Transfer-Encoding field." }
 
 def noInterimTo10 : Requirement :=
@@ -509,13 +691,20 @@ def noInterimTo10 : Requirement :=
     quotes :=
       [Quote.mk "RFC 9110" "15.2" "Since HTTP/1.0 did not define any 1xx status codes, a server MUST NOT send a 1xx response to an HTTP/1.0 client.",
        Quote.mk "RFC 9110" "10.1.1" "A server that receives a 100-continue expectation in an HTTP/1.0 request MUST ignore that expectation.",
-       Quote.mk "RFC 9110" "7.8" "A server that receives an Upgrade header field in an HTTP/1.0 request MUST ignore that Upgrade field."],
+       Quote.mk "RFC 9110" "7.8" "A server that receives an Upgrade header field in an HTTP/1.0 request MUST ignore that Upgrade field.",
+       Quote.mk "RFC 1945" "7.2" "All 1xx (informational), 204 (no content), and 304 (not modified) responses must not include a body.",
+       Quote.mk "RFC 3875" "6.2.1" "The server MUST make any appropriate modifications to the script's output to ensure that the response to the client complies with the response protocol version.",
+       Quote.mk "RFC 3875" "6.2.4" "The server MUST make any appropriate modifications to the script's output to ensure that the response to the client complies with the response protocol version.",
+       Quote.mk "RFC 2119" "5" "In the same vein an implementation which does include a particular option MUST be prepared to interoperate with another implementation which does not include the option (except, of course, for the feature the option provides.)"],
     text := "No 1xx response is sent to an HTTP/1.0 request, even one that carries Expect: 100-continue." }
 
 def noChunkedTo10 : Requirement :=
   { id := "HTTP-NO-CHUNKED-TO-1.0", category := .http, level := .must,
     quotes :=
-      [Quote.mk "RFC 9112" "6.1" "A server MUST NOT send a response containing Transfer-Encoding unless the corresponding request indicates HTTP/1.1 (or later minor revisions)."],
+      [Quote.mk "RFC 9112" "6.1" "A server MUST NOT send a response containing Transfer-Encoding unless the corresponding request indicates HTTP/1.1 (or later minor revisions).",
+       Quote.mk "RFC 3875" "6.2.1" "The server MUST make any appropriate modifications to the script's output to ensure that the response to the client complies with the response protocol version.",
+       Quote.mk "RFC 3875" "6.2.4" "The server MUST make any appropriate modifications to the script's output to ensure that the response to the client complies with the response protocol version.",
+       Quote.mk "RFC 2119" "5" "In the same vein an implementation which does include a particular option MUST be prepared to interoperate with another implementation which does not include the option (except, of course, for the feature the option provides.)"],
     text := "The response to an HTTP/1.0 request carries no Transfer-Encoding field." }
 
 def responseVersion : Requirement :=
@@ -523,7 +712,9 @@ def responseVersion : Requirement :=
     quotes :=
       [Quote.mk "RFC 9110" "6.2" "A server SHOULD send a response version equal to the highest version to which the server is conformant that has a major version less than or equal to the one received in the request.",
        Quote.mk "RFC 9112" "2.3" "A server MAY send an HTTP/1.0 response to an HTTP/1.1 request if it is known or suspected that the client incorrectly implements the HTTP specification and is incapable of correctly processing later version responses, such as when a client fails to parse the version number correctly or when an intermediary is known to blindly forward the HTTP-version even when it doesn't conform to the given minor version of the protocol.",
-       Quote.mk "RFC 9112" "2.3" "Such protocol downgrades SHOULD NOT be performed unless triggered by specific client attributes, such as when one or more of the request header fields (e.g., User-Agent) uniquely match the values sent by a client known to be in error."],
+       Quote.mk "RFC 9112" "2.3" "Such protocol downgrades SHOULD NOT be performed unless triggered by specific client attributes, such as when one or more of the request header fields (e.g., User-Agent) uniquely match the values sent by a client known to be in error.",
+       Quote.mk "RFC 1945" "6" "Response = Simple-Response | Full-Response Simple-Response = [ Entity-Body ] Full-Response = Status-Line ; Section 6.1 *( General-Header ; Section 4.3 | Response-Header ; Section 6.2 | Entity-Header ) ; Section 7.1 CRLF [ Entity-Body ] ; Section 7.2 A Simple-Response should only be sent in response to an HTTP/0.9 Simple-Request or if the server only supports the more limited HTTP/0.9 protocol.",
+       Quote.mk "RFC 3875" "4.1.16" "This MAY differ from the protocol version used by the server in its communication with the client."],
     text := "The status line of every response names HTTP/1.1." }
 
 def fieldsTooLarge : Requirement :=
@@ -544,7 +735,7 @@ def sizeLimits : Requirement :=
       [Quote.mk "RFC 9112" "3" "It is RECOMMENDED that all HTTP senders and recipients support, at a minimum, request-line lengths of 8000 octets.",
        Quote.mk "RFC 9110" "5.4" "A server that receives a request header field line, field value, or set of fields larger than it wishes to process MUST respond with an appropriate 4xx (Client Error) status code.",
        Quote.mk "RFC 9112" "7.1.1" "A server ought to limit the total length of chunk extensions received in a request to an amount reasonable for the services provided, in the same way that it applies length limitations and timeouts for other parts of a message, and generate an appropriate 4xx (Client Error) response if that amount is exceeded."],
-    text := "Requests within these limits are processed, not refused for their size: a request line of at most 8000 octets, field names of at most 256 octets, field lines of at most 8000 octets, at most 100 field lines totalling at most 16000 octets, and chunk extensions totalling at most 4096 octets per body. Beyond a limit a server may refuse the request with an error status." }
+    text := "Requests within these limits are processed, not refused for their size: a request line of at most 8000 octets, field names of at most 256 octets, field lines of at most 8000 octets, at most 100 field lines totalling at most 16000 octets, and chunk extensions totalling at most 4096 octets per body. Beyond a limit a server may refuse the request with an error status. A request line longer than 1024 octets may also be refused, against the recommendation HTTP-REQUEST-LINE-8000 states." }
 
 def malformedClose : Requirement :=
   { id := "HTTP-MALFORMED-CLOSE", category := .http, level := .should,
@@ -1086,8 +1277,9 @@ def expectContinue : Requirement :=
 def emptyAuthority : Requirement :=
   { id := "HTTP-EMPTY-AUTHORITY", category := .http, level := .should,
     quotes :=
-      [Quote.mk "RFC 9112" "3.3" "If the target URI's authority component is empty and its URI scheme requires a non-empty authority (as is the case for \"http\" and \"https\"), the server can reject the request or determine whether a configured default applies that is consistent with the incoming connection's context."],
-    text := "A request whose Host field is empty, so that its target URI has an empty authority, may be refused with a 4xx status, or delivered with a default the server configures." }
+      [Quote.mk "RFC 9112" "3.3" "If there is no Host header field or if its field value is empty or invalid, the target URI's authority component is empty.",
+       Quote.mk "RFC 9112" "3.3" "If the target URI's authority component is empty and its URI scheme requires a non-empty authority (as is the case for \"http\" and \"https\"), the server can reject the request or determine whether a configured default applies that is consistent with the incoming connection's context."],
+    text := "A request whose target URI has an empty authority, because its Host field is empty or, for an HTTP/1.0 request whose target carries no authority, absent, may be refused with a 4xx status, or delivered with a default the server configures." }
 
 def uriNormalization : Requirement :=
   { id := "HTTP-URI-NORMALIZATION", category := .http, level := .should,
@@ -1183,6 +1375,15 @@ def protocolUpgrade : Requirement :=
     quotes :=
       [Quote.mk "Rack SPEC" "The rack.protocol Header" "Setting this value informs the server that it should perform a connection upgrade."],
     text := "When the environment offers a protocol in rack.protocol and the application returns a rack.protocol header naming it, the server switches: it answers 101 (Switching Protocols) with an Upgrade field naming the protocol. Answering with the application's own status instead goes against the recommendation." }
+
+def preconditionFields : Requirement :=
+  { id := "HTTP-PRECONDITION-FIELDS-DELIVERED", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9110" "13.1.1" "When an origin server receives a request that selects a representation and that request includes an If-Match header field, the origin server MUST evaluate the If-Match condition per Section 13.2 prior to performing the method.",
+       Quote.mk "RFC 9110" "13.1.2" "When an origin server receives a request that selects a representation and that request includes an If-None-Match header field, the origin server MUST evaluate the If-None-Match condition per Section 13.2 prior to performing the method.",
+       Quote.mk "RFC 9110" "13.1.4" "When an origin server receives a request that selects a representation and that request includes an If-Unmodified-Since header field without an If-Match header field, the origin server MUST evaluate the If-Unmodified-Since condition per Section 13.2 prior to performing the method.",
+       Quote.mk "RFC 9110" "13.1.5" "A server that receives an If-Range header field on a Range request MUST evaluate the condition per Section 13.2 prior to performing the method."],
+    text := "A delivered request that carries If-Match, If-None-Match, If-Unmodified-Since or If-Range has HTTP_IF_MATCH, HTTP_IF_NONE_MATCH, HTTP_IF_UNMODIFIED_SINCE or HTTP_IF_RANGE in its environment. Under Rack the application is the part of the origin server that evaluates the condition, so the server must not drop the field; the value it holds is held to RACK-ENV-HTTP-FIELDS like any other field's." }
 
 /-- Every requirement the oracle can cite. -/
 def all : List Requirement :=
@@ -1339,7 +1540,8 @@ def all : List Requirement :=
    fullHijack,
    partialHijack,
    responseFinished,
-   protocolUpgrade]
+   protocolUpgrade,
+   preconditionFields]
 
 end Req
 

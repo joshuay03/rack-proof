@@ -71,6 +71,7 @@ def presenceJson : Presence → List (String × Json)
   | .required => [("presence", "required")]
   | .optional => [("presence", "optional")]
   | .recommended r => [("presence", "recommended"), ("presence_requirement", r.id)]
+  | .requiredBy r => [("presence", "required"), ("presence_requirement", r.id)]
 
 def patternJson (p : Pattern) : Json := Json.arr (p.map hex).toArray
 
@@ -107,7 +108,14 @@ def responseExpectJson (e : ResponseExpect) : Json :=
           ("except", Json.arr (except.map fun n => Json.str (asciiString n)).toArray)]
       | none => Json.null),
     ("version_requirement", Req.responseVersion.id),
-    ("expect_continue", optReq e.expectContinue)]
+    ("expect_continue", optReq e.expectContinue),
+    ("content_length_must_be", match e.contentLengthMustBe with
+      | some (n, r) => Json.mkObj [("value", toJson n), ("requirement", r.id)]
+      | none => Json.null),
+    ("same_validators_as", match e.sameValidatorsAs with
+      | some (k, r, fields) => Json.mkObj [("offset", toJson k), ("requirement", r.id),
+          ("fields", Json.arr (fields.map fun n => Json.str (asciiString n)).toArray)]
+      | none => Json.null)]
 
 def envExpectJson (e : EnvExpect) : Json :=
   Json.mkObj (([("key", Json.str e.key),
@@ -154,7 +162,8 @@ partial def outcomeJson : Outcome → List (String × Json)
      ("response_requirement", a.responseRequirement.id),
      ("after", afterJson a.after),
      ("response", responseExpectJson a.response),
-     ("permissions", Json.arr (a.permissions.map fun r => Json.str r.id).toArray)]
+     ("permissions", Json.arr (a.permissions.map fun r => Json.str r.id).toArray),
+     ("respond_index", toJson a.respondIndex)]
 
 partial def connJson : Conn → Json
   | .node o cs =>
@@ -171,30 +180,36 @@ def withRules : Json → Json
 def errorJson (msg : String) : Json :=
   Json.mkObj [("protocol", toJson protocolVersion), ("error", msg)]
 
-/-- Read the optional response directive: what the application returns. -/
-def specOf (req : Json) : Except String ResponseSpec :=
+/-- Read one response directive: what the application returns. -/
+def specOne (r : Json) : Except String ResponseSpec := do
+  let status := (r.getObjValAs? Nat "status").toOption.getD 200
+  let readsBody := (r.getObjValAs? Bool "reads_body").toOption.getD true
+  let bodyKind : BodyKind :=
+    match (r.getObjValAs? String "body_kind").toOption.getD "array" with
+    | "enumerable" => .enumerable | "each_and_call" => .eachAndCall | "streaming" => .streaming
+    | "hijack_full" => .hijackFull | "hijack_partial" => .hijackPartial | _ => .array
+  let responseFinished := (r.getObjValAs? Bool "response_finished").toOption.getD false
+  let protocol := ((r.getObjValAs? String "protocol").toOption.bind fromHex)
+  let headers ← match r.getObjValAs? (Array (Array String)) "headers" with
+    | .ok hs => hs.toList.mapM fun pair =>
+      match pair.toList with
+      | [n, v] =>
+        match fromHex n, fromHex v with
+        | some n, some v => .ok (n.map lower, v)
+        | _, _ => .error "respond.headers must be hexadecimal"
+      | _ => .error "respond.headers entries must be [name, value]"
+    | .error _ => .ok []
+  let bodyLength := ((r.getObjValAs? String "body").toOption.bind fromHex).map (·.length)
+  .ok { status := status, headers := headers, readsBody := readsBody, bodyKind := bodyKind,
+        responseFinished := responseFinished, protocol := protocol, bodyLength := bodyLength }
+
+/-- Read the optional response directive: one response, or a list the
+application gives the requests on the connection in turn. -/
+def specOf (req : Json) : Except String (List ResponseSpec) :=
   match req.getObjVal? "respond" with
-  | .error _ => .ok {}
-  | .ok r => do
-    let status := (r.getObjValAs? Nat "status").toOption.getD 200
-    let readsBody := (r.getObjValAs? Bool "reads_body").toOption.getD true
-    let bodyKind : BodyKind :=
-      match (r.getObjValAs? String "body_kind").toOption.getD "array" with
-      | "enumerable" => .enumerable | "each_and_call" => .eachAndCall | "streaming" => .streaming
-      | "hijack_full" => .hijackFull | "hijack_partial" => .hijackPartial | _ => .array
-    let responseFinished := (r.getObjValAs? Bool "response_finished").toOption.getD false
-    let protocol := ((r.getObjValAs? String "protocol").toOption.bind fromHex)
-    let headers ← match r.getObjValAs? (Array (Array String)) "headers" with
-      | .ok hs => hs.toList.mapM fun pair =>
-        match pair.toList with
-        | [n, v] =>
-          match fromHex n, fromHex v with
-          | some n, some v => .ok (n.map lower, v)
-          | _, _ => .error "respond.headers must be hexadecimal"
-        | _ => .error "respond.headers entries must be [name, value]"
-      | .error _ => .ok []
-    .ok { status := status, headers := headers, readsBody := readsBody, bodyKind := bodyKind,
-          responseFinished := responseFinished, protocol := protocol }
+  | .error _ => .ok [{}]
+  | .ok (.arr rs) => rs.toList.mapM specOne
+  | .ok r => (specOne r).map ([·])
 
 def violationJson (v : Violation) : Json :=
   Json.mkObj [("requirement", v.requirement.id), ("message", v.message), ("expected", v.expected),
@@ -239,7 +254,8 @@ def handle (line : String) : Json :=
           | _, _ => errorJson "judge needs \"input\" or \"chunks\""
       | .ok "response" =>
         match specOf req, req.getObjValAs? String "request", req.getObjValAs? String "message" with
-        | .ok spec, .ok rq, .ok msg =>
+        | .ok specs, .ok rq, .ok msg =>
+          let spec := specs.headD {}
           match fromHex rq, fromHex msg with
           | some rq, some msg =>
             let ctx : ResponseContext :=

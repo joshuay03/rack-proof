@@ -30,7 +30,10 @@ a cache; RFC 9113 and RFC 9114 (HTTP/2, HTTP/3), outside the charter's
 current scope; RFC 3986's updates RFC 7320 and RFC 8820, which constrain the
 authors of other specifications rather than implementations; and RFC 6455's
 updates RFC 7936, RFC 8307 and RFC 8441, which concern registries, well-known
-URIs and HTTP/2.
+URIs and HTTP/2; RFC 8446 and RFC 2818 (TLS and HTTP over TLS), because TLS
+is outside the charter; and RFC 7230, which the Rack specification cites for
+the token grammar of header names but which RFC 9110 and RFC 9112 obsolete
+(the token rule is unchanged in RFC 9110 section 5.6.2).
 
 `RackProof::Sources` (`lib/rack_proof/sources.rb`) splits each text into
 sections and lists its normative statements: sentences with the capitalized

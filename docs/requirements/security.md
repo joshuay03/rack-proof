@@ -19,6 +19,18 @@ It is project policy: section "1" of the Rack Proof Security Policy.
 When a server listening only for HTTP request messages, or processing what appears from the start-line to be an HTTP request message, receives a sequence of octets that does not match the HTTP-message grammar aside from the robustness exceptions listed above, the server SHOULD respond with a 400 (Bad Request) response and close the connection.
 ```
 
+"RFC 9112" section "3" says:
+
+```text
+A request-line begins with a method token, followed by a single space (SP), the request-target, and another single space (SP), and ends with the protocol version. request-line = method SP request-target SP HTTP-version Although the request-line grammar rule requires that each of the component elements be separated by a single SP octet, recipients MAY instead parse on whitespace-delimited word boundaries and, aside from the CRLF terminator, treat any form of whitespace as the SP separator while ignoring preceding or trailing whitespace; such whitespace includes one or more of the following octets: SP, HTAB, VT (%x0B), FF (%x0C), or bare CR.
+```
+
+"RFC 9112" section "3.2" says:
+
+```text
+A recipient SHOULD NOT attempt to autocorrect and then process the request without a redirect, since the invalid request-line might be deliberately crafted to bypass security filters along the request chain.
+```
+
 Rack Proof enforces:
 
 ```text
@@ -51,6 +63,12 @@ It is project policy: section "2" of the Rack Proof Security Policy.
 
 ```text
 Recipients of an invalid request-line SHOULD respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded.
+```
+
+"RFC 9112" section "3.2" says:
+
+```text
+A recipient SHOULD NOT attempt to autocorrect and then process the request without a redirect, since the invalid request-line might be deliberately crafted to bypass security filters along the request chain.
 ```
 
 Rack Proof enforces:
@@ -117,6 +135,12 @@ A server that receives an incomplete request message, usually due to a canceled 
 
 ```text
 Both clients and servers should be aware that either party may close the connection prematurely, due to user action, automated time-out, or program failure, and should handle such closing in a predictable fashion.
+```
+
+"RFC 9110" section "5.3" says:
+
+```text
+A server MUST NOT apply a request to the target resource until it receives the entire request header section, since later header field lines might include conditionals, authentication credentials, or deliberately misleading duplicate header fields that could impact request processing.
 ```
 
 Rack Proof enforces:
@@ -192,7 +216,7 @@ A server ought to limit the total length of chunk extensions received in a reque
 Rack Proof enforces:
 
 ```text
-Requests within these limits are processed, not refused for their size: a request line of at most 8000 octets, field names of at most 256 octets, field lines of at most 8000 octets, at most 100 field lines totalling at most 16000 octets, and chunk extensions totalling at most 4096 octets per body. Beyond a limit a server may refuse the request with an error status.
+Requests within these limits are processed, not refused for their size: a request line of at most 8000 octets, field names of at most 256 octets, field lines of at most 8000 octets, at most 100 field lines totalling at most 16000 octets, and chunk extensions totalling at most 4096 octets per body. Beyond a limit a server may refuse the request with an error status. A request line longer than 1024 octets may also be refused, against the recommendation HTTP-REQUEST-LINE-8000 states.
 ```
 
 It is formalized by the Lean definition "RackProof.Rack.sizeRefusals".

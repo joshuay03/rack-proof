@@ -78,8 +78,12 @@ module RackProof
     # Every normative statement of +name+, in document order: each sentence
     # that uses a key word as the document's convention defines them.
     def normative_passages(name)
-      doc = document(name)
-      pattern = { bcp14: BCP14, lowercase: LOWERCASE, none: nil }.fetch(doc.keywords)
+      @passages ||= {}
+      @passages[name] ||= find_passages(name).freeze
+    end
+
+    def find_passages(name)
+      pattern = { bcp14: BCP14, lowercase: LOWERCASE, none: nil }.fetch(document(name).keywords)
       return [] unless pattern
 
       sections(name).flat_map do |section, body|

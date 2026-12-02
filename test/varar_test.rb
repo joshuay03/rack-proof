@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "varar_offsets"
 require "varar/minitest"
 
 # Every Markdown file under docs/ is executable: its examples are run through

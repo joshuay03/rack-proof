@@ -527,8 +527,15 @@ def judgeWritten (ctx : ResponseContext) (interim : List Written) (w : Written) 
       ["content-length", "transfer-encoding"].filterMap fun n =>
         if i.has n then some (violation Req.noContentStatus s!"a {i.status} response carries {n}" s!"no {n}" "present")
         else none
+  -- A refusal, or any response the server writes itself, is no more allowed
+  -- a 1xx before it than a delivery is, when the request is HTTP/1.0.
+  let interimTo10 : List Violation :=
+    if ctx.own ∧ interim ≠ [] ∧ ctx.request.any (fun q => q.line.major = 49 ∧ q.line.minor = 48) then
+      [violation Req.noInterimTo10 "a 1xx response was sent to an HTTP/1.0 request" "no 1xx response"
+        (", ".intercalate (interim.map fun i => toString i.status))]
+    else []
   syntaxV ++ version ++ dates ++ repeated ++ framing ++ own ++ lists ++ commonForm ++ hop ++ roles ++
-    upgrade ++ websocket ++ cookies ++ rack ++ trailers ++ notModified ++ interims
+    upgrade ++ websocket ++ cookies ++ rack ++ trailers ++ notModified ++ interims ++ interimTo10
 
 /-- Every requirement `judgeWritten` can report. -/
 def responseRules : List Requirement :=
@@ -540,7 +547,7 @@ def responseRules : List Requirement :=
    Req.respRoleElements, Req.upgrade101Header, Req.upgradeIgnored10, Req.upgradeOnlyOffered,
    Req.upgradeExpectContinue, Req.websocketExtensions, Req.rackHeadersHidden, Req.contentTypeNotAdded,
    Req.respTrailerFields, Req.respTrailerDeclared, Req.resp304NoAddedMetadata, Req.setCookieNotFolded,
-   Req.websocketSubprotocol]
+   Req.websocketSubprotocol, Req.noInterimTo10]
 
 /-- Read the responses in `bs` (the octets the server wrote for one request:
 any 1xx responses, then the final one and its content) and judge them. -/
