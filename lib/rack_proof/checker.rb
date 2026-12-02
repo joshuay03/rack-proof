@@ -3,6 +3,7 @@
 require "json"
 require_relative "bytes"
 require_relative "client"
+require_relative "probe_app"
 
 module RackProof
   # One way in which an observation is not permitted by the oracle's verdict.
@@ -125,8 +126,12 @@ module RackProof
       response, pos = parse(state.pos, head: head_kind(verdict.request.method))
       @responses[offset] = response
       @head_end = offset + verdict.raw.fetch("head_length", 0)
+      @response_start = state.pos
       findings.concat(response_findings(verdict, response, raw_record, pos))
-      findings.concat(written(offset, state.pos, response.complete ? pos : @exchange.raw.bytesize, own: false)) if response
+      # What a hijacking application writes is its own, not the server's.
+      if response && verdict.expected_response.content != :verbatim
+        findings.concat(written(offset, state.pos, response.complete ? pos : @exchange.raw.bytesize, own: false))
+      end
       after(verdict, verdict.after, offset, State.new(records: state.records.drop(1), pos: pos), findings)
     end
 
@@ -353,6 +358,14 @@ module RackProof
                                 expected: expect.status.to_s, observed: response.status.to_s)
       end
       application_body = @respond&.body || raw_record
+      if expect.content == :verbatim
+        octets = ProbeApp.hijack_octets(@respond.status, @respond.headers.to_h, application_body)
+        unless @exchange.raw.byteslice(@response_start, octets.bytesize + 1) == octets
+          findings << Finding.new(requirement: expect.content_requirement, message: "the client did not receive exactly what the application wrote",
+                                  expected: quote(octets), observed: quote(@exchange.raw.byteslice(@response_start..).to_s))
+        end
+        return findings
+      end
       if expect.content == :application && response.body != application_body
         findings << Finding.new(requirement: expect.content_requirement, message: "the response body is not the application's",
                                 expected: quote(application_body), observed: quote(response.body))

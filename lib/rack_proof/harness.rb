@@ -140,7 +140,7 @@ module RackProof
         index = lines.index { |line| line.include?(marker.unpack1("H*")) }
         if index
           @offset += lines[0..index].sum { |line| line.bytesize + 1 }
-          return lines[0...index].reject { |line| sync_record?(line) }
+          return merge_late(lines[0...index].reject { |line| sync_record?(line) })
         end
         if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
           raise "the server stopped answering well-formed requests:\n#{@server.output}"
@@ -148,6 +148,18 @@ module RackProof
 
         sleep 0.005
       end
+    end
+
+    # Fold the facts of late records (written when the server was done with a
+    # body or called back) into the invocation record they belong to.
+    def merge_late(lines)
+      parsed = lines.map { |line| JSON.parse(line) }
+      records = parsed.reject { |r| r.key?("late") }
+      parsed.select { |r| r.key?("late") }.each do |late|
+        record = records.find { |r| r["id"] == late["late"] } or next
+        record["facts"] = record.fetch("facts", {}).merge(late.fetch("facts"))
+      end
+      records.map { |r| JSON.generate(r) }
     end
 
     def sync_record?(line)

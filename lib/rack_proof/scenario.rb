@@ -9,15 +9,22 @@ module RackProof
   # observed). +headers+ are [name, value] pairs, +body+ is the octets it
   # returns (nil means its default body), and +reads_body+ says whether it
   # reads the request body before answering.
-  Response = Data.define(:status, :headers, :body, :reads_body) do
-    def initialize(status: 200, headers: [], body: nil, reads_body: true)
+  # +body_kind+ is "array" (the default), "enumerable", "each_and_call",
+  # "streaming", "hijack_full" or "hijack_partial"; +response_finished+ makes
+  # the application append a callable to rack.response_finished; +protocol+
+  # makes it ask to switch to that protocol when the environment offers it.
+  Response = Data.define(:status, :headers, :body, :reads_body, :body_kind, :response_finished, :protocol) do
+    def initialize(status: 200, headers: [], body: nil, reads_body: true, body_kind: "array",
+                   response_finished: false, protocol: nil)
       super(status: Integer(status), headers: headers.map { |n, v| [n.to_s.downcase.b, v.to_s.b] },
-            body: body&.b, reads_body: reads_body)
+            body: body&.b, reads_body: reads_body, body_kind: body_kind, response_finished: response_finished,
+            protocol: protocol&.b)
     end
 
     def to_h_for_app
       { "status" => status, "headers" => headers.map { |n, v| [Bytes.hex(n), Bytes.hex(v)] },
-        "body" => body && Bytes.hex(body), "reads_body" => reads_body }
+        "body" => body && Bytes.hex(body), "reads_body" => reads_body, "body_kind" => body_kind,
+        "response_finished" => response_finished, "protocol" => protocol && Bytes.hex(protocol) }
     end
   end
 
@@ -96,7 +103,8 @@ module RackProof
     def self.response_from(r)
       Response.new(status: r.fetch("status", 200), headers: r.fetch("headers", []),
                    body: r.key?("body_hex") ? Bytes.unhex(r["body_hex"]) : r["body"],
-                   reads_body: r.fetch("reads_body", true))
+                   reads_body: r.fetch("reads_body", true), body_kind: r.fetch("body_kind", "array"),
+                   response_finished: r.fetch("response_finished", false), protocol: r["protocol"])
     end
 
     def self.load_dir(dir)

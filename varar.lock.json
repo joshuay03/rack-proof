@@ -3956,7 +3956,7 @@
       ]
     },
     "docs/requirements/rack.md": {
-      "sourceHash": "fnv1a:1ee6b6c8",
+      "sourceHash": "fnv1a:de7565fb",
       "examples": [
         {
           "name": "Requirement \"RACK-ENV-REQUEST-METHOD\"",
@@ -5217,6 +5217,374 @@
         {
           "name": "The oracle cites it",
           "line": 1380
+        },
+        {
+          "name": "Requirement \"RACK-BODY-CLOSED\"",
+          "line": 1386
+        },
+        {
+          "name": "It is a \"rack\" requirement at the \"must\" level",
+          "line": 1388
+        },
+        {
+          "name": "\"Rack SPEC\" section \"The Body\" says:",
+          "line": 1390
+        },
+        {
+          "name": "\"Rack SPEC\" section \"The Body\" says:",
+          "line": 1396
+        },
+        {
+          "name": "\"Rack SPEC\" section \"The Body\" says:",
+          "line": 1402
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 1408
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.bodyFacts\"",
+          "line": 1414
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 1416
+        },
+        {
+          "name": "The application returns a \"enumerable\" body",
+          "line": 1422
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 1424
+        },
+        {
+          "name": "Requirement \"RACK-BODY-EACH-ONCE\"",
+          "line": 1430
+        },
+        {
+          "name": "It is a \"rack\" requirement at the \"must\" level",
+          "line": 1432
+        },
+        {
+          "name": "\"Rack SPEC\" section \"Enumerable Body\" says:",
+          "line": 1434
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 1440
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.bodyFacts\"",
+          "line": 1446
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 1448
+        },
+        {
+          "name": "The application returns a \"enumerable\" body",
+          "line": 1454
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 1456
+        },
+        {
+          "name": "Requirement \"RACK-BODY-EACH-PREFERRED\"",
+          "line": 1460
+        },
+        {
+          "name": "It is a \"rack\" requirement at the \"must\" level",
+          "line": 1462
+        },
+        {
+          "name": "\"Rack SPEC\" section \"The Body\" says:",
+          "line": 1464
+        },
+        {
+          "name": "\"Rack SPEC\" section \"The Body\" says:",
+          "line": 1470
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 1476
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.bodyFacts\"",
+          "line": 1482
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 1484
+        },
+        {
+          "name": "The application returns a \"each_and_call\" body",
+          "line": 1490
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 1492
+        },
+        {
+          "name": "Requirement \"RACK-BODY-NOT-CONSUMED-AFTER-CLOSE\"",
+          "line": 1496
+        },
+        {
+          "name": "It is a \"rack\" requirement at the \"should\" level",
+          "line": 1498
+        },
+        {
+          "name": "\"Rack SPEC\" section \"The Body\" says:",
+          "line": 1500
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 1506
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.bodyFacts\"",
+          "line": 1512
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 1514
+        },
+        {
+          "name": "The application returns a \"enumerable\" body",
+          "line": 1520
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 1522
+        },
+        {
+          "name": "Requirement \"RACK-STREAMING-BODY-CALL\"",
+          "line": 1526
+        },
+        {
+          "name": "It is a \"rack\" requirement at the \"must\" level",
+          "line": 1528
+        },
+        {
+          "name": "\"Rack SPEC\" section \"Streaming Body\" says:",
+          "line": 1530
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 1536
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.bodyFacts\"",
+          "line": 1542
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 1544
+        },
+        {
+          "name": "The application returns a \"streaming\" body",
+          "line": 1550
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 1552
+        },
+        {
+          "name": "Requirement \"RACK-STREAMING-BODY-STREAM\"",
+          "line": 1556
+        },
+        {
+          "name": "It is a \"rack\" requirement at the \"must\" level",
+          "line": 1558
+        },
+        {
+          "name": "\"Rack SPEC\" section \"Streaming Body\" says:",
+          "line": 1560
+        },
+        {
+          "name": "\"Rack SPEC\" section \"Streaming Body\" says:",
+          "line": 1566
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 1572
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.bodyFacts\"",
+          "line": 1578
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 1580
+        },
+        {
+          "name": "The application returns a \"streaming\" body",
+          "line": 1586
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 1588
+        },
+        {
+          "name": "Requirement \"RACK-STREAMING-BODY-WRITE\"",
+          "line": 1592
+        },
+        {
+          "name": "It is a \"rack\" requirement at the \"must\" level",
+          "line": 1594
+        },
+        {
+          "name": "\"Rack SPEC\" section \"Streaming Body\" says:",
+          "line": 1596
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 1602
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.respond\"",
+          "line": 1608
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 1610
+        },
+        {
+          "name": "The application returns a \"streaming\" body",
+          "line": 1616
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 1618
+        },
+        {
+          "name": "Requirement \"RACK-FULL-HIJACK\"",
+          "line": 1622
+        },
+        {
+          "name": "It is a \"rack\" requirement at the \"must\" level",
+          "line": 1624
+        },
+        {
+          "name": "\"Rack SPEC\" section \"Full Hijack\" says:",
+          "line": 1626
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 1632
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.respond\"",
+          "line": 1638
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 1640
+        },
+        {
+          "name": "The application returns a \"hijack_full\" body",
+          "line": 1646
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 1648
+        },
+        {
+          "name": "Requirement \"RACK-PARTIAL-HIJACK\"",
+          "line": 1654
+        },
+        {
+          "name": "It is a \"rack\" requirement at the \"must\" level",
+          "line": 1656
+        },
+        {
+          "name": "\"Rack SPEC\" section \"Partial Hijack\" says:",
+          "line": 1658
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 1664
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.respond\"",
+          "line": 1670
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 1672
+        },
+        {
+          "name": "The application returns a \"hijack_partial\" body",
+          "line": 1678
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 1680
+        },
+        {
+          "name": "Requirement \"RACK-RESPONSE-FINISHED\"",
+          "line": 1686
+        },
+        {
+          "name": "It is a \"rack\" requirement at the \"must\" level",
+          "line": 1688
+        },
+        {
+          "name": "\"Rack SPEC\" section \"rack.response_finished\" says:",
+          "line": 1690
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 1696
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.bodyFacts\"",
+          "line": 1702
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 1704
+        },
+        {
+          "name": "The application appends a callable to rack.response_finished",
+          "line": 1710
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 1712
+        },
+        {
+          "name": "Requirement \"RACK-RESPONSE-PROTOCOL-UPGRADE\"",
+          "line": 1716
+        },
+        {
+          "name": "It is a \"rack\" requirement at the \"should\" level",
+          "line": 1718
+        },
+        {
+          "name": "\"Rack SPEC\" section \"The rack.protocol Header\" says:",
+          "line": 1720
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 1726
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.respond\"",
+          "line": 1732
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 1734
+        },
+        {
+          "name": "The application asks to switch to \"websocket\"",
+          "line": 1740
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 1742
         }
       ]
     },

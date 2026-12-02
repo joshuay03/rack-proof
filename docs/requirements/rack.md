@@ -1380,3 +1380,365 @@ GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 The oracle cites it.
 
 Every verdict lists this requirement among its response rules: the harness hands each response the server writes, with the request it answers, to the oracle, which judges it as written.
+
+## RACK-BODY-CLOSED
+
+Requirement "RACK-BODY-CLOSED".
+
+It is a "rack" requirement at the "must" level.
+
+"Rack SPEC" section "The Body" says:
+
+```text
+The Body must either be consumed or returned.
+```
+
+"Rack SPEC" section "The Body" says:
+
+```text
+Then, if the Body responds to close, it must be called to release any resources associated with the generation of the body.
+```
+
+"Rack SPEC" section "The Body" says:
+
+```text
+In other words, close must always be called at least once; typically after the web server has sent the response to the client, but also in cases where the Rack application makes internal/virtual requests and discards the response.
+```
+
+Rack Proof enforces:
+
+```text
+When the application returns a body that responds to close, the server calls close on it once it is done with the body. The probe's Enumerable and Streaming bodies report the calls they receive.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.bodyFacts".
+
+A client sends these octets:
+
+```text
+GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The application returns a "enumerable" body.
+
+The oracle cites it.
+
+The probe's Enumerable and Streaming bodies record each call the server makes and report them when the server closes the body; a body never closed reports nothing.
+
+## RACK-BODY-EACH-ONCE
+
+Requirement "RACK-BODY-EACH-ONCE".
+
+It is a "rack" requirement at the "must" level.
+
+"Rack SPEC" section "Enumerable Body" says:
+
+```text
+The Enumerable Body must respond to each, which must only be called once, must not be called after being closed, and must only yield String values.
+```
+
+Rack Proof enforces:
+
+```text
+The server calls each on an Enumerable Body once, and not after close: the body reports each, then close.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.bodyFacts".
+
+A client sends these octets:
+
+```text
+GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The application returns a "enumerable" body.
+
+The oracle cites it.
+
+## RACK-BODY-EACH-PREFERRED
+
+Requirement "RACK-BODY-EACH-PREFERRED".
+
+It is a "rack" requirement at the "must" level.
+
+"Rack SPEC" section "The Body" says:
+
+```text
+A Body that responds to both each and call must be treated as an Enumerable Body, not a Streaming Body.
+```
+
+"Rack SPEC" section "The Body" says:
+
+```text
+If it responds to each, you must call each and not call.
+```
+
+Rack Proof enforces:
+
+```text
+A body that responds to both each and call is treated as an Enumerable Body: the server calls each and never call.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.bodyFacts".
+
+A client sends these octets:
+
+```text
+GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The application returns a "each_and_call" body.
+
+The oracle cites it.
+
+## RACK-BODY-NOT-CONSUMED-AFTER-CLOSE
+
+Requirement "RACK-BODY-NOT-CONSUMED-AFTER-CLOSE".
+
+It is a "rack" requirement at the "should" level.
+
+"Rack SPEC" section "The Body" says:
+
+```text
+After calling close, the Body is considered closed and should not be consumed again.
+```
+
+Rack Proof enforces:
+
+```text
+After the server calls close on a body it calls neither each nor call on it.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.bodyFacts".
+
+A client sends these octets:
+
+```text
+GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The application returns a "enumerable" body.
+
+The oracle cites it.
+
+## RACK-STREAMING-BODY-CALL
+
+Requirement "RACK-STREAMING-BODY-CALL".
+
+It is a "rack" requirement at the "must" level.
+
+"Rack SPEC" section "Streaming Body" says:
+
+```text
+The Streaming Body must respond to call, which must only be called once, must not be called after being closed, and accept a stream argument.
+```
+
+Rack Proof enforces:
+
+```text
+The server calls a Streaming Body's call once, with one argument, the stream, and not after close.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.bodyFacts".
+
+A client sends these octets:
+
+```text
+GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The application returns a "streaming" body.
+
+The oracle cites it.
+
+## RACK-STREAMING-BODY-STREAM
+
+Requirement "RACK-STREAMING-BODY-STREAM".
+
+It is a "rack" requirement at the "must" level.
+
+"Rack SPEC" section "Streaming Body" says:
+
+```text
+The stream argument must respond to: read, write, <<, flush, close, close_read, close_write, and +closed?+.
+```
+
+"Rack SPEC" section "Streaming Body" says:
+
+```text
+Servers may simply pass on real IO objects to the Streaming Body.
+```
+
+Rack Proof enforces:
+
+```text
+The stream a server passes to a Streaming Body responds to read, write, <<, flush, close, close_read, close_write and closed?.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.bodyFacts".
+
+A client sends these octets:
+
+```text
+GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The application returns a "streaming" body.
+
+The oracle cites it.
+
+## RACK-STREAMING-BODY-WRITE
+
+Requirement "RACK-STREAMING-BODY-WRITE".
+
+It is a "rack" requirement at the "must" level.
+
+"Rack SPEC" section "Streaming Body" says:
+
+```text
+The semantics of these IO methods must be a best effort match to those of a normal Ruby IO or Socket object, using standard arguments and raising standard exceptions.
+```
+
+Rack Proof enforces:
+
+```text
+The octets a Streaming Body writes to the stream reach the client, in order, as the content of the response, framed for that response.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.respond".
+
+A client sends these octets:
+
+```text
+GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The application returns a "streaming" body.
+
+The oracle cites it.
+
+## RACK-FULL-HIJACK
+
+Requirement "RACK-FULL-HIJACK".
+
+It is a "rack" requirement at the "must" level.
+
+"Rack SPEC" section "Full Hijack" says:
+
+```text
+If rack.hijack is present in env, it must respond to call and return an IO object which can be used to read and write to the underlying connection using HTTP/1 semantics and formatting.
+```
+
+Rack Proof enforces:
+
+```text
+When the environment offers rack.hijack and the application calls it, the call returns an IO on the client's connection: the octets the application writes to it are exactly what the client receives, and the server writes nothing of its own on that connection afterwards.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.respond".
+
+A client sends these octets:
+
+```text
+GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The application returns a "hijack_full" body.
+
+The oracle cites it.
+
+Hijacking is optional: a server that does not offer rack.hijack serves the application's fallback response, and the oracle lists both.
+
+## RACK-PARTIAL-HIJACK
+
+Requirement "RACK-PARTIAL-HIJACK".
+
+It is a "rack" requirement at the "must" level.
+
+"Rack SPEC" section "Partial Hijack" says:
+
+```text
+Servers must ignore the body part of the response tuple when the rack.hijack response header is present.
+```
+
+Rack Proof enforces:
+
+```text
+When the environment offers hijacking and the application returns a rack.hijack response header with a body, the server sends the status and headers, then hands the connection to the callable and ignores the body: the client receives what the callable writes, not the body.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.respond".
+
+A client sends these octets:
+
+```text
+GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The application returns a "hijack_partial" body.
+
+The oracle cites it.
+
+Hijacking is optional: a server that does not offer it serves the application's fallback response, and the oracle lists both.
+
+## RACK-RESPONSE-FINISHED
+
+Requirement "RACK-RESPONSE-FINISHED".
+
+It is a "rack" requirement at the "must" level.
+
+"Rack SPEC" section "rack.response_finished" says:
+
+```text
+The callables are called with environment, status, headers, error arguments and should not raise any exceptions.
+```
+
+Rack Proof enforces:
+
+```text
+When the environment has rack.response_finished, each callable the application appends to it is called once after the response, with four arguments: the environment, the status, the headers and the error.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.bodyFacts".
+
+A client sends these octets:
+
+```text
+GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The application appends a callable to rack.response_finished.
+
+The oracle cites it.
+
+## RACK-RESPONSE-PROTOCOL-UPGRADE
+
+Requirement "RACK-RESPONSE-PROTOCOL-UPGRADE".
+
+It is a "rack" requirement at the "should" level.
+
+"Rack SPEC" section "The rack.protocol Header" says:
+
+```text
+Setting this value informs the server that it should perform a connection upgrade.
+```
+
+Rack Proof enforces:
+
+```text
+When the environment offers a protocol in rack.protocol and the application returns a rack.protocol header naming it, the server switches: it answers 101 (Switching Protocols) with an Upgrade field naming the protocol. Answering with the application's own status instead goes against the recommendation.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.respond".
+
+A client sends these octets:
+
+```text
+GET /chat HTTP/1.1\r\nHost: example.com\r\nConnection: upgrade\r\nUpgrade: websocket\r\n\r\n
+```
+
+The application asks to switch to "websocket".
+
+The oracle cites it.
+
+A server that does not offer the protocol in rack.protocol is not asked to switch.

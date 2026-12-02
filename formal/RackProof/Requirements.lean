@@ -1114,6 +1114,76 @@ def websocketSubprotocol : Requirement :=
       [Quote.mk "RFC 6455" "4.2.2" "The absence of such a field is equivalent to the null value (meaning that if the server does not wish to agree to one of the suggested subprotocols, it MUST NOT send back a |Sec-WebSocket-Protocol| header field in its response)."],
     text := "The server adds no Sec-WebSocket-Protocol field the application did not return: choosing a subprotocol is the application's." }
 
+def bodyClosed : Requirement :=
+  { id := "RACK-BODY-CLOSED", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "The Body" "The Body must either be consumed or returned.",
+       Quote.mk "Rack SPEC" "The Body" "Then, if the Body responds to close, it must be called to release any resources associated with the generation of the body.",
+       Quote.mk "Rack SPEC" "The Body" "In other words, close must always be called at least once; typically after the web server has sent the response to the client, but also in cases where the Rack application makes internal/virtual requests and discards the response."],
+    text := "When the application returns a body that responds to close, the server calls close on it once it is done with the body. The probe's Enumerable and Streaming bodies report the calls they receive." }
+
+def bodyEachOnce : Requirement :=
+  { id := "RACK-BODY-EACH-ONCE", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "Enumerable Body" "The Enumerable Body must respond to each, which must only be called once, must not be called after being closed, and must only yield String values."],
+    text := "The server calls each on an Enumerable Body once, and not after close: the body reports each, then close." }
+
+def bodyEachPreferred : Requirement :=
+  { id := "RACK-BODY-EACH-PREFERRED", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "The Body" "A Body that responds to both each and call must be treated as an Enumerable Body, not a Streaming Body.",
+       Quote.mk "Rack SPEC" "The Body" "If it responds to each, you must call each and not call."],
+    text := "A body that responds to both each and call is treated as an Enumerable Body: the server calls each and never call." }
+
+def bodyNotConsumedAfterClose : Requirement :=
+  { id := "RACK-BODY-NOT-CONSUMED-AFTER-CLOSE", category := .rack, level := .should,
+    quotes :=
+      [Quote.mk "Rack SPEC" "The Body" "After calling close, the Body is considered closed and should not be consumed again."],
+    text := "After the server calls close on a body it calls neither each nor call on it." }
+
+def streamingBodyCall : Requirement :=
+  { id := "RACK-STREAMING-BODY-CALL", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "Streaming Body" "The Streaming Body must respond to call, which must only be called once, must not be called after being closed, and accept a stream argument."],
+    text := "The server calls a Streaming Body's call once, with one argument, the stream, and not after close." }
+
+def streamingBodyStream : Requirement :=
+  { id := "RACK-STREAMING-BODY-STREAM", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "Streaming Body" "The stream argument must respond to: read, write, <<, flush, close, close_read, close_write, and +closed?+.",
+       Quote.mk "Rack SPEC" "Streaming Body" "Servers may simply pass on real IO objects to the Streaming Body."],
+    text := "The stream a server passes to a Streaming Body responds to read, write, <<, flush, close, close_read, close_write and closed?." }
+
+def streamingBodyWrite : Requirement :=
+  { id := "RACK-STREAMING-BODY-WRITE", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "Streaming Body" "The semantics of these IO methods must be a best effort match to those of a normal Ruby IO or Socket object, using standard arguments and raising standard exceptions."],
+    text := "The octets a Streaming Body writes to the stream reach the client, in order, as the content of the response, framed for that response." }
+
+def fullHijack : Requirement :=
+  { id := "RACK-FULL-HIJACK", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "Full Hijack" "If rack.hijack is present in env, it must respond to call and return an IO object which can be used to read and write to the underlying connection using HTTP/1 semantics and formatting."],
+    text := "When the environment offers rack.hijack and the application calls it, the call returns an IO on the client's connection: the octets the application writes to it are exactly what the client receives, and the server writes nothing of its own on that connection afterwards." }
+
+def partialHijack : Requirement :=
+  { id := "RACK-PARTIAL-HIJACK", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "Partial Hijack" "Servers must ignore the body part of the response tuple when the rack.hijack response header is present."],
+    text := "When the environment offers hijacking and the application returns a rack.hijack response header with a body, the server sends the status and headers, then hands the connection to the callable and ignores the body: the client receives what the callable writes, not the body." }
+
+def responseFinished : Requirement :=
+  { id := "RACK-RESPONSE-FINISHED", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "rack.response_finished" "The callables are called with environment, status, headers, error arguments and should not raise any exceptions."],
+    text := "When the environment has rack.response_finished, each callable the application appends to it is called once after the response, with four arguments: the environment, the status, the headers and the error." }
+
+def protocolUpgrade : Requirement :=
+  { id := "RACK-RESPONSE-PROTOCOL-UPGRADE", category := .rack, level := .should,
+    quotes :=
+      [Quote.mk "Rack SPEC" "The rack.protocol Header" "Setting this value informs the server that it should perform a connection upgrade."],
+    text := "When the environment offers a protocol in rack.protocol and the application returns a rack.protocol header naming it, the server switches: it answers 101 (Switching Protocols) with an Upgrade field naming the protocol. Answering with the application's own status instead goes against the recommendation." }
+
 /-- Every requirement the oracle can cite. -/
 def all : List Requirement :=
   [fieldWsBeforeColon,
@@ -1258,7 +1328,18 @@ def all : List Requirement :=
    emptyAuthority,
    uriNormalization,
    setCookieNotFolded,
-   websocketSubprotocol]
+   websocketSubprotocol,
+   bodyClosed,
+   bodyEachOnce,
+   bodyEachPreferred,
+   bodyNotConsumedAfterClose,
+   streamingBodyCall,
+   streamingBodyStream,
+   streamingBodyWrite,
+   fullHijack,
+   partialHijack,
+   responseFinished,
+   protocolUpgrade]
 
 end Req
 

@@ -73,6 +73,21 @@ steps(-> { {} }) do
     state.merge(respond: RackProof::Response.new(status: status, headers: [], body: ""))
   end
 
+  stimulus("The application returns a {string} body.") do |state, kind|
+    state.merge(respond: RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "hello",
+                                                 body_kind: kind))
+  end
+
+  stimulus("The application asks to switch to {string}.") do |state, protocol|
+    state.merge(respond: RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "",
+                                                 protocol: protocol))
+  end
+
+  stimulus("The application appends a callable to rack.response_finished.") do |state|
+    state.merge(respond: RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "ok",
+                                                 response_finished: true))
+  end
+
   stimulus("The application does not read the request body.") do |state|
     state.merge(respond: RackProof::Response.new(status: 200, headers: [%w[content-length 2]], body: "ok",
                                                  reads_body: false))

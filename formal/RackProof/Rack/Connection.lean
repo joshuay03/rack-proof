@@ -24,6 +24,12 @@ namespace RackProof.Rack
 
 open RackProof RackProof.HTTP
 
+/-- What kind of body the application returns (Rack SPEC, The Body), or how
+it takes over the connection instead (Hijacking). -/
+inductive BodyKind where
+  | array | enumerable | eachAndCall | streaming | hijackFull | hijackPartial
+  deriving DecidableEq
+
 /-- The response the application returns to every request of a scenario. The
 default is the probe application's own response: status 200, a JSON body
 reporting what it observed. -/
@@ -33,9 +39,16 @@ structure ResponseSpec where
   headers : List (Bytes × Bytes) := [(ascii "content-type", ascii "application/json")]
   /-- Whether the application reads the request body before answering. -/
   readsBody : Bool := true
-  /-- Whether the body is an Array, whose size is known before the head is
-  sent. The probe application's bodies are. -/
-  bodyKnown : Bool := true
+  bodyKind : BodyKind := .array
+  /-- The application appends a callable to rack.response_finished. -/
+  responseFinished : Bool := false
+  /-- The protocol the application asks to switch to with a rack.protocol
+  response header, when the environment offers it. -/
+  protocol : Option Bytes := none
+
+/-- Whether the body is an Array, whose size is known before the head is
+sent. -/
+def ResponseSpec.bodyKnown (spec : ResponseSpec) : Bool := spec.bodyKind = .array
 
 /-- Statuses whose responses never carry content (RFC 9112 §6.3). -/
 def isNoContentStatus (s : Nat) : Bool := s < 200 || s == 204 || s == 304
@@ -84,6 +97,23 @@ def responseFor (spec : ResponseSpec) (req : Request) (after : After) : Response
       | .close r => if r.id = Req.connectionClose.id then some Req.connectionCloseAnnounced else none
       | _ => none }
 
+/-- What the probe application reports about how the server used its body,
+once the server is done with it. -/
+def bodyFacts (spec : ResponseSpec) : List EnvExpect :=
+  let calls (r : Requirement) (regex : String) : EnvExpect := ⟨"body.calls", [], r, .optional, some regex⟩
+  let closed : EnvExpect := ⟨"body.calls", [], Req.bodyClosed, .required, some "close"⟩
+  let notAfterClose := calls Req.bodyNotConsumedAfterClose "\\A(?!.*close.*(?:each|call))"
+  (match spec.bodyKind with
+   | .enumerable => [closed, calls Req.bodyEachOnce "\\Aeach(?:,close)+\\z", notAfterClose]
+   | .eachAndCall => [closed, calls Req.bodyEachPreferred "\\Aeach(?:,close)+\\z", notAfterClose]
+   | .streaming =>
+     [closed, calls Req.streamingBodyCall "\\Acall(?:,close)+\\z", notAfterClose,
+      ⟨"call.args", [[ascii "1"]], Req.streamingBodyCall, .optional, none⟩,
+      ⟨"stream.responds", [[ascii "<<,close,close_read,close_write,closed?,flush,read,write"]],
+        Req.streamingBodyStream, .optional, none⟩]
+   | _ => []) ++
+  (if spec.responseFinished then [⟨"response_finished", [[ascii "1:4"]], Req.responseFinished, .optional, none⟩] else [])
+
 /-- Fill in the response every delivery must produce. An application that does
 not read the body observes none. -/
 def respond (spec : ResponseSpec) : Outcome → Outcome
@@ -97,14 +127,55 @@ def respond (spec : ResponseSpec) : Outcome → Outcome
     let after := if tunnel then .stop Req.connectResponse
       else if isConnect then .close Req.connectRejectClose else a.after
     let expects := ((fieldValues r.fields (ascii "expect")).flatMap members).map (·.map lower)
-    .accept r n { a with
+    let base : Accept := { a with
       response := { responseFor spec r after with
         expectContinue :=
           if r.line.minor = 49 ∧ expects.contains (ascii "100-continue") ∧ a.bodyWire > 0 then
             some Req.expectContinue
-          else none }
+          else none
+        contentRequirement :=
+          if spec.bodyKind = .streaming then Req.streamingBodyWrite
+          else (responseFor spec r after).contentRequirement }
       body := if spec.readsBody then a.body else []
-      after := after }
+      after := after
+      facts := a.facts ++ bodyFacts spec }
+    let fact (key value : String) (req : Requirement) : EnvExpect := ⟨key, [[ascii value]], req, .required, none⟩
+    let offered := ((fieldValues r.fields (ascii "upgrade")).flatMap members).map (·.map lower)
+    match spec.bodyKind, spec.protocol with
+    | .hijackFull, _ =>
+      -- Hijacking is optional: a server that does not offer it serves the
+      -- application's fallback response.
+      .choice Req.fullHijack "the application hijacks the connection"
+        [.accept r n { base with
+           facts := base.facts ++ [fact "hijack" "full" Req.fullHijack]
+           response := { base.response with content := .verbatim, contentRequirement := Req.fullHijack }
+           responseRequirement := Req.fullHijack
+           after := .stop Req.fullHijack },
+         .accept r n { base with facts := base.facts ++ [fact "hijack" "unsupported" Req.fullHijack] }]
+    | .hijackPartial, _ =>
+      .choice Req.partialHijack "the application hijacks the connection after the head"
+        [.accept r n { base with
+           facts := base.facts ++ [fact "hijack" "partial" Req.partialHijack]
+           response := { base.response with contentRequirement := Req.partialHijack }
+           responseRequirement := Req.partialHijack
+           after := .stop Req.partialHijack },
+         .accept r n { base with facts := base.facts ++ [fact "hijack" "unsupported" Req.partialHijack] }]
+    | _, some p =>
+      if r.line.minor = 49 ∧ offered.contains (p.map lower) then
+        .choice Req.protocolUpgrade "the application asks to switch protocols"
+          [.accept r n { base with
+             facts := base.facts ++ [fact "protocol" "offered" Req.protocolUpgrade]
+             response := { base.response with
+               status := 101
+               content := .tunnel
+               headers := [(ascii "upgrade", p)]
+               contentRequirement := Req.protocolUpgrade }
+             after := .stop Req.protocolUpgrade },
+           .discouraged Req.protocolUpgrade "answering with the application's status instead of switching"
+             (.accept r n { base with facts := base.facts ++ [fact "protocol" "offered" Req.protocolUpgrade] }),
+           .accept r n { base with facts := base.facts ++ [fact "protocol" "not-offered" Req.protocolUpgrade] }]
+      else .accept r n base
+    | _, _ => .accept r n base
   | .choice r d alts => .choice r d (alts.attach.map fun ⟨o, _⟩ => respond spec o)
   | .discouraged r d o => .discouraged r d (respond spec o)
   | o => o

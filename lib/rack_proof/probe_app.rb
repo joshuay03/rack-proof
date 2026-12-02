@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "json"
+require "securerandom"
 
 module RackProof
   # The controlled Rack application the server under test is asked to run.
@@ -24,6 +25,71 @@ module RackProof
   class ProbeApp
     SYNC_PREFIX = "/__rack_proof__/"
 
+    # Bodies the probe application can return instead of an Array, each
+    # recording which of its methods the server calls. When the server is
+    # done with a body it reports the calls in a late record, which the
+    # harness merges into the invocation's facts.
+    class RecordingBody
+      def initialize(content, late)
+        @content = content
+        @late = late
+        @calls = []
+      end
+
+      def close
+        record("close")
+      end
+
+      private
+
+      # Every call is reported, so one made after close is seen too; the
+      # last report wins.
+      def record(call)
+        @calls << call
+        @late.call("body.calls" => @calls.join(","))
+      end
+    end
+
+    # An Enumerable Body (each and close, no to_ary).
+    class EnumerableBody < RecordingBody
+      def each
+        record("each")
+        yield @content unless @content.empty?
+      end
+    end
+
+    # A body that responds to both each and call: the server must use each.
+    class EachAndCallBody < EnumerableBody
+      def call(stream)
+        record("call")
+        stream.write(@content)
+        stream.close
+      end
+    end
+
+    STREAM_METHODS = %w[<< close close_read close_write closed? flush read write].freeze
+
+    # A Streaming Body: call(stream) and close, no each.
+    class StreamingBody < RecordingBody
+      def call(*args)
+        record("call")
+        stream = args.first
+        @late.call("call.args" => args.length.to_s,
+                   "stream.responds" => STREAM_METHODS.select { |m| stream.respond_to?(m) }.join(","))
+        # Half with <<, half with write: both must reach the client.
+        half = @content.bytesize / 2
+        stream << @content.byteslice(0, half) if half.positive?
+        stream.write(@content.byteslice(half..)) unless @content.byteslice(half..).empty?
+        stream.close
+      end
+    end
+
+    # The octets a hijacking application writes itself: a whole response.
+    def self.hijack_octets(status, headers, content)
+      lines = headers.map { |name, value| "#{name}: #{value}\r\n" }.join
+      "HTTP/1.1 #{status} Hijacked\r\n#{lines}content-length: #{content.bytesize}\r\nconnection: close\r\n\r\n".b + content.b
+    end
+
     def initialize(log_path = ENV.fetch("RACK_PROOF_LOG"), respond_path = ENV["RACK_PROOF_RESPOND"])
       @log_path = log_path
       @respond_path = respond_path
@@ -31,7 +97,23 @@ module RackProof
 
     def call(env)
       directive = load_directive(env)
+      id = SecureRandom.hex(8)
+      # Facts known only later (how the server used the body, whether it
+      # called back) go into a late record the harness merges by id.
+      late = ->(more) { append("late" => id, "facts" => more.transform_values { |v| v.b.unpack1("H*") }) }
       facts = facts_before(env)
+      kind = directive&.fetch("body_kind", "array") || "array"
+      hijack = kind.start_with?("hijack") && env["rack.hijack?"] && env["rack.hijack"].respond_to?(:call)
+      facts["hijack"] = hijack ? kind.delete_prefix("hijack_") : "unsupported" if kind.start_with?("hijack")
+      protocol = directive && directive["protocol"] && [directive["protocol"]].pack("H*")
+      offered = protocol && Array(env["rack.protocol"]).any? { |p| p.to_s.casecmp?(protocol) }
+      facts["protocol"] = offered ? "offered" : "not-offered" if protocol
+      if directive&.fetch("response_finished", false) && (finished = env["rack.response_finished"]).is_a?(Array)
+        calls = 0
+        # Offered: the fact says no call yet until the server calls back.
+        facts["response_finished"] = "0:0"
+        finished << ->(*args) { calls += 1; late.call("response_finished" => "#{calls}:#{args.length}") }
+      end
       reads = !(directive && !directive["reads_body"])
       body = reads ? env["rack.input"]&.read.to_s : ""
       facts.merge!(facts_at_eof(env["rack.input"])) if reads && env.key?("rack.input")
@@ -40,7 +122,7 @@ module RackProof
       observed = env.each_with_object({}) do |(key, value), out|
         out[key] = value.b.unpack1("H*") if key.is_a?(String) && value.is_a?(String)
       end
-      record = JSON.generate("env" => observed, "body" => body.b.unpack1("H*"),
+      record = JSON.generate("id" => id, "env" => observed, "body" => body.b.unpack1("H*"),
                              "facts" => facts.transform_values { |v| v.b.unpack1("H*") })
       File.open(@log_path, File::WRONLY | File::APPEND | File::CREAT) { |f| f.syswrite("#{record}\n") }
       return [200, { "content-type" => "application/json", "content-length" => record.bytesize.to_s }, [record]] unless directive
@@ -52,7 +134,37 @@ module RackProof
         headers[name] = headers.key?(name) ? Array(headers[name]) + [value] : value
       end
       content = directive["body"] ? [directive["body"]].pack("H*") : record
-      [directive.fetch("status"), headers, content.empty? ? [] : [content]]
+      status = directive.fetch("status")
+      if hijack && kind == "hijack_full"
+        io = env["rack.hijack"].call
+        io.write(ProbeApp.hijack_octets(status, headers, content))
+        io.flush if io.respond_to?(:flush)
+        io.close
+        return [status, {}, []]
+      end
+      if hijack && kind == "hijack_partial"
+        headers["rack.hijack"] = lambda do |io|
+          io.write(content)
+          io.flush if io.respond_to?(:flush)
+          io.close
+        end
+        return [status, headers, ["the body a server must ignore"]]
+      end
+      if offered
+        headers["rack.protocol"] = protocol
+        return [status, headers, StreamingBody.new("".b, late)]
+      end
+      body = case kind
+             when "enumerable" then EnumerableBody.new(content, late)
+             when "each_and_call" then EachAndCallBody.new(content, late)
+             when "streaming" then StreamingBody.new(content, late)
+             else content.empty? ? [] : [content]
+             end
+      [status, headers, body]
+    end
+
+    def append(record)
+      File.open(@log_path, File::WRONLY | File::APPEND | File::CREAT) { |f| f.syswrite("#{JSON.generate(record)}\n") }
     end
 
     private

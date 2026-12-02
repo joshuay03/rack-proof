@@ -12,9 +12,9 @@ Rack requirements.
 
 | Server | Version | Scenarios | Passed | Failed | Unsupported | HTTP | Rack | Security policy |
 | --- | --- | ---: | ---: | ---: | ---: | --- | --- | --- |
-| puma | 8.1.4 | 823 | 38 | 785 | 0 | **fail** (785) | **fail** (527) | pass |
-| falcon | 0.57.0 | 823 | 30 | 793 | 0 | **fail** (765) | **fail** (525) | **fail** (16) |
-| pitchfork | 0.19.0 | 823 | 28 | 795 | 0 | **fail** (316) | **fail** (560) | **fail** (3) |
+| puma | 8.1.4 | 830 | 38 | 792 | 0 | **fail** (791) | **fail** (534) | pass |
+| falcon | 0.57.0 | 830 | 30 | 800 | 0 | **fail** (770) | **fail** (532) | **fail** (16) |
+| pitchfork | 0.19.0 | 830 | 28 | 802 | 0 | **fail** (316) | **fail** (567) | **fail** (3) |
 
 Generated scenarios use seed 20261202. Baselines are not applied here: every failure is counted.
 
@@ -31,7 +31,7 @@ Generated scenarios use seed 20261202. Baselines are not applied here: every fai
 | `HTTP-CONNECTION-CLOSE` | HTTP | 0 | 1 | 0 |
 | `HTTP-CONTENT-LENGTH-INVALID` | HTTP | 0 | 0 | 17 |
 | `HTTP-CONTENT-LENGTH-REPEATED` | HTTP | 0 | 0 | 4 |
-| `HTTP-DATE-ORIGIN` | HTTP | 782 | 730 | 198 |
+| `HTTP-DATE-ORIGIN` | HTTP | 788 | 735 | 198 |
 | `HTTP-EXPECT-CONTINUE` | HTTP | 0 | 1 | 1 |
 | `HTTP-EXPECT-UNKNOWN` | HTTP | 0 | 1 | 0 |
 | `HTTP-FRAMING-ERROR-CLOSE` | HTTP | 0 | 8 | 12 |
@@ -59,12 +59,13 @@ Generated scenarios use seed 20261202. Baselines are not applied here: every fai
 | `RACK-ENV-CONTENT-FIELDS` | Rack | 0 | 30 | 0 |
 | `RACK-ENV-HTTP-FIELDS` | Rack | 4 | 314 | 4 |
 | `RACK-ENV-NO-HTTP-CONTENT` | Rack | 0 | 1 | 0 |
-| `RACK-ENV-OWN-KEYS-DOTTED` | Rack | 511 | 475 | 539 |
+| `RACK-ENV-OWN-KEYS-DOTTED` | Rack | 518 | 482 | 546 |
 | `RACK-ENV-PATH-INFO` | Rack | 0 | 9 | 1 |
 | `RACK-INPUT-BODY` | Rack | 0 | 16 | 2 |
 | `RACK-METHOD-FAITHFUL` | Rack | 6 | 10 | 10 |
+| `RACK-PARTIAL-HIJACK` | Rack | 0 | 0 | 1 |
 | `RACK-PATH-INFO-FORM` | Rack | 14 | 15 | 6 |
-| `RACK-RESPONSE-DELIVERED` | Rack | 0 | 29 | 0 |
+| `RACK-RESPONSE-DELIVERED` | Rack | 0 | 30 | 0 |
 | `RACK-RESPONSE-RACK-HEADERS-HIDDEN` | Rack | 0 | 0 | 1 |
 | `RACK-SERVER-NAME` | Rack | 0 | 229 | 0 |
 | `RACK-SERVER-PORT` | Rack | 1 | 5 | 0 |
@@ -84,9 +85,11 @@ These are "should"-level requirements. They do not affect a server's result.
 - puma: `HTTP-ERROR-RESPONSE-EXPLANATION` in 238 scenarios
 - puma: `HTTP-LEADING-EMPTY-LINE` in 7 scenarios
 - puma: `HTTP-LENGTH-REQUIRED` in 2 scenarios
+- puma: `HTTP-LINGERING-CLOSE` in 1 scenarios
 - puma: `HTTP-MALFORMED-CLOSE` in 60 scenarios
 - puma: `HTTP-PERSISTENT-CONNECTIONS` in 1 scenarios
 - puma: `HTTP-REQUEST-TARGET-INVALID` in 9 scenarios
+- puma: `HTTP-RESPONSE-LENGTH-DELIMITED` in 1 scenarios
 - puma: `HTTP-RESPONSE-VERSION` in 121 scenarios
 - puma: `HTTP-TARGET-USERINFO` in 1 scenarios
 - puma: `HTTP-TRANSFER-CODING-UNKNOWN` in 7 scenarios
@@ -101,13 +104,14 @@ These are "should"-level requirements. They do not affect a server's result.
 - falcon: `HTTP-HEAD-SAME-FIELDS` in 1 scenarios
 - falcon: `HTTP-LEADING-EMPTY-LINE` in 7 scenarios
 - falcon: `HTTP-LENGTH-REQUIRED` in 4 scenarios
-- falcon: `HTTP-LINGERING-CLOSE` in 2 scenarios
+- falcon: `HTTP-LINGERING-CLOSE` in 1 scenarios
 - falcon: `HTTP-MALFORMED-CLOSE` in 5 scenarios
 - falcon: `HTTP-REQUEST-TARGET-INVALID` in 9 scenarios
 - falcon: `HTTP-TARGET-USERINFO` in 1 scenarios
 - falcon: `HTTP-TRANSFER-CODING-UNKNOWN` in 7 scenarios
 - falcon: `HTTP-VERSION-MAJOR` in 3 scenarios
 - falcon: `HTTP-VERSION-MINOR` in 1 scenarios
+- falcon: `RACK-RESPONSE-PROTOCOL-UPGRADE` in 1 scenarios
 - falcon: `RACK-URL-SCHEME-LAST-HOP` in 8 scenarios
 - pitchfork: `HTTP-1.0-REQUEST-LINE-TOLERANT` in 3 scenarios
 - pitchfork: `HTTP-CHUNKED-PARAMETERS` in 1 scenarios
@@ -120,10 +124,10 @@ These are "should"-level requirements. They do not affect a server's result.
 - pitchfork: `HTTP-PERSISTENT-CONNECTIONS` in 8 scenarios
 - pitchfork: `HTTP-REQUEST-LINE-8000` in 1 scenarios
 - pitchfork: `HTTP-REQUEST-TARGET-INVALID` in 4 scenarios
-- pitchfork: `HTTP-RESPONSE-CONTENT-LENGTH-KNOWN` in 7 scenarios
-- pitchfork: `HTTP-RESPONSE-LENGTH-DELIMITED` in 99 scenarios
+- pitchfork: `HTTP-RESPONSE-CONTENT-LENGTH-KNOWN` in 9 scenarios
+- pitchfork: `HTTP-RESPONSE-LENGTH-DELIMITED` in 100 scenarios
 - pitchfork: `HTTP-TARGET-USERINFO` in 1 scenarios
 - pitchfork: `HTTP-TRANSFER-CODING-UNKNOWN` in 7 scenarios
 - pitchfork: `HTTP-VERSION-MAJOR` in 3 scenarios
-- pitchfork: `RACK-ENV-HTTP-CORRESPONDENCE` in 539 scenarios
+- pitchfork: `RACK-ENV-HTTP-CORRESPONDENCE` in 546 scenarios
 - pitchfork: `RACK-URL-SCHEME-LAST-HOP` in 6 scenarios

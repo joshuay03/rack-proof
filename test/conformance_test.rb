@@ -130,7 +130,18 @@ class ConformanceTest < Minitest::Test
     "one-request-per-connection" => "HTTP-PERSISTENT-CONNECTIONS",
     "abrupt-close" => "HTTP-LINGERING-CLOSE",
     "fold-set-cookie" => "HTTP-SET-COOKIE-NOT-FOLDED",
-    "adds-subprotocol" => "HTTP-WEBSOCKET-SUBPROTOCOL-NOT-ADDED"
+    "adds-subprotocol" => "HTTP-WEBSOCKET-SUBPROTOCOL-NOT-ADDED",
+    "no-body-close" => "RACK-BODY-CLOSED",
+    "each-twice" => "RACK-BODY-EACH-ONCE",
+    "call-before-each" => "RACK-BODY-EACH-PREFERRED",
+    "each-after-close" => "RACK-BODY-NOT-CONSUMED-AFTER-CLOSE",
+    "call-twice" => "RACK-STREAMING-BODY-CALL",
+    "thin-stream" => "RACK-STREAMING-BODY-STREAM",
+    "stream-drops-write" => "RACK-STREAMING-BODY-WRITE",
+    "hijack-preamble" => "RACK-FULL-HIJACK",
+    "partial-sends-body" => "RACK-PARTIAL-HIJACK",
+    "finished-not-called" => "RACK-RESPONSE-FINISHED",
+    "ignore-rack-protocol" => "RACK-RESPONSE-PROTOCOL-UPGRADE"
   }.freeze
 
   def test_every_mutation_has_an_expected_requirement

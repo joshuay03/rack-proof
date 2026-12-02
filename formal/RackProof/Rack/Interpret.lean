@@ -171,6 +171,9 @@ inductive Content where
   /-- The connection becomes a tunnel after the header section (a 2xx
   response to CONNECT, RFC 9112 §6.3); what follows is not checked. -/
   | tunnel
+  /-- Exactly the octets the application wrote to the hijacked connection,
+  and nothing else. -/
+  | verbatim
 
 /-- What the response to a delivered request must look like. Filled in by
 `RackProof.Rack.respond` from the response the application returns. -/

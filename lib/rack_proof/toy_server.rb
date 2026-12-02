@@ -126,7 +126,39 @@ module RackProof
       "abrupt-close" => "closes without reading what the client sent, resetting the connection",
       "fold-set-cookie" => "folds several Set-Cookie values into one field line",
       "adds-subprotocol" => "adds a Sec-WebSocket-Protocol field to responses to Upgrade requests",
+      "no-body-close" => "never calls close on the body",
+      "each-twice" => "calls each on the body twice",
+      "call-before-each" => "calls call on a body that also responds to each",
+      "each-after-close" => "calls each again after closing the body",
+      "call-twice" => "calls a Streaming Body twice",
+      "thin-stream" => "passes a stream without close_read to a Streaming Body",
+      "stream-drops-write" => "drops what a Streaming Body writes with <<",
+      "hijack-preamble" => "writes a line of its own before handing the connection to a hijacking application",
+      "partial-sends-body" => "sends the body as well as what the rack.hijack callable writes",
+      "finished-not-called" => "never calls the rack.response_finished callables",
+      "ignore-rack-protocol" => "does not switch protocols when the application asks to with rack.protocol",
     }.freeze
+
+    # The stream a Streaming Body writes to.
+    class Stream
+      def initialize(thin: false, drop_append: false)
+        @out = String.new(encoding: Encoding::BINARY)
+        @closed = false
+        @drop_append = drop_append
+        singleton_class.send(:undef_method, :close_read) if thin
+      end
+
+      attr_reader :out
+
+      def read(*) = nil
+      def write(octets) = (@out << octets.b).then { octets.bytesize }
+      def <<(octets) = (write(octets) unless @drop_append).then { self }
+      def flush = self
+      def close = (@closed = true)
+      def close_read = nil
+      def close_write = (@closed = true)
+      def closed? = @closed
+    end
 
     # A rack.input whose read(length) at end of input wrongly returns "".
     class EmptyAtEofInput < StringIO
@@ -261,18 +293,34 @@ module RackProof
       env["CONTENT_LENGTH"] = body.bytesize.to_s if framing[:chunked] && !mutant?("raw-chunked-body")
       env = @previous_http.merge(env) if mutant?("carry-fields")
       @previous_http = env.select { |k, _| k.start_with?("HTTP_") }
+      env["rack.hijack?"] = true unless mutant?("uncallable-hijack")
+      env["rack.hijack"] ||= lambda do
+        @hijacked = true
+        client.write("X-Toy: hijacked\r\n") if mutant?("hijack-preamble")
+        client
+      end
+      finished = env["rack.response_finished"] = []
+      @hijacked = false
       env.freeze if mutant?("frozen-env")
       if (refused = refusal(env))
         client.write(refused)
         return false
       end
       status, headers, response_body = @app.call(env)
+      if @hijacked
+        # The application owns the connection now (full hijack).
+        return false
+      end
       # A defective server that leaves an unread body in the stream.
       @buffer = body + @buffer if mutant?("unread-body-desync") && env["rack.input"].pos.zero? && !framing[:chunked]
       persist = persistent?(env, framing)
       # A refused CONNECT may be followed by tunnel octets (RFC 9931 §8).
       persist = false if env["REQUEST_METHOD"] == "CONNECT" && !status.between?(200, 299) && !mutant?("connect-keep-open")
+      return false if hijack_partially(client, status, headers, response_body)
+      return false if switch_protocols(client, env, headers, response_body)
+
       write_response(client, env, status, headers, response_body, persist)
+      finished.each { |callable| callable.call(env, status, headers, nil) } unless mutant?("finished-not-called")
       persist
     end
 
@@ -285,6 +333,33 @@ module RackProof
       return unless @buffer.empty?
 
       client.write("HTTP/1.1 100 Continue\r\n\r\n")
+    end
+
+    # Partial hijack: send the head, then hand the connection to the callable
+    # and ignore the body.
+    def hijack_partially(client, status, headers, body)
+      callable = headers["rack.hijack"] or return false
+      lines = headers.reject { |n, _| n.downcase.start_with?("rack.") }.map { |n, v| "#{n}: #{v}\r\n" }.join
+      client.write("HTTP/1.1 #{status} OK\r\n#{date_line}#{lines}connection: close\r\n\r\n")
+      if mutant?("partial-sends-body")
+        body.each { |part| client.write(part) }
+      end
+      body.close if body.respond_to?(:close)
+      callable.call(client)
+      true
+    end
+
+    # A rack.protocol response header asks to switch protocols.
+    def switch_protocols(client, env, headers, body)
+      protocol = headers["rack.protocol"] or return false
+      return false if mutant?("ignore-rack-protocol") || env["SERVER_PROTOCOL"] != "HTTP/1.1"
+
+      client.write("HTTP/1.1 101 Switching Protocols\r\nconnection: upgrade\r\nupgrade: #{protocol}\r\n\r\n")
+      stream = Stream.new
+      body.call(stream) if body.respond_to?(:call)
+      client.write(stream.out)
+      body.close if body.respond_to?(:close)
+      true
     end
 
     def input_for(body)
@@ -306,8 +381,17 @@ module RackProof
 
     def write_response(client, env, status, headers, response_body, persist)
       content = String.new(encoding: Encoding::BINARY)
-      response_body.each { |part| content << part.b }
-      response_body.close if response_body.respond_to?(:close)
+      if response_body.respond_to?(:each) && !(mutant?("call-before-each") && response_body.respond_to?(:call))
+        response_body.each { |part| content << part.b }
+        response_body.each { |part| part } if mutant?("each-twice")
+      elsif response_body.respond_to?(:call)
+        stream = Stream.new(thin: mutant?("thin-stream"), drop_append: mutant?("stream-drops-write"))
+        response_body.call(stream)
+        response_body.call(Stream.new) if mutant?("call-twice")
+        content << stream.out
+      end
+      response_body.close if response_body.respond_to?(:close) && !mutant?("no-body-close")
+      response_body.each { |part| part } if mutant?("each-after-close") && response_body.respond_to?(:each)
       head_request = env["REQUEST_METHOD"] == "HEAD"
       no_content = head_request || status == 204 || status == 304 || status < 200
       http10 = env["SERVER_PROTOCOL"] == "HTTP/1.0"

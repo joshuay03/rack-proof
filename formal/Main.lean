@@ -92,7 +92,8 @@ def optReq : Option Requirement → Json
 def responseExpectJson (e : ResponseExpect) : Json :=
   Json.mkObj [
     ("status", toJson e.status),
-    ("content", match e.content with | .none => "none" | .application => "application" | .tunnel => "tunnel"),
+    ("content", match e.content with
+      | .none => "none" | .application => "application" | .tunnel => "tunnel" | .verbatim => "verbatim"),
     ("content_requirement", e.contentRequirement.id),
     ("headers", Json.arr (e.headers.map fun (n, v) => Json.arr #[hex n, hex v]).toArray),
     ("headers_requirement", e.headersRequirement.id),
@@ -177,7 +178,12 @@ def specOf (req : Json) : Except String ResponseSpec :=
   | .ok r => do
     let status := (r.getObjValAs? Nat "status").toOption.getD 200
     let readsBody := (r.getObjValAs? Bool "reads_body").toOption.getD true
-    let bodyKnown := (r.getObjValAs? String "body_kind").toOption.getD "array" == "array"
+    let bodyKind : BodyKind :=
+      match (r.getObjValAs? String "body_kind").toOption.getD "array" with
+      | "enumerable" => .enumerable | "each_and_call" => .eachAndCall | "streaming" => .streaming
+      | "hijack_full" => .hijackFull | "hijack_partial" => .hijackPartial | _ => .array
+    let responseFinished := (r.getObjValAs? Bool "response_finished").toOption.getD false
+    let protocol := ((r.getObjValAs? String "protocol").toOption.bind fromHex)
     let headers ← match r.getObjValAs? (Array (Array String)) "headers" with
       | .ok hs => hs.toList.mapM fun pair =>
         match pair.toList with
@@ -187,7 +193,8 @@ def specOf (req : Json) : Except String ResponseSpec :=
           | _, _ => .error "respond.headers must be hexadecimal"
         | _ => .error "respond.headers entries must be [name, value]"
       | .error _ => .ok []
-    .ok { status := status, headers := headers, readsBody := readsBody, bodyKnown := bodyKnown }
+    .ok { status := status, headers := headers, readsBody := readsBody, bodyKind := bodyKind,
+          responseFinished := responseFinished, protocol := protocol }
 
 def violationJson (v : Violation) : Json :=
   Json.mkObj [("requirement", v.requirement.id), ("message", v.message), ("expected", v.expected),

@@ -225,8 +225,10 @@ module RackProof
     def respond_args(respond)
       return {} unless respond
 
-      { "respond" => { "status" => respond.status, "reads_body" => respond.reads_body, "body_kind" => "array",
-                       "headers" => respond.headers.map { |n, v| [Bytes.hex(n), Bytes.hex(v)] } } }
+      { "respond" => { "status" => respond.status, "reads_body" => respond.reads_body, "body_kind" => respond.body_kind,
+                       "response_finished" => respond.response_finished,
+                       "headers" => respond.headers.map { |n, v| [Bytes.hex(n), Bytes.hex(v)] } }
+                     .merge(respond.protocol ? { "protocol" => Bytes.hex(respond.protocol) } : {}) }
     end
 
     # How the octets a server wrote for one request break the rules for a
