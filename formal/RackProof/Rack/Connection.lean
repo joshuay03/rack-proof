@@ -96,8 +96,13 @@ def respond (spec : ResponseSpec) : Outcome → Outcome
     -- as a request (RFC 9931 §8).
     let after := if tunnel then .stop Req.connectResponse
       else if isConnect then .close Req.connectRejectClose else a.after
+    let expects := ((fieldValues r.fields (ascii "expect")).flatMap members).map (·.map lower)
     .accept r n { a with
-      response := responseFor spec r after
+      response := { responseFor spec r after with
+        expectContinue :=
+          if r.line.minor = 49 ∧ expects.contains (ascii "100-continue") ∧ a.bodyWire > 0 then
+            some Req.expectContinue
+          else none }
       body := if spec.readsBody then a.body else []
       after := after }
   | .choice r d alts => .choice r d (alts.attach.map fun ⟨o, _⟩ => respond spec o)
@@ -230,6 +235,23 @@ where
   ordered : Bool → Outcome → Outcome
     | true, o => inOrder o
     | false, o => o
+
+/-- What may follow any response on a connection: a response with the close
+option must be the last, and where a further request may follow, a server
+that closes instead goes against the recommendation to keep connections
+open and should have announced the close. The harness checks these after
+every response. -/
+structure AfterRules where
+  closeOption : Requirement := Req.closeAfterCloseSent
+  mayClose : Requirement := Req.persistentConnections
+  closeAnnounced : Requirement := Req.closeAnnounced
+
+def afterRules : AfterRules := {}
+
+/-- Rules about a connection as a whole: a client that closes its side is
+answered by a close, and a close loses no response to a reset. -/
+def clientCloseRule : Requirement := Req.clientCloseHonored
+def resetRule : Requirement := Req.lingeringClose
 
 /-- The outcome tree for a connection carrying `bs`. -/
 def judgeConnection (spec : ResponseSpec) (bs : Bytes) : Conn :=

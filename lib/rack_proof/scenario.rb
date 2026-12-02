@@ -34,14 +34,16 @@ module RackProof
   # an optional pin of the oracle's verdict kind for hand-authored scenarios,
   # used only to notice when the specification changes its mind.
   # +http11probe+ names the Http11Probe tests the scenario covers.
-  Scenario = Data.define(:id, :input, :splits, :description, :expect, :steps, :respond, :http11probe) do
+  # +half_close+ makes the client shut down its sending side after the last
+  # step, as a client does when it has nothing more to send.
+  Scenario = Data.define(:id, :input, :splits, :description, :expect, :steps, :respond, :http11probe, :half_close) do
     def initialize(id:, input: nil, splits: [], description: nil, expect: nil, steps: nil, respond: nil,
-                   http11probe: [])
+                   http11probe: [], half_close: false)
       steps = steps&.map { |s| s.is_a?(Step) ? s : Step.new(parts: s.fetch(:parts), wait_for_response: s.fetch(:wait_for_response, false)) }
       input = steps ? steps.map(&:octets).join.b : input.b
       splits = steps ? [] : splits.map(&:to_i).select { |i| i.positive? && i < input.bytesize }.uniq.sort
       super(id: id, input: input, splits: splits, description: description, expect: expect, steps: steps,
-            respond: respond, http11probe: Array(http11probe))
+            respond: respond, http11probe: Array(http11probe), half_close: half_close)
     end
 
     # The fragments written to the socket, in order, when there are no steps.
@@ -70,12 +72,16 @@ module RackProof
       data.fetch("scenarios").map do |s|
         new(id: s.fetch("id"), input: s.key?("steps") ? nil : octets(s), splits: s.fetch("splits", []),
             steps: s["steps"]&.map { |step| step_from(step) }, respond: s["respond"] && response_from(s["respond"]),
-            description: s["description"], expect: s["expect"]&.to_sym, http11probe: s.fetch("http11probe", []))
+            description: s["description"], expect: s["expect"]&.to_sym, http11probe: s.fetch("http11probe", []),
+            half_close: s.fetch("half_close", false))
       end
     end
 
+    # The octets of an input. "padding": N appends N octets "x", for inputs
+    # too long to write out.
     def self.octets(h, key = "input")
-      h.key?("#{key}_hex") ? Bytes.unhex(h.fetch("#{key}_hex")) : h.fetch(key).b
+      base = h.key?("#{key}_hex") ? Bytes.unhex(h.fetch("#{key}_hex")) : h.fetch(key).b
+      base + ("x" * h.fetch("padding", 0)).b
     end
 
     def self.step_from(step)

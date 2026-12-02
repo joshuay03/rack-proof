@@ -144,7 +144,10 @@ class HarnessTest < Minitest::Test
     assert_empty check(no_version, response(400), [])
     assert_equal ["HTTP-MALFORMED-CLOSE"], check(no_version, response(505), []).map(&:requirement)
     assert_equal ["HTTP-MALFORMED-CLOSE"], check(no_version, "", []).map(&:requirement)
-    refute_includes check(no_version, "", [], closed: false).map(&:requirement), "HTTP-MALFORMED-CLOSE"
+    # Silence on an open connection is no refusal, and leaves the advised
+    # close undone.
+    assert_equal %w[HTTP-MALFORMED-CLOSE SEC-REQUEST-LINE-SYNTAX],
+                 check(no_version, "", [], closed: false).map(&:requirement).sort
   end
 
   def test_a_choice_is_satisfied_by_any_one_alternative
@@ -199,7 +202,11 @@ class HarnessTest < Minitest::Test
     good = record(GOOD_ENV)
 
     assert_empty check(pipelined, response(200, good) + response(200, good), [good, good])
-    assert_empty check(pipelined, response(200, good), [good], closed: true)
+    # Closing before the second is permitted, against two recommendations.
+    assert_equal %w[HTTP-CLOSE-ANNOUNCED HTTP-PERSISTENT-CONNECTIONS],
+                 check(pipelined, response(200, good), [good], closed: true).map(&:requirement).sort
+    announced = response(200, good, { "content-type" => "application/json", "connection" => "close" })
+    assert_equal %w[HTTP-PERSISTENT-CONNECTIONS], check(pipelined, announced, [good], closed: true).map(&:requirement)
     assert_includes check(pipelined, response(200, good), [good], closed: false).map(&:requirement),
                     "RACK-APP-INVOKED-ONCE"
   end
@@ -237,7 +244,7 @@ class HarnessTest < Minitest::Test
     input = "GET / HTTP/1.1\r\n\r\nGET /p?q HTTP/1.1\r\nHost: h\r\n\r\n"
     good = record(GOOD_ENV)
 
-    assert_empty check(input, response(400), [])
+    assert_equal %w[HTTP-CLOSE-ANNOUNCED HTTP-PERSISTENT-CONNECTIONS], check(input, response(400), []).map(&:requirement).sort
     assert_empty check(input, response(400) + response(200, good), [good])
   end
 

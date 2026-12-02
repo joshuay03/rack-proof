@@ -121,7 +121,14 @@ class ConformanceTest < Minitest::Test
     "guess-content-type" => "RACK-RESPONSE-CONTENT-TYPE-NOT-ADDED",
     "undeclared-trailer" => "HTTP-RESPONSE-TRAILER-DECLARED",
     "304-content-type" => "HTTP-RESPONSE-304-NO-ADDED-METADATA",
-    "get-only-field" => "HTTP-HEAD-SAME-FIELDS"
+    "get-only-field" => "HTTP-HEAD-SAME-FIELDS",
+    "no-continue" => "HTTP-EXPECT-CONTINUE",
+    "ignore-half-close" => "HTTP-CLIENT-CLOSE-HONORED",
+    "linger-incomplete" => "HTTP-BODY-INCOMPLETE",
+    "keep-open-after-close" => "HTTP-CLOSE-AFTER-CLOSE-SENT",
+    "close-without-announcing" => "HTTP-CLOSE-ANNOUNCED",
+    "one-request-per-connection" => "HTTP-PERSISTENT-CONNECTIONS",
+    "abrupt-close" => "HTTP-LINGERING-CLOSE"
   }.freeze
 
   def test_every_mutation_has_an_expected_requirement

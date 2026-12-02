@@ -53,7 +53,7 @@ module RackProof
       state = State.new(records: records.map { |r| [JSON.parse(r), r] }, pos: 0)
       paths = node(verdict, 0, state)
       best = choose(paths)
-      [best.findings, best.unsupported]
+      [best.findings + connection_findings(verdict), best.unsupported]
     end
 
     private
@@ -124,6 +124,7 @@ module RackProof
       findings = environment(verdict, record)
       response, pos = parse(state.pos, head: head_kind(verdict.request.method))
       @responses[offset] = response
+      @head_end = offset + verdict.raw.fetch("head_length", 0)
       findings.concat(response_findings(verdict, response, raw_record, pos))
       findings.concat(written(offset, state.pos, response.complete ? pos : @exchange.raw.bytesize, own: false)) if response
       after(verdict, verdict.after, offset, State.new(records: state.records.drop(1), pos: pos), findings)
@@ -134,6 +135,7 @@ module RackProof
     # readings are tried.
     def reject(verdict, offset, state)
       response, pos = parse(state.pos, head: @input.byteslice(offset..).to_s.start_with?("HEAD "))
+      @responses[offset] = response
       permitted, expected = permitted_rejection(verdict, response)
       findings = response ? written(offset, state.pos, response.complete ? pos : @exchange.raw.bytesize, own: true) : []
       unless permitted
@@ -169,6 +171,10 @@ module RackProof
 
     def incomplete(verdict, state)
       findings = []
+      if (requirement = verdict.raw["close_on_eof"]) && @exchange.half_closed && !@exchange.closed
+        findings << Finding.new(requirement: requirement, message: "the connection was not closed after the client closed its side",
+                                expected: "the server considers the request incomplete and closes", observed: "it stayed open")
+      end
       unless state.records.empty?
         findings << Finding.new(requirement: verdict.requirement,
                                 message: "the application completed #{times(state.records.length)} before the request was complete",
@@ -190,11 +196,13 @@ module RackProof
 
     # What happens on the connection after a request, as +after+ permits.
     def after(verdict, after, offset, state, findings)
+      findings = findings + close_option_findings(after, offset, state)
       case after&.kind
       when :next
         continuation = verdict.continuations[after.offset - 0]
         if state.records.empty? && state.pos >= @exchange.raw.bytesize && @exchange.closed
-          [Path.new(findings: findings, state: state, unsupported: false)] # the server closed: always permitted
+          # The server closed: permitted, but a further request goes unanswered.
+          [Path.new(findings: findings + early_close(after, offset, continuation), state: state, unsupported: false)]
         elsif continuation
           node(continuation, offset + after.offset, state).map { |p| p.with(findings: findings + p.findings) }
         else
@@ -202,7 +210,12 @@ module RackProof
         end
       when :close, :stop
         extra = leftovers(state, after.requirement)
-        if after.kind == :close && !@exchange.closed
+        if state.pos < @exchange.raw.bytesize && (further = parse(state.pos, head: false).first)
+          extra << Finding.new(requirement: after.requirement, message: "a further response was sent",
+                               expected: "nothing more on the connection", observed: describe(further))
+        end
+        # Closing is required, or for a "should"-level stop recommended.
+        if !@exchange.closed && (after.kind == :close || !@mandatory.call(after.requirement))
           extra << Finding.new(requirement: after.requirement, message: "the connection was not closed",
                                expected: "the server closes the connection after its response", observed: "it stayed open")
         end
@@ -210,6 +223,65 @@ module RackProof
       else
         [Path.new(findings: findings, state: state, unsupported: false)]
       end
+    end
+
+    # A response with the close option must be the last on the connection.
+    def close_option_findings(after, offset, state)
+      response = @responses[offset]
+      return [] unless after&.close_option && response&.complete && response.connection_options.include?("close")
+
+      findings = []
+      if !state.records.empty? || (state.pos < @exchange.raw.bytesize && parse(state.pos, head: false).first)
+        findings << Finding.new(requirement: after.close_option, message: "the server went on after a response with the close option",
+                                expected: "nothing more on the connection", observed: "a further invocation or response")
+      end
+      unless @exchange.closed
+        findings << Finding.new(requirement: after.close_option, message: "the connection was not closed after a response with the close option",
+                                expected: "the server closes the connection", observed: "it stayed open")
+      end
+      findings
+    end
+
+    # The server closed before a further request the client sent.
+    def early_close(after, offset, continuation)
+      return [] unless after.may_close && continuation&.leaves&.any? { |l| l.accept? || l.reject? }
+
+      findings = [Finding.new(requirement: after.may_close, message: "the server closed the connection before answering a later request",
+                              expected: "a persistent connection", observed: "closed")]
+      response = @responses[offset]
+      if after.close_announced && response&.complete && !response.connection_options.include?("close")
+        findings << Finding.new(requirement: after.close_announced, message: "the response before the close does not announce it",
+                                expected: "Connection: close", observed: response.header("connection").join(", ").then { |v| v.empty? ? "(absent)" : v })
+      end
+      findings
+    end
+
+    # Rules about the connection as a whole.
+    def connection_findings(verdict)
+      findings = []
+      if (requirement = verdict.raw["client_close"]) && @exchange.half_closed && !@exchange.closed
+        findings << Finding.new(requirement: requirement, message: "the connection stayed open after the client closed its side",
+                                expected: "the server closes once it has answered", observed: "it stayed open")
+      end
+      if (requirement = verdict.raw["reset"]) && @exchange.reset
+        findings << Finding.new(requirement: requirement, message: "the server reset the connection",
+                                expected: "a close in stages, which cannot lose the response",
+                                observed: last_response_incomplete? ? "a reset that cut a response short" : "a reset")
+      end
+      findings
+    end
+
+    def last_response_incomplete?
+      pos = 0
+      last = nil
+      while pos < @exchange.raw.bytesize
+        response, pos = parse(pos, head: false)
+        break unless response
+
+        last = response
+        break unless response.complete
+      end
+      last.nil? || !last.complete
     end
 
     # Invocations, and for a required close any responses, that nothing permits.
@@ -320,6 +392,13 @@ module RackProof
           findings << Finding.new(requirement: same.fetch("requirement"),
                                   message: "the HEAD response does not carry the fields the GET response did",
                                   expected: names.call(earlier).join(", "), observed: names.call(response).join(", "))
+        end
+      end
+      if expect.expect_continue && (wait = @exchange.waits.find { |sent, _| sent == @head_end })
+        unless wait.last
+          findings << Finding.new(requirement: expect.expect_continue,
+                                  message: "the server waited for the content before answering Expect: 100-continue",
+                                  expected: "100 (Continue) or a final response before the content", observed: "nothing")
         end
       end
       if response.version != "HTTP/1.1"

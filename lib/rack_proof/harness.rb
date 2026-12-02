@@ -53,7 +53,8 @@ module RackProof
       @server.respond_with(scenario.respond)
       plan = scenario.steps || [Step.new(parts: scenario.chunks.map { |c| [c, @gap] }, wait_for_response: false)]
       exchange = Client.exchange(@server.host, @server.port, plan, expect: expectation(verdict, scenario.input),
-                                 timeout: timeout_for(verdict), quiet: @timeouts.quiet)
+                                 timeout: timeout_for(verdict), quiet: @timeouts.quiet,
+                                 half_close: scenario.half_close)
       records = drain_observations
       checker = Checker.new(method(:mandatory?), input: scenario.input, respond: scenario.respond,
                             judge_response: @oracle.method(:check_response))

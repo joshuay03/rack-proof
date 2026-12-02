@@ -198,6 +198,9 @@ structure ResponseExpect where
   the offset in the input of that GET, whose response must carry the same
   field names, except those listed. -/
   sameFieldsAs : Option (Nat × Requirement × List Bytes) := none
+  /-- The request announced content and asked for 100 (Continue): a client
+  that holds the content back must get an answer without sending it. -/
+  expectContinue : Option Requirement := none
 
 /-- What the application must observe for a delivered request, and what may
 happen on the connection afterwards. -/
@@ -491,6 +494,21 @@ def combined (values : List Pattern) : List Pattern :=
   | [v] => [v]
   | vs => [joinPatterns [44] vs, joinPatterns [44, 32] vs]
 
+/-- Cookie field lines combine as a cookie-string, with "; " (RFC 6265
+§5.4): the same semantics RFC 3875 §4.1.18 asks for, where a comma would
+change them. -/
+def combinedFor (name : Bytes) (values : List Pattern) : List Pattern :=
+  if name = ascii "cookie" ∧ values.length > 1 then [joinPatterns [59, 32] values] else combined values
+
+/-- A string matched literally by a regular expression. -/
+def regexEscape (s : String) : String :=
+  String.join (s.toList.map fun c => if "\\^$.|?*+()[]{}-/".contains c then "\\" ++ c.toString else c.toString)
+
+/-- The host of an authority, without its port. -/
+def hostOnly (authority : Bytes) : Bytes :=
+  if authority.head? = some 91 then (authority.takeWhile (· != 93)) ++ [93]
+  else authority.takeWhile (· != 58)
+
 /-- The CGI-style environment key for a lowercased field name. -/
 def envKey (lname : Bytes) : String :=
   let mapped := asciiString (lname.map fun b => if b = 45 then 95 else upper b)
@@ -581,8 +599,9 @@ def frame (req : Request) (rest : Bytes) : Frame :=
     if names.getLast? ≠ some (ascii "chunked") then
       -- §6.3 requires 400; §6.1's recommendation of 501 for a coding not
       -- understood cannot weaken that.
-      .refuse (.reject Req.teNotChunked .status400 "chunked is not the final transfer coding"
-        (.close Req.framingErrorClose))
+      .refuse (.reject Req.teNotChunked
+        (.exactly (if names.all (fun n => n = ascii "chunked" ∨ knownCodings.contains n) then [400] else [400, 501]))
+        "chunked is not the final transfer coding" (.close Req.framingErrorClose))
     else
       let decoded := match decodeChunked false rest with
         | .malformed d =>
@@ -773,7 +792,7 @@ def expectations (s : Shape) : Accept :=
   let trailerKeys := (s.trailers.map fun t => envKey (t.name.map lower)).eraseDups
   let fieldEnv : List EnvExpect := names.map fun n =>
     let key := envKey n
-    let pats := combined (fieldPatterns s.fields n)
+    let pats := combinedFor n (fieldPatterns s.fields n)
     let pats := if owsFields.contains n then
         pats ++ ((pats.filter hasLooseWhitespace).map normalizedPattern).filter (¬ pats.contains ·)
       else pats
@@ -785,7 +804,10 @@ def expectations (s : Shape) : Accept :=
       let pats := if n = ascii "host" then (match s.hostOverride with | some a => [[a]] | none => pats) else pats
       let governing := if n = ascii "host" ∧ s.hostOverride.isSome then some Req.targetAbsolute else governing
       ⟨key, pats, governing.getD Req.envHttpFields,
-        if framingFields.contains n then .optional
+        -- A field the server may refuse for its size, or must clean of NUL,
+        -- may not be dropped instead.
+        if governing.any (fun r => r.id = Req.fieldsTooLarge.id ∨ r.id = Req.fieldValueNul.id) then .required
+        else if framingFields.contains n then .optional
         else if n = ascii "host" ∧ s.hostOverride.isSome then .optional
         else .recommended Req.envHttpCorrespondence, none⟩
     else ⟨key, pats, governing.getD Req.envContentFields,
@@ -800,7 +822,16 @@ def expectations (s : Shape) : Accept :=
   let rackEnv : List EnvExpect :=
     [⟨"rack.url_scheme", ["http", "https", "ws", "wss"].map (fun v => [ascii v]), Req.urlScheme, .required, none⟩,
      ⟨"rack.url_scheme", [[ascii "http"]], Req.urlSchemeLastHop, .required, none⟩,
-     ⟨"SERVER_NAME", [], Req.serverName, .optional, some hostRegex⟩,
+     ⟨"SERVER_NAME", [], Req.serverName, .optional, some hostRegex⟩] ++
+    -- An absolute-form target's host overrides Host (RFC 9112 §3.2.2): the
+    -- Host field's host, where it differs, is no permitted SERVER_NAME.
+    (match s.hostOverride, (fieldValues s.fields (ascii "host")).head? with
+     | some a, some h =>
+       if (hostOnly a).map lower = (hostOnly (trimOWS h)).map lower then []
+       else [⟨"SERVER_NAME", [], Req.targetAbsolute, .optional,
+               some ("\\A(?!(?i:" ++ regexEscape (asciiString (hostOnly (trimOWS h))) ++ ")\\z)")⟩]
+     | _, _ => []) ++
+    [
      ⟨"SERVER_PORT", [], Req.serverPort, .optional, some "\\A[0-9]+\\z"⟩]
   -- Without a Content-Type field, a server may determine the type of a
   -- body (RFC 3875 §4.1.3); without a body there is none.
@@ -917,7 +948,11 @@ def decide (req : Request) (rest : Bytes) : Decision :=
           advising Req.methodUnrecognized .errorOrClose [501, 405] Req.methodNotImplemented
             "a method the server need not implement" after)] else []) ++
     (if line.minor ≠ 48 ∧ line.minor ≠ 49 then
-       [simply Req.versionMinor .errorOrClose "HTTP/1 minor version above 1"] else []) ++
+       [(Req.versionMinor, "HTTP/1 minor version above 1", fun (after : After) =>
+          ([.discouraged Req.versionMinor "refusing an HTTP/1 minor version above 1"
+            (.reject Req.versionMinor .errorOrClose "HTTP/1 minor version above 1" after)] : List Outcome))] else []) ++
+    (if hosts.any (· = []) then
+       [simply Req.emptyAuthority .clientError "an empty Host, so the target URI's authority is empty"] else []) ++
     (if objectionablePath line.target then
        [simply Req.pathInfoRestricted .errorOrClose "a path the server may find objectionable"] else []) ++
     (sizeRefusals req).map (fun (r, resp, d) => simply r resp d)
@@ -1012,7 +1047,9 @@ def decide (req : Request) (rest : Bytes) : Decision :=
         else match framingRejects.find? (fun (r, _, _) => ¬ permissionOnly r ∨ r.id = Req.contentLengthRepeated.id) with
         | some (r, _, _) => r
         | none => Req.envContentFields,
-      keyRequirements := underscored.map fun u => (key u, Req.fieldNameUnderscore),
+      keyRequirements := underscored.map (fun u => (key u, Req.fieldNameUnderscore)) ++
+        (if (sizeRefusals req).any (·.1.id = Req.fieldsTooLarge.id) then
+           fields.map fun f => (key f, Req.fieldsTooLarge) else []),
       after := after,
       forbiddenKeys := if fields.length < fs.length then underscored.map fun u => (key u, Req.fieldNameUnderscore) else [] }
   let dropped := Outcome.accept req 0 (expectations (shape plain))

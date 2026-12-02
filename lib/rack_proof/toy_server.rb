@@ -117,6 +117,13 @@ module RackProof
       "undeclared-trailer" => "sends a trailer field without announcing it in Trailer",
       "304-content-type" => "adds a Content-Type to a 304",
       "get-only-field" => "adds a field to GET responses that HEAD responses lack",
+      "no-continue" => "waits for the content of an Expect: 100-continue request without answering",
+      "ignore-half-close" => "keeps the connection open for a while after the client closes its side",
+      "linger-incomplete" => "keeps the connection open after a body that stopped short",
+      "keep-open-after-close" => "announces close on every response but keeps the connection open",
+      "close-without-announcing" => "closes after every response without announcing it",
+      "one-request-per-connection" => "closes after every response",
+      "abrupt-close" => "closes without reading what the client sent, resetting the connection",
     }.freeze
 
     # A rack.input whose read(length) at end of input wrongly returns "".
@@ -151,9 +158,27 @@ module RackProof
         rescue StandardError
           nil
         ensure
-          c.close unless c.closed?
+          close_gracefully(c)
         end
       end
+    end
+
+    # Close in stages, so that octets the client sent and the server did not
+    # read do not turn into a reset that loses the response (RFC 9112 §9.6).
+    def close_gracefully(client)
+      return if client.closed?
+
+      unless mutant?("abrupt-close")
+        client.close_write
+        deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 0.3
+        while (remaining = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)).positive?
+          break unless client.wait_readable(remaining)
+          break if read_more(client).nil?
+        end
+      end
+      client.close
+    rescue SystemCallError, IOError
+      client.close unless client.closed?
     end
 
     # Serve requests on one connection until it must close.
@@ -163,7 +188,10 @@ module RackProof
       @previous_http = {}
       loop do
         @buffer = @buffer.sub(/\A(?:\r\n)+/n, "") # RFC 9112 §2.2: ignore empty lines before a request
-        head = read_head(client) or return
+        unless (head = read_head(client))
+          sleep 2 if mutant?("ignore-half-close")
+          return
+        end
         @head_request = head.start_with?("HEAD ")
         keep = handle(client, head)
         return unless keep
@@ -173,6 +201,7 @@ module RackProof
     rescue NotImplemented
       client.write(error_response(501, "Not Implemented"))
     rescue Closed
+      sleep 2 if mutant?("linger-incomplete")
       nil
     end
 
@@ -220,6 +249,7 @@ module RackProof
       @authority = nil
       @scheme = nil
       env, framing = parse(head)
+      continue_if_asked(client, env, framing)
       body = read_body(client, env, framing)
       body = body.byteslice(0, [body.bytesize - 1, 0].max) if mutant?("short-body")
       env["rack.input"] = input_for(body)
@@ -241,6 +271,17 @@ module RackProof
       persist
     end
 
+    # Answer Expect: 100-continue before waiting for content the client
+    # holds back (RFC 9110 §10.1.1).
+    def continue_if_asked(client, env, framing)
+      return if mutant?("no-continue") || env["SERVER_PROTOCOL"] != "HTTP/1.1"
+      return unless env["HTTP_EXPECT"].to_s.split(",").map(&:strip).any? { |m| m.casecmp?("100-continue") }
+      return unless framing[:chunked] || framing[:length].to_i.positive?
+      return unless @buffer.empty?
+
+      client.write("HTTP/1.1 100 Continue\r\n\r\n")
+    end
+
     def input_for(body)
       return EmptyAtEofInput.new(body) if mutant?("input-eof-empty")
       return StringIO.new(body.dup.force_encoding(Encoding::UTF_8)) if mutant?("text-input")
@@ -251,6 +292,7 @@ module RackProof
     def persistent?(env, framing)
       options = env["HTTP_CONNECTION"].to_s.downcase.split(",").map(&:strip)
       return true if mutant?("ignore-connection-close") && options.include?("close")
+      return false if mutant?("close-without-announcing") || mutant?("one-request-per-connection")
       return false if options.include?("close") || framing[:close]
       return true if mutant?("http10-keep-open")
 
@@ -307,6 +349,8 @@ module RackProof
         end
       end
       connection = persist ? (http10 ? "connection: keep-alive\r\n" : "") : "connection: close\r\n"
+      connection = "" if mutant?("close-without-announcing")
+      connection = "connection: close\r\n" if mutant?("keep-open-after-close")
       connection = "connection: , close\r\n" if !persist && mutant?("connection-empty-element")
       connection = "connection: close, date\r\n" if !persist && mutant?("connection-names-date")
       connection += "keep-alive: timeout=5\r\n" if persist && mutant?("keep-alive-unlisted")
@@ -619,7 +663,9 @@ module RackProof
 
         env["HTTP_CONTENT_LENGTH"] = value if key == "CONTENT_LENGTH" && mutant?("http-content-length")
         key = "HTTP_#{key}" unless %w[CONTENT_TYPE CONTENT_LENGTH].include?(key)
-        env[key] = env.key?(key) && !mutant?("last-field-wins") ? "#{env[key]},#{value}" : value
+        # Cookie lines combine as one cookie-string (RFC 6265 §5.4).
+        separator = key == "HTTP_COOKIE" ? "; " : ","
+        env[key] = env.key?(key) && !mutant?("last-field-wins") ? "#{env[key]}#{separator}#{value}" : value
       end
       env["HTTP_HOST"] = @authority if @authority && !mutant?("host-header-over-target")
       env["rack.errors"] = $stderr unless mutant?("no-rack-errors")

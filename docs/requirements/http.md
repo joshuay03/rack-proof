@@ -3350,3 +3350,243 @@ GET /page HTTP/1.1\r\nHost: example.com\r\n\r\nHEAD /page HTTP/1.1\r\nHost: exam
 The oracle cites it.
 
 The comparison leaves out Content-Length, Transfer-Encoding and Date, which RFC 9110 lets a HEAD response omit or which change from one response to the next.
+
+## HTTP-PERSISTENT-CONNECTIONS
+
+Requirement "HTTP-PERSISTENT-CONNECTIONS".
+
+It is a "http" requirement at the "should" level.
+
+"RFC 9112" section "9.3" says:
+
+```text
+HTTP implementations SHOULD support persistent connections.
+```
+
+"RFC 9112" section "9.5" says:
+
+```text
+A server SHOULD sustain persistent connections, when possible, and allow the underlying transport's flow-control mechanisms to resolve temporary overloads rather than terminate connections with the expectation that clients will retry.
+```
+
+Rack Proof enforces:
+
+```text
+The server keeps a connection open after a response when nothing asks it to close: when the client has sent a further request on the connection, the server answers it rather than closing first. Closing instead is permitted, as RFC 9112 lets a connection close at any time, but goes against the recommendation.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.afterRules".
+
+It is formalized by the Lean definition "RackProof.Rack.judgeConnectionFuel".
+
+A client sends these octets:
+
+```text
+GET /one HTTP/1.1\r\nHost: example.com\r\n\r\nGET /two HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The oracle cites it.
+
+Closing is permitted, so a server that closes instead of answering the second request is reported as not following a recommendation, never as failing.
+
+## HTTP-CLOSE-ANNOUNCED
+
+Requirement "HTTP-CLOSE-ANNOUNCED".
+
+It is a "http" requirement at the "should" level.
+
+"RFC 9110" section "10.1.1" says:
+
+```text
+* A server that responds with a final status code before reading the entire request content SHOULD indicate whether it intends to close the connection (e.g., see Section 9.6 of [HTTP/1.1]) or continue reading the request content.
+```
+
+"RFC 9112" section "9.6" says:
+
+```text
+A sender SHOULD send a Connection header field (Section 7.6.1 of [HTTP]) containing the "close" connection option when it intends to close a connection.
+```
+
+Rack Proof enforces:
+
+```text
+When the server closes the connection after a response, leaving a further request the client sent unanswered, that response carries the close connection option.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.afterRules".
+
+A client sends these octets:
+
+```text
+GET /one HTTP/1.1\r\nHost: example.com\r\n\r\nGET /two HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The oracle cites it.
+
+## HTTP-CLOSE-AFTER-CLOSE-SENT
+
+Requirement "HTTP-CLOSE-AFTER-CLOSE-SENT".
+
+It is a "http" requirement at the "must" level.
+
+"RFC 9112" section "9.6" says:
+
+```text
+A server that sends a "close" connection option MUST initiate closure of the connection (see below) after it sends the response containing the "close" connection option.
+```
+
+Rack Proof enforces:
+
+```text
+After a response that carries the close connection option, the server closes the connection and sends nothing more on it.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.afterRules".
+
+A client sends these octets:
+
+```text
+GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The oracle cites it.
+
+The harness keeps reading for a moment after a response that carries the close option, to see whether the connection closes.
+
+## HTTP-CLIENT-CLOSE-HONORED
+
+Requirement "HTTP-CLIENT-CLOSE-HONORED".
+
+It is a "http" requirement at the "should" level.
+
+"RFC 9112" section "9.5" says:
+
+```text
+Implementations SHOULD constantly monitor open connections for a received closure signal and respond to it as appropriate, since prompt closure of both sides of a connection enables allocated system resources to be reclaimed.
+```
+
+Rack Proof enforces:
+
+```text
+When the client closes its side of the connection after its last request, the server closes the connection once it has answered.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.clientCloseRule".
+
+A client sends these octets:
+
+```text
+GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The oracle cites it.
+
+Scenarios marked half_close make the client shut down its sending side after its last request.
+
+## HTTP-LINGERING-CLOSE
+
+Requirement "HTTP-LINGERING-CLOSE".
+
+It is a "http" requirement at the "should" level.
+
+"RFC 1945" section "9.4" says:
+
+```text
+Note: If the client is sending data, server implementations on TCP should be careful to ensure that the client acknowledges receipt of the packet(s) containing the response prior to closing the input connection.
+```
+
+Rack Proof enforces:
+
+```text
+When the server closes a connection on which the client sent octets it did not read, it closes in stages so that the connection is not reset: a reset can make the client lose the response.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.resetRule".
+
+A client sends these octets:
+
+```text
+GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The oracle cites it.
+
+The harness records whether reading ended in a connection reset, and whether a response was then left incomplete.
+
+## HTTP-EXPECT-CONTINUE
+
+Requirement "HTTP-EXPECT-CONTINUE".
+
+It is a "http" requirement at the "must" level.
+
+"RFC 9110" section "10.1.1" says:
+
+```text
+* A server MAY omit sending a 100 (Continue) response if it has already received some or all of the content for the corresponding request, or if the framing indicates that there is no content.
+```
+
+"RFC 9110" section "10.1.1" says:
+
+```text
+* A server that sends a 100 (Continue) response MUST ultimately send a final status code, once it receives and processes the request content, unless the connection is closed prematurely.
+```
+
+"RFC 9110" section "10.1.1" says:
+
+```text
+Upon receiving an HTTP/1.1 (or later) request that has a method, target URI, and complete header section that contains a 100-continue expectation and an indication that request content will follow, an origin server MUST send either: * an immediate response with a final status code, if that status can be determined by examining just the method, target URI, and header fields, or * an immediate 100 (Continue) response to encourage the client to send the request content.
+```
+
+"RFC 9110" section "10.1.1" says:
+
+```text
+The origin server MUST NOT wait for the content before sending the 100 (Continue) response.
+```
+
+Rack Proof enforces:
+
+```text
+When an HTTP/1.1 request with Expect: 100-continue announces content and the client holds the content back after the head, the server answers without waiting for it: with 100 (Continue), or with a final response. After a 100, a final response follows once the content has been sent.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.respond".
+
+A client sends these octets:
+
+```text
+POST /upload HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\nExpect: 100-continue\r\n\r\nhello
+```
+
+The oracle cites it.
+
+A scenario that holds the content back sends the head, waits for an answer, and only then sends the content; the harness records whether anything arrived while it waited.
+
+## HTTP-EMPTY-AUTHORITY
+
+Requirement "HTTP-EMPTY-AUTHORITY".
+
+It is a "http" requirement at the "should" level.
+
+"RFC 9112" section "3.3" says:
+
+```text
+If the target URI's authority component is empty and its URI scheme requires a non-empty authority (as is the case for "http" and "https"), the server can reject the request or determine whether a configured default applies that is consistent with the incoming connection's context.
+```
+
+Rack Proof enforces:
+
+```text
+A request whose Host field is empty, so that its target URI has an empty authority, may be refused with a 4xx status, or delivered with a default the server configures.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.decide".
+
+A client sends these octets:
+
+```text
+GET / HTTP/1.1\r\nHost: \r\n\r\n
+```
+
+The oracle cites it.
+
+The passage uses the plain-English "can" rather than a key word of RFC 2119; Rack Proof reads it as a permission, which makes it a should-level requirement.

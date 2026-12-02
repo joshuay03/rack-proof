@@ -1010,6 +1010,53 @@ def headSameFields : Requirement :=
        Quote.mk "RFC 1945" "8.2" "The metainformation contained in the HTTP headers in response to a HEAD request should be identical to the information sent in response to a GET request."],
     text := "When a GET and then a HEAD for the same target reach an application that answers both alike, the HEAD response carries the same field names as the GET response, except those determined while generating content (Content-Length, Transfer-Encoding) and Date." }
 
+def persistentConnections : Requirement :=
+  { id := "HTTP-PERSISTENT-CONNECTIONS", category := .http, level := .should,
+    quotes :=
+      [Quote.mk "RFC 9112" "9.3" "HTTP implementations SHOULD support persistent connections.",
+       Quote.mk "RFC 9112" "9.5" "A server SHOULD sustain persistent connections, when possible, and allow the underlying transport's flow-control mechanisms to resolve temporary overloads rather than terminate connections with the expectation that clients will retry."],
+    text := "The server keeps a connection open after a response when nothing asks it to close: when the client has sent a further request on the connection, the server answers it rather than closing first. Closing instead is permitted, as RFC 9112 lets a connection close at any time, but goes against the recommendation." }
+
+def closeAnnounced : Requirement :=
+  { id := "HTTP-CLOSE-ANNOUNCED", category := .http, level := .should,
+    quotes :=
+      [Quote.mk "RFC 9110" "10.1.1" "* A server that responds with a final status code before reading the entire request content SHOULD indicate whether it intends to close the connection (e.g., see Section 9.6 of [HTTP/1.1]) or continue reading the request content.",
+       Quote.mk "RFC 9112" "9.6" "A sender SHOULD send a Connection header field (Section 7.6.1 of [HTTP]) containing the \"close\" connection option when it intends to close a connection."],
+    text := "When the server closes the connection after a response, leaving a further request the client sent unanswered, that response carries the close connection option." }
+
+def closeAfterCloseSent : Requirement :=
+  { id := "HTTP-CLOSE-AFTER-CLOSE-SENT", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9112" "9.6" "A server that sends a \"close\" connection option MUST initiate closure of the connection (see below) after it sends the response containing the \"close\" connection option."],
+    text := "After a response that carries the close connection option, the server closes the connection and sends nothing more on it." }
+
+def clientCloseHonored : Requirement :=
+  { id := "HTTP-CLIENT-CLOSE-HONORED", category := .http, level := .should,
+    quotes :=
+      [Quote.mk "RFC 9112" "9.5" "Implementations SHOULD constantly monitor open connections for a received closure signal and respond to it as appropriate, since prompt closure of both sides of a connection enables allocated system resources to be reclaimed."],
+    text := "When the client closes its side of the connection after its last request, the server closes the connection once it has answered." }
+
+def lingeringClose : Requirement :=
+  { id := "HTTP-LINGERING-CLOSE", category := .http, level := .should,
+    quotes :=
+      [Quote.mk "RFC 1945" "9.4" "Note: If the client is sending data, server implementations on TCP should be careful to ensure that the client acknowledges receipt of the packet(s) containing the response prior to closing the input connection."],
+    text := "When the server closes a connection on which the client sent octets it did not read, it closes in stages so that the connection is not reset: a reset can make the client lose the response." }
+
+def expectContinue : Requirement :=
+  { id := "HTTP-EXPECT-CONTINUE", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9110" "10.1.1" "* A server MAY omit sending a 100 (Continue) response if it has already received some or all of the content for the corresponding request, or if the framing indicates that there is no content.",
+       Quote.mk "RFC 9110" "10.1.1" "* A server that sends a 100 (Continue) response MUST ultimately send a final status code, once it receives and processes the request content, unless the connection is closed prematurely.",
+       Quote.mk "RFC 9110" "10.1.1" "Upon receiving an HTTP/1.1 (or later) request that has a method, target URI, and complete header section that contains a 100-continue expectation and an indication that request content will follow, an origin server MUST send either: * an immediate response with a final status code, if that status can be determined by examining just the method, target URI, and header fields, or * an immediate 100 (Continue) response to encourage the client to send the request content.",
+       Quote.mk "RFC 9110" "10.1.1" "The origin server MUST NOT wait for the content before sending the 100 (Continue) response."],
+    text := "When an HTTP/1.1 request with Expect: 100-continue announces content and the client holds the content back after the head, the server answers without waiting for it: with 100 (Continue), or with a final response. After a 100, a final response follows once the content has been sent." }
+
+def emptyAuthority : Requirement :=
+  { id := "HTTP-EMPTY-AUTHORITY", category := .http, level := .should,
+    quotes :=
+      [Quote.mk "RFC 9112" "3.3" "If the target URI's authority component is empty and its URI scheme requires a non-empty authority (as is the case for \"http\" and \"https\"), the server can reject the request or determine whether a configured default applies that is consistent with the incoming connection's context."],
+    text := "A request whose Host field is empty, so that its target URI has an empty authority, may be refused with a 4xx status, or delivered with a default the server configures." }
+
 /-- Every requirement the oracle can cite. -/
 def all : List Requirement :=
   [fieldWsBeforeColon,
@@ -1144,7 +1191,14 @@ def all : List Requirement :=
    resp304NoAddedMetadata,
    resp304ContentLength,
    resp304Fields,
-   headSameFields]
+   headSameFields,
+   persistentConnections,
+   closeAnnounced,
+   closeAfterCloseSent,
+   clientCloseHonored,
+   lingeringClose,
+   expectContinue,
+   emptyAuthority]
 
 end Req
 

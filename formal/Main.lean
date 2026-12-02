@@ -74,10 +74,16 @@ def presenceJson : Presence → List (String × Json)
 
 def patternJson (p : Pattern) : Json := Json.arr (p.map hex).toArray
 
+/-- What may follow a response on the connection. Whatever the kind, a
+response with the close option must be the last (`close_option`); where a
+next request may follow, the server may close first, against a
+recommendation (`may_close`), and should then have announced it
+(`close_announced`). -/
 def afterJson : After → Json
-  | .next k => Json.mkObj [("kind", "next"), ("offset", toJson k)]
-  | .close r => Json.mkObj [("kind", "close"), ("requirement", r.id)]
-  | .stop r => Json.mkObj [("kind", "stop"), ("requirement", r.id)]
+  | .next k => Json.mkObj [("kind", "next"), ("offset", toJson k), ("may_close", afterRules.mayClose.id),
+      ("close_announced", afterRules.closeAnnounced.id), ("close_option", afterRules.closeOption.id)]
+  | .close r => Json.mkObj [("kind", "close"), ("requirement", r.id), ("close_option", afterRules.closeOption.id)]
+  | .stop r => Json.mkObj [("kind", "stop"), ("requirement", r.id), ("close_option", afterRules.closeOption.id)]
 
 def optReq : Option Requirement → Json
   | some r => Json.str r.id
@@ -99,7 +105,8 @@ def responseExpectJson (e : ResponseExpect) : Json :=
       | some (k, r, except) => Json.mkObj [("offset", toJson k), ("requirement", r.id),
           ("except", Json.arr (except.map fun n => Json.str (asciiString n)).toArray)]
       | none => Json.null),
-    ("version_requirement", Req.responseVersion.id)]
+    ("version_requirement", Req.responseVersion.id),
+    ("expect_continue", optReq e.expectContinue)]
 
 def envExpectJson (e : EnvExpect) : Json :=
   Json.mkObj (([("key", Json.str e.key),
@@ -109,7 +116,10 @@ def envExpectJson (e : EnvExpect) : Json :=
 
 partial def outcomeJson : Outcome → List (String × Json)
   | .incomplete r =>
-    [("verdict", "incomplete"), ("requirement", r.id)]
+    ([("verdict", "incomplete"), ("requirement", r.id)] : List (String × Json)) ++
+      -- A body that stops short must be followed by a close once the client
+      -- has closed its side (RFC 9112 §6.3).
+      (if r.id = Req.bodyIncomplete.id then [("close_on_eof", Json.str r.id)] else [])
   | .reject r resp detail after =>
     ([("verdict", "reject"), ("requirement", r.id), ("response", resp.name), ("detail", detail),
      ("after", afterJson after)] : List (String × Json)) ++
@@ -149,7 +159,8 @@ partial def connJson : Conn → Json
 
 /-- Every response is also judged as written, under these requirements. -/
 def withRules : Json → Json
-  | .obj kvs => Json.mkObj (kvs.toList ++ [("response_rules", Json.arr (responseRules.map fun r => Json.str r.id).toArray)])
+  | .obj kvs => Json.mkObj (kvs.toList ++ [("response_rules", Json.arr (responseRules.map fun r => Json.str r.id).toArray),
+      ("client_close", clientCloseRule.id), ("reset", resetRule.id)])
   | j => j
 
 def errorJson (msg : String) : Json :=

@@ -447,7 +447,7 @@
       ]
     },
     "docs/requirements/http.md": {
-      "sourceHash": "fnv1a:df2d46b5",
+      "sourceHash": "fnv1a:223ef70e",
       "examples": [
         {
           "name": "Requirement \"HTTP-FIELD-WS-BEFORE-COLON\"",
@@ -3580,6 +3580,226 @@
         {
           "name": "The oracle cites it",
           "line": 3350
+        },
+        {
+          "name": "Requirement \"HTTP-PERSISTENT-CONNECTIONS\"",
+          "line": 3356
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"should\" level",
+          "line": 3358
+        },
+        {
+          "name": "\"RFC 9112\" section \"9.3\" says:",
+          "line": 3360
+        },
+        {
+          "name": "\"RFC 9112\" section \"9.5\" says:",
+          "line": 3366
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 3372
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.afterRules\"",
+          "line": 3378
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.judgeConnectionFuel\"",
+          "line": 3380
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 3382
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 3388
+        },
+        {
+          "name": "Requirement \"HTTP-CLOSE-ANNOUNCED\"",
+          "line": 3394
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"should\" level",
+          "line": 3396
+        },
+        {
+          "name": "\"RFC 9110\" section \"10.1.1\" says:",
+          "line": 3398
+        },
+        {
+          "name": "\"RFC 9112\" section \"9.6\" says:",
+          "line": 3404
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 3410
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.afterRules\"",
+          "line": 3416
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 3418
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 3424
+        },
+        {
+          "name": "Requirement \"HTTP-CLOSE-AFTER-CLOSE-SENT\"",
+          "line": 3428
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"must\" level",
+          "line": 3430
+        },
+        {
+          "name": "\"RFC 9112\" section \"9.6\" says:",
+          "line": 3432
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 3438
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.afterRules\"",
+          "line": 3444
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 3446
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 3452
+        },
+        {
+          "name": "Requirement \"HTTP-CLIENT-CLOSE-HONORED\"",
+          "line": 3458
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"should\" level",
+          "line": 3460
+        },
+        {
+          "name": "\"RFC 9112\" section \"9.5\" says:",
+          "line": 3462
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 3468
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.clientCloseRule\"",
+          "line": 3474
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 3476
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 3482
+        },
+        {
+          "name": "Requirement \"HTTP-LINGERING-CLOSE\"",
+          "line": 3488
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"should\" level",
+          "line": 3490
+        },
+        {
+          "name": "\"RFC 1945\" section \"9.4\" says:",
+          "line": 3492
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 3498
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.resetRule\"",
+          "line": 3504
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 3506
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 3512
+        },
+        {
+          "name": "Requirement \"HTTP-EXPECT-CONTINUE\"",
+          "line": 3518
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"must\" level",
+          "line": 3520
+        },
+        {
+          "name": "\"RFC 9110\" section \"10.1.1\" says:",
+          "line": 3522
+        },
+        {
+          "name": "\"RFC 9110\" section \"10.1.1\" says:",
+          "line": 3528
+        },
+        {
+          "name": "\"RFC 9110\" section \"10.1.1\" says:",
+          "line": 3534
+        },
+        {
+          "name": "\"RFC 9110\" section \"10.1.1\" says:",
+          "line": 3540
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 3546
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.respond\"",
+          "line": 3552
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 3554
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 3560
+        },
+        {
+          "name": "Requirement \"HTTP-EMPTY-AUTHORITY\"",
+          "line": 3566
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"should\" level",
+          "line": 3568
+        },
+        {
+          "name": "\"RFC 9112\" section \"3.3\" says:",
+          "line": 3570
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 3576
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.decide\"",
+          "line": 3582
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 3584
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 3590
         }
       ]
     },

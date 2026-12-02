@@ -13,8 +13,13 @@ module RackProof
     # failed.
     # +from+ and +to+ are the seconds since 1970 at which the exchange began
     # and ended.
-    Exchange = Data.define(:raw, :closed, :timed_out, :write_error, :from, :to) do
-      def initialize(raw:, closed:, timed_out:, write_error:, from: Time.now.to_i, to: Time.now.to_i) = super
+    # +waits+ lists, for each step after which the client waited for an
+    # answer, how many octets it had sent and whether any arrived before it
+    # went on. +half_closed+ says the client shut down its sending side after
+    # its last step; +reset+ that the server reset the connection.
+    Exchange = Data.define(:raw, :closed, :timed_out, :write_error, :from, :to, :waits, :half_closed, :reset) do
+      def initialize(raw:, closed:, timed_out:, write_error:, from: Time.now.to_i, to: Time.now.to_i, waits: [],
+                     half_closed: false, reset: false) = super
     end
 
     # What the client should wait for. +responses+ is the most responses any
@@ -28,15 +33,18 @@ module RackProof
     # read until the expected responses have arrived, the server closes, or
     # +timeout+ passes. +quiet+ is how long to wait when no response is
     # expected; +close_wait+ how long to wait for the server to close.
-    def exchange(host, port, plan, expect:, timeout:, quiet:, close_wait: 0.5)
+    def exchange(host, port, plan, expect:, timeout:, quiet:, close_wait: 0.5, half_close: false)
       from = Time.now.to_i
       socket = Socket.tcp(host, port, connect_timeout: 5)
       socket.setsockopt(Socket::IPPROTO_TCP, Socket::TCP_NODELAY, 1)
       reader = Reader.new(socket)
       write_error = nil
+      waits = []
+      sent = 0
       plan.each_with_index do |step, i|
         step.parts.each do |octets, pause|
           socket.write(octets)
+          sent += octets.bytesize
           sleep(pause) if pause.positive?
         rescue SystemCallError => e
           write_error = e.class.name
@@ -47,17 +55,33 @@ module RackProof
         next unless step.wait_for_response && i < plan.length - 1
 
         want = ResponseParser.count(reader.raw, expect.head) + 1
-        reader.read_until(deadline(timeout)) { ResponseParser.count(reader.raw, expect.head) >= want }
+        before = reader.raw.bytesize
+        # A final response, or an interim one (such as 100 Continue), ends the wait.
+        reader.read_until(deadline(timeout)) do
+          ResponseParser.count(reader.raw, expect.head) >= want || ResponseParser.interim_after?(reader.raw, before)
+        end
+        waits << [sent, reader.raw.bytesize > before]
         break if reader.closed
+      end
+      if half_close && !write_error
+        begin
+          socket.close_write
+        rescue SystemCallError
+          nil
+        end
       end
       if expect.responses.zero?
         reader.read_until(deadline(quiet)) { false }
       else
         reader.read_until(deadline(timeout)) { ResponseParser.count(reader.raw, expect.head) >= expect.responses }
-        reader.read_until(deadline(close_wait)) { false } if expect.close && !reader.closed
+        # Wait for a close the verdict requires, the client asked for by
+        # closing its side, or the last response announced.
+        if !reader.closed && (expect.close || half_close || ResponseParser.announces_close?(reader.raw))
+          reader.read_until(deadline(close_wait)) { false }
+        end
       end
       Exchange.new(raw: reader.raw, closed: reader.closed, timed_out: reader.timed_out, write_error: write_error,
-                   from: from, to: Time.now.to_i)
+                   from: from, to: Time.now.to_i, waits: waits, half_closed: half_close, reset: reader.reset)
     rescue SystemCallError => e
       Exchange.new(raw: reader&.raw || "".b, closed: true, timed_out: false, write_error: e.class.name,
                    from: from || Time.now.to_i, to: Time.now.to_i)
@@ -71,13 +95,14 @@ module RackProof
 
     # Accumulates what the server sends.
     class Reader
-      attr_reader :raw, :closed, :timed_out
+      attr_reader :raw, :closed, :timed_out, :reset
 
       def initialize(socket)
         @socket = socket
         @raw = String.new(encoding: Encoding::BINARY)
         @closed = false
         @timed_out = false
+        @reset = false
       end
 
       # Read until the block says done, the server closes, or the deadline.
@@ -94,6 +119,9 @@ module RackProof
             @raw << @socket.read_nonblock(65_536)
           rescue IO::WaitReadable
             next
+          rescue Errno::ECONNRESET
+            @closed = true
+            @reset = true
           rescue EOFError, SystemCallError
             @closed = true
           end
@@ -118,6 +146,18 @@ module RackProof
     end
 
     module_function
+
+    # Whether a 1xx response has arrived after offset +from+.
+    def interim_after?(raw, from)
+      raw.byteslice(from..).to_s.match?(%r{\AHTTP/\d\.\d 1\d\d}n)
+    end
+
+    # Whether the last response head in +raw+ carries the close connection
+    # option.
+    def announces_close?(raw)
+      head = raw.split("\r\n\r\n").reverse.find { |h| h.match?(%r{\AHTTP/}n) } || ""
+      head.lines.any? { |l| l.match?(/\Aconnection:/i) && l.split(":", 2).last.split(",").any? { |o| o.strip.casecmp?("close") } }
+    end
 
     # How many complete final responses +raw+ holds, framing the i-th as a
     # response to a HEAD request when head[i] is true, and to a CONNECT

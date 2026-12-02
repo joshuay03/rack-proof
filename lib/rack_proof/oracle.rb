@@ -56,9 +56,13 @@ module RackProof
     # request starts +offset+ octets after the start of this one), :close (the
     # server must close the connection) or :stop (the server must deliver
     # nothing further). +requirement+ is cited for :close and :stop.
-    After = Data.define(:kind, :offset, :requirement) do
+    # +close_option+ is cited when a response with the close option is not
+    # the last; for :next, +may_close+ and +close_announced+ when the server
+    # closes before answering a further request.
+    After = Data.define(:kind, :offset, :requirement, :close_option, :may_close, :close_announced) do
       def self.from(raw)
-        new(kind: raw.fetch("kind").to_sym, offset: raw["offset"], requirement: raw["requirement"])
+        new(kind: raw.fetch("kind").to_sym, offset: raw["offset"], requirement: raw["requirement"],
+            close_option: raw["close_option"], may_close: raw["may_close"], close_announced: raw["close_announced"])
       end
     end
 
@@ -66,7 +70,8 @@ module RackProof
     # :none or :application (exactly the body the application returned).
     ResponseExpectation = Data.define(:status, :content, :content_requirement, :headers, :headers_requirement,
                                       :forbidden, :length_of_application_body, :no_interim,
-                                      :announce_close, :version_requirement, :same_fields_as) do
+                                      :announce_close, :version_requirement, :same_fields_as,
+                                      :expect_continue) do
       def self.from(raw)
         new(status: raw.fetch("status"), content: raw.fetch("content").to_sym,
             content_requirement: raw.fetch("content_requirement"),
@@ -75,7 +80,7 @@ module RackProof
             forbidden: raw.fetch("forbidden").map { |f| [Bytes.unhex(f.fetch("name")), f.fetch("requirement")] },
             length_of_application_body: raw["length_of_application_body"], no_interim: raw["no_interim"],
             announce_close: raw["announce_close"], version_requirement: raw.fetch("version_requirement"),
-            same_fields_as: raw["same_fields_as"])
+            same_fields_as: raw["same_fields_as"], expect_continue: raw["expect_continue"])
       end
     end
 
