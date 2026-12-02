@@ -136,6 +136,8 @@ module RackProof
       "hijack-preamble" => "writes a line of its own before handing the connection to a hijacking application",
       "partial-sends-body" => "sends the body as well as what the rack.hijack callable writes",
       "finished-not-called" => "never calls the rack.response_finished callables",
+      "early-hints-to-1.0" => "sends 103 (Early Hints) to an HTTP/1.0 client",
+      "early-hints-length" => "puts a Content-Length field in a 103 (Early Hints) response",
       "ignore-rack-protocol" => "does not switch protocols when the application asks to with rack.protocol",
       "drop-if-none-match" => "drops If-None-Match from the environment",
     }.freeze
@@ -304,6 +306,14 @@ module RackProof
         client
       end
       finished = env["rack.response_finished"] = []
+      # A 103 for each call, never to an HTTP/1.0 client (RFC 9110 §15.2).
+      env["rack.early_hints"] = lambda do |hints|
+        next if env["SERVER_PROTOCOL"] != "HTTP/1.1" && !mutant?("early-hints-to-1.0")
+
+        lines = hints.flat_map { |name, value| Array(value).map { |v| "#{name}: #{v}\r\n" } }.join
+        lines += "content-length: 0\r\n" if mutant?("early-hints-length")
+        client.write("HTTP/1.1 103 Early Hints\r\n#{lines}\r\n")
+      end
       @hijacked = false
       env.freeze if mutant?("frozen-env")
       if (refused = refusal(env))

@@ -1682,10 +1682,12 @@ In the same vein an implementation which does include a particular option MUST b
 Rack Proof enforces:
 
 ```text
-No 1xx response is sent to an HTTP/1.0 request, even one that carries Expect: 100-continue.
+No 1xx response is sent to an HTTP/1.0 request, even one that carries Expect: 100-continue or whose application calls rack.early_hints, and whether the server delivers the request or answers it itself.
 ```
 
 It is formalized by the Lean definition "RackProof.Rack.responseFor".
+
+It is formalized by the Lean definition "RackProof.Rack.judgeWritten".
 
 A client sends these octets:
 
@@ -1694,6 +1696,8 @@ POST / HTTP/1.0\r\nExpect: 100-continue\r\nContent-Length: 2\r\n\r\nok
 ```
 
 The oracle cites it.
+
+A 103 (Early Hints), which a server writes when the application calls `rack.early_hints`, is a 1xx response like any other, so the scenario `rack/early-hints-http10` holds a server that offers early hints to sending none to an HTTP/1.0 client.
 
 ## HTTP-NO-CHUNKED-TO-1.0
 

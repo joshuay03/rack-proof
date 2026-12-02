@@ -9,8 +9,9 @@ rake            # everything CI runs: proofs, axiom audit, all tests
 rake oracle     # build the Lean specification, proofs and oracle
 rake proofs     # script/check-proofs: escape hatches, warnings, axiom audit
 rake test       # unit, mutation, acceptance (Varar) and server tests
-rake baseline   # re-record baselines/*.json from the servers' current behavior
-rake results    # regenerate RESULTS.md
+rake servers    # Puma, Falcon and Pitchfork against baselines/*.json
+rake baseline   # re-record baselines/*.json (CI does this on main)
+rake results    # write RESULTS.md (CI publishes it as an artifact on main)
 rake latest     # fail unless Puma, Falcon and Pitchfork are the latest releases
 
 bundle exec exe/rack-proof run --server puma     # see `rack-proof --help`
@@ -57,8 +58,10 @@ Toolchains are pinned in `mise.toml` (Ruby) and `formal/lean-toolchain`
   otherwise.
 - **A server's behavior is not a requirement.** If Puma, Falcon or Pitchfork
   fails a scenario, check the specification against the source text first. If
-  the specification is right, record the failure with `rake baseline`; do not
-  bend the specification to fit.
+  the specification is right, leave the failure to be recorded: CI re-records
+  `baselines/` and publishes the results on every push to main
+  (`.github/workflows/baselines.yml`), so do not commit baselines or results
+  by hand, and do not bend the specification to fit.
 - **The toy server is a test subject.** `lib/rack_proof/toy_server.rb` is
   judged by the oracle like any other server. A new requirement that can be
   violated needs a mutation there and a line in `test/conformance_test.rb`.
@@ -97,7 +100,7 @@ sources/                             pinned RFC and Rack specification texts
 lib/rack_proof/                      harness: oracle client, generator, client, checker,
                                      shrinker, baselines, report, adapters, toy server
 scenarios/                           hand-authored scenarios (inputs only, verdict kind pinned)
-baselines/                           known failures per server
+baselines/                           known failures per server, recorded by CI on main
 docs/                                executable acceptance documentation and policy
 docs/requirements/                   every requirement: quotation, statement, Lean, example
 docs/theorems.md                     every headline theorem in plain words

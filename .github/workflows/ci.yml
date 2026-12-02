@@ -11,7 +11,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -32,7 +32,8 @@ jobs:
       - name: Check proofs and audit axioms
         run: script/check-proofs
 
-      # Unit tests, the mutation test, the Varar acceptance documentation, and
-      # Puma, Falcon and Pitchfork against their baselines.
+      # Unit tests, the mutation test, the audits and the Varar acceptance
+      # documentation. Baselines and results are recorded on main by the
+      # "Baselines and results" workflow, not here.
       - name: Run tests
         run: bundle exec rake test

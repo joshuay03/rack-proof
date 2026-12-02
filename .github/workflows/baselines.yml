@@ -1,0 +1,63 @@
+name: Baselines and results
+
+# On main, record each server's known failures in baselines/ and commit them
+# when they change, and publish the comparative results as the "results"
+# artifact. Pull requests record nothing: what a change does to the servers
+# is recorded once it is merged.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Only the newest commit on main needs recording.
+concurrency:
+  group: baselines
+  cancel-in-progress: true
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      # Ruby, at the version pinned in mise.toml.
+      - uses: jdx/mise-action@v2
+
+      # Lean, at the version pinned in formal/lean-toolchain.
+      - name: Install elan
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Install gems
+        run: bundle install --jobs 4
+
+      - name: Record baselines
+        run: bundle exec rake baseline
+
+      - name: Generate results
+        run: bundle exec rake results
+
+      - name: Publish results
+        uses: actions/upload-artifact@v4
+        with:
+          name: results
+          path: RESULTS.md
+
+      # A push made with GITHUB_TOKEN starts no further workflow runs. If main
+      # has moved on, the run for the newer commit records instead.
+      - name: Commit baselines
+        run: |
+          if git diff --quiet -- baselines; then
+            echo "The baselines are unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add baselines
+          git commit -m "Record baselines for ${GITHUB_SHA::7}" -m "[skip ci]"
+          git push origin HEAD:main || echo "main has moved on; the run for the newer commit records its baselines."

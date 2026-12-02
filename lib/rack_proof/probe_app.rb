@@ -127,6 +127,13 @@ module RackProof
       File.open(@log_path, File::WRONLY | File::APPEND | File::CREAT) { |f| f.syswrite("#{record}\n") }
       return [200, { "content-type" => "application/json", "content-length" => record.bytesize.to_s }, [record]] unless directive
 
+      # Early hints go through the server, one call per field list, before
+      # the response (Rack SPEC, rack.early_hints).
+      if (hints = directive["early_hints"]) && env["rack.early_hints"].respond_to?(:call)
+        hints.each do |fields|
+          env["rack.early_hints"].call(fields.to_h { |name, value| [[name].pack("H*"), [value].pack("H*")] })
+        end
+      end
       headers = {}
       directive.fetch("headers").each do |name, value|
         name = [name].pack("H*")

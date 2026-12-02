@@ -112,6 +112,8 @@ class ConformanceTest < Minitest::Test
     "rack-headers-sent" => "RACK-RESPONSE-RACK-HEADERS-HIDDEN",
     "trailer-content-type" => "HTTP-RESPONSE-TRAILER-FIELDS",
     "304-content-length" => "HTTP-RESPONSE-CONTENT-LENGTH-304",
+    "early-hints-to-1.0" => "HTTP-NO-1XX-TO-1.0",
+    "early-hints-length" => "HTTP-NO-CONTENT-STATUS",
     "304-drops-etag" => "HTTP-RESPONSE-304-FIELDS",
     "stale-date" => "HTTP-DATE-ACCURATE",
     "close-delimited" => "HTTP-RESPONSE-LENGTH-DELIMITED",
@@ -163,21 +165,24 @@ class ConformanceTest < Minitest::Test
     end
   end
 
-  # Unmodified servers. Each has a baseline of known failures; anything
-  # outside it fails the test, and so does a baseline that no longer matches
-  # reality by more than it should.
-  %w[puma falcon pitchfork].each do |server|
-    define_method("test_#{server}_has_no_failures_outside_its_baseline") do
-      results = run_against(server, SCENARIOS, quiet: 0.25)
-      baseline = RackProof::Baseline.load(File.join(RackProof::ROOT, "baselines", "#{server}.json"))
-      report = RackProof::Report.new(results: results, requirements: oracle.requirements,
-                                     server: server, baseline: baseline)
+  # Unmodified servers. Each has a baseline of known failures, recorded on
+  # main by CI (.github/workflows/baselines.yml); anything outside it fails
+  # the test. A change is recorded only once it is merged, so these run only
+  # when asked for (rake servers), to see what a change does to the servers.
+  if ENV["RACK_PROOF_SERVERS"] == "1"
+    %w[puma falcon pitchfork].each do |server|
+      define_method("test_#{server}_has_no_failures_outside_its_baseline") do
+        results = run_against(server, SCENARIOS, quiet: 0.25)
+        baseline = RackProof::Baseline.load(File.join(RackProof::ROOT, "baselines", "#{server}.json"))
+        report = RackProof::Report.new(results: results, requirements: oracle.requirements,
+                                       server: server, baseline: baseline)
 
-      assert report.pass?, report.to_text
-      # The harness reached the server: most scenarios were judged, whatever
-      # the server's failures (each one known to the baseline).
-      assert_operator results.count { |r| !r.unsupported? }, :>, SCENARIOS.length / 2
-      assert_operator results.count(&:pass?), :>, 10
+        assert report.pass?, report.to_text
+        # The harness reached the server: most scenarios were judged, whatever
+        # the server's failures (each one known to the baseline).
+        assert_operator results.count { |r| !r.unsupported? }, :>, SCENARIOS.length / 2
+        assert_operator results.count(&:pass?), :>, 10
+      end
     end
   end
 end

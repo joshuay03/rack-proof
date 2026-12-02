@@ -2,7 +2,8 @@ name: Latest servers
 
 # Results are only meaningful for current releases. This fails when Puma,
 # Falcon or Pitchfork has a newer release than Gemfile.lock, as a prompt to
-# update, re-record the baselines and regenerate RESULTS.md.
+# update it; once the update is merged, the "Baselines and results" workflow
+# re-records the baselines and results.
 on:
   schedule:
     - cron: "17 6 * * 1"

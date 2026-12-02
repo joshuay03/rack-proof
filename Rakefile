@@ -28,6 +28,14 @@ task :latest do
   sh "bundle outdated #{SERVERS.join(" ")}"
 end
 
+desc "Check Puma, Falcon and Pitchfork against their recorded baselines"
+task servers: :oracle do
+  sh({ "RACK_PROOF_SERVERS" => "1" },
+     "bundle exec ruby -Ilib -Itest test/conformance_test.rb -n /has_no_failures_outside_its_baseline/")
+end
+
+# CI runs this, and results, on every push to main
+# (.github/workflows/baselines.yml).
 desc "Record each server's current failures as its conformance baseline"
 task baseline: :oracle do
   SERVERS.each do |server|
@@ -43,7 +51,8 @@ task results: :oracle do
     # Conformance results
 
     Results of Rack Proof #{File.read("lib/rack_proof/version.rb")[/"(.+)"/, 1]} for the servers it currently targets.
-    Regenerate with `rake results`.
+    CI publishes this file for every push to main, as the `results` artifact
+    of the "Baselines and results" workflow; `rake results` writes it locally.
 
     Read these with the scope in mind. The specification covers HTTP/1.0
     and HTTP/1.1 connections: every request a connection carries, with its

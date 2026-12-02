@@ -29,6 +29,7 @@ module RackProof
       Document.new("RFC 6265", "rfc6265.txt", "HTTP State Management Mechanism", "April 2011", :bcp14),
       Document.new("RFC 6455", "rfc6455.txt", "The WebSocket Protocol", "December 2011", :bcp14),
       Document.new("RFC 6585", "rfc6585.txt", "Additional HTTP Status Codes", "April 2012", :bcp14),
+      Document.new("RFC 8297", "rfc8297.txt", "An HTTP Status Code for Indicating Hints", "December 2017", :bcp14),
       Document.new("RFC 5234", "rfc5234.txt", "Augmented BNF for Syntax Specifications: ABNF", "January 2008", :none),
       Document.new("RFC 7405", "rfc7405.txt", "Case-Sensitive String Support in ABNF", "December 2014", :bcp14),
       Document.new("RFC 2119", "rfc2119.txt", "Key words for use in RFCs to Indicate Requirement Levels", "March 1997", :bcp14),

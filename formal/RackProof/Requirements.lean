@@ -696,7 +696,7 @@ def noInterimTo10 : Requirement :=
        Quote.mk "RFC 3875" "6.2.1" "The server MUST make any appropriate modifications to the script's output to ensure that the response to the client complies with the response protocol version.",
        Quote.mk "RFC 3875" "6.2.4" "The server MUST make any appropriate modifications to the script's output to ensure that the response to the client complies with the response protocol version.",
        Quote.mk "RFC 2119" "5" "In the same vein an implementation which does include a particular option MUST be prepared to interoperate with another implementation which does not include the option (except, of course, for the feature the option provides.)"],
-    text := "No 1xx response is sent to an HTTP/1.0 request, even one that carries Expect: 100-continue." }
+    text := "No 1xx response is sent to an HTTP/1.0 request, even one that carries Expect: 100-continue or whose application calls rack.early_hints, and whether the server delivers the request or answers it itself." }
 
 def noChunkedTo10 : Requirement :=
   { id := "HTTP-NO-CHUNKED-TO-1.0", category := .http, level := .must,
