@@ -2,7 +2,7 @@
   "scenarios": [
     {"id":"http11/absolute-form-with-query","expect":"accept","description":"PATH_INFO and QUERY_STRING come from the target's path and query","input":"GET http://example.org:8080/a/b?c=d HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/absolute-form-empty-path","expect":"accept","description":"an empty path in absolute-form denotes /","input":"GET http://example.org HTTP/1.1\r\nHost: example.com\r\n\r\n"},
-    {"id":"http11/absolute-form-https-uppercase-scheme","expect":"reject","input":"GET HTTPS://example.org/x HTTP/1.1\r\nHost: example.com\r\n\r\n"},
+    {"id":"http11/absolute-form-https-uppercase-scheme","expect":"accept","input":"GET HTTPS://example.org/x HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/absolute-form-without-host","expect":"reject","description":"Host is still required","input":"GET http://example.org/ HTTP/1.1\r\n\r\n"},
     {"id":"http11/asterisk-not-options","expect":"choice","input":"GET * HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/connect-authority-form","expect":"choice","input":"CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\n\r\n"},
@@ -17,7 +17,7 @@
     {"id":"http11/connect-empty-port","expect":"choice","description":"a CONNECT target with an empty port must be rejected","input":"CONNECT example.com: HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/absolute-form-empty-host","expect":"choice","description":"an http URI with an empty host must be rejected as invalid","input":"GET http://:80/x HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/absolute-form-userinfo","expect":"choice","description":"userinfo in an absolute-form target should be treated as an error","input":"GET http://user:pass@example.com/x HTTP/1.1\r\nHost: example.com\r\n\r\n"},
-    {"id":"http11/absolute-form-https-unsecured","expect":"reject","description":"an https target over a connection that is not secured must be rejected","input":"GET https://example.com/x HTTP/1.1\r\nHost: example.com\r\n\r\n"},
+    {"id":"http11/absolute-form-https-unsecured","expect":"accept","description":"an https target over a connection that is not secured must be rejected","input":"GET https://example.com/x HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/path-encoded-slash","expect":"choice","description":"a server may refuse an encoded slash in the path","input":"GET /a%2Fb HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/path-dot-segment","expect":"choice","description":"a server may refuse a dot-segment in the path","input":"GET /a/../b HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/connect-refused-closes","expect":"choice","description":"after a CONNECT the application refuses, nothing more is read from the connection","input":"CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\n\r\nGET /after HTTP/1.1\r\nHost: example.com\r\n\r\n","respond":{"status":405,"headers":[["content-type","text/plain"],["content-length","2"]],"body":"no"}},

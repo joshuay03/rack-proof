@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "time"
 require_relative "test_helper"
 require "tempfile"
 require "stringio"
@@ -43,6 +44,34 @@ class HarnessTest < Minitest::Test
     input = crlf(input) unless input.include?("\r")
     verdict = oracle.judge(input, respond: respond)
     checker(input, respond: respond).check(verdict, exchange(raw, closed: closed), records).first
+  end
+
+  # Findings with every response also judged as written.
+  def check_written(input, raw, records, closed: true)
+    input = crlf(input) unless input.include?("\r")
+    verdict = oracle.judge(input)
+    checker = RackProof::Checker.new(->(id) { oracle.requirements.fetch(id).level == :must }, input: input,
+                                     judge_response: oracle.method(:check_response))
+    checker.check(verdict, exchange(raw, closed: closed), records).first.map(&:requirement)
+  end
+
+  def dated(response) = response.sub("\r\n", "\r\ndate: #{Time.now.httpdate}\r\n")
+
+  def test_a_response_is_judged_as_written
+    good = record(GOOD_ENV)
+
+    assert_empty check_written(REQUEST, dated(response(200, good)), [good])
+    assert_includes check_written(REQUEST, response(200, good), [good]), "HTTP-DATE-ORIGIN"
+    asctime = response(200, good).sub("\r\n", "\r\ndate: #{Time.now.utc.asctime}\r\n")
+    assert_includes check_written(REQUEST, asctime, [good]), "HTTP-RESPONSE-DATE-FORMAT"
+    assert_includes check_written(REQUEST, dated(response(200, good)).sub("HTTP/1.1 200 X", "HTTP/1.1 200"), [good]),
+                    "HTTP-RESPONSE-SYNTAX"
+  end
+
+  def test_a_refusal_the_server_writes_itself_is_judged_as_its_own
+    refusal = "HTTP/1.1 400 Bad Request\r\ndate: #{Time.now.httpdate}\r\ncontent-length: 0\r\n\r\n"
+
+    assert_equal ["HTTP-ERROR-RESPONSE-EXPLANATION"], check_written("GET / HTTP/1.1\nAccept: */*\n\n", refusal, [])
   end
 
   GOOD_ENV = { "REQUEST_METHOD" => "GET", "SCRIPT_NAME" => "", "PATH_INFO" => "/p", "QUERY_STRING" => "q",

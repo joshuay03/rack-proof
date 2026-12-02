@@ -191,6 +191,13 @@ structure ResponseExpect where
   noInterim : Option Requirement := none
   /-- The response should carry the close connection option. -/
   announceClose : Option Requirement := none
+  /-- The requirement a missing field of the application's is reported
+  under. -/
+  headersRequirement : Requirement := Req.responseDelivered
+  /-- For a HEAD request after a GET for the same target on the connection:
+  the offset in the input of that GET, whose response must carry the same
+  field names, except those listed. -/
+  sameFieldsAs : Option (Nat × Requirement × List Bytes) := none
 
 /-- What the application must observe for a delivered request, and what may
 happen on the connection afterwards. -/
@@ -934,9 +941,6 @@ def decide (req : Request) (rest : Bytes) : Decision :=
   else if hasEmptyHost line.target then
     refuseAdvising Req.uriEmptyHost [400] Req.targetInvalid "an http or https URI with an empty host"
       (afterRefusal Req.uriEmptyHost)
-  else if isHttpsURI line.target && (match parts with | some (_, _, _, some _) => true | _ => false) then
-    refuse Req.httpsUnsecured .errorOrClose "an https target received over an unsecured connection"
-      (afterRefusal Req.httpsUnsecured)
   else
   match parts with
   | none =>

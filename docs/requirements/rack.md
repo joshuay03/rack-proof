@@ -1176,3 +1176,63 @@ GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
 The oracle cites it.
+
+## RACK-RESPONSE-RACK-HEADERS-HIDDEN
+
+Requirement "RACK-RESPONSE-RACK-HEADERS-HIDDEN".
+
+It is a "rack" requirement at the "must" level.
+
+"Rack SPEC" section "The Headers" says:
+
+```text
+Special headers starting rack. are for communicating with the server, and must not be sent back to the client.
+```
+
+Rack Proof enforces:
+
+```text
+No response carries a field whose name starts with rack.: those headers are for the server.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.judgeWritten".
+
+A client sends these octets:
+
+```text
+GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The oracle cites it.
+
+Every verdict lists this requirement among its response rules: the harness hands each response the server writes, with the request it answers, to the oracle, which judges it as written.
+
+## RACK-RESPONSE-CONTENT-TYPE-NOT-ADDED
+
+Requirement "RACK-RESPONSE-CONTENT-TYPE-NOT-ADDED".
+
+It is a "rack" requirement at the "should" level.
+
+"RFC 3875" section "6.3.1" says:
+
+```text
+If it fails to do so, the server SHOULD NOT attempt to determine the correct content type.
+```
+
+Rack Proof enforces:
+
+```text
+When the application returns content and no content-type header, the response carries no Content-Type: the server does not guess one.
+```
+
+It is formalized by the Lean definition "RackProof.Rack.judgeWritten".
+
+A client sends these octets:
+
+```text
+GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
+```
+
+The oracle cites it.
+
+Every verdict lists this requirement among its response rules: the harness hands each response the server writes, with the request it answers, to the oracle, which judges it as written.

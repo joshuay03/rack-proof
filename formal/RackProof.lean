@@ -5,6 +5,7 @@ import RackProof.HTTP.Head
 import RackProof.Proofs.Head
 import RackProof.Requirements
 import RackProof.Rack.Interpret
+import RackProof.Rack.Response
 import RackProof.Proofs.Oracle
 import RackProof.HTTP.Body
 import RackProof.Rack.Connection

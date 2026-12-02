@@ -19,7 +19,7 @@ Accept: */*
 
 The oracle requires the server to reject it, citing "HTTP-HOST-MISSING".
 
-The server "puma" passes.
+The server "toy" passes.
 
 Whitespace between a field name and its colon is a classic source of request
 smuggling, and RFC 9112 §5.1 requires a 400.
@@ -34,7 +34,7 @@ Content-Length : 0
 
 The oracle requires the server to reject it, citing "HTTP-FIELD-WS-BEFORE-COLON".
 
-The server "puma" passes.
+The server "toy" passes.
 
 Where the RFCs leave a dangerous case open, the Rack Proof Security Policy
 decides it, and the requirement's identifier and citation say that it is
@@ -49,7 +49,7 @@ Host: example.com
 
 The oracle requires the server to reject it, citing "SEC-REQUEST-LINE-SYNTAX".
 
-The server "puma" passes.
+The server "toy" passes.
 
 ## Incomplete input
 
@@ -67,7 +67,7 @@ Host: example.com
 
 The oracle's verdict is "incomplete".
 
-The server "puma" passes.
+The server "toy" passes.
 
 A client sends this request head:
 
@@ -85,7 +85,7 @@ hel
 
 The oracle's verdict is "incomplete".
 
-The server "puma" passes.
+The server "toy" passes.
 
 ## Unsupported input
 

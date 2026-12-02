@@ -33,6 +33,9 @@ structure ResponseSpec where
   headers : List (Bytes × Bytes) := [(ascii "content-type", ascii "application/json")]
   /-- Whether the application reads the request body before answering. -/
   readsBody : Bool := true
+  /-- Whether the body is an Array, whose size is known before the head is
+  sent. The probe application's bodies are. -/
+  bodyKnown : Bool := true
 
 /-- Statuses whose responses never carry content (RFC 9112 §6.3). -/
 def isNoContentStatus (s : Nat) : Bool := s < 200 || s == 204 || s == 304
@@ -45,7 +48,9 @@ def removableFields (spec : ResponseSpec) : List Bytes :=
     ((spec.headers.filter (·.1 = ascii "connection")).flatMap fun (_, v) => (members v).map (·.map lower))
 
 def removable (spec : ResponseSpec) (name : Bytes) : Bool :=
-  (removableFields spec).contains name || (ascii "x-cgi-").isPrefixOf name
+  (removableFields spec).contains name || (ascii "x-cgi-").isPrefixOf name ||
+    -- Headers starting rack. are for the server and must not be sent at all.
+    (ascii "rack.").isPrefixOf name
 
 /-- What the response to `req` must look like when the application answers
 with `spec`, and the connection continues as `after` says. -/
@@ -68,7 +73,11 @@ def responseFor (spec : ResponseSpec) (req : Request) (after : After) : Response
       (if spec.status < 200 || spec.status == 204 then
          [(ascii "content-length", Req.noContentStatus), (ascii "transfer-encoding", Req.noContentStatus)]
        else [])
-    lengthOfApplicationBody := if isHead then some Req.headContentLength else none
+    lengthOfApplicationBody :=
+      if isHead then some Req.headContentLength
+      else if spec.status = 304 then some Req.resp304ContentLength
+      else none
+    headersRequirement := if spec.status = 304 then Req.resp304Fields else Req.responseDelivered
     noInterim := if is10 then some Req.noInterimTo10 else none
     announceClose :=
       match after with
@@ -156,6 +165,33 @@ def noCarryover (earlier : List String) : Outcome → Outcome
   | .discouraged q d o => .discouraged q d (noCarryover earlier o)
   | o => o
 
+/-- Fields a HEAD response may lack although the GET response carries them:
+those determined while generating the content (RFC 9110 §9.3.2), and Date. -/
+def contentDeterminedFields : List Bytes := ["content-length", "transfer-encoding", "date"].map ascii
+
+/-- The method and target of every request `o` may deliver. -/
+def deliveredTargets : Outcome → List (Bytes × Bytes)
+  | .accept r _ _ => [(r.line.method, r.line.target)]
+  | .choice _ _ alts => alts.attach.flatMap fun ⟨o, _⟩ => deliveredTargets o
+  | .discouraged _ _ o => deliveredTargets o
+  | _ => []
+
+/-- A HEAD for a target an earlier GET on the connection asked for must be
+answered with the same fields (RFC 9110 §9.3.2). `gets` are the targets of
+earlier GETs with their offsets in the input. -/
+def sameFields (gets : List (Bytes × Nat)) : Outcome → Outcome
+  | .accept q n a =>
+    if q.line.method = ascii "HEAD" then
+      match gets.find? (·.1 = q.line.target) with
+      | some (_, at_) =>
+        .accept q n { a with response := { a.response with
+          sameFieldsAs := some (at_, Req.headSameFields, contentDeterminedFields) } }
+      | none => .accept q n a
+    else .accept q n a
+  | .choice q d alts => .choice q d (alts.attach.map fun ⟨o, _⟩ => sameFields gets o)
+  | .discouraged q d o => .discouraged q d (sameFields gets o)
+  | o => o
+
 /-- What a connection may carry: the outcome of its first request, and for
 each offset at which a next request may start, what follows from there. -/
 inductive Conn where
@@ -169,18 +205,19 @@ input length is always enough, since each request is at least one octet.
 `label`, once set, reports every failure further down the connection under one
 requirement. -/
 def judgeConnectionFuel (spec : ResponseSpec) (label : Option Requirement) (later : Bool)
-    (earlier : List String) : Nat → Bytes → Conn
-  | 0, bs => .node (noCarryover earlier (labelled label (respond spec (judgeHere bs)))) []
+    (earlier : List String) (gets : List (Bytes × Nat)) (pos : Nat) : Nat → Bytes → Conn
+  | 0, bs => .node (sameFields gets (noCarryover earlier (labelled label (respond spec (judgeHere bs))))) []
   | fuel + 1, bs =>
-    let first := noCarryover earlier (ordered later (labelled label (respond spec (judgeHere bs))))
+    let first := sameFields gets (noCarryover earlier (ordered later (labelled label (respond spec (judgeHere bs)))))
     let offsets := (nextOffsets first).eraseDups.filter fun k => 0 < k ∧ k ≤ bs.length
     let unread := if spec.readsBody then [] else offsetsAfterBodies first
     let seen := (earlier ++ deliveredKeys first).eraseDups
+    let gets' := gets ++ ((deliveredTargets first).filter (·.1 = ascii "GET")).eraseDups.map (·.2, pos)
     .node first (offsets.map fun k =>
       -- If the application left a body unread, the server must still find
       -- the next request where the body ends (RFC 9112 §9.3).
       let label' := if unread.contains k then some Req.readBodyOrClose else label
-      (k, judgeConnectionFuel spec label' true seen fuel (bs.drop k)))
+      (k, judgeConnectionFuel spec label' true seen gets' (pos + k) fuel (bs.drop k)))
 where
   labelled : Option Requirement → Outcome → Outcome
     | some r, o => relabel r o
@@ -196,6 +233,6 @@ where
 
 /-- The outcome tree for a connection carrying `bs`. -/
 def judgeConnection (spec : ResponseSpec) (bs : Bytes) : Conn :=
-  judgeConnectionFuel spec none false [] (bs.length + 1) bs
+  judgeConnectionFuel spec none false [] [] 0 (bs.length + 1) bs
 
 end RackProof.Rack

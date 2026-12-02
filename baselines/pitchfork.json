@@ -3,6 +3,174 @@
   "server": "pitchfork",
   "failures": [
     {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "0d0a44454c455445202f432f436b332a7a702f7e374320485454502f312e300d0a486f73743a6578616d706c652e636f6d090d0a0d0a",
+      "input": "\\r\\nDELETE /C/Ck3*zp/~7C HTTP/1.0\\r\\nHost:example.com\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/1"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "0d0a44454c455445202f452f34482f2534316b4374492b436120485454502f312e300d0a684f73543a206578616d706c652e636f6d2009200d0a0d0a",
+      "input": "\\r\\nDELETE /E/4H/%41kCtI+Ca HTTP/1.0\\r\\nhOsT: example.com \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/126"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "0d0a4f5054494f4e53202f672f5f492876644d732532463f5920485454502f312e300d0a486f73743a206578616d706c652e636f6d200d0a0d0a",
+      "input": "\\r\\nOPTIONS /g/_I(vdMs%2F?Y HTTP/1.0\\r\\nHost: example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/125"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "0d0a505554202f20485454502f312e300d0a582d413a097a20200d0a782d6c6f7765723a2020396e5975343b6476734d790d0a686f73743a096578616d706c652e636f6d0d0a0d0a",
+      "input": "\\r\\nPUT / HTTP/1.0\\r\\nX-A:\\tz  \\r\\nx-lower:  9nYu4;dvsMy\\r\\nhost:\\texample.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/27"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "434f4e4e454354206578616d706c652e636f6d3a34343320485454502f312e300d0a436f6f6b69653a200920744931662d743120200d0a486f73743a2009206578616d706c652e636f6d200d0a4163636570743a202050447a784b62524452090d0a436f6e74656e742d547970653a20787359e94b4769394a68e90d0a436f6e6e656374696f6e3a2075782f76456f2854287172770d0a0d0a",
+      "input": "CONNECT example.com:443 HTTP/1.0\\r\\nCookie: \\t tI1f-t1  \\r\\nHost: \\t example.com \\r\\nAccept:  PDzxKbRDR\\t\\r\\nContent-Type: xsY\\xe9KGi9Jh\\xe9\\r\\nConnection: ux/vEo(T(qrw\\r\\n\\r\\n",
+      "scenario": "generated/20261202/410"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "434f4e4e454354206578616d706c652e636f6d3a34343320485454502f312e300d0a486f73743a2009206578616d706c652e636f6d0d0a0d0a",
+      "input": "CONNECT example.com:443 HTTP/1.0\\r\\nHost: \\t example.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/444"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "434f4e4e454354206578616d706c652e636f6d3a34343320485454502f312e300d0a582d313a09394869296668706a5948200d0a486f73743a206578616d706c652e636f6d2009200d0a0d0a",
+      "input": "CONNECT example.com:443 HTTP/1.0\\r\\nX-1:\\t9Hi)fhpjYH \\r\\nHost: example.com \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/311"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "434f4e4e454354206578616d706c652e636f6d3a34343320485454502f312e300d0a582d313a202d572f0d0a436f6e74656e742d547970653a20203042487a3b614f2c77200d0a557365722d4167656e743a2020200d0a582e446f743a096c200d0a484f53543a6578616d706c652e636f6d0d0a582d413a45336c6a464930617638330d0a0d0a",
+      "input": "CONNECT example.com:443 HTTP/1.0\\r\\nX-1: -W/\\r\\nContent-Type:  0BHz;aO,w \\r\\nUser-Agent:   \\r\\nX.Dot:\\tl \\r\\nHOST:example.com\\r\\nX-A:E3ljFI0av83\\r\\n\\r\\n",
+      "scenario": "generated/20261202/442"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "44454c455445202f362563332561394739474a707e3f732e59253230426b30742966346f4b302c20485454502f312e300d0a436f6e74656e742d547970653a204e374964330d0a43616368652d436f6e74726f6c3a204c4fffff53ff670d0a486f73743a206578616d706c652e636f6d01790d0a582d466f727761726465642d466f723a2034ff33370d0a4163636570742d4c616e67756167653a2039745432562c575374760d0a417574686f72697a6174696f6e3a20580d0a0d0a",
+      "input": "DELETE /6%c3%a9G9GJp~?s.Y%20Bk0t)f4oK0, HTTP/1.0\\r\\nContent-Type: N7Id3\\r\\nCache-Control: LO\\xff\\xffS\\xffg\\r\\nHost: example.com\\x01y\\r\\nX-Forwarded-For: 4\\xff37\\r\\nAccept-Language: 9tT2V,WStv\\r\\nAuthorization: X\\r\\n\\r\\n",
+      "scenario": "generated/20261202/36"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "44454c455445202f3a2532462532462f383f574333537737282532462f5f2f20485454502f312e300d0a49662d4e6f6e652d4d617463683a7a2a3a6ee9637974543271460d0a686f73743a206578616d706c652e636f6d200d0a43616368652d436f6e74726f6c3a38584974090d0a4163636570743a20203832204b2909595653094f4c200d0a582d526571756573742d49643a09090d0a582e446f743a5546ff7a473b5429413309382009200d0a5472616e736665722d456e636f64696e673a20206368756e6b65642c20677a6970200d0a0d0a",
+      "input": "DELETE /:%2F%2F/8?WC3Sw7(%2F/_/ HTTP/1.0\\r\\nIf-None-Match:z*:n\\xe9cytT2qF\\r\\nhost: example.com \\r\\nCache-Control:8XIt\\t\\r\\nAccept:  82 K)\\tYVS\\tOL \\r\\nX-Request-Id:\\t\\t\\r\\nX.Dot:UF\\xffzG;T)A3\\t8 \\t \\r\\nTransfer-Encoding:  chunked, gzip \\r\\n\\r\\n",
+      "scenario": "generated/20261202/518"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "47455420202f7061746809485454502f312e300d0a0d0a",
+      "input": "GET  /path\\tHTTP/1.0\\r\\n\\r\\n",
+      "scenario": "http10/request-line-extra-whitespace"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "474554202f257a7a20485454502f312e300d0a582d413a205a762265ff322009200d0a49662d4e6f6e652d4d617463683a2020570920575861472a53650d0a582142616e673a200920496646710d0a484f53543a096578616d706c652e636f6d0d0a4163636570742d456e636f64696e673a200920756479792c713a294c200d0a0d0a",
+      "input": "GET /%zz HTTP/1.0\\r\\nX-A: Zv\"e\\xff2 \\t \\r\\nIf-None-Match:  W\\t WXaG*Se\\r\\nX!Bang: \\t IfFq\\r\\nHOST:\\texample.com\\r\\nAccept-Encoding: \\t udyy,q:)L \\r\\n\\r\\n",
+      "scenario": "generated/20261202/549"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "47455420687474703a2f2f6f746865722e6578616d706c6520485454502f312e300d0a4163636570742d456e636f64696e673a20092020200d0a486f73743a20206578616d706c652e636f6d090d0a49662d4e6f6e652d4d617463683a59e93a5a755059200d0a0d0a",
+      "input": "GET http://other.example HTTP/1.0\\r\\nAccept-Encoding: \\t   \\r\\nHost:  example.com\\t\\r\\nIf-None-Match:Y\\xe9:ZuPY \\r\\n\\r\\n",
+      "scenario": "generated/20261202/474"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "47455420687474703a2f2f6f746865722e6578616d706c6520485454502f312e300d0a486f73743a206578616d706c652e636f6d200d0a582d413a090d0a0d0a",
+      "input": "GET http://other.example HTTP/1.0\\r\\nHost: example.com \\r\\nX-A:\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/275"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "47455420687474703a2f2f6f746865722e6578616d706c6520485454502f312e300d0a486f73743a6578616d706c652e636f6d0d0a582d313a205935370d0a436f6f6b69653a2020344f2c446f09775a660d0a43616368652d436f6e74726f6c3a0975090d0a49662d4e6f6e652d4d617463683a20202929200d0a0d0a",
+      "input": "GET http://other.example HTTP/1.0\\r\\nHost:example.com\\r\\nX-1: Y57\\r\\nCookie:  4O,Do\\twZf\\r\\nCache-Control:\\tu\\t\\r\\nIf-None-Match:  )) \\r\\n\\r\\n",
+      "scenario": "generated/20261202/57"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "47455420687474703a2f2f6f746865722e6578616d706c6520485454502f312e300d0a526566657265723a2009203246534154664f36554d536c090d0a582d313a2a3133395855784aff0d0a436f6f6b69653a783173296d742ce967720d0a484f53543a2009206578616d706c652e636f6d200d0a0d0a",
+      "input": "GET http://other.example HTTP/1.0\\r\\nReferer: \\t 2FSATfO6UMSl\\t\\r\\nX-1:*139XUxJ\\xff\\r\\nCookie:x1s)mt,\\xe9gr\\r\\nHOST: \\t example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/221"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "47455420687474703a2f2f6f746865722e6578616d706c6520485454502f312e300d0a582d313a20092055574f0d0a684f73543a20206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET http://other.example HTTP/1.0\\r\\nX-1: \\t UWO\\r\\nhOsT:  example.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/5"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "4f5054494f4e53202f422f46666a523f2b26382647703272427e294843364c4920485454502f312e300d0a686f73743a206578616d706c652e636f6d00790d0a0d0a",
+      "input": "OPTIONS /B/FfjR?+&8&Gp2rB~)HC6LI HTTP/1.0\\r\\nhost: example.com\\x00y\\r\\n\\r\\n",
+      "scenario": "generated/20261202/579"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "4f5054494f4e53202f6a31752563332561392f7952736d2f2c4c323645292e20485454502f312e300d0a582d413a2054373b20374e282d3b0d0a486f73743a6578616d706c652e636f6d0d0a436f6e74656e742d4c656e6774683a20202b30200d0a0d0a",
+      "input": "OPTIONS /j1u%c3%a9/yRsm/,L26E). HTTP/1.0\\r\\nX-A: T7; 7N(-;\\r\\nHost:example.com\\r\\nContent-Length:  +0 \\r\\n\\r\\n",
+      "scenario": "generated/20261202/229"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "4f5054494f4e5320687474703a2f2f6f746865722e6578616d706c6520485454502f312e300d0a49662d4e6f6e652d4d617463683a20386e46447a68200d0a4163636570742d4c616e67756167653a0973780d0a686f73743a6578616d706c652e636f6d200d0a0d0a",
+      "input": "OPTIONS http://other.example HTTP/1.0\\r\\nIf-None-Match: 8nFDzh \\r\\nAccept-Language:\\tsx\\r\\nhost:example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/256"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "5041544348202f20485454502f312e300d0a2069676e6f7265640d0a582d413a206639294635562c4a7856090d0a686f73743a2009206578616d706c652e636f6d2009200d0a49662d4e6f6e652d4d617463683a436a200d0a0d0a",
+      "input": "PATCH / HTTP/1.0\\r\\n ignored\\r\\nX-A: f9)F5V,JxV\\t\\r\\nhost: \\t example.com \\t \\r\\nIf-None-Match:Cj \\r\\n\\r\\n",
+      "scenario": "generated/20261202/263"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "5041544348202f4c75306d4b2e25343120485454502f312e300d0a582e446f743a202039ff0d0a684f73543a206578616d706c652e636f6d0d0a582d466f727761726465642d466f723a2070710d0a557365722d4167656e743a0937476650614c534837300d0a582d55505045523a20204b282009200d0a436f6e74656e742d4c656e6774683a2020616263200d0a0d0a",
+      "input": "PATCH /Lu0mK.%41 HTTP/1.0\\r\\nX.Dot:  9\\xff\\r\\nhOsT: example.com\\r\\nX-Forwarded-For: pq\\r\\nUser-Agent:\\t7GfPaLSH70\\r\\nX-UPPER:  K( \\t \\r\\nContent-Length:  abc \\r\\n\\r\\n",
+      "scenario": "generated/20261202/572"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "504f5354202f20485454502f312e300d0a582d55505045523a20364c3d3864ff497a41432f560d0a4163636570743a2036302d39790d780d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "POST / HTTP/1.0\\r\\nX-UPPER: 6L=8d\\xffIzAC/V\\r\\nAccept: 60-9y\\rx\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/107"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "504f5354202f3f33652563332561392f2e744a262563332561396a20485454502f312e300d0a582d413a2009206f6d51090d0a484f53543a20206578616d706c652e636f6d0d0a582142616e673a5a766f2f65322959090d0a436f6e74656e742d4c656e6774683a20302c302c300d0a0d0a",
+      "input": "POST /?3e%c3%a9/.tJ&%c3%a9j HTTP/1.0\\r\\nX-A: \\t omQ\\t\\r\\nHOST:  example.com\\r\\nX!Bang:Zvo/e2)Y\\t\\r\\nContent-Length: 0,0,0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/237"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "504f5354202f5243495041652f20485454502f312e300d0a49662d4e6f6e652d4d617463683a203d464e4d486d3053500d0a684f73543a206578616d706c652e636f6d00790d0a4163636570743a20366d202044562076570d0a0d0a",
+      "input": "POST /RCIPAe/ HTTP/1.0\\r\\nIf-None-Match: =FNMHm0SP\\r\\nhOsT: example.com\\x00y\\r\\nAccept: 6m  DV vW\\r\\n\\r\\n",
+      "scenario": "generated/20261202/542"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "505554202f3d7170342f5f662f572d2a2f20485454502f312e300d0a43616368652d436f6e74726f6c3a687720533220770d0a684f73543a206578616d706c652e636f6d2009200d0a782d6c6f7765723a206364456765222009200d0a436f6e74656e742d4c656e6774683a2d31200d0a0d0a",
+      "input": "PUT /=qp4/_f/W-*/ HTTP/1.0\\r\\nCache-Control:hw S2 w\\r\\nhOsT: example.com \\t \\r\\nx-lower: cdEge\" \\t \\r\\nContent-Length:-1 \\r\\n\\r\\n",
+      "scenario": "generated/20261202/151"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "505554202f645401446e736f20485454502f312e300d0a484f53543a096578616d706c652e636f6d200d0a582e446f743a20200d0a557365722d4167656e743a20784661584e5849304c6320200d0a436f6e74656e742d4c656e6774683a09313420200d0a0d0ad461303e616161300a61300d0d92",
+      "input": "PUT /dT\\x01Dnso HTTP/1.0\\r\\nHOST:\\texample.com \\r\\nX.Dot:  \\r\\nUser-Agent: xFaXNXI0Lc  \\r\\nContent-Length:\\t14  \\r\\n\\r\\n\\xd4a0>aaa0\\na0\\r\\r\\x92",
+      "scenario": "generated/20261202/241"
+    },
+    {
+      "requirement": "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH",
+      "input_hex": "50555420687474703a2f2f6f746865722e6578616d706c6520485454502f312e300d0a436f6e74656e742d547970653a5469762009200d0a4163636570742d456e636f64696e673a20663a7430356d7a68630d0a686f73743a096578616d706c652e636f6d0d0a436f6e74656e742d4c656e6774683a202031342009200d0a0d0a0a0d6161300d0d0d30040d0a5b0a",
+      "input": "PUT http://other.example HTTP/1.0\\r\\nContent-Type:Tiv \\t \\r\\nAccept-Encoding: f:t05mzhc\\r\\nhost:\\texample.com\\r\\nContent-Length:  14 \\t \\r\\n\\r\\n\\n\\raa0\\r\\r\\r0\\x04\\r\\n[\\n",
+      "scenario": "generated/20261202/261"
+    },
+    {
       "requirement": "HTTP-CHUNK-EXT-IGNORED",
       "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a5472616e736665722d456e636f64696e673a206368756e6b65640d0a0d0a35203b206e616d65203d2076616c75650d0a68656c6c6f0d0a300d0a0d0a",
       "input": "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n5 ; name = value\\r\\nhello\\r\\n0\\r\\n\\r\\n",
@@ -151,6 +319,1164 @@
       "input_hex": "474554202f577636754e2f7625633325613920485454502f312e300d0a684f73543a096578616d706c652e636f6d200d0a4163636570743a2049466f6a5250e9ff090d0a436f6e6e656374696f6e3a20674de945e9e92038620d0a436f6f6b69653a207720682d6ae93b4f4a633b31200d0a557365722d4167656e743a20310d0a582d526571756573742d49643a2009204858316662376f32720d0a436f6e74656e742d4c656e6774683a302009200d0a636f6e74656e742d6c656e6774683a20300d0a0d0a",
       "input": "GET /Wv6uN/v%c3%a9 HTTP/1.0\\r\\nhOsT:\\texample.com \\r\\nAccept: IFojRP\\xe9\\xff\\t\\r\\nConnection: gM\\xe9E\\xe9\\xe9 8b\\r\\nCookie: w h-j\\xe9;OJc;1 \\r\\nUser-Agent: 1\\r\\nX-Request-Id: \\t HX1fb7o2r\\r\\nContent-Length:0 \\t \\r\\ncontent-length: 0\\r\\n\\r\\n",
       "scenario": "generated/20261202/75"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "0d0a0d0a474554202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "\\r\\n\\r\\nGET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/two-leading-empty-lines"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "0d0a44454c455445202f432f436b332a7a702f7e374320485454502f312e300d0a486f73743a6578616d706c652e636f6d090d0a0d0a",
+      "input": "\\r\\nDELETE /C/Ck3*zp/~7C HTTP/1.0\\r\\nHost:example.com\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/1"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "0d0a44454c455445202f452f34482f2534316b4374492b436120485454502f312e300d0a684f73543a206578616d706c652e636f6d2009200d0a0d0a",
+      "input": "\\r\\nDELETE /E/4H/%41kCtI+Ca HTTP/1.0\\r\\nhOsT: example.com \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/126"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "0d0a474554202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "\\r\\nGET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/leading-empty-line"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "0d0a474554202f2d71442427592e2f622532307963344a5820485454502f312e310d0a486f73743a206578616d706c652e636f6d20200d0a782d6c6f7765723a6b6861610d0a0d0a",
+      "input": "\\r\\nGET /-qD$'Y./b%20yc4JX HTTP/1.1\\r\\nHost: example.com  \\r\\nx-lower:khaa\\r\\n\\r\\n",
+      "scenario": "generated/20261202/497"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "0d0a474554202f54282e4f62792f6a2b2f2563332561394e496d6720485454502f312e310d0a486f73743a096578616d706c652e636f6d200d0a0d0a",
+      "input": "\\r\\nGET /T(.Oby/j+/%c3%a9NImg HTTP/1.1\\r\\nHost:\\texample.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/332"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "0d0a4f5054494f4e53202f672f5f492876644d732532463f5920485454502f312e300d0a486f73743a206578616d706c652e636f6d200d0a0d0a",
+      "input": "\\r\\nOPTIONS /g/_I(vdMs%2F?Y HTTP/1.0\\r\\nHost: example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/125"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "0d0a505554202f20485454502f312e300d0a582d413a097a20200d0a782d6c6f7765723a2020396e5975343b6476734d790d0a686f73743a096578616d706c652e636f6d0d0a0d0a",
+      "input": "\\r\\nPUT / HTTP/1.0\\r\\nX-A:\\tz  \\r\\nx-lower:  9nYu4;dvsMy\\r\\nhost:\\texample.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/27"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "0d0a505554202f5a4c29477251292f3d422f29543b2a6a6c7720485454502f312e310d0a436f6e74656e742d547970653a206772452a78556c6344667922200d0a484f53543a6578616d706c652e636f6d0d0a557365722d4167656e743a206d4b4e56744d39090d0a436f6e74656e742d547970653a09520d0a0d0a",
+      "input": "\\r\\nPUT /ZL)GrQ)/=B/)T;*jlw HTTP/1.1\\r\\nContent-Type: grE*xUlcDfy\" \\r\\nHOST:example.com\\r\\nUser-Agent: mKNVtM9\\t\\r\\nContent-Type:\\tR\\r\\n\\r\\n",
+      "scenario": "generated/20261202/449"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "434f4e4e454354206578616d706c652e636f6d3a20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "CONNECT example.com: HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/connect-empty-port"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "434f4e4e454354206578616d706c652e636f6d3a34343320485454502f312e300d0a436f6f6b69653a200920744931662d743120200d0a486f73743a2009206578616d706c652e636f6d200d0a4163636570743a202050447a784b62524452090d0a436f6e74656e742d547970653a20787359e94b4769394a68e90d0a436f6e6e656374696f6e3a2075782f76456f2854287172770d0a0d0a",
+      "input": "CONNECT example.com:443 HTTP/1.0\\r\\nCookie: \\t tI1f-t1  \\r\\nHost: \\t example.com \\r\\nAccept:  PDzxKbRDR\\t\\r\\nContent-Type: xsY\\xe9KGi9Jh\\xe9\\r\\nConnection: ux/vEo(T(qrw\\r\\n\\r\\n",
+      "scenario": "generated/20261202/410"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "434f4e4e454354206578616d706c652e636f6d3a34343320485454502f312e300d0a486f73743a2009206578616d706c652e636f6d0d0a0d0a",
+      "input": "CONNECT example.com:443 HTTP/1.0\\r\\nHost: \\t example.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/444"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "434f4e4e454354206578616d706c652e636f6d3a34343320485454502f312e300d0a582d313a09394869296668706a5948200d0a486f73743a206578616d706c652e636f6d2009200d0a0d0a",
+      "input": "CONNECT example.com:443 HTTP/1.0\\r\\nX-1:\\t9Hi)fhpjYH \\r\\nHost: example.com \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/311"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "434f4e4e454354206578616d706c652e636f6d3a34343320485454502f312e300d0a582d313a202d572f0d0a436f6e74656e742d547970653a20203042487a3b614f2c77200d0a557365722d4167656e743a2020200d0a582e446f743a096c200d0a484f53543a6578616d706c652e636f6d0d0a582d413a45336c6a464930617638330d0a0d0a",
+      "input": "CONNECT example.com:443 HTTP/1.0\\r\\nX-1: -W/\\r\\nContent-Type:  0BHz;aO,w \\r\\nUser-Agent:   \\r\\nX.Dot:\\tl \\r\\nHOST:example.com\\r\\nX-A:E3ljFI0av83\\r\\n\\r\\n",
+      "scenario": "generated/20261202/442"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "434f4e4e454354206578616d706c652e636f6d3a34343320485454502f312e310d0a436f6e6e656374696f6e3a2009200d0a417574686f72697a6174696f6e3a2009203176454247506e200d0a582e446f743a202059220d0a486f73743a096578616d706c652e636f6d200d0a0d0a",
+      "input": "CONNECT example.com:443 HTTP/1.1\\r\\nConnection: \\t \\r\\nAuthorization: \\t 1vEBGPn \\r\\nX.Dot:  Y\"\\r\\nHost:\\texample.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/132"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "434f4e4e454354206578616d706c652e636f6d3a34343320485454502f312e310d0a486f73743a20206578616d706c652e636f6d200d0a582d55505045523a32393258466133554138686d200d0a0d0a",
+      "input": "CONNECT example.com:443 HTTP/1.1\\r\\nHost:  example.com \\r\\nX-UPPER:292XFa3UA8hm \\r\\n\\r\\n",
+      "scenario": "generated/20261202/517"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "434f4e4e454354206578616d706c652e636f6d3a34343320485454502f312e310d0a486f73743a206578616d706c652e636f6d3a3434330d0a0d0a",
+      "input": "CONNECT example.com:443 HTTP/1.1\\r\\nHost: example.com:443\\r\\n\\r\\n",
+      "scenario": "http11/connect-authority-form"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "434f4e4e454354206578616d706c652e636f6d3a34343320485454502f312e310d0a486f73743a206578616d706c652e636f6d3a3434330d0a0d0a474554202f616674657220485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "CONNECT example.com:443 HTTP/1.1\\r\\nHost: example.com:443\\r\\n\\r\\nGET /after HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/connect-refused-closes"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "434f4e4e454354206578616d706c652e636f6d3a34343320485454502f312e310d0a526566657265723a20ff354344706b093a2009200d0a582d526571756573742d49643a200920536c446e580d0a582142616e673a20370d0a582d526571756573742d49643a6630364f0d0a486f73743a096578616d706c652e636f6d2009200d0a0d0a",
+      "input": "CONNECT example.com:443 HTTP/1.1\\r\\nReferer: \\xff5CDpk\\t: \\t \\r\\nX-Request-Id: \\t SlDnX\\r\\nX!Bang: 7\\r\\nX-Request-Id:f06O\\r\\nHost:\\texample.com \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/330"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "434f4e4e454354206578616d706c652e636f6d3a34343320485454502f312e310d0a582d313a4220704a724b200d0a486f73743a6578616d706c652e636f6d0d0a582d313a3b6647352a593b433066620d0a582d55505045523a4666205062572009200d0a582d526571756573742d49643a0974623243200d0a436f6e74656e742d4c656e6774683a380d0a0d0a61300d400d0d3001",
+      "input": "CONNECT example.com:443 HTTP/1.1\\r\\nX-1:B pJrK \\r\\nHost:example.com\\r\\nX-1:;fG5*Y;C0fb\\r\\nX-UPPER:Ff PbW \\t \\r\\nX-Request-Id:\\ttb2C \\r\\nContent-Length:8\\r\\n\\r\\na0\\r@\\r\\r0\\x01",
+      "scenario": "generated/20261202/563"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "44454c455445202f20485454502f312e310d0a686f73743a206578616d706c652e636f6d0d0a4163636570743a20764b3662480d0a582d466f727761726465642d466f723a204be9760969712a4b7452672d0d0a582d313a206700790d0a0d0a",
+      "input": "DELETE / HTTP/1.1\\r\\nhost: example.com\\r\\nAccept: vK6bH\\r\\nX-Forwarded-For: K\\xe9v\\tiq*KtRg-\\r\\nX-1: g\\x00y\\r\\n\\r\\n",
+      "scenario": "generated/20261202/571"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "44454c455445202f2a373f466b4a55284563302172373b6a7e273d0d0a582d466f727761726465642d466f723a474a4a7733202a2820e9200d0a582d313a2072557a31672c2a776d090d0a4163636570742d456e636f64696e673a093a20200d0a486f73743a206578616d706c652e636f6d200d0a0d0a",
+      "input": "DELETE /*7?FkJU(Ec0!r7;j~'=\\r\\nX-Forwarded-For:GJJw3 *( \\xe9 \\r\\nX-1: rUz1g,*wm\\t\\r\\nAccept-Encoding:\\t:  \\r\\nHost: example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/399"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "44454c455445202f312f332a20485454502f312e310d0a686f7374093a206578616d706c652e636f6d0d0a0d0a",
+      "input": "DELETE /1/3* HTTP/1.1\\r\\nhost\\t: example.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/211"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "44454c455445202f362563332561394739474a707e3f732e59253230426b30742966346f4b302c20485454502f312e300d0a436f6e74656e742d547970653a204e374964330d0a43616368652d436f6e74726f6c3a204c4fffff53ff670d0a486f73743a206578616d706c652e636f6d01790d0a582d466f727761726465642d466f723a2034ff33370d0a4163636570742d4c616e67756167653a2039745432562c575374760d0a417574686f72697a6174696f6e3a20580d0a0d0a",
+      "input": "DELETE /6%c3%a9G9GJp~?s.Y%20Bk0t)f4oK0, HTTP/1.0\\r\\nContent-Type: N7Id3\\r\\nCache-Control: LO\\xff\\xffS\\xffg\\r\\nHost: example.com\\x01y\\r\\nX-Forwarded-For: 4\\xff37\\r\\nAccept-Language: 9tT2V,WStv\\r\\nAuthorization: X\\r\\n\\r\\n",
+      "scenario": "generated/20261202/36"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "44454c455445202f3a2532462532462f383f574333537737282532462f5f2f20485454502f312e300d0a49662d4e6f6e652d4d617463683a7a2a3a6ee9637974543271460d0a686f73743a206578616d706c652e636f6d200d0a43616368652d436f6e74726f6c3a38584974090d0a4163636570743a20203832204b2909595653094f4c200d0a582d526571756573742d49643a09090d0a582e446f743a5546ff7a473b5429413309382009200d0a5472616e736665722d456e636f64696e673a20206368756e6b65642c20677a6970200d0a0d0a",
+      "input": "DELETE /:%2F%2F/8?WC3Sw7(%2F/_/ HTTP/1.0\\r\\nIf-None-Match:z*:n\\xe9cytT2qF\\r\\nhost: example.com \\r\\nCache-Control:8XIt\\t\\r\\nAccept:  82 K)\\tYVS\\tOL \\r\\nX-Request-Id:\\t\\t\\r\\nX.Dot:UF\\xffzG;T)A3\\t8 \\t \\r\\nTransfer-Encoding:  chunked, gzip \\r\\n\\r\\n",
+      "scenario": "generated/20261202/518"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "44454c455445202f3f40782720485454502f312e310d0a526566657265723a2051563264306b34557870590d0a417574686f72697a6174696f6e3a204e616c57434d6e75220d0a686f73743a206578616d706c652e636f6d0d0a557365722d4167656e7420203a2078610d0a0d0a",
+      "input": "DELETE /?@x' HTTP/1.1\\r\\nReferer: QV2d0k4UxpY\\r\\nAuthorization: NalWCMnu\"\\r\\nhost: example.com\\r\\nUser-Agent  : xa\\r\\n\\r\\n",
+      "scenario": "generated/20261202/64"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "44454c455445202f4d2f77502f682f20485454502f312e310d0a417574686f72697a6174696f6e20203a2039356f0d0a4163636570742d456e636f64696e673a20333409740d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "DELETE /M/wP/h/ HTTP/1.1\\r\\nAuthorization  : 95o\\r\\nAccept-Encoding: 34\\tt\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/496"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "44454c455445202f4f385a7e412f47572a656b75734f2f69303f5320485454502f312e300d0a3a206578616d706c652e636f6d0d0a0d0a",
+      "input": "DELETE /O8Z~A/GW*ekusO/i0?S HTTP/1.0\\r\\n: example.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/582"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "44454c455445202f63524952346373362048545450532f312e310d0a436f6f6b69653a0945416b2d7a090d0a43616368652d436f6e74726f6c3a20356744434c66574573622d570d0a582142616e673a200d0a484f53543a20206578616d706c652e636f6d20200d0a582e446f743a092009200d0a582d55505045523a20726765090d0a0d0a",
+      "input": "DELETE /cRIR4cs6 HTTPS/1.1\\r\\nCookie:\\tEAk-z\\t\\r\\nCache-Control: 5gDCLfWEsb-W\\r\\nX!Bang: \\r\\nHOST:  example.com  \\r\\nX.Dot:\\t \\t \\r\\nX-UPPER: rge\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/424"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "44454c455445202f686f35242534313264382f4c3d20687474702f312e310d0a582d466f727761726465642d466f723a09314d417052796e7a200d0a582e446f743a2020090d0a557365722d4167656e743a2009203244356b657852222009200d0a782d6c6f7765723a200920e96e6c2c354e222a6a484e20200d0a582d55505045523a09764b2d3350746e292820200d0a686f73743a2009206578616d706c652e636f6d0d0a0d0a",
+      "input": "DELETE /ho5$%412d8/L= http/1.1\\r\\nX-Forwarded-For:\\t1MApRynz \\r\\nX.Dot:  \\t\\r\\nUser-Agent: \\t 2D5kexR\" \\t \\r\\nx-lower: \\t \\xe9nl,5N\"*jHN  \\r\\nX-UPPER:\\tvK-3Ptn)(  \\r\\nhost: \\t example.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/244"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "44454c455445202f78792a507855334820485454502f312e310d0a557365722d4167656e743a204b0942360d0a486f73743a206578616d706c652e636f6d0d0a436f6e74656e742d547970653a2001790d0a582d55505045523a207737650d0a582d466f727761726465642d466f723a204c4c690d0a0d0a",
+      "input": "DELETE /xy*PxU3H HTTP/1.1\\r\\nUser-Agent: K\\tB6\\r\\nHost: example.com\\r\\nContent-Type: \\x01y\\r\\nX-UPPER: w7e\\r\\nX-Forwarded-For: LLi\\r\\n\\r\\n",
+      "scenario": "generated/20261202/305"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "44454c455445202f7a6a296c6c3d4b2f32672f2b2c25633325613974716e20485454502f312e300d0a684f73543a206578616d706c652e636f6d0d0a582d413a20486d500d0a526566657265720d0a782d6c6f7765723a204c705920644f7066334753410d0a582d313a20696871446d570d0a0d0a",
+      "input": "DELETE /zj)ll=K/2g/+,%c3%a9tqn HTTP/1.0\\r\\nhOsT: example.com\\r\\nX-A: HmP\\r\\nReferer\\r\\nx-lower: LpY dOpf3GSA\\r\\nX-1: ihqDmW\\r\\n\\r\\n",
+      "scenario": "generated/20261202/20"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "472854202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "G(T / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/invalid-method-octet"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "472854202f582f584636652f6d615331746120485454502f312e310d0a4163636570742d4c616e67756167653a202045584854536a3220284874450d0a582e446f743a3873356b7822564f776f7174200d0a686f73743a6578616d706c652e636f6d090d0a0d0a",
+      "input": "G(T /X/XF6e/maS1ta HTTP/1.1\\r\\nAccept-Language:  EXHTSj2 (HtE\\r\\nX.Dot:8s5kx\"VOwoqt \\r\\nhost:example.com\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/306"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "47453a54202f2144782f7e2f2c52462d543f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a4163636570742d4c616e67756167653a2009207a664b2c5659386a75200d0a0d0a",
+      "input": "GE:T /!Dx/~/,RF-T? HTTP/1.1\\r\\nHost: example.com\\r\\nAccept-Language: \\t zfK,VY8ju \\r\\n\\r\\n",
+      "scenario": "generated/20261202/324"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554092f09485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET\\t/\\tHTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/tab-in-request-line"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554092f2d4220485454502f312e310d0a486f73743a6578616d706c652e636f6d20200d0a436f6f6b69653a202058706138200d0a582142616e673a0959717864380d0a582d526571756573742d49643a636e316d55090d0a0d0a",
+      "input": "GET\\t/-B HTTP/1.1\\r\\nHost:example.com  \\r\\nCookie:  Xpa8 \\r\\nX!Bang:\\tYqxd8\\r\\nX-Request-Id:cn1mU\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/596"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554092f717030536237462532462f6c4a2f714e2e7921253246562f20485454502f312e310d0a686f73743a6578616d706c652e636f6d2009200d0a49662d4e6f6e652d4d617463683a09502c095237286731314c6e560d0a0d0a",
+      "input": "GET\\t/qp0Sb7F%2F/lJ/qN.y!%2FV/ HTTP/1.1\\r\\nhost:example.com \\t \\r\\nIf-None-Match:\\tP,\\tR7(g11LnV\\r\\n\\r\\n",
+      "scenario": "generated/20261202/72"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "47455420202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET  / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/two-spaces"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "47455420202f7061746809485454502f312e300d0a0d0a",
+      "input": "GET  /path\\tHTTP/1.0\\r\\n\\r\\n",
+      "scenario": "http10/request-line-extra-whitespace"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f20485454502f312e310d0a2069676e6f7265643a206c696e650d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET / HTTP/1.1\\r\\n ignored: line\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/whitespace-before-first-field"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a3a2076616c75650d0a0d0a",
+      "input": "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n: value\\r\\n\\r\\n",
+      "scenario": "security/empty-field-name"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a436f6e74656e742d4c656e6774683a202b300d0a0d0a",
+      "input": "GET / HTTP/1.1\\r\\nHost: example.com\\r\\nContent-Length: +0\\r\\n\\r\\n",
+      "scenario": "http11/content-length-plus-sign"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a436f6e74656e742d4c656e6774683a202d310d0a0d0a",
+      "input": "GET / HTTP/1.1\\r\\nHost: example.com\\r\\nContent-Length: -1\\r\\n\\r\\n",
+      "scenario": "http11/content-length-negative"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a436f6e74656e742d4c656e6774683a206162630d0a0d0a",
+      "input": "GET / HTTP/1.1\\r\\nHost: example.com\\r\\nContent-Length: abc\\r\\n\\r\\n",
+      "scenario": "http11/content-length-not-a-number"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a436f6e74656e745f4c656e6774683a20350d0a0d0a",
+      "input": "GET / HTTP/1.1\\r\\nHost: example.com\\r\\nContent_Length: 5\\r\\n\\r\\n",
+      "scenario": "security/underscore-content-length"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a5828426164293a2076616c75650d0a0d0a",
+      "input": "GET / HTTP/1.1\\r\\nHost: example.com\\r\\nX(Bad): value\\r\\n\\r\\n",
+      "scenario": "security/invalid-field-name"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a582d43746c3a206101620d0a0d0a",
+      "input": "GET / HTTP/1.1\\r\\nHost: example.com\\r\\nX-Ctl: a\\x01b\\r\\n\\r\\n",
+      "scenario": "http11/control-in-value"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a582d4e756c3a206100620d0a0d0a",
+      "input": "GET / HTTP/1.1\\r\\nHost: example.com\\r\\nX-Nul: a\\x00b\\r\\n\\r\\n",
+      "scenario": "security/nul-in-value"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a582d4f64643a20610d620d0a0d0a",
+      "input": "GET / HTTP/1.1\\r\\nHost: example.com\\r\\nX-Odd: a\\rb\\r\\n\\r\\n",
+      "scenario": "http11/bare-cr-in-value"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a582d537061636564203a2076616c75650d0a0d0a",
+      "input": "GET / HTTP/1.1\\r\\nHost: example.com\\r\\nX-Spaced : value\\r\\n\\r\\n",
+      "scenario": "http11/space-before-colon"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a582d546162626564093a2076616c75650d0a0d0a",
+      "input": "GET / HTTP/1.1\\r\\nHost: example.com\\r\\nX-Tabbed\\t: value\\r\\n\\r\\n",
+      "scenario": "http11/tab-before-colon"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a582d6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e3a20760d0a0d0a",
+      "input": "GET / HTTP/1.1\\r\\nHost: example.com\\r\\nX-nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn: v\\r\\n\\r\\n",
+      "scenario": "limits/long-field-name"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a74686973206973206e6f742061206669656c640d0a0d0a",
+      "input": "GET / HTTP/1.1\\r\\nHost: example.com\\r\\nthis is not a field\\r\\n\\r\\n",
+      "scenario": "security/field-line-without-colon"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f20485454502f312e310d0a526566657265723a203a5a2f75396c4e2a4c6d573d0d0a582d413a20426a594d2063633d2045780d0a3a2041664d444c2d662a790d0a686f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET / HTTP/1.1\\r\\nReferer: :Z/u9lN*LmW=\\r\\nX-A: BjYM cc= Ex\\r\\n: AfMDL-f*y\\r\\nhost: example.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/31"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f20485454502f312e31200d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET / HTTP/1.1 \\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/trailing-space-in-request-line"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f20485454502f312e31780d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET / HTTP/1.1x\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/garbage-version"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f20657874726120485454502f312e300d0a436f6e6e656374696f6e3a20092043397664090d0a582d313a200920754a200d0a486f73743a20206578616d706c652e636f6d090d0a0d0a",
+      "input": "GET / extra HTTP/1.0\\r\\nConnection: \\t C9vd\\t\\r\\nX-1: \\t uJ \\r\\nHost:  example.com\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/477"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f20657874726120485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET / extra HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/four-words"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f20687474702f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET / http/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/lowercase-http-name"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f215f256333256139482e2f462d6d5278542563332561392f7125633325613920485454502f310d0a684f73543a20206578616d706c652e636f6d200d0a0d0a",
+      "input": "GET /!_%c3%a9H./F-mRxT%c3%a9/q%c3%a9 HTTP/1\\r\\nhOsT:  example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/390"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f253431357a77382f3241382f386a33567a20657874726120485454502f312e310d0a486f73743a6578616d706c652e636f6d2009200d0a49662d4e6f6e652d4d617463683a4b2c6a3d54090d0a582142616e673a2020576c6f67200d0a43616368652d436f6e74726f6c3a202a392968200d0a582142616e673a204d544a2846090d0a582d55505045523a207530200d0a0d0a",
+      "input": "GET /%415zw8/2A8/8j3Vz extra HTTP/1.1\\r\\nHost:example.com \\t \\r\\nIf-None-Match:K,j=T\\t\\r\\nX!Bang:  Wlog \\r\\nCache-Control: *9)h \\r\\nX!Bang: MTJ(F\\t\\r\\nX-UPPER: u0 \\r\\n\\r\\n",
+      "scenario": "generated/20261202/50"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f257a7a20485454502f312e300d0a582d413a205a762265ff322009200d0a49662d4e6f6e652d4d617463683a2020570920575861472a53650d0a582142616e673a200920496646710d0a484f53543a096578616d706c652e636f6d0d0a4163636570742d456e636f64696e673a200920756479792c713a294c200d0a0d0a",
+      "input": "GET /%zz HTTP/1.0\\r\\nX-A: Zv\"e\\xff2 \\t \\r\\nIf-None-Match:  W\\t WXaG*Se\\r\\nX!Bang: \\t IfFq\\r\\nHOST:\\texample.com\\r\\nAccept-Encoding: \\t udyy,q:)L \\r\\n\\r\\n",
+      "scenario": "generated/20261202/549"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f2f3f43442f684625323072376e4920485454502f312e310d0a3a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET //?CD/hF%20r7nI HTTP/1.1\\r\\n: example.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/583"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f36513f542e26743b7a4b4e662d2d5a6f5420485454502f312e310d0a484f53543a206578616d706c652e636f6d0d0a436f6e6e656374696f6e20203a2032320d0a0d0a",
+      "input": "GET /6Q?T.&t;zKNf--ZoT HTTP/1.1\\r\\nHOST: example.com\\r\\nConnection  : 22\\r\\n\\r\\n",
+      "scenario": "generated/20261202/169"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f3a2f675f572f3a20485454502f312e310d0a43616368652d436f6e74726f6c3a20484e3851376d772d01790d0a582d526571756573742d49643a204c510d0a486f73743a206578616d706c652e636f6d0d0a4163636570743a205973334979325a4a49640d0a582d55505045523a2050500d0a0d0a",
+      "input": "GET /:/g_W/: HTTP/1.1\\r\\nCache-Control: HN8Q7mw-\\x01y\\r\\nX-Request-Id: LQ\\r\\nHost: example.com\\r\\nAccept: Ys3Iy2ZJId\\r\\nX-UPPER: PP\\r\\n\\r\\n",
+      "scenario": "generated/20261202/67"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f4d355256262f3f7e28687e3b7e475156433159596220485454502f312e310d0a436f6e74656e742d547970653a203a2d3100790d0a526566657265723a204e5664ff09570d0a582142616e673a20460d0a436f6e6e656374696f6e3a203857366d390d0a43616368652d436f6e74726f6c3a2065284637224c4f5748300d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET /M5RV&/?~(h~;~GQVC1YYb HTTP/1.1\\r\\nContent-Type: :-1\\x00y\\r\\nReferer: NVd\\xff\\tW\\r\\nX!Bang: F\\r\\nConnection: 8W6m9\\r\\nCache-Control: e(F7\"LOWH0\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/258"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f5429492b2f4b352f492532302778652f20485454502f312e310d0a486f73743a2009206578616d706c652e636f6d090d0a582e446f743a09672009200d0a4163636570742d456e636f64696e673a20716a5858776954476a356c290d0a582d526571756573742d49643a2033693844643066572009200d0a582d413a594529397a20200d0a5472616e736665722d456e636f64696e673a6368756e6b65642c20677a6970200d0a0d0a",
+      "input": "GET /T)I+/K5/I%20'xe/ HTTP/1.1\\r\\nHost: \\t example.com\\t\\r\\nX.Dot:\\tg \\t \\r\\nAccept-Encoding: qjXXwiTGj5l)\\r\\nX-Request-Id: 3i8Dd0fW \\t \\r\\nX-A:YE)9z  \\r\\nTransfer-Encoding:chunked, gzip \\r\\n\\r\\n",
+      "scenario": "generated/20261202/404"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f61006220485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET /a\\x00b HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "security/nul-in-target"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f611b6220485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET /a\\x1bb HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "security/escape-in-target"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f61214a3d4c692f2833643f2872692e4a7957572720485454502f312e300d0a3a20460d0a684f73543a206578616d706c652e636f6d0d0a526566657265723a204c683457743b6d0d0a0d0a",
+      "input": "GET /a!J=Li/(3d?(ri.JyWW' HTTP/1.0\\r\\n: F\\r\\nhOsT: example.com\\r\\nReferer: Lh4Wt;m\\r\\n\\r\\n",
+      "scenario": "generated/20261202/451"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f61257a7a20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET /a%zz HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/invalid-percent-encoding"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f6161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616120485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET /aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "limits/request-line-within-8000"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f61616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616120485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET /aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "limits/long-target"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f617f6220485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET /a\\x7fb HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "security/del-in-target"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f657e37353f6866476266452c356321646e4a20485454502f312e310d0a4163636570742d456e636f64696e673a2000790d0a436f6e6e656374696f6e3a20680d0a684f73543a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET /e~75?hfGbfE,5c!dnJ HTTP/1.1\\r\\nAccept-Encoding: \\x00y\\r\\nConnection: h\\r\\nhOsT: example.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/395"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f67652f62307059632f746e7432302f3f48573d4441262a20485454502f312e300d0a43616368652d436f6e74726f6c3a206759546a7a61682c3265430d0a582d313a20794767204e730d0a436f6e74656e742d547970653a2047554d665a2f7a0d0a486f73740d0a436f6f6b69653a204e436c32452f59626767630d0a0d0a",
+      "input": "GET /ge/b0pYc/tnt20/?HW=DA&* HTTP/1.0\\r\\nCache-Control: gYTjzah,2eC\\r\\nX-1: yGg Ns\\r\\nContent-Type: GUMfZ/z\\r\\nHost\\r\\nCookie: NCl2E/Ybggc\\r\\n\\r\\n",
+      "scenario": "generated/20261202/328"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f684a5273744a5a762f4837732b2f3f20485454502f312e310d0a4163636570742d456e636f64696e673a20534c625901790d0a684f73543a206578616d706c652e636f6d0d0a436f6e74656e742d547970653a204a7039643069483a2f0d0a582d413a20715438093a490d0a582d466f727761726465642d466f723a202a57202031420d0a0d0a",
+      "input": "GET /hJRstJZv/H7s+/? HTTP/1.1\\r\\nAccept-Encoding: SLbY\\x01y\\r\\nhOsT: example.com\\r\\nContent-Type: Jp9d0iH:/\\r\\nX-A: qT8\\t:I\\r\\nX-Forwarded-For: *W  1B\\r\\n\\r\\n",
+      "scenario": "generated/20261202/192"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f6b4920485454502f312e310d0a43616368652d436f6e74726f6c3a206877280d0a582d313a20310d780d0a436f6f6b69653a2051485522223173460d0a686f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET /kI HTTP/1.1\\r\\nCache-Control: hw(\\r\\nX-1: 1\\rx\\r\\nCookie: QHU\"\"1sF\\r\\nhost: example.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/441"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f6e2f487e3f666a4a354b2a20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a3a2049564f302f584b0d0a582d55505045523a204e324e79746f736320704a4d0d0a582d55505045523a20504a780d0a0d0a",
+      "input": "GET /n/H~?fjJ5K* HTTP/1.1\\r\\nHost: example.com\\r\\n: IVO0/XK\\r\\nX-UPPER: N2Nytosc pJM\\r\\nX-UPPER: PJx\\r\\n\\r\\n",
+      "scenario": "generated/20261202/291"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f6e5820485454502f312e300d0a4163636570742d456e636f64696e673a20692d6c540d0a436f6f6b69653a202c76e932554547697770660d0a4163636570742d456e636f64696e673a206a797a4b7a2d500d0a484f53543a206578616d706c652e636f6d0d0a4163636570742d456e636f64696e6729783a205977ff6c760d0a0d0a",
+      "input": "GET /nX HTTP/1.0\\r\\nAccept-Encoding: i-lT\\r\\nCookie: ,v\\xe92UEGiwpf\\r\\nAccept-Encoding: jyzKz-P\\r\\nHOST: example.com\\r\\nAccept-Encoding)x: Yw\\xfflv\\r\\n\\r\\n",
+      "scenario": "generated/20261202/437"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f6f3020485454502f312e300d0a684f735420203a206578616d706c652e636f6d0d0a436f6e6e656374696f6e3a20e92951594756560d0a0d0a",
+      "input": "GET /o0 HTTP/1.0\\r\\nhOsT  : example.com\\r\\nConnection: \\xe9)QYGVV\\r\\n\\r\\n",
+      "scenario": "generated/20261202/242"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f6f733834357a4d662f38732f3f66292420657874726120485454502f312e310d0a417574686f72697a6174696f6e3a20202f090d0a484f53543a096578616d706c652e636f6d0d0a557365722d4167656e743a200920e93b6943342009200d0a782d6c6f7765723a2d6a6d53392f4d506120200d0a436f6e74656e742d547970653a203b4d2c0d0a0d0a",
+      "input": "GET /os845zMf/8s/?f)$ extra HTTP/1.1\\r\\nAuthorization:  /\\t\\r\\nHOST:\\texample.com\\r\\nUser-Agent: \\t \\xe9;iC4 \\t \\r\\nx-lower:-jmS9/MPa  \\r\\nContent-Type: ;M,\\r\\n\\r\\n",
+      "scenario": "generated/20261202/133"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554202f7a4f2f2e2f4768566125323076313f37363536744b32426950284634503b20485454502f312e310d0a582d413a202f76486a202942380d0a582d313a20663649464f6c46764d00790d0a686f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET /zO/./GhVa%20v1?7656tK2BiP(F4P; HTTP/1.1\\r\\nX-A: /vHj )B8\\r\\nX-1: f6IFOlFvM\\x00y\\r\\nhost: example.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/521"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554206578616d706c652e636f6d3a34343320485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET example.com:443 HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/authority-form-not-connect"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "474554206674703a2f2f6578616d706c652e6f72672f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET ftp://example.org/ HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/other-scheme"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "47455420687474703a2f2f3a38302f7820485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET http://:80/x HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/absolute-form-empty-host"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "47455420687474703a2f2f6578616d706c652e6f726720485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET http://example.org HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/absolute-form-empty-path"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "47455420687474703a2f2f6f746865722e6578616d706c6520485454502f312e300d0a4163636570742d456e636f64696e673a20092020200d0a486f73743a20206578616d706c652e636f6d090d0a49662d4e6f6e652d4d617463683a59e93a5a755059200d0a0d0a",
+      "input": "GET http://other.example HTTP/1.0\\r\\nAccept-Encoding: \\t   \\r\\nHost:  example.com\\t\\r\\nIf-None-Match:Y\\xe9:ZuPY \\r\\n\\r\\n",
+      "scenario": "generated/20261202/474"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "47455420687474703a2f2f6f746865722e6578616d706c6520485454502f312e300d0a486f73743a206578616d706c652e636f6d200d0a582d413a090d0a0d0a",
+      "input": "GET http://other.example HTTP/1.0\\r\\nHost: example.com \\r\\nX-A:\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/275"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "47455420687474703a2f2f6f746865722e6578616d706c6520485454502f312e300d0a486f73743a6578616d706c652e636f6d0d0a582d313a205935370d0a436f6f6b69653a2020344f2c446f09775a660d0a43616368652d436f6e74726f6c3a0975090d0a49662d4e6f6e652d4d617463683a20202929200d0a0d0a",
+      "input": "GET http://other.example HTTP/1.0\\r\\nHost:example.com\\r\\nX-1: Y57\\r\\nCookie:  4O,Do\\twZf\\r\\nCache-Control:\\tu\\t\\r\\nIf-None-Match:  )) \\r\\n\\r\\n",
+      "scenario": "generated/20261202/57"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "47455420687474703a2f2f6f746865722e6578616d706c6520485454502f312e300d0a526566657265723a2009203246534154664f36554d536c090d0a582d313a2a3133395855784aff0d0a436f6f6b69653a783173296d742ce967720d0a484f53543a2009206578616d706c652e636f6d200d0a0d0a",
+      "input": "GET http://other.example HTTP/1.0\\r\\nReferer: \\t 2FSATfO6UMSl\\t\\r\\nX-1:*139XUxJ\\xff\\r\\nCookie:x1s)mt,\\xe9gr\\r\\nHOST: \\t example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/221"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "47455420687474703a2f2f6f746865722e6578616d706c6520485454502f312e300d0a582d313a20092055574f0d0a684f73543a20206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET http://other.example HTTP/1.0\\r\\nX-1: \\t UWO\\r\\nhOsT:  example.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/5"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "48454144092f577a6c21703357342f253431627e583727486820485454502f312e300d0a686f73743a2009206578616d706c652e636f6d0d0a0d0a",
+      "input": "HEAD\\t/Wzl!p3W4/%41b~X7'Hh HTTP/1.0\\r\\nhost: \\t example.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/359"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "4845414420202f20485454502f312e300d0a582e446f743a2020550d0a684f73543a206578616d706c652e636f6d200d0a526566657265723a6c5a6b2033646d592f3335690d0a4163636570742d4c616e67756167653a20527a4230422073794e2009200d0a0d0a",
+      "input": "HEAD  / HTTP/1.0\\r\\nX.Dot:  U\\r\\nhOsT: example.com \\r\\nReferer:lZk 3dmY/35i\\r\\nAccept-Language: RzB0B syN \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/85"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "48454144202f20485454502f312e310d0a557365722d4167656e743a20e96d61476a5501790d0a686f73743a206578616d706c652e636f6d0d0a582d466f727761726465642d466f723a207a6a6147ff38452d0d0a582d55505045523a2062484245786e282f48610d0a0d0a",
+      "input": "HEAD / HTTP/1.1\\r\\nUser-Agent: \\xe9maGjU\\x01y\\r\\nhost: example.com\\r\\nX-Forwarded-For: zjaG\\xff8E-\\r\\nX-UPPER: bHBExn(/Ha\\r\\n\\r\\n",
+      "scenario": "generated/20261202/160"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "48454144202f2d5142486f484a2f282a526e642f7e6a54655a2f20485454502f312e310d0a686f73743a206578616d706c652e636f6d0d0a557365722d4167656e743a20357065562a0d0a582d55505045520d0a0d0a",
+      "input": "HEAD /-QBHoHJ/(*Rnd/~jTeZ/ HTTP/1.1\\r\\nhost: example.com\\r\\nUser-Agent: 5peV*\\r\\nX-UPPER\\r\\n\\r\\n",
+      "scenario": "generated/20261202/412"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "48454144202f31662c7549212f40366744636f44312f292448692920657874726120485454502f312e310d0a686f73743a6578616d706c652e636f6d0d0a0d0a",
+      "input": "HEAD /1f,uI!/@6gDcoD1/)$Hi) extra HTTP/1.1\\r\\nhost:example.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/124"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "48454144202f3f3d2e32477820657874726120485454502f312e310d0a4163636570743a202035090d0a782d6c6f7765723a203176204b3950423d090d0a782d6c6f7765723a2075686759435420200d0a684f73543a206578616d706c652e636f6d200d0a582d466f727761726465642d466f723a20092052593270735366090d0a4163636570742d4c616e67756167653a20200d0a0d0a",
+      "input": "HEAD /?=.2Gx extra HTTP/1.1\\r\\nAccept:  5\\t\\r\\nx-lower: 1v K9PB=\\t\\r\\nx-lower: uhgYCT  \\r\\nhOsT: example.com \\r\\nX-Forwarded-For: \\t RY2psSf\\t\\r\\nAccept-Language:  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/249"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "48454144202f4468582532307858703f6b46507420485454502f312e300d0a582d55505045523a203b6f722274702030ff550d0a582d466f727761726465642d466f723a2033546479292a3857766d610d0a3a206578616d706c652e636f6d0d0a582d466f727761726465642d466f723a206aff6e522272500d0a436f6e74656e742d547970653a20674a5431544b314c2a710d0a0d0a",
+      "input": "HEAD /DhX%20xXp?kFPt HTTP/1.0\\r\\nX-UPPER: ;or\"tp 0\\xffU\\r\\nX-Forwarded-For: 3Tdy)*8Wvma\\r\\n: example.com\\r\\nX-Forwarded-For: j\\xffnR\"rP\\r\\nContent-Type: gJT1TK1L*q\\r\\n\\r\\n",
+      "scenario": "generated/20261202/586"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "48454144202f464574013d20485454502f312e310d0a686f73743a2009206578616d706c652e636f6d2009200d0a436f6e74656e742d547970653a2009202a4954557a6e78e9200d0a4163636570742d456e636f64696e673a200d0a0d0a",
+      "input": "HEAD /FEt\\x01= HTTP/1.1\\r\\nhost: \\t example.com \\t \\r\\nContent-Type: \\t *ITUznx\\xe9 \\r\\nAccept-Encoding: \\r\\n\\r\\n",
+      "scenario": "generated/20261202/351"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "48454144202f6353596c3f45264d6820485454502f31310d0a417574686f72697a6174696f6e3a09784647090d0a582e446f743a206f4d295744426850330d0a582d313a206852776a20200d0a486f73743a6578616d706c652e636f6d090d0a0d0a",
+      "input": "HEAD /cSYl?E&Mh HTTP/11\\r\\nAuthorization:\\txFG\\t\\r\\nX.Dot: oM)WDBhP3\\r\\nX-1: hRwj  \\r\\nHost:example.com\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/386"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "48454144202f722f633b352e28742b2f3f3020485454502f312e310d0a484f53543a2009206578616d706c652e636f6d0d0a5472616e736665722d456e636f64696e673a206368756e6b65642c20677a69700d0a0d0a",
+      "input": "HEAD /r/c;5.(t+/?0 HTTP/1.1\\r\\nHOST: \\t example.com\\r\\nTransfer-Encoding: chunked, gzip\\r\\n\\r\\n",
+      "scenario": "generated/20261202/26"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "48454144202f75592776312f416149216c6c3b2d2f456639683f4f734f6d6244394e382a6a7620485454502f312e310d0a582d55505045523a2009206a677562417a632d28200d0a582d313a2020200d0a684f73543a096578616d706c652e636f6d200d0a582e446f743a0978760d0a436f6e74656e742d4c656e6774683a3120320d0a0d0a",
+      "input": "HEAD /uY'v1/AaI!ll;-/Ef9h?OsOmbD9N8*jv HTTP/1.1\\r\\nX-UPPER: \\t jgubAzc-( \\r\\nX-1:   \\r\\nhOsT:\\texample.com \\r\\nX.Dot:\\txv\\r\\nContent-Length:1 2\\r\\n\\r\\n",
+      "scenario": "generated/20261202/536"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "4845414420687474703a2f2f6f746865722e6578616d706c6520485454502f312e310d0a684f73543a6578616d706c652e636f6d0d0a4163636570742d4c616e67756167653a20207953556f662057200d0a582d526571756573742d49643a206549692f5149753a200d0a0d0a",
+      "input": "HEAD http://other.example HTTP/1.1\\r\\nhOsT:example.com\\r\\nAccept-Language:  ySUof W \\r\\nX-Request-Id: eIi/QIu: \\r\\n\\r\\n",
+      "scenario": "generated/20261202/299"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "4f5054494f4e53092f756145542563332561392f3f4a20485454502f312e310d0a43616368652d436f6e74726f6c3a204c64724f57583d2a6e692c090d0a686f73743a2009206578616d706c652e636f6d0d0a49662d4e6f6e652d4d617463683a200920622861090d0a582d313a7051344d4a4656303664782f090d0a582e446f743a09664561492009200d0a782d6c6f7765723a4566490d0a0d0a",
+      "input": "OPTIONS\\t/uaET%c3%a9/?J HTTP/1.1\\r\\nCache-Control: LdrOWX=*ni,\\t\\r\\nhost: \\t example.com\\r\\nIf-None-Match: \\t b(a\\t\\r\\nX-1:pQ4MJFV06dx/\\t\\r\\nX.Dot:\\tfEaI \\t \\r\\nx-lower:EfI\\r\\n\\r\\n",
+      "scenario": "generated/20261202/452"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "4f5054494f4e53202f2f20485454502f312e310d0a486f73743a6578616d706c652e636f6d200d0a582d313a2039090d0a582d526571756573742d49643a206c42586b6b7476674e763d200d0a436f6e74656e742d4c656e6774683a2020302c302c3020200d0a0d0a",
+      "input": "OPTIONS // HTTP/1.1\\r\\nHost:example.com \\r\\nX-1: 9\\t\\r\\nX-Request-Id: lBXkktvgNv= \\r\\nContent-Length:  0,0,0  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/369"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "4f5054494f4e53202f3f753d323130667e3571626d3d20485454502f312e310d0a684f73543a206578616d706c652e636f6d01790d0a0d0a",
+      "input": "OPTIONS /?u=210f~5qbm= HTTP/1.1\\r\\nhOsT: example.com\\x01y\\r\\n\\r\\n",
+      "scenario": "generated/20261202/565"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "4f5054494f4e53202f422e732f3d422d72513130712f66764d292d443f2a2e683965464e257a7a20485454502f312e310d0a486f73743a096578616d706c652e636f6d200d0a4163636570743a667773200d0a4163636570742d4c616e67756167653a20202c28793a090d0a436f6e6e656374696f6e3a09636771374c6e667829560d0a557365722d4167656e743a200920482c444d5a63684f3851385820200d0a582142616e673a503d666955466d34ff200d0a0d0a",
+      "input": "OPTIONS /B.s/=B-rQ10q/fvM)-D?*.h9eFN%zz HTTP/1.1\\r\\nHost:\\texample.com \\r\\nAccept:fws \\r\\nAccept-Language:  ,(y:\\t\\r\\nConnection:\\tcgq7Lnfx)V\\r\\nUser-Agent: \\t H,DMZchO8Q8X  \\r\\nX!Bang:P=fiUFm4\\xff \\r\\n\\r\\n",
+      "scenario": "generated/20261202/370"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "4f5054494f4e53202f422f46666a523f2b26382647703272427e294843364c4920485454502f312e300d0a686f73743a206578616d706c652e636f6d00790d0a0d0a",
+      "input": "OPTIONS /B/FfjR?+&8&Gp2rB~)HC6LI HTTP/1.0\\r\\nhost: example.com\\x00y\\r\\n\\r\\n",
+      "scenario": "generated/20261202/579"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "4f5054494f4e53202f52612e3b3f6e3f376b712532467a20485454502f312e310d0a436f6f6b69653a094747567162290d0a486f73743a6578616d706c652e636f6d0d0a436f6e74656e742d4c656e6774683a200920302c302c3020200d0a0d0a",
+      "input": "OPTIONS /Ra.;?n?7kq%2Fz HTTP/1.1\\r\\nCookie:\\tGGVqb)\\r\\nHost:example.com\\r\\nContent-Length: \\t 0,0,0  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/475"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "4f5054494f4e53202f613b2f7721656647742d2f3d656c653d20485454502f312e312e310d0a484f53543a096578616d706c652e636f6d200d0a0d0a",
+      "input": "OPTIONS /a;/w!efGt-/=ele= HTTP/1.1.1\\r\\nHOST:\\texample.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/534"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "4f5054494f4e53202f6a31752563332561392f7952736d2f2c4c323645292e20485454502f312e300d0a582d413a2054373b20374e282d3b0d0a486f73743a6578616d706c652e636f6d0d0a436f6e74656e742d4c656e6774683a20202b30200d0a0d0a",
+      "input": "OPTIONS /j1u%c3%a9/yRsm/,L26E). HTTP/1.0\\r\\nX-A: T7; 7N(-;\\r\\nHost:example.com\\r\\nContent-Length:  +0 \\r\\n\\r\\n",
+      "scenario": "generated/20261202/229"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "4f5054494f4e53202f6c253431633f376225343135487a5f504420485454502f312e310d0a526566657265723a20644c416d0d0a582142616e673a204855660d0a3a206578616d706c652e636f6d0d0a582142616e673a2070717a750d0a4163636570743a20583b310d0a557365722d4167656e743a2062777853702f410d0a0d0a",
+      "input": "OPTIONS /l%41c?7b%415Hz_PD HTTP/1.1\\r\\nReferer: dLAm\\r\\nX!Bang: HUf\\r\\n: example.com\\r\\nX!Bang: pqzu\\r\\nAccept: X;1\\r\\nUser-Agent: bwxSp/A\\r\\n\\r\\n",
+      "scenario": "generated/20261202/489"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "4f5054494f4e5320687474703a2f2f6f746865722e6578616d706c6520485454502f312e300d0a49662d4e6f6e652d4d617463683a20386e46447a68200d0a4163636570742d4c616e67756167653a0973780d0a686f73743a6578616d706c652e636f6d200d0a0d0a",
+      "input": "OPTIONS http://other.example HTTP/1.0\\r\\nIf-None-Match: 8nFDzh \\r\\nAccept-Language:\\tsx\\r\\nhost:example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/256"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "5041544348202f0d0a684f73543a096578616d706c652e636f6d20200d0a0d0a",
+      "input": "PATCH /\\r\\nhOsT:\\texample.com  \\r\\n\\r\\n",
+      "scenario": "generated/20261202/193"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "5041544348202f20485454502f312e300d0a2069676e6f7265640d0a582d413a206639294635562c4a7856090d0a686f73743a2009206578616d706c652e636f6d2009200d0a49662d4e6f6e652d4d617463683a436a200d0a0d0a",
+      "input": "PATCH / HTTP/1.0\\r\\n ignored\\r\\nX-A: f9)F5V,JxV\\t\\r\\nhost: \\t example.com \\t \\r\\nIf-None-Match:Cj \\r\\n\\r\\n",
+      "scenario": "generated/20261202/263"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "5041544348202f20485454502f312e312e310d0a436f6f6b69653a67200d0a484f53543a2009206578616d706c652e636f6d2009200d0a417574686f72697a6174696f6e3a202033785359484f0d0a582d466f727761726465642d466f723a092009200d0a5472616e736665722d456e636f64696e673a2009206368756e6b6564090d0a0d0a310d0a450d0a310d0a300d0a310d0a0d0d0a310d0ab20d0a300d0a0d0a",
+      "input": "PATCH / HTTP/1.1.1\\r\\nCookie:g \\r\\nHOST: \\t example.com \\t \\r\\nAuthorization:  3xSYHO\\r\\nX-Forwarded-For:\\t \\t \\r\\nTransfer-Encoding: \\t chunked\\t\\r\\n\\r\\n1\\r\\nE\\r\\n1\\r\\n0\\r\\n1\\r\\n\\r\\r\\n1\\r\\n\\xb2\\r\\n0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/391"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "5041544348202f243f54317520485454502f312e310d0a2069676e6f7265640d0a436f6f6b69653a200920386c427122576275220d0a486f73743a206578616d706c652e636f6d20200d0a582d526571756573742d49643a2077362a794b36226177432009200d0a0d0a",
+      "input": "PATCH /$?T1u HTTP/1.1\\r\\n ignored\\r\\nCookie: \\t 8lBq\"Wbu\"\\r\\nHost: example.com  \\r\\nX-Request-Id: w6*yK6\"awC \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/304"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "5041544348202f2532302534312d465a472f746a6a43275a2f45323f55690d0a43616368652d436f6e74726f6c3a2050795a4c3a49720d0a686f73743a206578616d706c652e636f6d20200d0a782d6c6f7765723a090d0a436f6e74656e742d4c656e6774683a2033200d0a0d0a610d08",
+      "input": "PATCH /%20%41-FZG/tjjC'Z/E2?Ui\\r\\nCache-Control: PyZL:Ir\\r\\nhost: example.com  \\r\\nx-lower:\\t\\r\\nContent-Length: 3 \\r\\n\\r\\na\\r\\x08",
+      "scenario": "generated/20261202/401"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "5041544348202f2620485454502f312e31780d0a582d55505045523a2020762d695420200d0a417574686f72697a6174696f6e3a204a5635335a722009200d0a4163636570742d456e636f64696e673a20523220440d0a486f73743a096578616d706c652e636f6d200d0a436f6e74656e742d547970653a09ff6c794d200d0a4163636570743a2051092d71090d0a0d0a",
+      "input": "PATCH /& HTTP/1.1x\\r\\nX-UPPER:  v-iT  \\r\\nAuthorization: JV53Zr \\t \\r\\nAccept-Encoding: R2 D\\r\\nHost:\\texample.com \\r\\nContent-Type:\\t\\xfflyM \\r\\nAccept: Q\\t-q\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/575"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "5041544348202f2a552f5a7e2e3a2c312f3f31302563332561396b6d274a257a7a20485454502f312e310d0a436f6e74656e742d547970653a200d0a582e446f743a2009204bff35734364516c5046090d0a582d413a2020374c316f352009200d0a526566657265723ae96b2009200d0a484f53543a6578616d706c652e636f6d20200d0a436f6e74656e742d4c656e6774683a3139200d0a0d0a70300d0a30610a98610d0d0a6162220a0a6161",
+      "input": "PATCH /*U/Z~.:,1/?10%c3%a9km'J%zz HTTP/1.1\\r\\nContent-Type: \\r\\nX.Dot: \\t K\\xff5sCdQlPF\\t\\r\\nX-A:  7L1o5 \\t \\r\\nReferer:\\xe9k \\t \\r\\nHOST:example.com  \\r\\nContent-Length:19 \\r\\n\\r\\np0\\r\\n0a\\n\\x98a\\r\\r\\nab\"\\n\\naa",
+      "scenario": "generated/20261202/354"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "5041544348202f2b4e2f50272e2f47477920485454502f310d0a582d466f727761726465642d466f723a20090d0a686f73743a20206578616d706c652e636f6d2009200d0a582d413a206e200d0a4163636570742d456e636f64696e673a2057585609412c090d0a4163636570743a207a7254e920200d0a582e446f743a6b586a352d63090d0a0d0a",
+      "input": "PATCH /+N/P'./GGy HTTP/1\\r\\nX-Forwarded-For: \\t\\r\\nhost:  example.com \\t \\r\\nX-A: n \\r\\nAccept-Encoding: WXV\\tA,\\t\\r\\nAccept: zrT\\xe9  \\r\\nX.Dot:kXj5-c\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/138"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "5041544348202f2e4b2f552532304d374170453f334b26767829306f645a76555536533a20485454502f312e310d0a684f73543a2009206578616d706c652e636f6d200d0a436f6e74656e742d4c656e6774683a3078300d0a0d0a",
+      "input": "PATCH /.K/U%20M7ApE?3K&vx)0odZvUU6S: HTTP/1.1\\r\\nhOsT: \\t example.com \\r\\nContent-Length:0x0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/488"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "5041544348202f2e72427e2f422e622f20485454502f312e310d0a417574686f72697a6174696f6e3a2074663b0d0a582d526571756573742d49643a200d0a782d6c6f7765723a204d0d0a486f737420203a206578616d706c652e636f6d0d0a582d313a2078575a38685371220d0a4163636570743a203b76624a0d0a0d0a",
+      "input": "PATCH /.rB~/B.b/ HTTP/1.1\\r\\nAuthorization: tf;\\r\\nX-Request-Id: \\r\\nx-lower: M\\r\\nHost  : example.com\\r\\nX-1: xWZ8hSq\"\\r\\nAccept: ;vbJ\\r\\n\\r\\n",
+      "scenario": "generated/20261202/589"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "5041544348202f365652523d6d752f7571514e2c364d623f2162262e536649482c0d0a43616368652d436f6e74726f6c3a200920574e4769ff0d0a582d413a20092045586c200d0a686f73743a096578616d706c652e636f6d2009200d0a0d0a",
+      "input": "PATCH /6VRR=mu/uqQN,6Mb?!b&.SfIH,\\r\\nCache-Control: \\t WNGi\\xff\\r\\nX-A: \\t EXl \\r\\nhost:\\texample.com \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/469"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "5041544348202f3a34722c3a3f4245253246367761294a413f4d296626672420485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a582d55505045523a206f574de92d283129290d0a4163636570743a20340d0a5472616e736665722d456e636f64696e670d0a0d0a320d0a611c0d0a340d0a0a0a30300d0a340d0a0a3030610d0a340d0a0630300a0d0a300d0a0d0a",
+      "input": "PATCH /:4r,:?BE%2F6wa)JA?M)f&g$ HTTP/1.1\\r\\nHost: example.com\\r\\nX-UPPER: oWM\\xe9-(1))\\r\\nAccept: 4\\r\\nTransfer-Encoding\\r\\n\\r\\n2\\r\\na\\x1c\\r\\n4\\r\\n\\n\\n00\\r\\n4\\r\\n\\n00a\\r\\n4\\r\\n\\x0600\\n\\r\\n0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/416"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "5041544348202f3d592f253246684929482f3f59422820485454502f312e310d0a582d313a2009204a7a2f2966724f676d090d0a484f53543a2009206578616d706c652e636f6d0d0a436f6e74656e742d4c656e6774683a200920312032200d0a0d0a",
+      "input": "PATCH /=Y/%2FhI)H/?YB( HTTP/1.1\\r\\nX-1: \\t Jz/)frOgm\\t\\r\\nHOST: \\t example.com\\r\\nContent-Length: \\t 1 2 \\r\\n\\r\\n",
+      "scenario": "generated/20261202/139"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "5041544348202f3f48412f6d2a2534312a5a302b20485454502f312e300d0a486f73742f783a206578616d706c652e636f6d0d0a436f6e74656e742d547970653a2069723b2d0d0a436f6e74656e742d4c656e6774683a2031390d0a0d0a3030300d0d160d0d610ccb306130303030ea0d",
+      "input": "PATCH /?HA/m*%41*Z0+ HTTP/1.0\\r\\nHost/x: example.com\\r\\nContent-Type: ir;-\\r\\nContent-Length: 19\\r\\n\\r\\n000\\r\\r\\x16\\r\\ra\\x0c\\xcb0a0000\\xea\\r",
+      "scenario": "generated/20261202/564"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "5041544348202f4028524d6b2d20485454502f312e310d0a4163636570742d4c616e67756167653a20443a546f727850540d0a686f73743a206578616d706c652e636f6d0d0a582d413a203573560d780d0a4163636570742d4c616e67756167653a202a0d0a782d6c6f7765723a20380d0a4163636570742d456e636f64696e673a2057682f314135760d0a0d0a",
+      "input": "PATCH /@(RMk- HTTP/1.1\\r\\nAccept-Language: D:TorxPT\\r\\nhost: example.com\\r\\nX-A: 5sV\\rx\\r\\nAccept-Language: *\\r\\nx-lower: 8\\r\\nAccept-Encoding: Wh/1A5v\\r\\n\\r\\n",
+      "scenario": "generated/20261202/156"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "5041544348202f4c75306d4b2e25343120485454502f312e300d0a582e446f743a202039ff0d0a684f73543a206578616d706c652e636f6d0d0a582d466f727761726465642d466f723a2070710d0a557365722d4167656e743a0937476650614c534837300d0a582d55505045523a20204b282009200d0a436f6e74656e742d4c656e6774683a2020616263200d0a0d0a",
+      "input": "PATCH /Lu0mK.%41 HTTP/1.0\\r\\nX.Dot:  9\\xff\\r\\nhOsT: example.com\\r\\nX-Forwarded-For: pq\\r\\nUser-Agent:\\t7GfPaLSH70\\r\\nX-UPPER:  K( \\t \\r\\nContent-Length:  abc \\r\\n\\r\\n",
+      "scenario": "generated/20261202/572"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "5041544348202f5426314e372f302f40427a2d6b662f3f6563682637447420485454502f312e310d0a417574686f72697a6174696f6e3a204a4d3a090d0a484f53543a206578616d706c652e636f6d090d0a436f6e74656e742d4c656e6774683a09302c20300d0a0d0a",
+      "input": "PATCH /T&1N7/0/@Bz-kf/?ech&7Dt HTTP/1.1\\r\\nAuthorization: JM:\\t\\r\\nHOST: example.com\\t\\r\\nContent-Length:\\t0, 0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/554"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "5041544348202f55253431613d436c31632f2b4042612f53212d4c442f257a7a20485454502f312e310d0a582d526571756573742d49643a2009204345336d534b45764d20200d0a4163636570743a20200d0a686f73743a096578616d706c652e636f6d200d0a417574686f72697a6174696f6e3a200920662d5077732009200d0a4163636570742d456e636f64696e673a752c54682d090d0a582d526571756573742d49643a200920313b616e470d0a0d0a",
+      "input": "PATCH /U%41a=Cl1c/+@Ba/S!-LD/%zz HTTP/1.1\\r\\nX-Request-Id: \\t CE3mSKEvM  \\r\\nAccept:  \\r\\nhost:\\texample.com \\r\\nAuthorization: \\t f-Pws \\t \\r\\nAccept-Encoding:u,Th-\\t\\r\\nX-Request-Id: \\t 1;anG\\r\\n\\r\\n",
+      "scenario": "generated/20261202/342"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "5041544348202f5f582a6e52564a742f54472f293f7e25324629624a57733b63622532464720485454502f312e310d0a582142616e673a204b61622f6447744451290d0a582d413a20792935366676555270540d0a686f73743a206578616d706c652e636f6d0d0a4163636570742d456e636f64696e670d0a582d313a203237356d2f4e4d627837790d0a43616368652d436f6e74726f6c3a203833346c207a39620d0a436f6e74656e742d4c656e6774683a2032320d0a0d0ad53040080d0a0d2e6ad2300a0a30300d61612c610a97",
+      "input": "PATCH /_X*nRVJt/TG/)?~%2F)bJWs;cb%2FG HTTP/1.1\\r\\nX!Bang: Kab/dGtDQ)\\r\\nX-A: y)56fvURpT\\r\\nhost: example.com\\r\\nAccept-Encoding\\r\\nX-1: 275m/NMbx7y\\r\\nCache-Control: 834l z9b\\r\\nContent-Length: 22\\r\\n\\r\\n\\xd50@\\x08\\r\\n\\r.j\\xd20\\n\\n00\\raa,a\\n\\x97",
+      "scenario": "generated/20261202/422"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "5041544348202f5f7a732534316c34502f757668583f7920485454502f312e310d0a486f73743a206578616d706c652e636f6d0d780d0a5472616e736665722d456e636f64696e673a206368756e6b65640d0a0d0a340d0a0a300a610d0a360d0a3061590a300a0d0a360d0a610a0d300a300d0a320d0a0d610d0a310d0a300d0a323b6578743d310d0a08420d0a300d0a582d547261696c65723a20740d0a0d0a",
+      "input": "PATCH /_zs%41l4P/uvhX?y HTTP/1.1\\r\\nHost: example.com\\rx\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n4\\r\\n\\n0\\na\\r\\n6\\r\\n0aY\\n0\\n\\r\\n6\\r\\na\\n\\r0\\n0\\r\\n2\\r\\n\\ra\\r\\n1\\r\\n0\\r\\n2;ext=1\\r\\n\\x08B\\r\\n0\\r\\nX-Trailer: t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/374"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "5041544348202f6775713d4120485454502f312e310d0a686f73743a096578616d706c652e636f6d200d0a582d413a096c44375920200d0a582d313a6848473d536a2f0d0a4163636570743a200920646a31446456203269090d0a417574686f72697a6174696f6e3a09676fff4a2009200d0a436f6e74656e742d4c656e6774683a2009203078300d0a0d0a",
+      "input": "PATCH /guq=A HTTP/1.1\\r\\nhost:\\texample.com \\r\\nX-A:\\tlD7Y  \\r\\nX-1:hHG=Sj/\\r\\nAccept: \\t dj1DdV 2i\\t\\r\\nAuthorization:\\tgo\\xffJ \\t \\r\\nContent-Length: \\t 0x0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/109"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "5041544348202f6f5a432f5320485454502f312e310d0a43616368652d436f6e74726f6c3a203a390d0a582d313a20492c7362587738446b382f0d0a436f6e6e656374696f6e20203a202a2f644b3b0d0a49662d4e6f6e652d4d617463683a205a6a6a654c646b0d0a486f73743a206578616d706c652e636f6d0d0a582d413a202230410d0a0d0a",
+      "input": "PATCH /oZC/S HTTP/1.1\\r\\nCache-Control: :9\\r\\nX-1: I,sbXw8Dk8/\\r\\nConnection  : */dK;\\r\\nIf-None-Match: ZjjeLdk\\r\\nHost: example.com\\r\\nX-A: \"0A\\r\\n\\r\\n",
+      "scenario": "generated/20261202/113"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "5041544348202f746731436a6720657874726120485454502f312e310d0a486f73743a6578616d706c652e636f6d200d0a43616368652d436f6e74726f6c3a2020383d6f20383a200d0a582d313a202020200d0a436f6f6b69653a207058382f6642200d0a5472616e736665722d456e636f64696e673a206368756e6b6564200d0a0d0a310d0a1d0d0a310d0a300d0a320d0a470d0d0a310d0a610d0a390d0a61610a610a61610a0a0d0a343b6578743d310d0a610db60d0d0a310d0a300d0a310d0a0d0d0a310d0a940d0a310d0a0d0d0a300d0a0d0a",
+      "input": "PATCH /tg1Cjg extra HTTP/1.1\\r\\nHost:example.com \\r\\nCache-Control:  8=o 8: \\r\\nX-1:    \\r\\nCookie: pX8/fB \\r\\nTransfer-Encoding: chunked \\r\\n\\r\\n1\\r\\n\\x1d\\r\\n1\\r\\n0\\r\\n2\\r\\nG\\r\\r\\n1\\r\\na\\r\\n9\\r\\naa\\na\\naa\\n\\n\\r\\n4;ext=1\\r\\na\\r\\xb6\\r\\r\\n1\\r\\n0\\r\\n1\\r\\n\\r\\r\\n1\\r\\n\\x94\\r\\n1\\r\\n\\r\\r\\n0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/286"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504154434820687474703a2f2f6f746865722e6578616d706c6520485454502f312e310d0a486f73743a096578616d706c652e636f6d20200d0a526566657265723a204f46206e784f585541750d0a436f6e74656e742d547970653a54094f5620200d0a436f6e74656e742d4c656e6774683a202031320d0a0d0a61610a06c70d6461300d3f30",
+      "input": "PATCH http://other.example HTTP/1.1\\r\\nHost:\\texample.com  \\r\\nReferer: OF nxOXUAu\\r\\nContent-Type:T\\tOV  \\r\\nContent-Length:  12\\r\\n\\r\\naa\\n\\x06\\xc7\\rda0\\r?0",
+      "scenario": "generated/20261202/61"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354092f4320485454502f312e310d0a486f73743a096578616d706c652e636f6d090d0a582d526571756573742d49643a2009202009200d0a782d6c6f7765723a2009207268712f6c4a2c70200d0a436f6e74656e742d4c656e6774683a093137200d0a0d0a0d0d306161ff30e0300a0d0aee0a610d30",
+      "input": "POST\\t/C HTTP/1.1\\r\\nHost:\\texample.com\\t\\r\\nX-Request-Id: \\t  \\t \\r\\nx-lower: \\t rhq/lJ,p \\r\\nContent-Length:\\t17 \\r\\n\\r\\n\\r\\r0aa\\xff0\\xe00\\n\\r\\n\\xee\\na\\r0",
+      "scenario": "generated/20261202/274"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f535420202f20485454502f312e310d0a526566657265723a203074200d0a582e446f743a20695236784d3430387a556e2009200d0a686f73743a2009206578616d706c652e636f6d0d0a557365722d4167656e743a20202fff2c2a30282a200d0a49662d4e6f6e652d4d617463683a20394f323977744a4d51090d0a436f6e74656e742d4c656e6774683a3132200d0a0d0a610d61300d0a30300d4e6106",
+      "input": "POST  / HTTP/1.1\\r\\nReferer: 0t \\r\\nX.Dot: iR6xM408zUn \\t \\r\\nhost: \\t example.com\\r\\nUser-Agent:  /\\xff,*0(* \\r\\nIf-None-Match: 9O29wtJMQ\\t\\r\\nContent-Length:12 \\r\\n\\r\\na\\ra0\\r\\n00\\rNa\\x06",
+      "scenario": "generated/20261202/123"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f535420202f49495648652f782f2563332561396a394025324654632c2f20485454502f312e310d0a686f73743a6578616d706c652e636f6d20200d0a436f6f6b69653a2020442050090d0a782d6c6f7765723ae9505855572220694809500d0a43616368652d436f6e74726f6c3a2079545a54380d0a0d0a",
+      "input": "POST  /IIVHe/x/%c3%a9j9@%2FTc,/ HTTP/1.1\\r\\nhost:example.com  \\r\\nCookie:  D P\\t\\r\\nx-lower:\\xe9PXUW\" iH\\tP\\r\\nCache-Control: yTZT8\\r\\n\\r\\n",
+      "scenario": "generated/20261202/270"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f535420202f663d3441402f542532302f3f6c57522620485454502f312e310d0a484f53543a6578616d706c652e636f6d090d0a5472616e736665722d456e636f64696e673a6368756e6b65640d0a0d0a350d0a0d300a3b7e0d0a350d0a306e3061610d0a330d0a0a300d0d0a310d0a0c0d0a373b6578743d310d0abe3061300a610a0d0a310d0a0a0d0a310d0a610d0a300d0a0d0a",
+      "input": "POST  /f=4A@/T%20/?lWR& HTTP/1.1\\r\\nHOST:example.com\\t\\r\\nTransfer-Encoding:chunked\\r\\n\\r\\n5\\r\\n\\r0\\n;~\\r\\n5\\r\\n0n0aa\\r\\n3\\r\\n\\n0\\r\\r\\n1\\r\\n\\x0c\\r\\n7;ext=1\\r\\n\\xbe0a0\\na\\n\\r\\n1\\r\\n\\n\\r\\n1\\r\\na\\r\\n0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/503"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f20485454502f312e300d0a582d55505045523a20364c3d3864ff497a41432f560d0a4163636570743a2036302d39790d780d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "POST / HTTP/1.0\\r\\nX-UPPER: 6L=8d\\xffIzAC/V\\r\\nAccept: 60-9y\\rx\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/107"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f20485454502f312e310d0a2069676e6f7265640d0a436f6e6e656374696f6e3a202d09676a09596d354b58650d0a686f73743a2009206578616d706c652e636f6d0d0a4163636570742d456e636f64696e673a2009206862653331446d54095951200d0a436f6e74656e742d4c656e6774683a20203233200d0a0d0a0d4f0a0d30300d880d30300a0d610a0a1c300d30340d26",
+      "input": "POST / HTTP/1.1\\r\\n ignored\\r\\nConnection: -\\tgj\\tYm5KXe\\r\\nhost: \\t example.com\\r\\nAccept-Encoding: \\t hbe31DmT\\tYQ \\r\\nContent-Length:  23 \\r\\n\\r\\n\\rO\\n\\r00\\r\\x88\\r00\\n\\ra\\n\\n\\x1c0\\r04\\r&",
+      "scenario": "generated/20261202/110"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d00790d0a0d0a",
+      "input": "POST / HTTP/1.1\\r\\nHost: example.com\\x00y\\r\\n\\r\\n",
+      "scenario": "generated/20261202/544"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a436f6e74656e742d4c656e6774683a20352c20350d0a0d0a68656c6c6f",
+      "input": "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nContent-Length: 5, 5\\r\\n\\r\\nhello",
+      "scenario": "http11/content-length-list"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a5472616e736665722d456e636f64696e673a206368756e6b65640d0a0d0a20350d0a68656c6c6f0d0a300d0a0d0a",
+      "input": "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n 5\\r\\nhello\\r\\n0\\r\\n\\r\\n",
+      "scenario": "chunked/size-leading-space"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a5472616e736665722d456e636f64696e673a206368756e6b65640d0a0d0a2b350d0a68656c6c6f0d0a300d0a0d0a",
+      "input": "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n+5\\r\\nhello\\r\\n0\\r\\n\\r\\n",
+      "scenario": "chunked/size-plus"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a5472616e736665722d456e636f64696e673a206368756e6b65640d0a0d0a3078350d0a68656c6c6f0d0a300d0a0d0a",
+      "input": "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n0x5\\r\\nhello\\r\\n0\\r\\n\\r\\n",
+      "scenario": "chunked/size-hex-prefix"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a5472616e736665722d456e636f64696e673a206368756e6b65640d0a0d0a350d0a68656c6c6f0d0a300d0a582d547261696c65723a20740d0a486f73743a206576696c2e6578616d706c650d0a436f6e74656e742d4c656e6774683a2039390d0a0d0a",
+      "input": "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n5\\r\\nhello\\r\\n0\\r\\nX-Trailer: t\\r\\nHost: evil.example\\r\\nContent-Length: 99\\r\\n\\r\\n",
+      "scenario": "chunked/trailers-not-merged"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a5472616e736665722d456e636f64696e673a206368756e6b65640d0a0d0a350d0a68656c6c6f0d0a300d0a6e6f742061206669656c640d0a0d0a",
+      "input": "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n5\\r\\nhello\\r\\n0\\r\\nnot a field\\r\\n\\r\\n",
+      "scenario": "chunked/trailer-invalid"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a5472616e736665722d456e636f64696e673a206368756e6b65640d0a0d0a350d0a68656c6c6f580d0a300d0a0d0a",
+      "input": "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n5\\r\\nhelloX\\r\\n0\\r\\n\\r\\n",
+      "scenario": "chunked/data-without-crlf"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a5472616e736665722d456e636f64696e673a206368756e6b65640d0a0d0a35200d0a68656c6c6f0d0a300d0a0d0a",
+      "input": "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n5 \\r\\nhello\\r\\n0\\r\\n\\r\\n",
+      "scenario": "chunked/size-trailing-space"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a5472616e736665722d456e636f64696e673a206368756e6b65640d0a0d0a35203b206e616d65203d2076616c75650d0a68656c6c6f0d0a300d0a0d0a",
+      "input": "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n5 ; name = value\\r\\nhello\\r\\n0\\r\\n\\r\\n",
+      "scenario": "chunked/ext-bws"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a5472616e736665722d456e636f64696e673a206368756e6b65640d0a0d0a353b6e615b6d650d0a68656c6c6f0d0a300d0a0d0a",
+      "input": "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n5;na[me\\r\\nhello\\r\\n0\\r\\n\\r\\n",
+      "scenario": "chunked/ext-invalid-name"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a5472616e736665722d456e636f64696e673a206368756e6b65640d0a0d0a353b6e616d653d2261205c2271756f7465645c222076616c7565220d0a68656c6c6f0d0a300d0a0d0a",
+      "input": "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n5;name=\"a \\\\\"quoted\\\\\" value\"\\r\\nhello\\r\\n0\\r\\n\\r\\n",
+      "scenario": "chunked/ext-quoted"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a5472616e736665722d456e636f64696e673a206368756e6b65642c20677a69700d0a0d0a300d0a0d0a",
+      "input": "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nTransfer-Encoding: chunked, gzip\\r\\n\\r\\n0\\r\\n\\r\\n",
+      "scenario": "http11/transfer-encoding-chunked-not-final"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f20657874726120485454502f312e310d0a486f73743a20206578616d706c652e636f6d090d0a582d313a62554e6a433939793439730d0a582d55505045523a205339204a2009200d0a43616368652d436f6e74726f6c3a5a2a2c63342045090d0a0d0a",
+      "input": "POST / extra HTTP/1.1\\r\\nHost:  example.com\\t\\r\\nX-1:bUNjC99y49s\\r\\nX-UPPER: S9 J \\t \\r\\nCache-Control:Z*,c4 E\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/76"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f25633325613935745f6d50702f51447a4462616f632f69774e533f20485454502f312e310d0a484f53543a206578616d706c652e636f6d0d780d0a436f6e74656e742d4c656e6774683a20380d0a0d0a610a61e34d0a0d0a",
+      "input": "POST /%c3%a95t_mPp/QDzDbaoc/iwNS? HTTP/1.1\\r\\nHOST: example.com\\rx\\r\\nContent-Length: 8\\r\\n\\r\\na\\na\\xe3M\\n\\r\\n",
+      "scenario": "generated/20261202/216"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f2b74413963686e2f513b2f69515734522c512532303f62662532302f4850355f59536c25324629693325324620485454502f312e310d0a582d313a204d3a3058580d0a582d313a2046e9e961326f09360d0a436f6e6e656374696f6e093a205a4a4e756b6b3d4a71350d0a582d526571756573742d49643a2053520d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "POST /+tA9chn/Q;/iQW4R,Q%20?bf%20/HP5_YSl%2F)i3%2F HTTP/1.1\\r\\nX-1: M:0XX\\r\\nX-1: F\\xe9\\xe9a2o\\t6\\r\\nConnection\\t: ZJNukk=Jq5\\r\\nX-Request-Id: SR\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/435"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f34474064276a7825343120485454502f312e310d0a43616368652d436f6e74726f6c3a2009204d794a69296220200d0a484f53543a20206578616d706c652e636f6d2009200d0a436f6e74656e742d4c656e6774683a20302e30200d0a0d0a",
+      "input": "POST /4G@d'jx%41 HTTP/1.1\\r\\nCache-Control: \\t MyJi)b  \\r\\nHOST:  example.com \\t \\r\\nContent-Length: 0.0 \\r\\n\\r\\n",
+      "scenario": "generated/20261202/278"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f36453443764c2f6947664c732f3f6e42682448717358787f514a6220485454502f312e310d0a486f73743a2009206578616d706c652e636f6d090d0a557365722d4167656e743a200920734a6f3b610d0a0d0a",
+      "input": "POST /6E4CvL/iGfLs/?nBh$HqsXx\\x7fQJb HTTP/1.1\\r\\nHost: \\t example.com\\t\\r\\nUser-Agent: \\t sJo;a\\r\\n\\r\\n",
+      "scenario": "generated/20261202/48"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f3a6e512534312f3b2f7e382b6e6f3f29635f65284278723220485454502f312e310d0a582d413a2d20200d0a417574686f72697a6174696f6e3a093553772009200d0a526566657265723a092d0d0a486f73743a096578616d706c652e636f6d20200d0a436f6e74656e742d4c656e6774683a202b302009200d0a0d0a",
+      "input": "POST /:nQ%41/;/~8+no?)c_e(Bxr2 HTTP/1.1\\r\\nX-A:-  \\r\\nAuthorization:\\t5Sw \\t \\r\\nReferer:\\t-\\r\\nHost:\\texample.com  \\r\\nContent-Length: +0 \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/308"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f3f33652563332561392f2e744a262563332561396a20485454502f312e300d0a582d413a2009206f6d51090d0a484f53543a20206578616d706c652e636f6d0d0a582142616e673a5a766f2f65322959090d0a436f6e74656e742d4c656e6774683a20302c302c300d0a0d0a",
+      "input": "POST /?3e%c3%a9/.tJ&%c3%a9j HTTP/1.0\\r\\nX-A: \\t omQ\\t\\r\\nHOST:  example.com\\r\\nX!Bang:Zvo/e2)Y\\t\\r\\nContent-Length: 0,0,0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/237"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f3f73667946253246253230332a77455725323020485454502f312e310d0a582d55505045523a206e2050200d0a484f53543a096578616d706c652e636f6d2009200d0a436f6e74656e742d4c656e6774683a302c20300d0a0d0a",
+      "input": "POST /?sfyF%2F%203*wEW%20 HTTP/1.1\\r\\nX-UPPER: n P \\r\\nHOST:\\texample.com \\t \\r\\nContent-Length:0, 0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/103"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f41362563332561392532463b2b522f4d27552f5449212d2a20485454502f312e310d0a684f73543a206578616d706c652e636f6d0d0a582d313a2061ffe96638790d0a436f6e6e656374696f6e3a20586e4638684937530d0a582d466f727761726465642d466f723a20440d0a582d413a2061554b2ae9494637456e380d0a582e446f743a2032672079533d2d632a2d4601790d0a0d0a",
+      "input": "POST /A6%c3%a9%2F;+R/M'U/TI!-* HTTP/1.1\\r\\nhOsT: example.com\\r\\nX-1: a\\xff\\xe9f8y\\r\\nConnection: XnF8hI7S\\r\\nX-Forwarded-For: D\\r\\nX-A: aUK*\\xe9IF7En8\\r\\nX.Dot: 2g yS=-c*-F\\x01y\\r\\n\\r\\n",
+      "scenario": "generated/20261202/236"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f42562f7932342f5f7a42362720485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a582142616e673a2045394a3868624b530d0a52656665726572093a200d0a417574686f72697a6174696f6e3a20785350724a20095548447a0d0a0d0a",
+      "input": "POST /BV/y24/_zB6' HTTP/1.1\\r\\nHost: example.com\\r\\nX!Bang: E9J8hbKS\\r\\nReferer\\t: \\r\\nAuthorization: xSPrJ \\tUHDz\\r\\n\\r\\n",
+      "scenario": "generated/20261202/265"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f487a2f21513b2f7a743f7262424d4c20687474702f312e310d0a484f53543a096578616d706c652e636f6d20200d0a436f6e74656e742d547970653a2074324f4658733473554b090d0a436f6e74656e742d4c656e6774683a2020313020200d0a0d0a610a610a3085300d610d",
+      "input": "POST /Hz/!Q;/zt?rbBML http/1.1\\r\\nHOST:\\texample.com  \\r\\nContent-Type: t2OFXs4sUK\\t\\r\\nContent-Length:  10  \\r\\n\\r\\na\\na\\n0\\x850\\ra\\r",
+      "scenario": "generated/20261202/499"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f4f2c2f4f47316d3f70213d74753d73696a783d20485454502f31310d0a4163636570742d456e636f64696e673a20204655090d0a582d413a4e416a470d0a582142616e673a6e4a6a4a55756966714d6420200d0a436f6e74656e742d547970653a20202d51774b3a76090d0a684f73543a20206578616d706c652e636f6d090d0a4163636570743a633a20200d0a436f6e74656e742d4c656e6774683a203131200d0a0d0a300d0d89610d0deb0d8dd4",
+      "input": "POST /O,/OG1m?p!=tu=sijx= HTTP/11\\r\\nAccept-Encoding:  FU\\t\\r\\nX-A:NAjG\\r\\nX!Bang:nJjJUuifqMd  \\r\\nContent-Type:  -QwK:v\\t\\r\\nhOsT:  example.com\\t\\r\\nAccept:c:  \\r\\nContent-Length: 11 \\r\\n\\r\\n0\\r\\r\\x89a\\r\\r\\xeb\\r\\x8d\\xd4",
+      "scenario": "generated/20261202/547"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f5243495041652f20485454502f312e300d0a49662d4e6f6e652d4d617463683a203d464e4d486d3053500d0a684f73543a206578616d706c652e636f6d00790d0a4163636570743a20366d202044562076570d0a0d0a",
+      "input": "POST /RCIPAe/ HTTP/1.0\\r\\nIf-None-Match: =FNMHm0SP\\r\\nhOsT: example.com\\x00y\\r\\nAccept: 6m  DV vW\\r\\n\\r\\n",
+      "scenario": "generated/20261202/542"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f5a4720485454502f312e310d0a486f73743a206578616d706c652e636f6d0d780d0a0d0a",
+      "input": "POST /ZG HTTP/1.1\\r\\nHost: example.com\\rx\\r\\n\\r\\n",
+      "scenario": "generated/20261202/570"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f682a2f557665362f6e28653f764359586e6c20485454502f312e310d0a582142616e673a203b3b7701790d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "POST /h*/Uve6/n(e?vCYXnl HTTP/1.1\\r\\nX!Bang: ;;w\\x01y\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/77"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f6b73632a242d65322f282925324666356a3f2a20657874726120485454502f312e310d0a436f6e6e656374696f6e3a204535754c6d6e727871384e412009200d0a486f73743a096578616d706c652e636f6d200d0a4163636570743a20614453200d0a5472616e736665722d456e636f64696e673a2009206368756e6b6564090d0a0d0a380d0a0a30b50a0a30e70a0d0a350d0a610a610a0d0d0a300d0a0d0a",
+      "input": "POST /ksc*$-e2/()%2Ff5j?* extra HTTP/1.1\\r\\nConnection: E5uLmnrxq8NA \\t \\r\\nHost:\\texample.com \\r\\nAccept: aDS \\r\\nTransfer-Encoding: \\t chunked\\t\\r\\n\\r\\n8\\r\\n\\n0\\xb5\\n\\n0\\xe7\\n\\r\\n5\\r\\na\\na\\n\\r\\r\\n0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/122"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f6e6970253230642f7646652f333776716b383f2534312a6938214520485454502f312e310d0a49662d4e6f6e652d4d617463683a2063727169224c0d0a526566657265723a207557330d0a4163636570742d4c616e67756167653a20422f5a0d0a486f73743a206578616d706c652e636f6d0d0a3a206368756e6b65640d0a0d0a360d0a0a32610d0d0d0d0a383b6578743d310d0a4af83030610d300d0d0a310d0a0a0d0a300d0a0d0a",
+      "input": "POST /nip%20d/vFe/37vqk8?%41*i8!E HTTP/1.1\\r\\nIf-None-Match: crqi\"L\\r\\nReferer: uW3\\r\\nAccept-Language: B/Z\\r\\nHost: example.com\\r\\n: chunked\\r\\n\\r\\n6\\r\\n\\n2a\\r\\r\\r\\r\\n8;ext=1\\r\\nJ\\xf800a\\r0\\r\\r\\n1\\r\\n\\n\\r\\n0\\r\\n\\r\\n",
+      "scenario": "generated/20261202/12"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "504f5354202f707951242f243b732f39324a7520485454502f312e310d0a2069676e6f7265640d0a782d6c6f7765723a582d6434583d285146506c0d0a486f73743a206578616d706c652e636f6d0d0a582d413a092a28e961200d0a417574686f72697a6174696f6e3a5774314a627a090d0a43616368652d436f6e74726f6c3a4a7a4173542850430d0a436f6e74656e742d4c656e6774683a2036200d0a0d0a0a610d610a0d",
+      "input": "POST /pyQ$/$;s/92Ju HTTP/1.1\\r\\n ignored\\r\\nx-lower:X-d4X=(QFPl\\r\\nHost: example.com\\r\\nX-A:\\t*(\\xe9a \\r\\nAuthorization:Wt1Jbz\\t\\r\\nCache-Control:JzAsT(PC\\r\\nContent-Length: 6 \\r\\n\\r\\n\\na\\ra\\n\\r",
+      "scenario": "generated/20261202/117"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "505554092f253431546f253431333f692e336f7820485454502f312e310d0a686f73743a206578616d706c652e636f6d090d0a582d413a2009202852646de9484f2a59222009200d0a0d0a",
+      "input": "PUT\\t/%41To%413?i.3ox HTTP/1.1\\r\\nhost: example.com\\t\\r\\nX-A: \\t (Rdm\\xe9HO*Y\" \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/10"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "505554202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a582e446f740d0a436f6e74656e742d4c656e6774683a2031320d0a0d0a0d0a0a0d5e610a61e101610a",
+      "input": "PUT / HTTP/1.1\\r\\nHost: example.com\\r\\nX.Dot\\r\\nContent-Length: 12\\r\\n\\r\\n\\r\\n\\n\\r^a\\na\\xe1\\x01a\\n",
+      "scenario": "generated/20261202/119"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "505554202f2532462f25324620485454502f312e310d0a2069676e6f7265640d0a582d313a206eff41552009200d0a582d466f727761726465642d466f723a200920797920200d0a684f73543a096578616d706c652e636f6d0d0a436f6e74656e742d547970653a71ff3557315768715a0d0a582e446f743a376b3b764b090d0a0d0a",
+      "input": "PUT /%2F/%2F HTTP/1.1\\r\\n ignored\\r\\nX-1: n\\xffAU \\t \\r\\nX-Forwarded-For: \\t yy  \\r\\nhOsT:\\texample.com\\r\\nContent-Type:q\\xff5W1WhqZ\\r\\nX.Dot:7k;vK\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/591"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "505554202f2e2f37362f7a656720485454502f312e310d0a49662d4e6f6e652d4d6174636828783a20673962623149204429220d0a486f73743a206578616d706c652e636f6d0d0a49662d4e6f6e652d4d617463683a20782c742f634e322d4a67440d0a557365722d4167656e743a2028434e580d0a436f6e74656e742d4c656e6774683a20320d0a0d0a0a61",
+      "input": "PUT /./76/zeg HTTP/1.1\\r\\nIf-None-Match(x: g9bb1I D)\"\\r\\nHost: example.com\\r\\nIf-None-Match: x,t/cN2-JgD\\r\\nUser-Agent: (CNX\\r\\nContent-Length: 2\\r\\n\\r\\n\\na",
+      "scenario": "generated/20261202/481"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "505554202f2f3f20485454502f312e310d0a686f73743a206578616d706c652e636f6d0d0a582e446f743a200d0a582e446f743a20535a0d0a436f6e74656e742d4c656e6774683a20313101790d0a0d0a0a0d0d0d610d0d61613061",
+      "input": "PUT //? HTTP/1.1\\r\\nhost: example.com\\r\\nX.Dot: \\r\\nX.Dot: SZ\\r\\nContent-Length: 11\\x01y\\r\\n\\r\\n\\n\\r\\r\\ra\\r\\raa0a",
+      "scenario": "generated/20261202/510"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "505554202f3d7170342f5f662f572d2a2f20485454502f312e300d0a43616368652d436f6e74726f6c3a687720533220770d0a684f73543a206578616d706c652e636f6d2009200d0a782d6c6f7765723a206364456765222009200d0a436f6e74656e742d4c656e6774683a2d31200d0a0d0a",
+      "input": "PUT /=qp4/_f/W-*/ HTTP/1.0\\r\\nCache-Control:hw S2 w\\r\\nhOsT: example.com \\t \\r\\nx-lower: cdEge\" \\t \\r\\nContent-Length:-1 \\r\\n\\r\\n",
+      "scenario": "generated/20261202/151"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "505554202f3f596326665940347a4b3a675820657874726120485454502f312e310d0a684f73543a6578616d706c652e636f6d0d0a4163636570742d4c616e67756167653a4f2935200d0a4163636570742d4c616e67756167653a09443068225a2f2a4d200d0a582d526571756573742d49643a20092022484a7a6f31506c0d0a436f6e74656e742d4c656e6774683a35200d0a0d0a61ab0d080d",
+      "input": "PUT /?Yc&fY@4zK:gX extra HTTP/1.1\\r\\nhOsT:example.com\\r\\nAccept-Language:O)5 \\r\\nAccept-Language:\\tD0h\"Z/*M \\r\\nX-Request-Id: \\t \"HJzo1Pl\\r\\nContent-Length:5 \\r\\n\\r\\na\\xab\\r\\x08\\r",
+      "scenario": "generated/20261202/561"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "505554202f40594d6b682c2f2532463865212d257a7a20485454502f312e310d0a582d526571756573742d49643a6b762a6378690d0a486f73743a6578616d706c652e636f6d20200d0a4163636570742d456e636f64696e673a202009200d0a557365722d4167656e743a2a71645243665a0d0a436f6e74656e742d4c656e6774683a2020313920200d0a0d0a0da0610a610a0a610d0a300a61610db4304b0d",
+      "input": "PUT /@YMkh,/%2F8e!-%zz HTTP/1.1\\r\\nX-Request-Id:kv*cxi\\r\\nHost:example.com  \\r\\nAccept-Encoding:  \\t \\r\\nUser-Agent:*qdRCfZ\\r\\nContent-Length:  19  \\r\\n\\r\\n\\r\\xa0a\\na\\n\\na\\r\\n0\\naa\\r\\xb40K\\r",
+      "scenario": "generated/20261202/289"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "505554202f424b28303038292f456536215a5320485454502f312e31780d0a4163636570742d4c616e67756167653a203b200d0a436f6e6e656374696f6e3a2061446e6dff5358652a4e6d520d0a486f73743a6578616d706c652e636f6d090d0a436f6e74656e742d4c656e6774683a3220200d0a0d0a0d0d",
+      "input": "PUT /BK(008)/Ee6!ZS HTTP/1.1x\\r\\nAccept-Language: ; \\r\\nConnection: aDnm\\xffSXe*NmR\\r\\nHost:example.com\\t\\r\\nContent-Length:2  \\r\\n\\r\\n\\r\\r",
+      "scenario": "generated/20261202/233"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "505554202f4661404b7020485454502f312e310d0a686f737420203a206578616d706c652e636f6d0d0a582d466f727761726465642d466f723a20760d0a436f6e6e656374696f6e3a20752f3158302f300d0a526566657265723a20784c0d0a582d313a202c4e220d0a436f6e74656e742d547970653a203a6a443a7a627335556a0d0a0d0a",
+      "input": "PUT /Fa@Kp HTTP/1.1\\r\\nhost  : example.com\\r\\nX-Forwarded-For: v\\r\\nConnection: u/1X0/0\\r\\nReferer: xL\\r\\nX-1: ,N\"\\r\\nContent-Type: :jD:zbs5Uj\\r\\n\\r\\n",
+      "scenario": "generated/20261202/62"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "505554202f502f526452634b6829702f3f504e26522a692f5377632563332561396820485454502f312e310d0a686f73743a6578616d706c652e636f6d0d0a43616368652d436f6e74726f6c3a2020647678476c773a6637200d0a436f6e74656e742d4c656e6774683a3120322009200d0a0d0a",
+      "input": "PUT /P/RdRcKh)p/?PN&R*i/Swc%c3%a9h HTTP/1.1\\r\\nhost:example.com\\r\\nCache-Control:  dvxGlw:f7 \\r\\nContent-Length:1 2 \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/439"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "505554202f5620485454502f312e31780d0a484f53543a2009206578616d706c652e636f6d090d0a0d0a",
+      "input": "PUT /V HTTP/1.1x\\r\\nHOST: \\t example.com\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/65"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "505554202f574f6165744a27773f37384a2532304d2a6c6a4d6169717e2a3b20485454502f312e310d0a582d466f727761726465642d466f723a206f4c69730d0a582d466f727761726465642d466f723a204d7272766a0d0a684f73543a206578616d706c652e636f6d0d0a436f6e74656e742d547970653a206b55536830653757337400790d0a557365722d4167656e743a20552d4a684432e94f0d0a436f6e74656e742d4c656e6774683a2031370d0a0d0a300d0a611b30936c0a610a0d300a306161",
+      "input": "PUT /WOaetJ'w?78J%20M*ljMaiq~*; HTTP/1.1\\r\\nX-Forwarded-For: oLis\\r\\nX-Forwarded-For: Mrrvj\\r\\nhOsT: example.com\\r\\nContent-Type: kUSh0e7W3t\\x00y\\r\\nUser-Agent: U-JhD2\\xe9O\\r\\nContent-Length: 17\\r\\n\\r\\n0\\r\\na\\x1b0\\x93l\\na\\n\\r0\\n0aa",
+      "scenario": "generated/20261202/350"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "505554202f645401446e736f20485454502f312e300d0a484f53543a096578616d706c652e636f6d200d0a582e446f743a20200d0a557365722d4167656e743a20784661584e5849304c6320200d0a436f6e74656e742d4c656e6774683a09313420200d0a0d0ad461303e616161300a61300d0d92",
+      "input": "PUT /dT\\x01Dnso HTTP/1.0\\r\\nHOST:\\texample.com \\r\\nX.Dot:  \\r\\nUser-Agent: xFaXNXI0Lc  \\r\\nContent-Length:\\t14  \\r\\n\\r\\n\\xd4a0>aaa0\\na0\\r\\r\\x92",
+      "scenario": "generated/20261202/241"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "505554202f73356a4a64312f33262f266d3262462f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a417574686f72697a6174696f6e203a200d0a582d466f727761726465642d466f723a202c7765770d0a0d0a",
+      "input": "PUT /s5jJd1/3&/&m2bF/ HTTP/1.1\\r\\nHost: example.com\\r\\nAuthorization : \\r\\nX-Forwarded-For: ,wew\\r\\n\\r\\n",
+      "scenario": "generated/20261202/454"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "505554202f7424302759332f73456147316b32402f257a7a20485454502f312e310d0a582d466f727761726465642d466f723a204e2009200d0a4163636570742d4c616e67756167653a7a3d3731646f3a63633b690d0a582d313a202068620d0a486f73743a206578616d706c652e636f6d200d0a0d0a",
+      "input": "PUT /t$0'Y3/sEaG1k2@/%zz HTTP/1.1\\r\\nX-Forwarded-For: N \\t \\r\\nAccept-Language:z=71do:cc;i\\r\\nX-1:  hb\\r\\nHost: example.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/280"
+    },
+    {
+      "requirement": "HTTP-DATE-ORIGIN",
+      "input_hex": "50555420687474703a2f2f6f746865722e6578616d706c6520485454502f312e300d0a436f6e74656e742d547970653a5469762009200d0a4163636570742d456e636f64696e673a20663a7430356d7a68630d0a686f73743a096578616d706c652e636f6d0d0a436f6e74656e742d4c656e6774683a202031342009200d0a0d0a0a0d6161300d0d0d30040d0a5b0a",
+      "input": "PUT http://other.example HTTP/1.0\\r\\nContent-Type:Tiv \\t \\r\\nAccept-Encoding: f:t05mzhc\\r\\nhost:\\texample.com\\r\\nContent-Length:  14 \\t \\r\\n\\r\\n\\n\\raa0\\r\\r\\r0\\x04\\r\\n[\\n",
+      "scenario": "generated/20261202/261"
     },
     {
       "requirement": "HTTP-FRAMING-ERROR-CLOSE",
@@ -639,36 +1965,6 @@
       "scenario": "generated/20261202/42"
     },
     {
-      "requirement": "HTTP-HTTPS-TARGET-UNSECURED",
-      "input_hex": "4745542048545450533a2f2f6578616d706c652e6f72672f7820485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
-      "input": "GET HTTPS://example.org/x HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
-      "scenario": "http11/absolute-form-https-uppercase-scheme"
-    },
-    {
-      "requirement": "HTTP-HTTPS-TARGET-UNSECURED",
-      "input_hex": "4745542068747470733a2f2f6578616d706c652e636f6d2f7820485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
-      "input": "GET https://example.com/x HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
-      "scenario": "http11/absolute-form-https-unsecured"
-    },
-    {
-      "requirement": "HTTP-HTTPS-TARGET-UNSECURED",
-      "input_hex": "4745542068747470733a2f2f6f746865722e6578616d706c652f2f20485454502f312e300d0a582d526571756573742d49643a09467641730d0a582d466f727761726465642d466f723a205a4371393267593d37090d0a436f6f6b69653a20574d4d61090d0a4163636570742d456e636f64696e673a2009205163654a4e504f200d0a486f73743a206578616d706c652e636f6d2009200d0a582d413a20534a766b6465287879780d0a0d0a",
-      "input": "GET https://other.example// HTTP/1.0\\r\\nX-Request-Id:\\tFvAs\\r\\nX-Forwarded-For: ZCq92gY=7\\t\\r\\nCookie: WMMa\\t\\r\\nAccept-Encoding: \\t QceJNPO \\r\\nHost: example.com \\t \\r\\nX-A: SJvkde(xyx\\r\\n\\r\\n",
-      "scenario": "generated/20261202/576"
-    },
-    {
-      "requirement": "HTTP-HTTPS-TARGET-UNSECURED",
-      "input_hex": "50415443482068747470733a2f2f6f746865722e6578616d706c652f67572f6679305848253431282f772e333f5a6a28537538582d7852573538734e25343120485454502f312e300d0a686f73743a6578616d706c652e636f6d090d0a582e446f743a202028594b28343d3b45684c585920200d0a582d313a4d35522c34704a5a6c0d0a0d0a",
-      "input": "PATCH https://other.example/gW/fy0XH%41(/w.3?Zj(Su8X-xRW58sN%41 HTTP/1.0\\r\\nhost:example.com\\t\\r\\nX.Dot:  (YK(4=;EhLXY  \\r\\nX-1:M5R,4pJZl\\r\\n\\r\\n",
-      "scenario": "generated/20261202/55"
-    },
-    {
-      "requirement": "HTTP-HTTPS-TARGET-UNSECURED",
-      "input_hex": "5055542068747470733a2f2f6f746865722e6578616d706c652f45593767762f20485454502f312e310d0a582d466f727761726465642d466f723a0920200d0a49662d4e6f6e652d4d617463683a6e63382009200d0a582d466f727761726465642d466f723a20645576612009200d0a684f73543a6578616d706c652e636f6d200d0a43616368652d436f6e74726f6c3a2009204e6f6c31456c626b090d0a0d0a",
-      "input": "PUT https://other.example/EY7gv/ HTTP/1.1\\r\\nX-Forwarded-For:\\t  \\r\\nIf-None-Match:nc8 \\t \\r\\nX-Forwarded-For: dUva \\t \\r\\nhOsT:example.com \\r\\nCache-Control: \\t Nol1Elbk\\t\\r\\n\\r\\n",
-      "scenario": "generated/20261202/168"
-    },
-    {
       "requirement": "HTTP-LINE-TERMINATOR",
       "input_hex": "505554202f4b313b472b616f4120485454502f312e310a4163636570743a282d4e3b7572473a54542920200a526566657265723a0944794b4eff75304a6464200a684f73543a6578616d706c652e636f6d0a5472616e736665722d456e636f64696e673a206368756e6b6564200a0a310ace0a350a610a3030400a330a6130300a300a0a",
       "input": "PUT /K1;G+aoA HTTP/1.1\\nAccept:(-N;urG:TT)  \\nReferer:\\tDyKN\\xffu0Jdd \\nhOsT:example.com\\nTransfer-Encoding: chunked \\n\\n1\\n\\xce\\n5\\na\\n00@\\n3\\na00\\n0\\n\\n",
@@ -685,6 +1981,30 @@
       "input_hex": "474554202f20485454502f312e310d0a4163636570743a202a2f2a0d0a0d0a474554202f6e65787420485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
       "input": "GET / HTTP/1.1\\r\\nAccept: */*\\r\\n\\r\\nGET /next HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
       "scenario": "connection/rejected-then-get"
+    },
+    {
+      "requirement": "HTTP-RESPONSE-SYNTAX",
+      "input_hex": "474554202f0d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET /\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/missing-version"
+    },
+    {
+      "requirement": "HTTP-RESPONSE-SYNTAX",
+      "input_hex": "474554202f5676562f3232593848364d2f792534310d0a486f73743a096578616d706c652e636f6d0d0a0d0a",
+      "input": "GET /VvV/22Y8H6M/y%41\\r\\nHost:\\texample.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/552"
+    },
+    {
+      "requirement": "HTTP-RESPONSE-SYNTAX",
+      "input_hex": "474554202f62682f642534314270780d0a557365722d4167656e743a4a095a5063425a5a6f76090d0a782d6c6f7765723a20092073653b2854200d0a43616368652d436f6e74726f6c3a09736b2d616ae920446c422009200d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET /bh/d%41Bpx\\r\\nUser-Agent:J\\tZPcBZZov\\t\\r\\nx-lower: \\t se;(T \\r\\nCache-Control:\\tsk-aj\\xe9 DlB \\t \\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/329"
+    },
+    {
+      "requirement": "HTTP-RESPONSE-SYNTAX",
+      "input_hex": "48454144202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a474554202f6e65787420485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "HEAD / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\nGET /next HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "connection/head-then-get"
     },
     {
       "requirement": "HTTP-TARGET-ABSOLUTE-FORM",
@@ -1462,6 +2782,12 @@
     },
     {
       "requirement": "RACK-ENV-OWN-KEYS-DOTTED",
+      "input_hex": "474554202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a50726f78792d417574686f72697a6174696f6e3a2042617369632064584e6c636a707759584e7a0d0a0d0a",
+      "input": "GET / HTTP/1.1\\r\\nHost: example.com\\r\\nProxy-Authorization: Basic dXNlcjpwYXNz\\r\\n\\r\\n",
+      "scenario": "responses/proxy-authorization"
+    },
+    {
+      "requirement": "RACK-ENV-OWN-KEYS-DOTTED",
       "input_hex": "474554202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a557365722d4167656e743a20610d0a557365722d4167656e743a20620d0a0d0a",
       "input": "GET / HTTP/1.1\\r\\nHost: example.com\\r\\nUser-Agent: a\\r\\nUser-Agent: b\\r\\n\\r\\n",
       "scenario": "http11/repeated-user-agent"
@@ -2008,6 +3334,12 @@
     },
     {
       "requirement": "RACK-ENV-OWN-KEYS-DOTTED",
+      "input_hex": "474554202f6368617420485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a436f6e6e656374696f6e3a20757067726164650d0a557067726164653a20776562736f636b65740d0a4578706563743a203130302d636f6e74696e75650d0a0d0a",
+      "input": "GET /chat HTTP/1.1\\r\\nHost: example.com\\r\\nConnection: upgrade\\r\\nUpgrade: websocket\\r\\nExpect: 100-continue\\r\\n\\r\\n",
+      "scenario": "responses/upgrade-with-expect"
+    },
+    {
+      "requirement": "RACK-ENV-OWN-KEYS-DOTTED",
       "input_hex": "474554202f6426567626585f2f6475413b516b4320485454502f312e310d0a486f73743a2009206578616d706c652e636f6d20200d0a0d0a",
       "input": "GET /d&Vv&X_/duA;QkC HTTP/1.1\\r\\nHost: \\t example.com  \\r\\n\\r\\n",
       "scenario": "generated/20261202/440"
@@ -2125,6 +3457,12 @@
       "input_hex": "474554202f7061676520485454502f312e300d0a557365722d4167656e743a20746573742f312e300d0a4163636570743a202a2f2a0d0a0d0a",
       "input": "GET /page HTTP/1.0\\r\\nUser-Agent: test/1.0\\r\\nAccept: */*\\r\\n\\r\\n",
       "scenario": "http10/with-fields"
+    },
+    {
+      "requirement": "RACK-ENV-OWN-KEYS-DOTTED",
+      "input_hex": "474554202f7061676520485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a48454144202f7061676520485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET /page HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\nHEAD /page HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "responses/get-then-head"
     },
     {
       "requirement": "RACK-ENV-OWN-KEYS-DOTTED",
@@ -2254,6 +3592,12 @@
     },
     {
       "requirement": "RACK-ENV-OWN-KEYS-DOTTED",
+      "input_hex": "4745542048545450533a2f2f6578616d706c652e6f72672f7820485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET HTTPS://example.org/x HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/absolute-form-https-uppercase-scheme"
+    },
+    {
+      "requirement": "RACK-ENV-OWN-KEYS-DOTTED",
       "input_hex": "47455420687474703a2f2f6578616d706c652e636f6d2f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
       "input": "GET http://example.com/ HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
       "scenario": "http11/absolute-form"
@@ -2275,6 +3619,18 @@
       "input_hex": "47455420687474703a2f2f757365723a70617373406578616d706c652e636f6d2f7820485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
       "input": "GET http://user:pass@example.com/x HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
       "scenario": "http11/absolute-form-userinfo"
+    },
+    {
+      "requirement": "RACK-ENV-OWN-KEYS-DOTTED",
+      "input_hex": "4745542068747470733a2f2f6578616d706c652e636f6d2f7820485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET https://example.com/x HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/absolute-form-https-unsecured"
+    },
+    {
+      "requirement": "RACK-ENV-OWN-KEYS-DOTTED",
+      "input_hex": "4745542068747470733a2f2f6f746865722e6578616d706c652f2f20485454502f312e300d0a582d526571756573742d49643a09467641730d0a582d466f727761726465642d466f723a205a4371393267593d37090d0a436f6f6b69653a20574d4d61090d0a4163636570742d456e636f64696e673a2009205163654a4e504f200d0a486f73743a206578616d706c652e636f6d2009200d0a582d413a20534a766b6465287879780d0a0d0a",
+      "input": "GET https://other.example// HTTP/1.0\\r\\nX-Request-Id:\\tFvAs\\r\\nX-Forwarded-For: ZCq92gY=7\\t\\r\\nCookie: WMMa\\t\\r\\nAccept-Encoding: \\t QceJNPO \\r\\nHost: example.com \\t \\r\\nX-A: SJvkde(xyx\\r\\n\\r\\n",
+      "scenario": "generated/20261202/576"
     },
     {
       "requirement": "RACK-ENV-OWN-KEYS-DOTTED",
@@ -3181,6 +4537,12 @@
       "input_hex": "504154434820687474703a2f2f6f746865722e6578616d706c652f3f415820485454502f312e300d0a582d413a720942ffff744d786f0d0a417574686f72697a6174696f6e3a20206262505033727765ff2009200d0a486f73743a206578616d706c652e636f6d20200d0a0d0a",
       "input": "PATCH http://other.example/?AX HTTP/1.0\\r\\nX-A:r\\tB\\xff\\xfftMxo\\r\\nAuthorization:  bbPP3rwe\\xff \\t \\r\\nHost: example.com  \\r\\n\\r\\n",
       "scenario": "generated/20261202/301"
+    },
+    {
+      "requirement": "RACK-ENV-OWN-KEYS-DOTTED",
+      "input_hex": "50415443482068747470733a2f2f6f746865722e6578616d706c652f67572f6679305848253431282f772e333f5a6a28537538582d7852573538734e25343120485454502f312e300d0a686f73743a6578616d706c652e636f6d090d0a582e446f743a202028594b28343d3b45684c585920200d0a582d313a4d35522c34704a5a6c0d0a0d0a",
+      "input": "PATCH https://other.example/gW/fy0XH%41(/w.3?Zj(Su8X-xRW58sN%41 HTTP/1.0\\r\\nhost:example.com\\t\\r\\nX.Dot:  (YK(4=;EhLXY  \\r\\nX-1:M5R,4pJZl\\r\\n\\r\\n",
+      "scenario": "generated/20261202/55"
     },
     {
       "requirement": "RACK-ENV-OWN-KEYS-DOTTED",
@@ -4114,6 +5476,12 @@
     },
     {
       "requirement": "RACK-ENV-OWN-KEYS-DOTTED",
+      "input_hex": "5055542068747470733a2f2f6f746865722e6578616d706c652f45593767762f20485454502f312e310d0a582d466f727761726465642d466f723a0920200d0a49662d4e6f6e652d4d617463683a6e63382009200d0a582d466f727761726465642d466f723a20645576612009200d0a684f73543a6578616d706c652e636f6d200d0a43616368652d436f6e74726f6c3a2009204e6f6c31456c626b090d0a0d0a",
+      "input": "PUT https://other.example/EY7gv/ HTTP/1.1\\r\\nX-Forwarded-For:\\t  \\r\\nIf-None-Match:nc8 \\t \\r\\nX-Forwarded-For: dUva \\t \\r\\nhOsT:example.com \\r\\nCache-Control: \\t Nol1Elbk\\t\\r\\n\\r\\n",
+      "scenario": "generated/20261202/168"
+    },
+    {
+      "requirement": "RACK-ENV-OWN-KEYS-DOTTED",
       "input_hex": "5452414345202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
       "input": "TRACE / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
       "scenario": "http11/trace"
@@ -4179,6 +5547,66 @@
       "scenario": "http11/transfer-encoding-unknown-then-chunked"
     },
     {
+      "requirement": "RACK-METHOD-FAITHFUL",
+      "input_hex": "434f4e4e454354206578616d706c652e636f6d3a34343320485454502f312e300d0a436f6f6b69653a200920744931662d743120200d0a486f73743a2009206578616d706c652e636f6d200d0a4163636570743a202050447a784b62524452090d0a436f6e74656e742d547970653a20787359e94b4769394a68e90d0a436f6e6e656374696f6e3a2075782f76456f2854287172770d0a0d0a",
+      "input": "CONNECT example.com:443 HTTP/1.0\\r\\nCookie: \\t tI1f-t1  \\r\\nHost: \\t example.com \\r\\nAccept:  PDzxKbRDR\\t\\r\\nContent-Type: xsY\\xe9KGi9Jh\\xe9\\r\\nConnection: ux/vEo(T(qrw\\r\\n\\r\\n",
+      "scenario": "generated/20261202/410"
+    },
+    {
+      "requirement": "RACK-METHOD-FAITHFUL",
+      "input_hex": "434f4e4e454354206578616d706c652e636f6d3a34343320485454502f312e300d0a486f73743a2009206578616d706c652e636f6d0d0a0d0a",
+      "input": "CONNECT example.com:443 HTTP/1.0\\r\\nHost: \\t example.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/444"
+    },
+    {
+      "requirement": "RACK-METHOD-FAITHFUL",
+      "input_hex": "434f4e4e454354206578616d706c652e636f6d3a34343320485454502f312e300d0a582d313a09394869296668706a5948200d0a486f73743a206578616d706c652e636f6d2009200d0a0d0a",
+      "input": "CONNECT example.com:443 HTTP/1.0\\r\\nX-1:\\t9Hi)fhpjYH \\r\\nHost: example.com \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/311"
+    },
+    {
+      "requirement": "RACK-METHOD-FAITHFUL",
+      "input_hex": "434f4e4e454354206578616d706c652e636f6d3a34343320485454502f312e300d0a582d313a202d572f0d0a436f6e74656e742d547970653a20203042487a3b614f2c77200d0a557365722d4167656e743a2020200d0a582e446f743a096c200d0a484f53543a6578616d706c652e636f6d0d0a582d413a45336c6a464930617638330d0a0d0a",
+      "input": "CONNECT example.com:443 HTTP/1.0\\r\\nX-1: -W/\\r\\nContent-Type:  0BHz;aO,w \\r\\nUser-Agent:   \\r\\nX.Dot:\\tl \\r\\nHOST:example.com\\r\\nX-A:E3ljFI0av83\\r\\n\\r\\n",
+      "scenario": "generated/20261202/442"
+    },
+    {
+      "requirement": "RACK-METHOD-FAITHFUL",
+      "input_hex": "434f4e4e454354206578616d706c652e636f6d3a34343320485454502f312e310d0a436f6e6e656374696f6e3a2009200d0a417574686f72697a6174696f6e3a2009203176454247506e200d0a582e446f743a202059220d0a486f73743a096578616d706c652e636f6d200d0a0d0a",
+      "input": "CONNECT example.com:443 HTTP/1.1\\r\\nConnection: \\t \\r\\nAuthorization: \\t 1vEBGPn \\r\\nX.Dot:  Y\"\\r\\nHost:\\texample.com \\r\\n\\r\\n",
+      "scenario": "generated/20261202/132"
+    },
+    {
+      "requirement": "RACK-METHOD-FAITHFUL",
+      "input_hex": "434f4e4e454354206578616d706c652e636f6d3a34343320485454502f312e310d0a486f73743a20206578616d706c652e636f6d200d0a582d55505045523a32393258466133554138686d200d0a0d0a",
+      "input": "CONNECT example.com:443 HTTP/1.1\\r\\nHost:  example.com \\r\\nX-UPPER:292XFa3UA8hm \\r\\n\\r\\n",
+      "scenario": "generated/20261202/517"
+    },
+    {
+      "requirement": "RACK-METHOD-FAITHFUL",
+      "input_hex": "434f4e4e454354206578616d706c652e636f6d3a34343320485454502f312e310d0a486f73743a206578616d706c652e636f6d3a3434330d0a0d0a",
+      "input": "CONNECT example.com:443 HTTP/1.1\\r\\nHost: example.com:443\\r\\n\\r\\n",
+      "scenario": "http11/connect-authority-form"
+    },
+    {
+      "requirement": "RACK-METHOD-FAITHFUL",
+      "input_hex": "434f4e4e454354206578616d706c652e636f6d3a34343320485454502f312e310d0a486f73743a206578616d706c652e636f6d3a3434330d0a0d0a474554202f616674657220485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "CONNECT example.com:443 HTTP/1.1\\r\\nHost: example.com:443\\r\\n\\r\\nGET /after HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/connect-refused-closes"
+    },
+    {
+      "requirement": "RACK-METHOD-FAITHFUL",
+      "input_hex": "434f4e4e454354206578616d706c652e636f6d3a34343320485454502f312e310d0a526566657265723a20ff354344706b093a2009200d0a582d526571756573742d49643a200920536c446e580d0a582142616e673a20370d0a582d526571756573742d49643a6630364f0d0a486f73743a096578616d706c652e636f6d2009200d0a0d0a",
+      "input": "CONNECT example.com:443 HTTP/1.1\\r\\nReferer: \\xff5CDpk\\t: \\t \\r\\nX-Request-Id: \\t SlDnX\\r\\nX!Bang: 7\\r\\nX-Request-Id:f06O\\r\\nHost:\\texample.com \\t \\r\\n\\r\\n",
+      "scenario": "generated/20261202/330"
+    },
+    {
+      "requirement": "RACK-METHOD-FAITHFUL",
+      "input_hex": "434f4e4e454354206578616d706c652e636f6d3a34343320485454502f312e310d0a582d313a4220704a724b200d0a486f73743a6578616d706c652e636f6d0d0a582d313a3b6647352a593b433066620d0a582d55505045523a4666205062572009200d0a582d526571756573742d49643a0974623243200d0a436f6e74656e742d4c656e6774683a380d0a0d0a61300d400d0d3001",
+      "input": "CONNECT example.com:443 HTTP/1.1\\r\\nX-1:B pJrK \\r\\nHost:example.com\\r\\nX-1:;fG5*Y;C0fb\\r\\nX-UPPER:Ff PbW \\t \\r\\nX-Request-Id:\\ttb2C \\r\\nContent-Length:8\\r\\n\\r\\na0\\r@\\r\\r0\\x01",
+      "scenario": "generated/20261202/563"
+    },
+    {
       "requirement": "RACK-PATH-INFO-FORM",
       "input_hex": "474554202a20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
       "input": "GET * HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
@@ -4201,6 +5629,30 @@
       "input_hex": "505554202f265473582861532f2c2a72315f42236672616720485454502f312e300d0a582142616e673a2078712009200d0a4163636570742d456e636f64696e673a20092070792a65675a0d0a686f73743a096578616d706c652e636f6d2009200d0a436f6e74656e742d4c656e6774683a202032320d0a0d0a0d610d0a300d5eee3061300a0d0d303061f36161302b",
       "input": "PUT /&TsX(aS/,*r1_B#frag HTTP/1.0\\r\\nX!Bang: xq \\t \\r\\nAccept-Encoding: \\t py*egZ\\r\\nhost:\\texample.com \\t \\r\\nContent-Length:  22\\r\\n\\r\\n\\ra\\r\\n0\\r^\\xee0a0\\n\\r\\r00a\\xf3aa0+",
       "scenario": "generated/20261202/409"
+    },
+    {
+      "requirement": "RACK-RESPONSE-RACK-HEADERS-HIDDEN",
+      "input_hex": "474554202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "responses/rack-header-hidden"
+    },
+    {
+      "requirement": "SEC-REQUEST-LINE-SYNTAX",
+      "input_hex": "474554202f0d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET /\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "http11/missing-version"
+    },
+    {
+      "requirement": "SEC-REQUEST-LINE-SYNTAX",
+      "input_hex": "474554202f5676562f3232593848364d2f792534310d0a486f73743a096578616d706c652e636f6d0d0a0d0a",
+      "input": "GET /VvV/22Y8H6M/y%41\\r\\nHost:\\texample.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/552"
+    },
+    {
+      "requirement": "SEC-REQUEST-LINE-SYNTAX",
+      "input_hex": "474554202f62682f642534314270780d0a557365722d4167656e743a4a095a5063425a5a6f76090d0a782d6c6f7765723a20092073653b2854200d0a43616368652d436f6e74726f6c3a09736b2d616ae920446c422009200d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET /bh/d%41Bpx\\r\\nUser-Agent:J\\tZPcBZZov\\t\\r\\nx-lower: \\t se;(T \\r\\nCache-Control:\\tsk-aj\\xe9 DlB \\t \\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "generated/20261202/329"
     }
   ]
 }

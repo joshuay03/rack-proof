@@ -2,6 +2,7 @@
 
 require "socket"
 require "stringio"
+require "time"
 require_relative "probe_app"
 
 module RackProof
@@ -66,7 +67,6 @@ module RackProof
       "connect-any-port" => "delivers a CONNECT request whose port is empty",
       "expect-400" => "refuses an unknown expectation with 400 rather than 417",
       "accept-empty-host" => "delivers an http URI target whose host is empty",
-      "accept-https-target" => "delivers an https target received over plain TCP",
       "strict-list" => "rejects empty elements in Transfer-Encoding",
       "connect-keep-open" => "keeps the connection open after a CONNECT the application refuses",
       "carry-fields" => "keeps the previous request's header variables on a persistent connection",
@@ -81,6 +81,42 @@ module RackProof
       "strict-http10-line" => "rejects an HTTP/1.0 request line with extra whitespace",
       "unknown-coding-400" => "refuses an unknown transfer coding with 400 rather than 501",
       "short-request-line" => "refuses request lines longer than 1024 octets",
+      "no-date" => "sends no Date field",
+      "asctime-date" => "writes Date in the asctime format",
+      "no-reason-space" => "omits the space after the status code when there is no reason phrase",
+      "echo-version" => "answers with the HTTP version the request named",
+      "duplicate-content-type" => "writes the application's content-type twice",
+      "length-and-chunked" => "sends Content-Length beside Transfer-Encoding: chunked",
+      "double-chunked" => "names chunked twice in Transfer-Encoding",
+      "gzip-te-keep-open" => "sends Transfer-Encoding: gzip without chunked and keeps the connection open",
+      "http10-empty-no-length" => "sends an empty HTTP/1.0 response without Content-Length: 0",
+      "connection-empty-element" => "writes an empty element into Connection",
+      "keep-alive-unlisted" => "sends Keep-Alive without listing it in Connection",
+      "connection-names-date" => "names Date in Connection",
+      "own-405" => "refuses methods it does not know with a 405 that has no Allow field",
+      "own-401" => "refuses requests with Authorization with a 401 that has no WWW-Authenticate field",
+      "own-426" => "refuses requests with Upgrade with a 426 that has no Upgrade field",
+      "adds-via" => "adds a Via field, which only intermediaries generate",
+      "switch-without-upgrade" => "answers 101 to Upgrade requests without an Upgrade field",
+      "switch-to-h2c" => "switches to h2c, which the request did not offer",
+      "switch-skips-continue" => "switches protocols without the 100 that Expect: 100-continue asks for",
+      "adds-extensions" => "adds a Sec-WebSocket-Extensions field the client did not offer",
+      "rack-headers-sent" => "sends the application's rack. headers to the client",
+      "trailer-content-type" => "sends Content-Type in a trailer section",
+      "304-content-length" => "adds a Content-Length to a 304 that is not the length of the content",
+      "304-drops-etag" => "drops the application's ETag from a 304",
+      "stale-date" => "sends a Date an hour in the past",
+      "close-delimited" => "delimits HTTP/1.1 responses by closing the connection",
+      "always-chunked" => "chunks responses whose length it knows",
+      "silent-400" => "sends 400 responses without content",
+      "untyped-400" => "sends 400 responses with content but no Content-Type",
+      "no-space-after-colon" => "writes no space after the colon of the fields it generates",
+      "own-511" => "answers requests with Proxy-Authorization with 511",
+      "431-unnamed" => "refuses a field line over 8000 octets with a 431 that does not name the field",
+      "guess-content-type" => "adds a Content-Type the application did not return",
+      "undeclared-trailer" => "sends a trailer field without announcing it in Trailer",
+      "304-content-type" => "adds a Content-Type to a 304",
+      "get-only-field" => "adds a field to GET responses that HEAD responses lack",
     }.freeze
 
     # A rack.input whose read(length) at end of input wrongly returns "".
@@ -123,19 +159,60 @@ module RackProof
     # Serve requests on one connection until it must close.
     def serve(client)
       @buffer = String.new(encoding: Encoding::BINARY)
+      @head_request = false
       @previous_http = {}
       loop do
         @buffer = @buffer.sub(/\A(?:\r\n)+/n, "") # RFC 9112 §2.2: ignore empty lines before a request
         head = read_head(client) or return
+        @head_request = head.start_with?("HEAD ")
         keep = handle(client, head)
         return unless keep
       end
     rescue BadRequest
-      client.write("HTTP/1.1 400 Bad Request\r\ncontent-length: 0\r\nconnection: close\r\n\r\n")
+      client.write(error_response(400, "Bad Request"))
     rescue NotImplemented
-      client.write("HTTP/1.1 501 Not Implemented\r\ncontent-length: 0\r\nconnection: close\r\n\r\n")
+      client.write(error_response(501, "Not Implemented"))
     rescue Closed
       nil
+    end
+
+    # A response the server writes itself, explaining the error.
+    def error_response(status, reason, extra = "")
+      # No response to HEAD carries content, an error included.
+      content = mutant?("silent-400") || @head_request ? "" : "#{reason}\n"
+      type = mutant?("untyped-400") ? "" : "content-type: text/plain\r\n"
+      "HTTP/1.1 #{status} #{reason}\r\n#{date_line}#{type}#{extra}" \
+        "content-length: #{content.bytesize}\r\nconnection: close\r\n\r\n#{content}"
+    end
+
+    def date_line
+      return "" if mutant?("no-date")
+
+      time = mutant?("stale-date") ? Time.now - 3600 : Time.now
+      value = mutant?("asctime-date") ? time.utc.asctime : time.httpdate
+      "date:#{mutant?("no-space-after-colon") ? "" : " "}#{value}\r\n"
+    end
+
+    KNOWN_METHODS = %w[GET HEAD POST PUT DELETE OPTIONS PATCH CONNECT TRACE].freeze
+
+    # A refusal some mutants make before invoking the application.
+    def refusal(env)
+      if mutant?("own-405") && !KNOWN_METHODS.include?(env["REQUEST_METHOD"])
+        error_response(405, "Method Not Allowed")
+      elsif mutant?("own-401") && env.key?("HTTP_AUTHORIZATION")
+        error_response(401, "Unauthorized")
+      elsif mutant?("own-426") && env.key?("HTTP_UPGRADE")
+        error_response(426, "Upgrade Required")
+      elsif mutant?("own-511") && env.key?("HTTP_PROXY_AUTHORIZATION")
+        error_response(511, "Network Authentication Required")
+      elsif mutant?("431-unnamed") && @long_field
+        error_response(431, "Request Header Fields Too Large")
+      elsif env.key?("HTTP_UPGRADE") && env["SERVER_PROTOCOL"] == "HTTP/1.1" &&
+            %w[switch-without-upgrade switch-to-h2c switch-skips-continue].any? { |m| mutant?(m) }
+        upgrade = { "switch-without-upgrade" => "", "switch-to-h2c" => "upgrade: h2c\r\n" }
+                  .fetch(@mutation, "upgrade: websocket\r\n")
+        "HTTP/1.1 101 Switching Protocols\r\n#{upgrade}connection: upgrade\r\n\r\n"
+      end
     end
 
     # Handle one request. Returns whether the connection may stay open.
@@ -150,6 +227,10 @@ module RackProof
       env = @previous_http.merge(env) if mutant?("carry-fields")
       @previous_http = env.select { |k, _| k.start_with?("HTTP_") }
       env.freeze if mutant?("frozen-env")
+      if (refused = refusal(env))
+        client.write(refused)
+        return false
+      end
       status, headers, response_body = @app.call(env)
       # A defective server that leaves an unread body in the stream.
       @buffer = body + @buffer if mutant?("unread-body-desync") && env["rack.input"].pos.zero? && !framing[:chunked]
@@ -185,23 +266,54 @@ module RackProof
       http10 = env["SERVER_PROTOCOL"] == "HTTP/1.0"
       connect_ok = env["REQUEST_METHOD"] == "CONNECT" && status.between?(200, 299) && !mutant?("connect-length")
       headers = headers.reject { |name, _| %w[content-length transfer-encoding].include?(name.downcase) } if connect_ok
+      # Headers starting rack. are for the server, not the client.
+      headers = headers.reject { |name, _| name.downcase.start_with?("rack.") } unless mutant?("rack-headers-sent")
+      headers = headers.reject { |name, _| name.casecmp?("etag") } if status == 304 && mutant?("304-drops-etag")
       no_content ||= connect_ok
       lines = headers.flat_map { |name, value| Array(value).map { |v| "#{name}: #{v}\r\n" } }.join
+      lines += headers.select { |name, _| name.casecmp?("content-type") }.map { |n, v| "#{n}: #{v}\r\n" }.join if mutant?("duplicate-content-type")
+      lines = "#{date_line}#{lines}" unless headers.keys.any? { |k| k.casecmp?("date") }
+      lines += "via: 1.1 toy\r\n" if mutant?("adds-via")
+      lines += "x-get-only: 1\r\n" if mutant?("get-only-field") && env["REQUEST_METHOD"] == "GET"
+      lines += "sec-websocket-extensions: permessage-deflate\r\n" if mutant?("adds-extensions") && env.key?("HTTP_UPGRADE")
+      if mutant?("guess-content-type") && !headers.keys.any? { |k| k.casecmp?("content-type") } && !content.empty?
+        lines += "content-type: text/html\r\n"
+      end
+      lines += "content-length: 7\r\n" if status == 304 && mutant?("304-content-length")
+      lines += "content-type: text/html\r\n" if status == 304 && mutant?("304-content-type")
       framing = ""
+      trailers = ""
+      trailers = "content-type: text/plain\r\n" if mutant?("trailer-content-type")
+      trailers = "x-checksum: 1\r\n" if mutant?("undeclared-trailer")
+      chunked = mutant?("always-chunked") || mutant?("chunked-to-http10") || mutant?("length-and-chunked") ||
+                mutant?("double-chunked") || !trailers.empty? || (!http10 && !response_body.respond_to?(:to_ary))
       if status == 204 && mutant?("length-in-204")
         framing = "content-length: 0\r\n"
+      elsif mutant?("http10-empty-no-length") && http10 && content.empty?
+        persist = false
       elsif !no_content && !headers.keys.any? { |k| k.casecmp?("content-length") }
-        if http10 && !mutant?("chunked-to-http10")
+        if mutant?("gzip-te-keep-open") && !http10
+          framing = "transfer-encoding: gzip\r\n"
+        elsif mutant?("close-delimited") && !http10
           persist = false
+        elsif chunked
+          framing = mutant?("double-chunked") ? "transfer-encoding: chunked, chunked\r\n" : "transfer-encoding: chunked\r\n"
+          framing += "content-length: #{content.bytesize}\r\n" if mutant?("length-and-chunked")
+          content = "#{content.bytesize.to_s(16)}\r\n#{content}\r\n".b unless content.empty?
+          content = "#{content}0\r\n#{trailers}\r\n".b
         else
-          framing = "transfer-encoding: chunked\r\n"
-          content = "#{content.bytesize.to_s(16)}\r\n#{content}\r\n0\r\n\r\n".b unless content.empty?
-          content = "0\r\n\r\n".b if content.empty?
+          # The size of an Array body is known before the head is sent.
+          framing = "content-length: #{content.bytesize}\r\n"
         end
       end
       connection = persist ? (http10 ? "connection: keep-alive\r\n" : "") : "connection: close\r\n"
+      connection = "connection: , close\r\n" if !persist && mutant?("connection-empty-element")
+      connection = "connection: close, date\r\n" if !persist && mutant?("connection-names-date")
+      connection += "keep-alive: timeout=5\r\n" if persist && mutant?("keep-alive-unlisted")
       payload = no_content && !(head_request && mutant?("head-body")) ? "" : content
-      client.write("HTTP/1.1 #{status} OK\r\n#{lines}#{framing}#{connection}\r\n#{payload}")
+      version = mutant?("echo-version") ? @sent_version : "HTTP/1.1"
+      reason = mutant?("no-reason-space") ? "" : " OK"
+      client.write("#{version} #{status}#{reason}\r\n#{lines}#{framing}#{connection}\r\n#{payload}")
     end
 
     # Read up to the end of the next head. Returns the head, or nil if the
@@ -365,6 +477,7 @@ module RackProof
       m ||= line.match(%r{\A[ \t\v\f]*([#{TCHAR}]+)[ \t\v\f]+([^ \t\v\f]+)[ \t\v\f]+HTTP/1\.(0)[ \t\v\f]*\z}n) unless mutant?("strict-http10-line")
       raise BadRequest unless m
       method, target, minor = m.captures
+      @sent_version = "HTTP/1.#{minor}"
       minor = "1" if minor.to_i > 1
       raise BadRequest if target.match?(/[\x00-\x20\x7f]/n) && !mutant?("control-in-target")
       raise BadRequest if target.include?("#")
@@ -372,7 +485,6 @@ module RackProof
       if (absolute = target.match(%r{\A(https?)://([^/?@]*@)?([^/?]+)(.*)\z}in))
         raise BadRequest if mutant?("reject-absolute-form")
         raise BadRequest if absolute[3].start_with?(":") && !mutant?("accept-empty-host")
-        raise BadRequest if absolute[1].casecmp?("https") && !mutant?("accept-https-target")
         raise BadRequest if absolute[2] && !mutant?("deliver-userinfo")
 
         absolute = [absolute[1], absolute[3], absolute[4]]
@@ -395,6 +507,7 @@ module RackProof
     end
 
     def parse_fields(lines)
+      @long_field = lines.any? { |line| line.bytesize > 8000 }
       lines.filter_map do |line|
         name, value = line.split(":", 2)
         if value.nil?

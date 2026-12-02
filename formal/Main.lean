@@ -89,12 +89,16 @@ def responseExpectJson (e : ResponseExpect) : Json :=
     ("content", match e.content with | .none => "none" | .application => "application" | .tunnel => "tunnel"),
     ("content_requirement", e.contentRequirement.id),
     ("headers", Json.arr (e.headers.map fun (n, v) => Json.arr #[hex n, hex v]).toArray),
-    ("headers_requirement", Req.responseDelivered.id),
+    ("headers_requirement", e.headersRequirement.id),
     ("forbidden", Json.arr (e.forbidden.map fun (n, r) =>
       Json.mkObj [("name", hex n), ("requirement", r.id)]).toArray),
     ("length_of_application_body", optReq e.lengthOfApplicationBody),
     ("no_interim", optReq e.noInterim),
     ("announce_close", optReq e.announceClose),
+    ("same_fields_as", match e.sameFieldsAs with
+      | some (k, r, except) => Json.mkObj [("offset", toJson k), ("requirement", r.id),
+          ("except", Json.arr (except.map fun n => Json.str (asciiString n)).toArray)]
+      | none => Json.null),
     ("version_requirement", Req.responseVersion.id)]
 
 def envExpectJson (e : EnvExpect) : Json :=
@@ -143,6 +147,11 @@ partial def connJson : Conn → Json
       [("continuations", Json.arr (cs.map fun (k, c) =>
         Json.mkObj [("offset", toJson k), ("next", connJson c)]).toArray)])
 
+/-- Every response is also judged as written, under these requirements. -/
+def withRules : Json → Json
+  | .obj kvs => Json.mkObj (kvs.toList ++ [("response_rules", Json.arr (responseRules.map fun r => Json.str r.id).toArray)])
+  | j => j
+
 def errorJson (msg : String) : Json :=
   Json.mkObj [("protocol", toJson protocolVersion), ("error", msg)]
 
@@ -153,6 +162,7 @@ def specOf (req : Json) : Except String ResponseSpec :=
   | .ok r => do
     let status := (r.getObjValAs? Nat "status").toOption.getD 200
     let readsBody := (r.getObjValAs? Bool "reads_body").toOption.getD true
+    let bodyKnown := (r.getObjValAs? String "body_kind").toOption.getD "array" == "array"
     let headers ← match r.getObjValAs? (Array (Array String)) "headers" with
       | .ok hs => hs.toList.mapM fun pair =>
         match pair.toList with
@@ -162,7 +172,20 @@ def specOf (req : Json) : Except String ResponseSpec :=
           | _, _ => .error "respond.headers must be hexadecimal"
         | _ => .error "respond.headers entries must be [name, value]"
       | .error _ => .ok []
-    .ok { status := status, headers := headers, readsBody := readsBody }
+    .ok { status := status, headers := headers, readsBody := readsBody, bodyKnown := bodyKnown }
+
+def violationJson (v : Violation) : Json :=
+  Json.mkObj [("requirement", v.requirement.id), ("message", v.message), ("expected", v.expected),
+    ("observed", v.observed)]
+
+/-- The request a response answers, read as the oracle reads requests. -/
+def requestOf (bs : Bytes) : Option Request :=
+  match parseHead bs with
+  | .head h _ => some (Request.ofHead h)
+  | _ =>
+    match lenient true bs with
+    | .ok r _ _ _ => some r
+    | _ => none
 
 def handle (line : String) : Json :=
   match Json.parse line with
@@ -185,13 +208,28 @@ def handle (line : String) : Json :=
           match req.getObjValAs? String "input", req.getObjValAs? (Array String) "chunks" with
           | .ok input, _ =>
             match fromHex input with
-            | some bs => reply (connJson (judgeConnection spec bs))
+            | some bs => reply (withRules (connJson (judgeConnection spec bs)))
             | none => errorJson "input is not hexadecimal"
           | _, .ok chunks =>
             match chunks.toList.mapM fromHex with
-            | some cs => reply (connJson (judgeConnection spec cs.flatten))
+            | some cs => reply (withRules (connJson (judgeConnection spec cs.flatten)))
             | none => errorJson "chunks are not hexadecimal"
           | _, _ => errorJson "judge needs \"input\" or \"chunks\""
+      | .ok "response" =>
+        match specOf req, req.getObjValAs? String "request", req.getObjValAs? String "message" with
+        | .ok spec, .ok rq, .ok msg =>
+          match fromHex rq, fromHex msg with
+          | some rq, some msg =>
+            let ctx : ResponseContext :=
+              { request := requestOf rq, spec := spec
+                own := (req.getObjValAs? Bool "own").toOption.getD false
+                closed := (req.getObjValAs? Bool "closed").toOption.getD false
+                from_ := (req.getObjValAs? Nat "from").toOption.getD 0
+                to_ := (req.getObjValAs? Nat "until").toOption.getD 0 }
+            reply (Json.mkObj [("violations", Json.arr ((judgeResponse ctx msg).map violationJson).toArray)])
+          | _, _ => errorJson "request and message must be hexadecimal"
+        | .error e, _, _ => errorJson e
+        | _, _, _ => errorJson "response needs \"request\" and \"message\""
       | _ => errorJson "unknown op"
     | _ => errorJson "unsupported protocol version"
 

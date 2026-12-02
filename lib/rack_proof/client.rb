@@ -11,7 +11,11 @@ module RackProof
     # What the client saw: every octet received, whether the server closed the
     # connection, whether the client stopped waiting, and whether a write
     # failed.
-    Exchange = Data.define(:raw, :closed, :timed_out, :write_error)
+    # +from+ and +to+ are the seconds since 1970 at which the exchange began
+    # and ended.
+    Exchange = Data.define(:raw, :closed, :timed_out, :write_error, :from, :to) do
+      def initialize(raw:, closed:, timed_out:, write_error:, from: Time.now.to_i, to: Time.now.to_i) = super
+    end
 
     # What the client should wait for. +responses+ is the most responses any
     # permitted outcome produces, +head+ says for each whether it answers a
@@ -25,6 +29,7 @@ module RackProof
     # +timeout+ passes. +quiet+ is how long to wait when no response is
     # expected; +close_wait+ how long to wait for the server to close.
     def exchange(host, port, plan, expect:, timeout:, quiet:, close_wait: 0.5)
+      from = Time.now.to_i
       socket = Socket.tcp(host, port, connect_timeout: 5)
       socket.setsockopt(Socket::IPPROTO_TCP, Socket::TCP_NODELAY, 1)
       reader = Reader.new(socket)
@@ -51,9 +56,11 @@ module RackProof
         reader.read_until(deadline(timeout)) { ResponseParser.count(reader.raw, expect.head) >= expect.responses }
         reader.read_until(deadline(close_wait)) { false } if expect.close && !reader.closed
       end
-      Exchange.new(raw: reader.raw, closed: reader.closed, timed_out: reader.timed_out, write_error: write_error)
+      Exchange.new(raw: reader.raw, closed: reader.closed, timed_out: reader.timed_out, write_error: write_error,
+                   from: from, to: Time.now.to_i)
     rescue SystemCallError => e
-      Exchange.new(raw: reader&.raw || "".b, closed: true, timed_out: false, write_error: e.class.name)
+      Exchange.new(raw: reader&.raw || "".b, closed: true, timed_out: false, write_error: e.class.name,
+                   from: from || Time.now.to_i, to: Time.now.to_i)
     ensure
       socket&.close
     end

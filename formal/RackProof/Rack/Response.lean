@@ -1,0 +1,565 @@
+import RackProof.Rack.Connection
+
+/-!
+# Responses as written
+
+`respond` says what a response must carry given what the application returned.
+This module judges the octets a server actually wrote for one request: its
+interim responses, its final response's head, and the framing of its
+content. Every rule a response can break is checked here, whether the server
+produced the response itself or serialized it from the application's.
+
+A field is the server's own when the application did not return that field
+with that value; rules about what a server generates apply to those fields,
+and to every field of a response the server wrote without invoking the
+application.
+
+These definitions are executable but have no proofs.
+-/
+
+namespace RackProof.Rack
+
+open RackProof RackProof.HTTP
+
+/-- One way a response breaks a rule. -/
+structure Violation where
+  requirement : Requirement
+  message : String
+  expected : String
+  observed : String
+
+/-- What the oracle knows about the response being judged. -/
+structure ResponseContext where
+  /-- The request it answers, when the octets were a request. -/
+  request : Option Request
+  /-- What the application returned, when the server invoked it. -/
+  spec : ResponseSpec
+  /-- The server wrote the response without invoking the application. -/
+  own : Bool
+  /-- The connection was closed after the response. -/
+  closed : Bool
+  /-- Seconds since 1970-01-01 when the exchange began and ended: the
+  response was generated in between. -/
+  from_ : Nat
+  to_ : Nat
+
+/-! ## Reading a response -/
+
+/-- A line of a response head: its octets, and whether it ended in a bare LF
+rather than CRLF. -/
+abbrev RLine := Bytes × Bool
+
+/-- Split a head into lines up to and including the empty line, and return the
+octets after it. `none` if the head is not complete. -/
+def headLines : Nat → Bytes → List RLine → Option (List RLine × Bytes)
+  | 0, _, _ => none
+  | fuel + 1, bs, acc =>
+    match bs.findIdx? (· = 10) with
+    | none => none
+    | some i =>
+      let raw := bs.take i
+      let rest := bs.drop (i + 1)
+      let line : RLine := if raw.getLast? = some 13 then (raw.dropLast, false) else (raw, true)
+      if line.1 = [] then some ((line :: acc).reverse, rest)
+      else headLines fuel rest (line :: acc)
+
+structure StatusLine where
+  version : Bytes
+  status : Nat
+  /-- The line matches `HTTP-version SP status-code SP reason-phrase`. -/
+  strict : Bool
+
+def isReasonByte (b : Byte) : Bool := b == 9 || b == 32 || (33 ≤ b && b != 127)
+
+def digitsValue (ds : Bytes) : Nat := ds.foldl (fun n d => n * 10 + (d - 48).toNat) 0
+
+/-- Read a status line, strictly if possible, otherwise as words. -/
+def parseStatusLine (l : Bytes) : Option StatusLine :=
+  match l with
+  | 72 :: 84 :: 84 :: 80 :: 47 :: ma :: 46 :: mi :: 32 :: a :: b :: c :: rest =>
+    if isDigit ma && isDigit mi && isDigit a && isDigit b && isDigit c then
+      some { version := [72, 84, 84, 80, 47, ma, 46, mi], status := digitsValue [a, b, c],
+             strict := match rest with
+               | 32 :: reason => reason.all isReasonByte
+               | _ => false }
+    else none
+  | _ =>
+    let version := l.takeWhile (· ≠ 32)
+    let code := ((l.dropWhile (· ≠ 32)).dropWhile (· = 32)).takeWhile isDigit
+    if code.length = 3 then some { version := version, status := digitsValue code, strict := false }
+    else none
+
+/-- A field line of a response as written. -/
+structure RField where
+  /-- Lowercased name. -/
+  name : Bytes
+  /-- The value without surrounding whitespace. -/
+  value : Bytes
+  /-- What follows the colon, as written. -/
+  afterColon : Bytes
+  bareLF : Bool
+
+/-- One response as written. -/
+structure Written where
+  line : Option StatusLine
+  fields : List RField
+  /-- Lines of the header section that are not field lines, or start with
+  whitespace (a fold, or whitespace before the first field). -/
+  badLines : List Bytes
+  /-- Some line ended in a bare LF. -/
+  bareLF : Bool
+  /-- How many octets the head occupies. -/
+  headLength : Nat
+
+def splitField (l : Bytes) (bare : Bool) : Option RField :=
+  let name := l.takeWhile (· ≠ 58)
+  match l.dropWhile (· ≠ 58) with
+  | 58 :: rest =>
+    if name ≠ [] ∧ name.all isTchar ∧ rest.all isFieldByte then
+      some { name := name.map lower, value := trimOWS rest, afterColon := rest, bareLF := bare }
+    else none
+  | _ => none
+
+def readHead (bs : Bytes) : Option Written :=
+  match headLines (bs.length + 1) bs [] with
+  | none => none
+  | some (lines, rest) =>
+    match lines with
+    | [] => none
+    | (first, bare) :: more =>
+      let fieldLines := more.filter (·.1 ≠ [])
+      let parsed := fieldLines.map fun (l, b) =>
+        if l.head?.any isOWS then (none, some l) else
+        match splitField l b with
+        | some f => (some f, none)
+        | none => (none, some l)
+      some { line := parseStatusLine first
+             fields := parsed.filterMap (·.1)
+             badLines := parsed.filterMap (·.2)
+             bareLF := bare || more.any (·.2)
+             headLength := bs.length - rest.length }
+
+def Written.get (w : Written) (name : String) : List Bytes :=
+  (w.fields.filter (·.name = ascii name)).map (·.value)
+
+def Written.has (w : Written) (name : String) : Bool := w.get name ≠ []
+
+def Written.status (w : Written) : Nat := (w.line.map (·.status)).getD 0
+
+/-- Members of every field line with this name, lowercased. -/
+def Written.listMembers (w : Written) (name : String) : List Bytes :=
+  ((w.get name).flatMap fun v => members v).map (·.map lower)
+
+/-! ## Chunked content as written -/
+
+/-- `chunk-size [ chunk-ext ]` without any whitespace: the only form a sender
+may generate (RFC 9110 §5.6.3 forbids generating BWS). -/
+def strictChunkExt : Nat → Bytes → Bool
+  | _, [] => true
+  | 0, _ => false
+  | fuel + 1, 59 :: r =>
+    let name := r.takeWhile isTchar
+    let r := r.dropWhile isTchar
+    if name = [] then false
+    else
+      match r with
+      | 61 :: 34 :: q =>
+        match quotedRest q with
+        | some after => strictChunkExt fuel after
+        | none => false
+      | 61 :: v =>
+        let tok := v.takeWhile isTchar
+        if tok = [] then false else strictChunkExt fuel (v.dropWhile isTchar)
+      | _ => strictChunkExt fuel r
+  | _, _ => false
+
+/-- The result of reading chunked content: the content, the trailer field
+lines, whether every chunk line was in strict form, and whether the framing
+was complete and well formed. -/
+structure ChunkedContent where
+  content : Bytes
+  trailers : List RField
+  strict : Bool
+  wellFormed : Bool
+
+def readChunks : Nat → Bytes → Bytes → Bool → ChunkedContent
+  | 0, acc, _, strict => ⟨acc, [], strict, false⟩
+  | fuel + 1, acc, bs, strict =>
+    match bs.findIdx? (· = 10) with
+    | none => ⟨acc, [], strict, false⟩
+    | some i =>
+      let raw := bs.take i
+      let rest := bs.drop (i + 1)
+      let line := if raw.getLast? = some 13 then raw.dropLast else raw
+      let crlf := raw.getLast? = some 13
+      let digits := line.takeWhile isHexDigit
+      let ext := line.dropWhile isHexDigit
+      let ok := crlf && digits ≠ [] && strictChunkExt (ext.length + 1) ext
+      if digits = [] then ⟨acc, [], false, false⟩
+      else
+        let n := digits.foldl (fun n b => n * 16 + (hexValue b).getD 0) 0
+        if n = 0 then
+          match headLines (rest.length + 1) rest [] with
+          | none => ⟨acc, [], strict && ok, false⟩
+          | some (lines, _) =>
+            let fs := (lines.filter (·.1 ≠ [])).map fun (l, b) => splitField l b
+            ⟨acc, fs.filterMap id, strict && ok && fs.all (·.isSome) && lines.all (!·.2), true⟩
+        else if (rest.drop n).take 2 = [13, 10] then
+          readChunks fuel (acc ++ rest.take n) (rest.drop (n + 2)) (strict && ok)
+        else ⟨acc ++ rest.take n, [], false, false⟩
+
+/-! ## Dates -/
+
+def monthNames : List String := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+def dayNames : List String := ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+/-- Days from 1970-01-01 to the given civil date (proleptic Gregorian). -/
+def daysFromCivil (y m d : Nat) : Int :=
+  let y : Int := if m ≤ 2 then y - 1 else y
+  let era := (if y ≥ 0 then y else y - 399) / 400
+  let yoe := y - era * 400
+  let mp : Int := (m + 9) % 12
+  let doy := (153 * mp + 2) / 5 + d - 1
+  let doe := yoe * 365 + yoe / 4 - yoe / 100 + doy
+  era * 146097 + doe - 719468
+
+/-- An `IMF-fixdate` (RFC 9110 §5.6.7), as seconds since 1970-01-01. -/
+def imfFixdate (v : Bytes) : Option Int :=
+  match v with
+  | [d1, d2, d3, 44, 32, a, b, 32, m1, m2, m3, 32, y1, y2, y3, y4, 32, h1, h2, 58, n1, n2, 58, s1, s2, 32, 71, 77, 84] =>
+    let digits := [a, b, y1, y2, y3, y4, h1, h2, n1, n2, s1, s2]
+    match monthNames.findIdx? (ascii · = [m1, m2, m3]) with
+    | some mi =>
+      if digits.all isDigit ∧ dayNames.any (ascii · = [d1, d2, d3]) then
+        let day := digitsValue [a, b]
+        let hour := digitsValue [h1, h2]
+        let minute := digitsValue [n1, n2]
+        let second := digitsValue [s1, s2]
+        if 1 ≤ day ∧ day ≤ 31 ∧ hour ≤ 23 ∧ minute ≤ 59 ∧ second ≤ 60 then
+          some (daysFromCivil (digitsValue [y1, y2, y3, y4]) (mi + 1) day * 86400 + hour * 3600 + minute * 60 + second)
+        else none
+      else none
+    | none => none
+  | _ => none
+
+/-! ## The rules -/
+
+/-- Fields that a response may carry on one field line only: those whose
+value is not a comma-separated list (RFC 9110 §5.3), and those RFC 6455
+§11.3 forbids repeating in a response. `Set-Cookie` is the exception RFC 9110
+§5.3 names. -/
+def singletonResponseFields : List Bytes :=
+  ["content-length", "content-type", "date", "location", "server", "last-modified", "etag", "expires",
+   "retry-after", "content-location", "content-range", "age", "sec-websocket-accept",
+   "sec-websocket-protocol", "sec-websocket-extensions"].map ascii
+
+/-- List-valued response fields whose value a server generates. -/
+def listResponseFields : List Bytes :=
+  ["connection", "transfer-encoding", "upgrade", "allow", "vary"].map ascii
+
+/-- Fields intended for every recipient of the content, which no connection
+option may name (RFC 9110 §7.6.1). -/
+def endToEndFields : List Bytes :=
+  ["cache-control", "content-encoding", "content-language", "content-length", "content-location",
+   "content-range", "content-type", "date", "etag", "expires", "last-modified", "location",
+   "set-cookie", "vary"].map ascii
+
+/-- Fields only a client, an intermediary or a cache generates (RFC 9110
+§2.2): an origin server adding one generates an element of another role. -/
+def otherRoleFields : List Bytes :=
+  ["host", "expect", "te", "authorization", "proxy-authorization", "cookie", "range", "if-match",
+   "if-none-match", "if-modified-since", "if-unmodified-since", "if-range", "max-forwards", "referer",
+   "from", "user-agent", "via", "forwarded"].map ascii
+
+/-- Fields a sender must not put in a trailer section (RFC 9110 §6.5.1):
+those used for framing, routing, request modifiers, authentication, response
+control and content format. -/
+def forbiddenTrailerFields : List Bytes :=
+  ["content-length", "transfer-encoding", "trailer", "host", "content-type", "content-encoding",
+   "content-range", "authorization", "www-authenticate", "set-cookie", "cache-control", "expires",
+   "date", "location", "retry-after", "vary", "age", "connection", "upgrade", "te"].map ascii
+
+/-- Representation metadata a server must not add to a 304 the application
+returned (RFC 1945 §9.3). Content-Length has its own rule. -/
+def representationFields : List Bytes :=
+  ["content-type", "content-encoding", "content-language", "last-modified"].map ascii
+
+def showBytes (bs : Bytes) : String := asciiString bs
+
+/-- Whether `needle` occurs in `hay`. -/
+def containsBytes (hay needle : Bytes) : Bool :=
+  (List.range (hay.length + 1)).any fun i => needle.isPrefixOf (hay.drop i)
+
+def violation (r : Requirement) (message expected observed : String) : Violation :=
+  ⟨r, message, expected, observed⟩
+
+/-- A `Content-Type` value in strict form: `type "/" subtype *( ";" SP
+parameter )` with no whitespace around `/` or `=`, and each parameter value a
+token or a quoted-string. -/
+def strictMediaType (v : Bytes) : Bool :=
+  let t := v.takeWhile isTchar
+  match v.dropWhile isTchar with
+  | 47 :: r =>
+    let s := r.takeWhile isTchar
+    t != [] && s != [] && params (r.length + 1) (r.dropWhile isTchar)
+  | _ => false
+where
+  params : Nat → Bytes → Bool
+    | _, [] => true
+    | 0, _ => false
+    | fuel + 1, bs =>
+      match (bs.dropWhile isOWS) with
+      | 59 :: r =>
+        let r := r.dropWhile isOWS
+        let n := r.takeWhile isTchar
+        match r.dropWhile isTchar with
+        | 61 :: 34 :: q => n != [] && (match quotedRest q with | some a => params fuel a | none => false)
+        | 61 :: w =>
+          let tok := w.takeWhile isTchar
+          n != [] && tok != [] && params fuel (w.dropWhile isTchar)
+        | _ => false
+      | _ => false
+
+/-- In a quoted-string of `v`, a backslash precedes only DQUOTE or backslash
+(RFC 9110 §5.6.4 advises against other quoted-pairs). -/
+def quotedPairsNecessary : Bytes → Bool
+  | [] => true
+  | 34 :: r => inQuote r
+  | _ :: r => quotedPairsNecessary r
+where
+  inQuote : Bytes → Bool
+    | [] => true
+    | 92 :: c :: r => (c = 34 || c = 92) && inQuote r
+    | 34 :: r => quotedPairsNecessary r
+    | _ :: r => inQuote r
+
+/-- Judge one response as written. `w` is its head, `content` what the client
+received as its content (decoded), `chunked` the chunked framing if it was
+chunked, and `interim` the heads of the 1xx responses before it. -/
+def judgeWritten (ctx : ResponseContext) (interim : List Written) (w : Written) (content : Bytes)
+    (chunked : Option ChunkedContent) : List Violation :=
+  let req := ctx.request
+  let status := w.status
+  let isHead := req.any (·.line.method = ascii "HEAD")
+  let minor := req.map (·.line.minor)
+  let appFields := if ctx.own then [] else ctx.spec.headers
+  let ownField (f : RField) : Bool := ¬ appFields.contains (f.name, f.value)
+  let generated := w.fields.filter ownField
+  let isConnect := req.any (·.line.method = ascii "CONNECT")
+  let canHaveContent := ¬ (status < 200 ∨ status = 204 ∨ status = 304 ∨ isHead ∨
+    (isConnect ∧ 200 ≤ status ∧ status < 300))
+  let teMembers := w.listMembers "transfer-encoding"
+  let connection := w.listMembers "connection"
+  let requestValues (n : String) : List Bytes :=
+    match req with
+    | some r => ((fieldValues r.fields (ascii n)).flatMap members).map (·.map lower)
+    | none => []
+  let syntaxV : List Violation :=
+    (match w.line with
+     | some l => if l.strict then [] else
+         [violation Req.respSyntax "the status line does not match the grammar"
+           "HTTP-version SP status-code SP reason-phrase CRLF" "a different status line"]
+     | none => [violation Req.respSyntax "the response does not start with a status line"
+           "HTTP-version SP status-code SP reason-phrase CRLF" "no status line"]) ++
+    (if w.bareLF then [violation Req.respSyntax "a line of the response head ends in a bare LF" "CRLF" "LF"] else []) ++
+    (w.badLines.map fun l => violation Req.respSyntax
+      (if l.head?.any isOWS then "a line of the header section starts with whitespace (a fold, or whitespace before the first field)"
+       else "a line of the header section is not a field line") "field-name \":\" OWS field-value OWS CRLF" (showBytes (l.take 60))) ++
+    (match chunked with
+     | some c => if c.strict ∧ c.wellFormed then [] else
+         [violation Req.respSyntax "the chunked content is not in the form RFC 9112 §7.1 lets a sender generate"
+           "chunk-size [ chunk-ext ] CRLF chunk-data CRLF, without whitespace" "a different framing"]
+     | none => []) ++
+    ((generated.filter (·.name = ascii "content-type")).filterMap fun f =>
+      if strictMediaType f.value then none
+      else some (violation Req.respSyntax "the Content-Type the server generated is not a media type in strict form"
+        "type/subtype, parameters as token or quoted-string" (showBytes f.value)))
+  let version : List Violation :=
+    match w.line with
+    | some l =>
+      if l.version = ascii "HTTP/1.1" ∨ l.version = ascii "HTTP/1.0" then []
+      else [violation Req.respVersionConformant "the response names a version the server does not implement"
+        "HTTP/1.1 or HTTP/1.0" (showBytes l.version)]
+    | none => []
+  let dates : List Violation :=
+    (if 200 ≤ status ∧ status < 500 ∧ ¬ w.has "date" then
+       [violation Req.dateOrigin "the response carries no Date field" "a Date field" "(absent)"] else []) ++
+    ((generated.filter (·.name = ascii "date")).flatMap fun f =>
+      match imfFixdate f.value with
+      | none => [violation Req.dateFormat "the Date the server generated is not an IMF-fixdate"
+          "day-name, DD Mon YYYY HH:MM:SS GMT" (showBytes f.value)]
+      | some t =>
+        if (ctx.from_ : Int) - 5 ≤ t ∧ t ≤ (ctx.to_ : Int) + 5 then []
+        else [violation Req.dateAccurate "the Date the server generated is not the time of the response"
+          s!"between {ctx.from_} and {ctx.to_} seconds after 1970, give or take 5" s!"{t}"])
+  let repeated : List Violation :=
+    singletonResponseFields.filterMap fun n =>
+      let k := (w.fields.filter (·.name = n)).length
+      if k > 1 then some (violation Req.respFieldNotRepeated s!"{showBytes n} appears on {k} field lines"
+        "one field line" s!"{k}") else none
+  let framing : List Violation :=
+    (if w.has "content-length" ∧ w.has "transfer-encoding" then
+       [violation Req.respNoClWithTe "the response carries both Content-Length and Transfer-Encoding"
+         "one of them" "both"] else []) ++
+    (if (teMembers.filter (· = ascii "chunked")).length > 1 then
+       [violation Req.respChunkedOnce "the chunked coding is applied more than once" "chunked at most once"
+         (showBytes (joinWith (ascii ", ") teMembers))] else []) ++
+    (if teMembers ≠ [] ∧ teMembers.getLast? ≠ some (ascii "chunked") ∧ ¬ ctx.closed then
+       [violation Req.respCodingFinal "a transfer coding other than chunked is applied, chunked is not final, and the connection stays open"
+         "chunked as the final coding, or a close-delimited response" (showBytes (joinWith (ascii ", ") teMembers))] else []) ++
+    (if minor = some 49 ∧ canHaveContent ∧ ¬ w.has "content-length" ∧ teMembers.getLast? ≠ some (ascii "chunked") then
+       [violation Req.respLengthDelimited "the response content is delimited only by closing the connection"
+         "Content-Length or chunked" "a close-delimited response"] else []) ++
+    (if ¬ ctx.own ∧ ctx.spec.bodyKnown ∧ canHaveContent ∧ ¬ w.has "content-length" ∧
+        ¬ ctx.spec.headers.any (fun (n, _) => n = ascii "content-length" ∨ n = ascii "transfer-encoding") then
+       [violation Req.respLengthKnown "the content's length was known before the head was sent, but the response has no Content-Length"
+         "a Content-Length field" "(absent)"] else []) ++
+    (if minor = some 48 ∧ canHaveContent ∧ content = [] ∧ w.get "content-length" ≠ [ascii "0"] then
+       [violation Req.http10EmptyCl "an HTTP/1.0 response without content does not carry Content-Length: 0"
+         "Content-Length: 0" ((w.get "content-length").map showBytes |>.toString)] else [])
+  let own : List Violation :=
+    if ¬ ctx.own then [] else
+    (if 400 ≤ status ∧ status < 600 ∧ ¬ isHead ∧ content = [] then
+       [violation Req.errorExplanation "the error response the server wrote carries no explanation"
+         "content explaining the error" "no content"] else []) ++
+    (if content ≠ [] ∧ ¬ w.has "content-type" then
+       [violation Req.respContentType "the content the server wrote has no Content-Type" "a Content-Type field" "(absent)"] else []) ++
+    (if status = 405 ∧ ¬ w.has "allow" then
+       [violation Req.resp405Allow "the 405 response carries no Allow field" "an Allow field" "(absent)"] else []) ++
+    (if status = 401 ∧ ¬ w.has "www-authenticate" then
+       [violation Req.resp401Challenge "the 401 response carries no WWW-Authenticate field" "a challenge" "(absent)"] else []) ++
+    (if status = 426 ∧ ¬ w.has "upgrade" then
+       [violation Req.upgrade426 "the 426 response carries no Upgrade field" "an Upgrade field" "(absent)"] else []) ++
+    (if status = 511 then
+       [violation Req.resp511 "the server generated a 511 response" "no 511 from an origin server" "511"] else []) ++
+    (match req with
+     | some r =>
+       let long := r.fields.filter fun f => f.name.length + 2 + f.value.length > limitFieldLine
+       match long with
+       | [f] =>
+         if status = 431 ∧ ¬ containsBytes (content.map lower) (f.name.map lower) then
+           [violation Req.resp431Named "the 431 response does not name the field that is too large"
+             (showBytes f.name) "content without it"] else []
+       | _ => []
+     | none => [])
+  let lists : List Violation :=
+    (generated.filter (listResponseFields.contains ·.name)).filterMap fun f =>
+      if (members f.value).any (· = []) then
+        some (violation Req.respListNoEmpty s!"the {showBytes f.name} field the server generated has an empty list element"
+          "no empty element" (showBytes f.value))
+      else none
+  let commonForm : List Violation :=
+    ((w.fields.filter fun f => ownField f ∨ f.name = ascii "set-cookie").filterMap fun f =>
+      if f.afterColon = 32 :: f.value ∧ f.value.head?.all (!isOWS ·) then none
+      else some (violation Req.respCommonForm s!"the {showBytes f.name} field line is not in common form"
+        s!"{showBytes f.name}: value" (showBytes (f.name ++ [58] ++ f.afterColon)))) ++
+    ((generated.filter fun f => ¬ quotedPairsNecessary f.value).map fun f =>
+      violation Req.respCommonForm s!"the {showBytes f.name} field the server generated quotes an octet that needs no quoting"
+        "a quoted-pair only before DQUOTE or backslash" (showBytes f.value))
+  let hop : List Violation :=
+    ([("keep-alive", "keep-alive"), ("upgrade", "upgrade"), ("proxy-connection", "proxy-connection")].filterMap
+      fun (field, option) =>
+        if w.has field ∧ ¬ connection.contains (ascii option) then
+          some (violation Req.respHopListed s!"the response carries {field} without listing it in Connection"
+            s!"Connection: {option}" ((w.get "connection").map showBytes |>.toString))
+        else none) ++
+    ((connection.filter (endToEndFields.contains ·)).map fun o =>
+      violation Req.respHopOnly s!"Connection names {showBytes o}, a field meant for every recipient"
+        "only hop-by-hop options" (showBytes o))
+  let roles : List Violation :=
+    (generated.filter (otherRoleFields.contains ·.name)).map fun f =>
+      violation Req.respRoleElements s!"the server added {showBytes f.name}, a field of another role"
+        "no request, intermediary or cache field" (showBytes f.name)
+  let upgrade : List Violation :=
+    if status ≠ 101 then [] else
+    let offered := requestValues "upgrade"
+    let named := (w.listMembers "upgrade").map fun p => p.takeWhile (· ≠ 47)
+    (if ¬ w.has "upgrade" then
+       [violation Req.upgrade101Header "the 101 response carries no Upgrade field" "an Upgrade field" "(absent)"] else []) ++
+    (if minor = some 48 then
+       [violation Req.upgradeIgnored10 "the server switched protocols for an HTTP/1.0 request" "no 101" "101"]
+     else if named.any (fun p => ¬ offered.any fun o => o.takeWhile (· ≠ 47) = p) ∨ offered = [] then
+       [violation Req.upgradeOnlyOffered "the server switched to a protocol the request did not offer"
+         (showBytes (joinWith (ascii ", ") offered)) (showBytes (joinWith (ascii ", ") named))] else []) ++
+    (if (requestValues "expect").contains (ascii "100-continue") ∧ ¬ interim.any (·.status = 100) then
+       [violation Req.upgradeExpectContinue "the 101 response was not preceded by 100 (Continue)"
+         "100 then 101" "101 alone"] else [])
+  let websocket : List Violation :=
+    let offered := (requestValues "sec-websocket-extensions").map fun e => e.takeWhile (· ≠ 59)
+    (generated.filter (·.name = ascii "sec-websocket-extensions")).flatMap fun f =>
+      ((members f.value).map (fun e => (e.takeWhile (· ≠ 59)).map lower)).filterMap fun e =>
+        if offered.map (List.map lower) |>.contains e then none
+        else some (violation Req.websocketExtensions s!"the server answered with the extension {showBytes e}, which the client did not request"
+          "only requested extensions" (showBytes e))
+  let rack : List Violation :=
+    ((w.fields.filter fun f => f.name.take 5 = ascii "rack.").map fun f =>
+      violation Req.rackHeadersHidden s!"the response carries {showBytes f.name}, a header for the server"
+        "no rack. field" (showBytes f.name)) ++
+    (if ¬ ctx.own ∧ canHaveContent ∧ content ≠ [] ∧
+        ¬ ctx.spec.headers.any (·.1 = ascii "content-type") ∧ w.has "content-type" then
+       [violation Req.contentTypeNotAdded "the server added a Content-Type the application did not return"
+         "no Content-Type" ((w.get "content-type").map showBytes |>.toString)] else [])
+  let trailers : List Violation :=
+    match chunked with
+    | none => []
+    | some c =>
+      ((c.trailers.filter (forbiddenTrailerFields.contains ·.name)).map fun f =>
+        violation Req.respTrailerFields s!"the trailer section carries {showBytes f.name}" "no such trailer field" (showBytes f.name)) ++
+      ((c.trailers.filter fun f => ¬ (w.listMembers "trailer").contains f.name).map fun f =>
+        violation Req.respTrailerDeclared s!"the trailer field {showBytes f.name} is not announced in a Trailer field"
+          s!"Trailer: {showBytes f.name}" ((w.get "trailer").map showBytes |>.toString))
+  let notModified : List Violation :=
+    if status ≠ 304 ∨ ctx.own then [] else
+    (generated.filter (representationFields.contains ·.name)).map fun f =>
+      violation Req.resp304NoAddedMetadata s!"the server added {showBytes f.name} to a 304 response" "no added metadata" (showBytes f.name)
+  let interims : List Violation :=
+    interim.flatMap fun i =>
+      ["content-length", "transfer-encoding"].filterMap fun n =>
+        if i.has n then some (violation Req.noContentStatus s!"a {i.status} response carries {n}" s!"no {n}" "present")
+        else none
+  syntaxV ++ version ++ dates ++ repeated ++ framing ++ own ++ lists ++ commonForm ++ hop ++ roles ++
+    upgrade ++ websocket ++ rack ++ trailers ++ notModified ++ interims
+
+/-- Every requirement `judgeWritten` can report. -/
+def responseRules : List Requirement :=
+  [Req.respSyntax, Req.respVersionConformant, Req.dateOrigin, Req.dateFormat, Req.dateAccurate,
+   Req.respFieldNotRepeated, Req.respNoClWithTe, Req.respChunkedOnce, Req.respCodingFinal,
+   Req.respLengthDelimited, Req.respLengthKnown, Req.http10EmptyCl, Req.errorExplanation,
+   Req.respContentType, Req.resp405Allow, Req.resp401Challenge, Req.upgrade426, Req.resp511,
+   Req.resp431Named, Req.respListNoEmpty, Req.respCommonForm, Req.respHopListed, Req.respHopOnly,
+   Req.respRoleElements, Req.upgrade101Header, Req.upgradeIgnored10, Req.upgradeOnlyOffered,
+   Req.upgradeExpectContinue, Req.websocketExtensions, Req.rackHeadersHidden, Req.contentTypeNotAdded,
+   Req.respTrailerFields, Req.respTrailerDeclared, Req.resp304NoAddedMetadata]
+
+/-- Read the responses in `bs` (the octets the server wrote for one request:
+any 1xx responses, then the final one and its content) and judge them. -/
+def judgeResponse (ctx : ResponseContext) (bs : Bytes) : List Violation :=
+  go (bs.length + 1) [] bs
+where
+  go : Nat → List Written → Bytes → List Violation
+    | 0, _, _ => []
+    | fuel + 1, interim, bs =>
+      match readHead bs with
+      | none => [violation Req.respSyntax "the response head is incomplete" "a complete head" (showBytes (bs.take 60))]
+      | some w =>
+        let rest := bs.drop w.headLength
+        if 100 ≤ w.status ∧ w.status < 200 ∧ w.status ≠ 101 then go fuel (interim ++ [w]) rest
+        else
+          let isHead := ctx.request.any (·.line.method = ascii "HEAD")
+          let isConnect := ctx.request.any (·.line.method = ascii "CONNECT")
+          let te := w.listMembers "transfer-encoding"
+          let none_ := w.status < 200 ∨ w.status = 204 ∨ w.status = 304 ∨ isHead ∨
+            (isConnect ∧ 200 ≤ w.status ∧ w.status < 300)
+          let (content, chunked) :=
+            if none_ then ([], none)
+            else if te.getLast? = some (ascii "chunked") then
+              let c := readChunks (rest.length + 1) [] rest true
+              (c.content, some c)
+            else if te ≠ [] then (rest, none)
+            else
+              match (w.get "content-length").head? >>= decimal? with
+              | some n => (rest.take n, none)
+              | none => (rest, none)
+          judgeWritten ctx interim w content chunked
+
+end RackProof.Rack

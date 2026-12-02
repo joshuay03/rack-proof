@@ -33,10 +33,17 @@ module RackProof
     # +mandatory+ answers whether a requirement identifier is "must"-level.
     # +input+ is every octet the client sent, +respond+ the response the
     # application was told to give (nil for its default).
-    def initialize(mandatory, input: "".b, respond: nil)
+    # +judge_response+, when given, judges the octets a server wrote for one
+    # request (Oracle#check_response); without it only what the verdict
+    # expects of a response is checked.
+    def initialize(mandatory, input: "".b, respond: nil, judge_response: nil)
       @mandatory = mandatory
       @input = input.b
       @respond = respond
+      @judge_response = judge_response
+      @written = {}
+      @written_findings = {}.compare_by_identity
+      @responses = {}
     end
 
     # +records+ are the probe application's log lines for this scenario, in
@@ -67,10 +74,13 @@ module RackProof
       # that should not have happened loses to one that takes it as a
       # delivery, whatever the level of the requirement that grants the
       # refusal.
+      # How the response was written does not tell which branch the server
+      # took, so those findings do not count here.
       supported.min_by do |p|
-        mandatory = p.findings.count { |f| @mandatory.call(f.requirement) }
-        invoked = p.findings.count { |f| f.message.match?(/\Athe application (was invoked|completed)/) }
-        [invoked, satisfied?(p) ? 0 : 1, mandatory, p.findings.length]
+        branch = p.findings.reject { |f| @written_findings.key?(f) }
+        mandatory = branch.count { |f| @mandatory.call(f.requirement) }
+        invoked = branch.count { |f| f.message.match?(/\Athe application (was invoked|completed)/) }
+        [invoked, mandatory.zero? ? 0 : 1, mandatory, branch.length]
       end
     end
 
@@ -102,15 +112,20 @@ module RackProof
     def accept(verdict, offset, state)
       record, raw_record = state.records.first
       unless record
+        # Whatever the server wrote instead is still judged as written.
+        response, pos = parse(state.pos, head: head_kind(verdict.request.method))
+        own = response ? written(offset, state.pos, response.complete ? pos : @exchange.raw.bytesize, own: true) : []
         return [Path.new(findings: [Finding.new(requirement: verdict.invoke_requirement,
                                                 message: "the application was not invoked",
-                                                expected: "one invocation", observed: describe_stream(state.pos))],
+                                                expected: "one invocation", observed: describe_stream(state.pos))] + own,
                          state: state, unsupported: false)]
       end
 
       findings = environment(verdict, record)
       response, pos = parse(state.pos, head: head_kind(verdict.request.method))
+      @responses[offset] = response
       findings.concat(response_findings(verdict, response, raw_record, pos))
+      findings.concat(written(offset, state.pos, response.complete ? pos : @exchange.raw.bytesize, own: false)) if response
       after(verdict, verdict.after, offset, State.new(records: state.records.drop(1), pos: pos), findings)
     end
 
@@ -120,7 +135,7 @@ module RackProof
     def reject(verdict, offset, state)
       response, pos = parse(state.pos, head: @input.byteslice(offset..).to_s.start_with?("HEAD "))
       permitted, expected = permitted_rejection(verdict, response)
-      findings = []
+      findings = response ? written(offset, state.pos, response.complete ? pos : @exchange.raw.bytesize, own: true) : []
       unless permitted
         findings << Finding.new(requirement: verdict.requirement,
                                 message: "the response is not permitted (#{verdict.detail})",
@@ -298,6 +313,15 @@ module RackProof
         findings << Finding.new(requirement: expect.announce_close, message: "the response does not carry the close connection option",
                                 expected: "Connection: close", observed: response.header("connection").join(", ").then { |v| v.empty? ? "(absent)" : v })
       end
+      if (same = expect.same_fields_as) && (earlier = @responses[same.fetch("offset")])&.complete
+        except = same.fetch("except")
+        names = ->(r) { r.headers.map { |n, _| n.downcase }.uniq.reject { |n| except.include?(n) }.sort }
+        unless names.call(earlier) == names.call(response)
+          findings << Finding.new(requirement: same.fetch("requirement"),
+                                  message: "the HEAD response does not carry the fields the GET response did",
+                                  expected: names.call(earlier).join(", "), observed: names.call(response).join(", "))
+        end
+      end
       if response.version != "HTTP/1.1"
         findings << Finding.new(requirement: expect.version_requirement, message: "the response version is not HTTP/1.1",
                                 expected: "HTTP/1.1", observed: response.version)
@@ -314,6 +338,18 @@ module RackProof
 
     def head_kind(method)
       { "HEAD" => true, "CONNECT" => :connect }.fetch(method, false)
+    end
+
+    # Rules for a response as written, for the response between +from+ and
+    # +to+ in the stream, answering the request at +offset+ of the input.
+    def written(offset, from, to, own:)
+      return [] unless @judge_response && to > from
+
+      @written[[offset, from, to, own]] ||= @judge_response.call(
+        request: @input.byteslice(offset..).to_s, message: @exchange.raw.byteslice(from, to - from),
+        own: own, closed: @exchange.closed && to >= @exchange.raw.bytesize,
+        from: @exchange.from, to: @exchange.to, respond: own ? nil : @respond
+      ).each { |f| @written_findings[f] = true }
     end
 
     def parse(pos, head:)

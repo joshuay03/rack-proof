@@ -66,7 +66,7 @@ module RackProof
     # :none or :application (exactly the body the application returned).
     ResponseExpectation = Data.define(:status, :content, :content_requirement, :headers, :headers_requirement,
                                       :forbidden, :length_of_application_body, :no_interim,
-                                      :announce_close, :version_requirement) do
+                                      :announce_close, :version_requirement, :same_fields_as) do
       def self.from(raw)
         new(status: raw.fetch("status"), content: raw.fetch("content").to_sym,
             content_requirement: raw.fetch("content_requirement"),
@@ -74,7 +74,8 @@ module RackProof
             headers_requirement: raw.fetch("headers_requirement"),
             forbidden: raw.fetch("forbidden").map { |f| [Bytes.unhex(f.fetch("name")), f.fetch("requirement")] },
             length_of_application_body: raw["length_of_application_body"], no_interim: raw["no_interim"],
-            announce_close: raw["announce_close"], version_requirement: raw.fetch("version_requirement"))
+            announce_close: raw["announce_close"], version_requirement: raw.fetch("version_requirement"),
+            same_fields_as: raw["same_fields_as"])
       end
     end
 
@@ -219,8 +220,23 @@ module RackProof
     def respond_args(respond)
       return {} unless respond
 
-      { "respond" => { "status" => respond.status, "reads_body" => respond.reads_body,
+      { "respond" => { "status" => respond.status, "reads_body" => respond.reads_body, "body_kind" => "array",
                        "headers" => respond.headers.map { |n, v| [Bytes.hex(n), Bytes.hex(v)] } } }
+    end
+
+    # How the octets a server wrote for one request break the rules for a
+    # response as written: +request+ is the request's octets (or what stands
+    # in its place), +message+ any 1xx responses and the final response with
+    # its content, +own+ whether the server wrote it without invoking the
+    # application, +closed+ whether the connection closed after it, and
+    # +from+..+to+ the seconds since 1970 the exchange took.
+    def check_response(request:, message:, own:, closed:, from:, to:, respond: nil)
+      reply = call({ "op" => "response", "request" => Bytes.hex(request), "message" => Bytes.hex(message),
+                     "own" => own, "closed" => closed, "from" => from, "until" => to }.merge(respond_args(respond)))
+      reply.fetch("violations").map do |v|
+        Finding.new(requirement: v.fetch("requirement"), message: v.fetch("message"),
+                    expected: v.fetch("expected"), observed: v.fetch("observed"))
+      end
     end
 
     def call(request)

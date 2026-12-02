@@ -55,7 +55,8 @@ module RackProof
       exchange = Client.exchange(@server.host, @server.port, plan, expect: expectation(verdict, scenario.input),
                                  timeout: timeout_for(verdict), quiet: @timeouts.quiet)
       records = drain_observations
-      checker = Checker.new(method(:mandatory?), input: scenario.input, respond: scenario.respond)
+      checker = Checker.new(method(:mandatory?), input: scenario.input, respond: scenario.respond,
+                            judge_response: @oracle.method(:check_response))
       findings, unsupported = checker.check(verdict, exchange, records)
       if unsupported
         return Result.new(scenario: scenario, verdict: verdict, status: :unsupported, failures: [], recommendations: [])
