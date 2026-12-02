@@ -103,14 +103,16 @@ class OracleTest < Minitest::Test
     assert_operator kinds.fetch(:unsupported, 0), :<, GENERATED.length / 20
   end
 
-  def test_generated_scenarios_exercise_every_mandatory_requirement
-    verdicts = GENERATED.flat_map { |s| oracle.judge(s.input).then { |v| [v, *v.flatten] } }
-    cited = verdicts.flat_map do |v|
-      [v.requirement, *(v.accept? ? v.env.map(&:requirement) + [v.body_requirement, v.invoke_requirement] : [])]
-    end.compact.uniq
+  # Every mandatory requirement is cited somewhere in the verdicts on the
+  # hand-authored and generated scenarios, so each can actually be violated.
+  def test_scenarios_exercise_every_mandatory_requirement
+    ids = oracle.requirements.keys
+    cited = (AUTHORED + GENERATED).flat_map do |s|
+      JSON.generate(oracle.judge(s.input, respond: s.respond).raw).scan(/"([A-Z][A-Z0-9.-]+)"/).flatten & ids
+    end.uniq
     mandatory = oracle.requirements.values.select { |r| r.level == :must }.map(&:id)
 
-    assert_empty mandatory - cited - %w[RACK-ENV-NO-HTTP-CONTENT RACK-RESPONSE-DELIVERED]
+    assert_empty mandatory - cited
   end
 
   def test_alternatives_are_listed_where_the_standards_permit_them
@@ -138,10 +140,40 @@ class OracleTest < Minitest::Test
     assert_equal ["5"], chunked.env.find { |e| e.key == "CONTENT_LENGTH" }.values
   end
 
-  def test_an_incomplete_body_is_unsupported_not_accepted
+  def test_an_incomplete_body_is_incomplete_not_accepted
     verdict = oracle.judge(crlf("POST / HTTP/1.1\nHost: a\nContent-Length: 5\n\n") + "hel")
 
-    assert_predicate verdict, :unsupported?
+    assert_predicate verdict, :incomplete?
+    assert_equal "HTTP-BODY-INCOMPLETE", verdict.requirement
+  end
+
+  def test_connections_continue_where_each_request_ends
+    first = crlf("POST / HTTP/1.1\nHost: a\nContent-Length: 3\n\n") + "abc"
+    verdict = oracle.judge(first + crlf("GET /next HTTP/1.1\nHost: a\n\n"))
+
+    assert_equal :next, verdict.after.kind
+    assert_equal first.bytesize, verdict.after.offset
+    following = verdict.continuations.fetch(first.bytesize)
+    assert_equal "/next", following.request.target
+  end
+
+  def test_a_close_ends_the_connection
+    verdict = oracle.judge(crlf("GET / HTTP/1.1\nHost: a\nConnection: close\n\nGET / HTTP/1.1\nHost: a\n\n"))
+
+    assert_equal :close, verdict.after.kind
+    assert_equal "HTTP-CONNECTION-CLOSE", verdict.after.requirement
+    assert_empty verdict.continuations
+  end
+
+  def test_responses_follow_from_what_the_application_returns
+    respond = RackProof::Response.new(status: 204, headers: [], body: "")
+    verdict = oracle.judge(crlf("DELETE / HTTP/1.0\n\n"), respond: respond)
+    expected = verdict.expected_response
+
+    assert_equal 204, expected.status
+    assert_equal :none, expected.content
+    assert_equal %w[transfer-encoding content-length transfer-encoding], expected.forbidden.map(&:first)
+    assert_equal "HTTP-NO-1XX-TO-1.0", expected.no_interim
   end
 
   def test_generation_is_reproducible

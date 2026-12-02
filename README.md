@@ -8,7 +8,7 @@ Servers participate without modification, regardless of their language, parser, 
 
 Our long-term objective is to make correctness a mechanically verifiable property of Ruby web servers rather than a matter of convention, implementation history, or reviewer confidence.
 
-**Status:** The first vertical slice is implemented: milestones M0 and M1, most of M2, and the multi-server part of M3 (see [Implementation plan](#implementation-plan)). The specification covers a single HTTP/1.0 or HTTP/1.1 request with a complete body: the request head, every request-target form, bodies framed by Content-Length or chunked coding, and the cases where the RFCs let a server choose. What a server may do while a body is still arriving, persistent connections, pipelining and responses are not modeled. V1's success criterion, adoption into Puma CI, has not been met. The security policy rules are provisional and await review by the specification authority.
+**Status:** The first vertical slice is implemented: milestones M0 and M1, most of M2, and the multi-server part of M3 (see [Implementation plan](#implementation-plan)). The specification covers HTTP/1.0 and HTTP/1.1 connections: every request a connection carries, pipelined or sequential; request heads, every request-target form, bodies framed by Content-Length or chunked coding with trailers; incomplete input; persistence and closing; and how responses must be framed for what the application returns (HEAD, 204, 304, HTTP/1.0). Where the RFCs let a server choose, the oracle lists the alternatives. TLS, HTTP/2, HTTP/3 and hijacking are not modeled. V1's success criterion, adoption into Puma CI, has not been met. The security policy rules are provisional and await review by the specification authority.
 
 ## Using Rack Proof
 
@@ -55,11 +55,11 @@ These are theorems about the specification and its oracle. They say nothing abou
 
 ### What the suite found
 
-With seed 20261202 (see [RESULTS.md](RESULTS.md)):
+With seed 20261202, over 778 scenarios including pipelined and sequential requests on one connection and responses the application is told to give (see [RESULTS.md](RESULTS.md)):
 
-- **Puma 8.1.4** delivers requests with more than one `Host` field line to the application; RFC 9112 §3.2 requires a 400. Nothing else fails, including bodies, chunked coding, line folding, absolute-form targets and the other cases where the RFCs permit a choice.
-- **Pitchfork 0.19.0** also accepts HTTP/1.1 requests without `Host`; accepts empty, conflicting and repeated `Content-Length` values; delivers a request with both `Transfer-Encoding` and `Content-Length` while still reporting the client's `Content-Length`; accepts a `Transfer-Encoding` whose final coding is not chunked; rejects some absolute-form targets; and accepts an HTTP/0.9-style request line, which the provisional security policy forbids.
-- **Falcon 0.57.0** leaves trailing whitespace on field values. That accounts for most of its failures, including requests it rejects or misframes because a `Content-Length` or `Transfer-Encoding` value is followed by whitespace. It also accepts HTTP/1.1 requests without `Host` and requests whose final transfer coding is not chunked, and, against the provisional security policy, passes control octets in the request-target to the application and lets a field named with underscores share a key with its hyphenated twin.
+- **Puma 8.1.4** accepts duplicate `Host` lines and invalid `Host` values (`user@host`, `host/path`) and rejects an empty one; puts the `Host` field rather than an absolute-form target's authority in `HTTP_HOST`; accepts chunk-size lines the chunked grammar forbids (trailing whitespace, a bare `;`, a bare LF) and rejects ones it allows (whitespace around `;` and `=`); answers 400 rather than 414 for a request-target beyond 8000 octets; sends `100 Continue` to HTTP/1.0 clients; and waits forever on a trailer ended by a bare LF. It also answers HTTP/1.0 requests with an `HTTP/1.0` status line, against a recommendation.
+- **Pitchfork 0.19.0** sends the application's body in response to HEAD, which desynchronizes a persistent connection; hangs instead of answering 400 to conflicting `Content-Length` values and keeps such connections open; and fails the `Host`, absolute-form and `Transfer-Encoding` rules above and in the earlier list.
+- **Falcon 0.57.0** leaves trailing whitespace on field values, which accounts for most of its failures; sends `Content-Length: 0` in 204 responses; keeps the connection open after a request whose framing it must not trust; and fails several `Host`, `Transfer-Encoding` and security-policy rules.
 
 Each server's failures are recorded in `baselines/`, so the test suite fails only on a new one. These findings have not been reported upstream, and each deserves a look at the cited text before it is.
 

@@ -53,9 +53,10 @@ The server "puma" passes.
 
 ## Incomplete input
 
-Until the empty line that ends the head has arrived there is no request. The
-oracle's verdict is `incomplete`, and the application must not have been
-invoked.
+Until the empty line that ends the head has arrived there is no request, and
+until every octet its framing announces has arrived there is no body. The
+oracle's verdict is `incomplete`: the application must not complete, and any
+response is an error.
 
 A client sends these lines, but not the empty line that ends the head:
 
@@ -67,14 +68,6 @@ Host: example.com
 The oracle's verdict is "incomplete".
 
 The server "puma" passes.
-
-## Unsupported input
-
-One thing is still outside the specification: what a server may do while a
-request body is arriving. A server that streams may run the application
-before the body is complete, and a server that buffers may not, so until that
-is modeled the oracle says `unsupported` and makes no claim. An unsupported
-scenario is reported as such and is never counted as passing.
 
 A client sends this request head:
 
@@ -90,7 +83,18 @@ The head is followed by this body:
 hel
 ```
 
-The oracle's verdict is "unsupported".
+The oracle's verdict is "incomplete".
+
+The server "puma" passes.
+
+## Unsupported input
+
+The oracle can also answer `unsupported`, for input outside the modeled
+domain. Such a scenario is reported as such and never counted as passing. As
+the specification has grown to cover bodies, connections and every
+alternative the RFCs permit, no hand-authored or generated scenario is
+unsupported any more; the verdict remains so that a gap in the model is
+visible rather than silently judged.
 
 ## A known failure
 

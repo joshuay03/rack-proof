@@ -2,77 +2,192 @@
 
 require "json"
 require_relative "bytes"
+require_relative "client"
 
 module RackProof
   # One way in which an observation is not permitted by the oracle's verdict.
   Finding = Data.define(:requirement, :message, :expected, :observed)
 
-  # Compares what happened with what the oracle permits.
+  # Compares what happened on a connection with what the oracle permits.
   #
-  # Every comparison here is mechanical: does the observed value match a
-  # pattern the oracle listed? Which values are permitted, and under which
-  # requirement, is decided in Lean.
+  # Every comparison here is mechanical: is an observed value one the oracle
+  # listed, is a status in the set it allows, did an invocation or a response
+  # happen where it says one must or must not. Which behaviors are permitted,
+  # and under which requirement, is decided in Lean.
+  #
+  # A verdict is a tree: alternatives the standards permit, and for each way a
+  # request may be handled, what may follow on the connection. The checker
+  # walks every path through it against what was observed and keeps the best:
+  # one without a failed mandatory requirement if there is one, otherwise the
+  # path that fails fewest.
   class Checker
+    # Where a path has got to: the invocation records not yet accounted for,
+    # and the position in the response stream.
+    State = Data.define(:records, :pos)
+    Path = Data.define(:findings, :state, :unsupported)
+
     # +mandatory+ answers whether a requirement identifier is "must"-level.
-    def initialize(mandatory)
+    # +input+ is every octet the client sent, +respond+ the response the
+    # application was told to give (nil for its default).
+    def initialize(mandatory, input: "".b, respond: nil)
       @mandatory = mandatory
+      @input = input.b
+      @respond = respond
     end
 
-    # +observations+ are the parsed records the probe application logged
-    # during the scenario, +raw_records+ the same records as logged, and
-    # +exchange+ what the client saw.
-    def check(verdict, exchange, observations, raw_records)
-      case verdict.kind
-      when :accept then check_accept(verdict, exchange, observations, raw_records)
-      when :reject then check_reject(verdict, exchange, observations)
-      when :incomplete then check_incomplete(verdict, observations)
-      when :choice then check_choice(verdict, exchange, observations, raw_records)
-      else raise ArgumentError, "nothing to check for a #{verdict.kind} verdict"
-      end
+    # +records+ are the probe application's log lines for this scenario, in
+    # order. Returns [findings, unsupported?].
+    def check(verdict, exchange, records)
+      @exchange = exchange
+      state = State.new(records: records.map { |r| [JSON.parse(r), r] }, pos: 0)
+      paths = node(verdict, 0, state)
+      best = choose(paths)
+      [best.findings, best.unsupported]
     end
 
     private
 
-    def satisfied?(findings)
-      findings.none? { |f| @mandatory.call(f.requirement) }
+    def satisfied?(path) = path.findings.none? { |f| @mandatory.call(f.requirement) }
+
+    def choose(paths)
+      supported = paths.reject(&:unsupported)
+      return paths.first || Path.new(findings: [], state: nil, unsupported: true) if supported.empty?
+
+      supported.min_by do |p|
+        [satisfied?(p) ? 0 : 1, p.findings.count { |f| @mandatory.call(f.requirement) }, p.findings.length]
+      end
     end
 
-    # A choice is satisfied by any one alternative. If none is, the findings
-    # reported are those of the alternative closest to what the server did:
-    # a delivery if the application ran, a rejection if it did not. Which
-    # requirement each of those findings falls under was decided by the
-    # oracle.
-    def check_choice(verdict, exchange, observations, raw_records)
-      outcomes = verdict.alternatives.reject(&:unsupported?).map do |alternative|
-        [alternative, check(alternative, exchange, observations, raw_records)]
-      end
-      _, best = outcomes.select { |_, findings| satisfied?(findings) }.min_by { |_, findings| findings.length }
-      return best if best
-
-      invoked = !observations.empty?
-      delivers = ->(v) { v.flatten.any?(&:accept?) }
-      rejects = ->(v) { v.flatten.any?(&:reject?) }
-      candidates =
-        if invoked
-          [outcomes.select { |v, _| delivers.call(v) }, outcomes.select { |v, _| rejects.call(v) }]
-        else
-          [outcomes.reject { |v, _| v.accept? }]
+    # Every path through the outcome of the request starting at +offset+.
+    def node(verdict, offset, state)
+      case verdict.kind
+      when :choice
+        verdict.alternatives.flat_map { |alternative| node(with_continuations(alternative, verdict), offset, state) }
+      when :discouraged
+        node(with_continuations(verdict.outcome, verdict), offset, state).map do |path|
+          note = Finding.new(requirement: verdict.requirement, message: "the server #{verdict.detail.sub(/\Aa /, "chose to answer ")}",
+                             expected: "the recommended behavior", observed: "the discouraged behavior")
+          path.with(findings: path.findings + [note])
         end
-      pool = candidates.find { |c| !c.empty? } || outcomes
-      pool.each_with_index.min_by { |(_, findings), i| [findings.count { |f| @mandatory.call(f.requirement) }, -i] }
-          .first.last
+      when :accept then accept(verdict, offset, state)
+      when :reject then reject(verdict, offset, state)
+      when :incomplete then [incomplete(verdict, state)]
+      when :unsupported then [Path.new(findings: [], state: state, unsupported: true)]
+      else raise ArgumentError, "unknown verdict #{verdict.kind}"
+      end
     end
 
-    def check_accept(verdict, exchange, observations, raw_records)
-      unless observations.length == 1
-        return [Finding.new(requirement: verdict.invoke_requirement,
-                            message: "the application was invoked #{times(observations.length)}",
-                            expected: "exactly one invocation",
-                            observed: describe_exchange(exchange))]
+    # Alternatives share the continuations of the request they belong to.
+    def with_continuations(child, parent)
+      raw = child.raw.merge("continuations" => parent.raw.fetch("continuations", []))
+      Oracle::Verdict.from(raw)
+    end
+
+    def accept(verdict, offset, state)
+      record, raw_record = state.records.first
+      unless record
+        return [Path.new(findings: [Finding.new(requirement: verdict.invoke_requirement,
+                                                message: "the application was not invoked",
+                                                expected: "one invocation", observed: describe_stream(state.pos))],
+                         state: state, unsupported: false)]
       end
 
-      observation = observations.first
-      env = observation.fetch("env").transform_values { |hex| Bytes.unhex(hex) }
+      findings = environment(verdict, record)
+      response, pos = parse(state.pos, head: verdict.request.method == "HEAD")
+      findings.concat(response_findings(verdict, response, raw_record, pos))
+      after(verdict, verdict.after, offset, State.new(records: state.records.drop(1), pos: pos), findings)
+    end
+
+    # An invocation logged while a rejected request is pending may be for that
+    # request (a violation) or for a later one on the connection; both
+    # readings are tried.
+    def reject(verdict, offset, state)
+      response, pos = parse(state.pos, head: @input.byteslice(offset..).to_s.start_with?("HEAD "))
+      permitted, expected = permitted_rejection(verdict, response)
+      findings = []
+      unless permitted
+        findings << Finding.new(requirement: verdict.requirement,
+                                message: "the response is not permitted (#{verdict.detail})",
+                                expected: expected, observed: describe(response))
+      end
+      paths = after(verdict, verdict.after, offset, State.new(records: state.records, pos: pos), findings)
+      return paths if state.records.empty?
+
+      invoked = Finding.new(requirement: verdict.requirement, message: "the application was invoked",
+                            expected: "no invocation (#{verdict.detail})", observed: "an invocation")
+      after(verdict, verdict.after, offset, State.new(records: state.records.drop(1), pos: pos),
+            findings + [invoked]) + paths
+    end
+
+    def permitted_rejection(verdict, response)
+      status = response&.status
+      closed = @exchange.closed
+      case verdict.response
+      when "status-400" then [status == 400, "a 400 response"]
+      when "error-or-close" then [(status && status >= 400) || (!status && closed), "a 4xx or 5xx response, or the connection closed"]
+      when "client-error" then [(status && status.between?(400, 499)) || (!status && closed), "a 4xx response, or the connection closed"]
+      when "any-response" then [!status.nil?, "a response"]
+      when "statuses" then [verdict.statuses.include?(status), "a response with status #{verdict.statuses.join(" or ")}"]
+      else raise ArgumentError, "unknown response constraint #{verdict.response.inspect}"
+      end
+    end
+
+    def incomplete(verdict, state)
+      findings = []
+      unless state.records.empty?
+        findings << Finding.new(requirement: verdict.requirement,
+                                message: "the application completed #{times(state.records.length)} before the request was complete",
+                                expected: "no completed invocation", observed: "an invocation")
+      end
+      pos = state.pos
+      while pos < @exchange.raw.bytesize
+        response, pos = parse(pos, head: false)
+        break unless response
+        next if response.status && response.status >= 400
+
+        findings << Finding.new(requirement: verdict.requirement,
+                                message: "a response other than an error arrived before the request was complete",
+                                expected: "no response, or an error status", observed: describe(response))
+        break
+      end
+      Path.new(findings: findings, state: state, unsupported: false)
+    end
+
+    # What happens on the connection after a request, as +after+ permits.
+    def after(verdict, after, offset, state, findings)
+      case after&.kind
+      when :next
+        continuation = verdict.continuations[after.offset - 0]
+        if state.records.empty? && state.pos >= @exchange.raw.bytesize && @exchange.closed
+          [Path.new(findings: findings, state: state, unsupported: false)] # the server closed: always permitted
+        elsif continuation
+          node(continuation, offset + after.offset, state).map { |p| p.with(findings: findings + p.findings) }
+        else
+          [Path.new(findings: findings + leftovers(state, nil), state: state, unsupported: false)]
+        end
+      when :close, :stop
+        extra = leftovers(state, after.requirement)
+        if after.kind == :close && !@exchange.closed
+          extra << Finding.new(requirement: after.requirement, message: "the connection was not closed",
+                               expected: "the server closes the connection after its response", observed: "it stayed open")
+        end
+        [Path.new(findings: findings + extra, state: state, unsupported: false)]
+      else
+        [Path.new(findings: findings, state: state, unsupported: false)]
+      end
+    end
+
+    # Invocations, and for a required close any responses, that nothing permits.
+    def leftovers(state, requirement)
+      return [] if state.records.empty?
+
+      [Finding.new(requirement: requirement || "RACK-APP-INVOKED-ONCE",
+                   message: "the application was invoked #{times(state.records.length)} for octets that are not a request it may deliver",
+                   expected: "no further invocation", observed: "#{state.records.length} more")]
+    end
+
+    def environment(verdict, record)
+      env = record.fetch("env").transform_values { |hex| Bytes.unhex(hex) }
       findings = []
       verdict.env.each do |expectation|
         observed = env[expectation.key]
@@ -99,60 +214,81 @@ module RackProof
                                 message: "#{key} does not correspond to a request header field",
                                 expected: "(absent)", observed: quote(env[key]))
       end
-      body = Bytes.unhex(observation.fetch("body", ""))
+      body = Bytes.unhex(record.fetch("body", ""))
       unless body == verdict.body
         findings << Finding.new(requirement: verdict.body_requirement,
                                 message: "the request body is not the one sent",
                                 expected: quote(verdict.body), observed: quote(body))
       end
-      findings.concat(check_delivery(verdict, exchange, raw_records.first))
+      findings
     end
 
-    def check_delivery(verdict, exchange, record)
-      head_only = verdict.request.method == "HEAD"
-      problem =
-        if !exchange.response? then "no response arrived"
-        elsif exchange.status != 200 then "the response status is #{exchange.status}"
-        elsif !head_only && exchange.body != record then "the response body is not the application's"
-        end
-      return [] unless problem
-
-      [Finding.new(requirement: verdict.response_requirement, message: problem,
-                   expected: head_only ? "status 200" : "status 200 with the application's body",
-                   observed: describe_exchange(exchange))]
-    end
-
-    def check_reject(verdict, exchange, observations)
-      findings = []
-      unless observations.empty?
-        findings << Finding.new(requirement: verdict.requirement,
-                                message: "the application was invoked #{times(observations.length)}",
-                                expected: "no invocation (#{verdict.detail})",
-                                observed: describe_exchange(exchange))
+    def response_findings(verdict, response, raw_record, pos)
+      expect = verdict.expected_response
+      requirement = verdict.response_requirement
+      unless response&.complete
+        return [Finding.new(requirement: requirement, message: response&.malformed ? "the response is malformed" : "no complete response arrived",
+                            expected: "a response with status #{expect.status}", observed: describe(response))]
       end
-      permitted, expected =
-        case verdict.response
-        when "status-400" then [exchange.status == 400, "a 400 response"]
-        when "error-or-close"
-          [(exchange.response? && exchange.status >= 400) || (!exchange.response? && exchange.closed),
-           "a 4xx or 5xx response, or the connection closed"]
-        when "any-response" then [exchange.response?, "a response"]
-        else raise ArgumentError, "unknown response constraint #{verdict.response.inspect}"
-        end
-      unless permitted
-        findings << Finding.new(requirement: verdict.requirement,
-                                message: "the response is not permitted (#{verdict.detail})",
-                                expected: expected, observed: describe_exchange(exchange))
+
+      findings = []
+      if response.status != expect.status
+        findings << Finding.new(requirement: requirement, message: "the response status is not the application's",
+                                expected: expect.status.to_s, observed: response.status.to_s)
+      end
+      application_body = @respond&.body || raw_record
+      if expect.content == :application && response.body != application_body
+        findings << Finding.new(requirement: expect.content_requirement, message: "the response body is not the application's",
+                                expected: quote(application_body), observed: quote(response.body))
+      end
+      if expect.content == :none && trailing_content?(pos)
+        findings << Finding.new(requirement: expect.content_requirement, message: "the response carries content",
+                                expected: "no content", observed: quote(@exchange.raw.byteslice(pos, 40)))
+      end
+      expect.headers.each do |name, value|
+        next if response.header(name).include?(value)
+
+        findings << Finding.new(requirement: expect.headers_requirement,
+                                message: "the response lacks the application's #{name} field",
+                                expected: "#{name}: #{Bytes.show(value)}",
+                                observed: response.header(name).map { |v| Bytes.show(v) }.join(", ").then { |v| v.empty? ? "(absent)" : v })
+      end
+      expect.forbidden.each do |name, req|
+        next unless response.header?(name)
+
+        findings << Finding.new(requirement: req, message: "the response carries #{name}",
+                                expected: "no #{name} field", observed: response.header(name).join(", "))
+      end
+      if expect.length_of_application_body && response.header?("content-length") &&
+         response.header("content-length").first.to_i != application_body.bytesize
+        findings << Finding.new(requirement: expect.length_of_application_body,
+                                message: "the Content-Length is not the length of the application's body",
+                                expected: application_body.bytesize.to_s, observed: response.header("content-length").first)
+      end
+      if expect.no_interim && !response.interim.empty?
+        findings << Finding.new(requirement: expect.no_interim, message: "a 1xx response was sent",
+                                expected: "no 1xx response", observed: response.interim.map(&:status).join(", "))
+      end
+      if expect.announce_close && !response.connection_options.include?("close")
+        findings << Finding.new(requirement: expect.announce_close, message: "the response does not carry the close connection option",
+                                expected: "Connection: close", observed: response.header("connection").join(", ").then { |v| v.empty? ? "(absent)" : v })
+      end
+      if response.version != "HTTP/1.1"
+        findings << Finding.new(requirement: expect.version_requirement, message: "the response version is not HTTP/1.1",
+                                expected: "HTTP/1.1", observed: response.version)
       end
       findings
     end
 
-    def check_incomplete(verdict, observations)
-      return [] if observations.empty?
+    # Octets after a response that cannot carry content, other than the start
+    # of another response.
+    def trailing_content?(pos)
+      rest = @exchange.raw.byteslice(pos..).to_s
+      !rest.empty? && !rest.start_with?("HTTP/")
+    end
 
-      [Finding.new(requirement: verdict.requirement,
-                   message: "the application was invoked #{times(observations.length)} before the head was complete",
-                   expected: "no invocation", observed: "invocation")]
+    def parse(pos, head:)
+      ResponseParser.parse(@exchange.raw, pos, head: head, closed: @exchange.closed)
     end
 
     def times(count)
@@ -160,14 +296,20 @@ module RackProof
     end
 
     def quote(bytes)
-      "\"#{Bytes.show(bytes)}\""
+      "\"#{Bytes.show(bytes.to_s)}\""
     end
 
-    def describe_exchange(exchange)
-      if exchange.response? then "response with status #{exchange.status}"
-      elsif exchange.closed then "connection closed without a response"
-      else "no response within the time limit"
+    def describe(response)
+      if response.nil? then @exchange.closed ? "connection closed without a response" : "no response within the time limit"
+      elsif response.malformed then "a malformed response (#{response.malformed})"
+      elsif !response.complete then "an incomplete response"
+      else "response with status #{response.status}"
       end
+    end
+
+    def describe_stream(pos)
+      response, = parse(pos, head: false)
+      describe(response)
     end
   end
 end

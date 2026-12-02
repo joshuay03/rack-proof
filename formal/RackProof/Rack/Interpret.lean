@@ -6,10 +6,10 @@ import RackProof.Requirements
 # From a byte stream to permitted Rack observations
 
 `judge` is the complete executable oracle. For the start of a client byte
-stream it returns one of five outcomes:
+stream it returns one of six outcomes:
 
-* `incomplete` — no complete request head yet; the application must not have
-  been invoked.
+* `incomplete` — the request head or body has not arrived in full; the
+  application must not complete, and any response is an error.
 * `reject` — the application must not be invoked; a requirement says why and
   what responses are permitted.
 * `accept` — the application must be invoked exactly once, and the Rack
@@ -17,12 +17,13 @@ stream it returns one of five outcomes:
   expectations.
 * `choice` — the standards permit several behaviors. Each alternative is
   itself an outcome, and a server conforms if it satisfies any one of them.
+* `discouraged` — an alternative a recommendation advises against.
 * `unsupported` — the input is outside the modeled domain. The oracle makes no
   claim, and a harness must never count such a case as passing.
 
-The domain is a single HTTP/1 request with a complete body. What a server may
-do while a body is still arriving depends on whether it streams, and is not
-modeled.
+`judge` covers one request: its head, its body, and what may happen on the
+connection afterwards (`After`). `RackProof.Rack.Connection` applies it to
+every request a connection may carry.
 
 Only the strict path, through `parseHead`, is covered by the theorems in
 `RackProof.Proofs`. The lenient parser, target and body handling in this file
@@ -124,11 +125,62 @@ inductive RejectResponse where
   | errorOrClose
   /-- The server answers the request itself, with any status. -/
   | anyResponse
+  /-- The server must answer with a 4xx status, or close the connection
+  without a response. -/
+  | clientError
+  /-- The server must answer with one of these statuses. -/
+  | exactly (statuses : List Nat)
 
 def RejectResponse.name : RejectResponse → String
   | .status400 => "status-400" | .errorOrClose => "error-or-close" | .anyResponse => "any-response"
+  | .clientError => "client-error" | .exactly _ => "statuses"
 
-/-- What the application must observe for a delivered request. -/
+/-- What may happen on the connection after a request. Offsets count octets
+from the start of the request. -/
+inductive After where
+  /-- The server may keep the connection open; if it does, the next request
+  starts this many octets after the start of this one. -/
+  | next (offset : Nat)
+  /-- The server must close the connection after its response, and deliver
+  nothing further from it. -/
+  | close (requirement : Requirement)
+  /-- The server must deliver nothing further from the connection; it need
+  not close it. -/
+  | stop (requirement : Requirement)
+
+def After.shift (n : Nat) : After → After
+  | .next k => .next (k + n)
+  | a => a
+
+/-- The content a response must carry. -/
+inductive Content where
+  /-- No content at all. -/
+  | none
+  /-- Exactly the body the application returned. -/
+  | application
+
+/-- What the response to a delivered request must look like. Filled in by
+`RackProof.Rack.respond` from the response the application returns. -/
+structure ResponseExpect where
+  /-- The status the application returns, which the response must carry. -/
+  status : Nat := 200
+  content : Content := .application
+  contentRequirement : Requirement := Req.responseDelivered
+  /-- Field lines the application returned, which must appear in the
+  response: lowercased name and exact value. -/
+  headers : List (Bytes × Bytes) := []
+  /-- Field names that must not appear, with the requirement forbidding each. -/
+  forbidden : List (Bytes × Requirement) := []
+  /-- If the response carries Content-Length, it must equal the length of the
+  application's body (HEAD). -/
+  lengthOfApplicationBody : Option Requirement := none
+  /-- No 1xx response may precede the final response. -/
+  noInterim : Option Requirement := none
+  /-- The response should carry the close connection option. -/
+  announceClose : Option Requirement := none
+
+/-- What the application must observe for a delivered request, and what may
+happen on the connection afterwards. -/
 structure Accept where
   env : List EnvExpect
   absent : List (String × Requirement)
@@ -141,22 +193,34 @@ structure Accept where
   bodyRequirement : Requirement
   /-- The requirement violated if the request is not delivered exactly once. -/
   invokeRequirement : Requirement
+  after : After
+  response : ResponseExpect := {}
+  /-- The requirement violated if the response is missing or not the
+  application's: delivery in general, or the order of pipelined responses. -/
+  responseRequirement : Requirement := Req.responseDelivered
 
 inductive Outcome where
-  | incomplete
-  | reject (requirement : Requirement) (response : RejectResponse) (detail : String)
+  /-- More input is needed. The application must not complete; any response
+  is an error status. -/
+  | incomplete (requirement : Requirement)
+  | reject (requirement : Requirement) (response : RejectResponse) (detail : String) (after : After)
   | unsupported (reason : String)
   | accept (request : Request) (headLength : Nat) (expect : Accept)
   | choice (requirement : Requirement) (detail : String) (alternatives : List Outcome)
+  /-- Permitted, but against a recommendation: a server that takes this path
+  is reported as not following `requirement`. -/
+  | discouraged (requirement : Requirement) (detail : String) (outcome : Outcome)
 
 /-- Every outcome except delivering the request as it stands. -/
 inductive NonAccept where
-  | reject (requirement : Requirement) (response : RejectResponse) (detail : String)
+  | incomplete (requirement : Requirement)
+  | reject (requirement : Requirement) (response : RejectResponse) (detail : String) (after : After)
   | unsupported (reason : String)
   | choice (requirement : Requirement) (detail : String) (alternatives : List Outcome)
 
 def NonAccept.toOutcome : NonAccept → Outcome
-  | .reject r resp d => .reject r resp d
+  | .incomplete r => .incomplete r
+  | .reject r resp d a => .reject r resp d a
   | .unsupported why => .unsupported why
   | .choice r d alts => .choice r d alts
 
@@ -186,16 +250,48 @@ def stripScheme (t : Bytes) : Option Bytes :=
   else if (ascii "https://").isPrefixOf l then some (t.drop 8)
   else none
 
-def isAuthorityByte (b : Byte) : Bool :=
-  isAlpha b || isDigit b || b == 45 || b == 46 || b == 95 || b == 126 || b == 58 || b == 64 ||
-    b == 91 || b == 93
+def isUnreserved (b : Byte) : Bool :=
+  isAlpha b || isDigit b || b == 45 || b == 46 || b == 95 || b == 126
+
+def isSubDelim (b : Byte) : Bool :=
+  b == 33 || b == 36 || b == 38 || b == 39 || b == 40 || b == 41 || b == 42 || b == 43 ||
+    b == 44 || b == 59 || b == 61
+
+/-- `reg-name = *( unreserved / pct-encoded / sub-delims )` (RFC 3986
+§3.2.2). IPv4 addresses are reg-names too. -/
+def isRegName (bs : Bytes) : Bool :=
+  bs.all (fun b => isUnreserved b || isSubDelim b || b == 37) && validPct bs
+
+/-- `IP-literal = "[" ( IPv6address / IPvFuture ) "]"`, checked for its
+alphabet: hexadecimal digits, colons and dots, or `v` followed by a version and
+unreserved, sub-delims or colon. -/
+def isIPLiteral (inner : Bytes) : Bool :=
+  inner ≠ [] &&
+    (inner.all (fun b => isHex b || b == 58 || b == 46) ||
+      ((inner.head?.map lower) = some 118 && inner.all (fun b => isUnreserved b || isSubDelim b || b == 58)))
+
+/-- `Host = uri-host [ ":" port ]` (RFC 9110 §7.2), `port = *DIGIT`. -/
+def isHostValue (v : Bytes) : Bool :=
+  match v with
+  | 91 :: rest =>
+    let inner := rest.takeWhile (· != 93)
+    match rest.dropWhile (· != 93) with
+    | 93 :: after => isIPLiteral inner && (after = [] || (after.head? = some 58 && (after.drop 1).all isDigit))
+    | _ => false
+  | _ =>
+    let host := v.takeWhile (· != 58)
+    let port := v.dropWhile (· != 58)
+    isRegName host && (port = [] || (port.drop 1).all isDigit)
 
 /-- `uri-host ":" port`, the target of `CONNECT` (RFC 9112 §3.2.3). -/
 def isAuthorityForm (t : Bytes) : Bool :=
   let host := t.takeWhile (· != 58)
   let port := (t.dropWhile (· != 58)).drop 1
-  host ≠ [] && host.all (fun b => isAlpha b || isDigit b || b == 45 || b == 46) &&
-    port ≠ [] && port.all isDigit
+  host ≠ [] && isRegName host && port ≠ [] && port.all isDigit
+
+/-- The host and port of an authority, without userinfo. -/
+def authorityHost (authority : Bytes) : Bytes :=
+  if authority.contains 64 then (authority.reverse.takeWhile (· != 64)).reverse else authority
 
 /-- Classify a request-target (RFC 9112 §3.2). -/
 def classifyTarget (t : Bytes) : Target :=
@@ -215,7 +311,9 @@ def classifyTarget (t : Bytes) : Target :=
       let tail := if emptyPath then 47 :: tail else tail
       match originParts tail with
       | some (p, q) =>
-        if authority ≠ [] && authority.all isAuthorityByte then .absolute authority p q emptyPath
+        if authority ≠ [] && isHostValue (authorityHost authority) &&
+            (authority.takeWhile (· != 64)).all (fun b => isUnreserved b || isSubDelim b || b == 37 || b == 58 || b == 64) then
+          .absolute (authorityHost authority) p q emptyPath
         else .invalid
       | none => .invalid
     | none => if isAuthorityForm t then .authority else .invalid
@@ -282,59 +380,119 @@ def members (v : Bytes) : List Bytes :=
 
 def decimalText (n : Nat) : Bytes := ascii (toString n)
 
+/-- The connection options of a request, lowercased (RFC 9110 §7.6.1). -/
+def connectionOptions (fs : List PField) : List Bytes :=
+  ((fieldValues fs (ascii "connection")).flatMap members).map (·.map lower)
+
+/-! ## Size limits (Rack Proof Security Policy §6) -/
+
+def limitRequestLine : Nat := 8000
+def limitFieldName : Nat := 256
+def limitFieldLine : Nat := 8000
+def limitFieldCount : Nat := 100
+def limitFieldSection : Nat := 16000
+def limitChunkExt : Nat := 4096
+
+/-- Reasons a server may refuse a request for its size: the requirement, the
+permitted responses, and a description. -/
+def sizeRefusals (req : Request) : List (Requirement × RejectResponse × String) :=
+  let line := req.line
+  let lineLength := line.method.length + line.target.length + 10
+  let fieldLine (f : PField) := f.name.length + 1 + f.value.length
+  let total := (req.fields.map fun f => fieldLine f + 2).foldl (· + ·) 0
+  (if lineLength > limitRequestLine then
+     if line.target.length ≥ line.method.length then
+       [(Req.targetTooLong, .exactly [414], "a request line longer than 8000 octets")]
+     else [(Req.sizeLimits, .errorOrClose, "a request line longer than 8000 octets")]
+   else []) ++
+  (if req.fields.any (fun f => f.name.length > limitFieldName || fieldLine f > limitFieldLine) ||
+      req.fields.length > limitFieldCount || total > limitFieldSection then
+     [(Req.fieldsTooLarge, .clientError, "fields larger than the security policy's limits")]
+   else [])
+
 /-! ## Message body -/
 
 /-- How the body after a request head is framed. -/
 inductive Frame where
   | refuse (r : NonAccept)
-  /-- The body's content and wire length, the permitted values and presence
-  of `CONTENT_LENGTH` if the framing determines them, and the requirements
-  under which the server may reject instead. -/
-  | body (content : Bytes) (wire : Nat) (contentLength : Option (List Bytes))
+  /-- The body's content, its trailer fields and wire length; the permitted
+  values and presence of `CONTENT_LENGTH` if the framing determines them; the
+  requirements under which the server may reject instead; whether the server
+  must close the connection afterwards; and whether the trailer section is
+  only valid when a bare LF ends a line. -/
+  | body (content : Bytes) (trailers : List Field) (wire : Nat) (contentLength : Option (List Bytes))
       (presence : Presence) (mayReject : List (Requirement × RejectResponse × String))
+      (close : Option Requirement) (trailerLF : Bool)
+
+/-- A transfer coding: its lowercased name and whether parameters follow. -/
+def coding (member : Bytes) : Bytes × Bool :=
+  ((member.takeWhile isTchar).map lower, (member.dropWhile isTchar) ≠ [])
 
 /-- Frame the body of a request (RFC 9112 §6.3). -/
 def frame (req : Request) (rest : Bytes) : Frame :=
   let te := fieldValues req.fields (ascii "transfer-encoding")
   let cl := fieldValues req.fields (ascii "content-length")
   if te ≠ [] then
-    let codings := ((te.flatMap members).map (·.map lower)).filter (· ≠ [])
-    if codings.getLast? ≠ some (ascii "chunked") then
+    let codings := ((te.flatMap members).filter (· ≠ [])).map coding
+    let names := codings.map (·.1)
+    let close := some Req.teCloseAfter
+    if names.getLast? ≠ some (ascii "chunked") then
       -- §6.3 asks for 400; §6.1 asks for 501 when the coding is not understood.
-      .refuse (.reject Req.teNotChunked .errorOrClose "chunked is not the final transfer coding")
-    else if codings.length > 1 then
-      .refuse (.reject Req.teUnknown .errorOrClose "a transfer coding other than chunked")
+      .refuse (.reject Req.teNotChunked .errorOrClose "chunked is not the final transfer coding"
+        (.close Req.framingErrorClose))
     else
-      match decodeChunked rest with
-      | .incomplete =>
-        .refuse (.unsupported "the chunked body is not complete; what a streaming server may do meanwhile is not modeled")
-      | .malformed =>
-        .refuse (.unsupported "the chunked body is malformed; what a streaming server may have done before noticing is not modeled")
-      | .done content wire =>
-        .body content wire (some [decimalText content.length]) .optional
-          ((if req.line.minor = 48 then
+      let decoded := match decodeChunked false rest with
+        | .malformed d =>
+          match decodeChunked true rest with
+          | .done c t e w => (Chunked.done c t e w, true)
+          | _ => (Chunked.malformed d, false)
+        | r => (r, false)
+      match decoded with
+      | (.incomplete huge, _) =>
+        .refuse (.incomplete (if huge then Req.chunkSizeOverflow else Req.bodyIncomplete))
+      | (.malformed detail, _) =>
+        .refuse (.reject Req.chunkedMalformed .errorOrClose detail (.stop Req.chunkedMalformed))
+      | (.done content trailers ext wire, lf) =>
+        let minor := req.line.minor
+        .body content trailers wire (some [decimalText content.length]) .optional
+          ((if codings.length > 1 then
+              [(Req.teUnknown, .errorOrClose, "a transfer coding other than chunked")] else []) ++
+           (if codings.any (·.2) then
+              [(Req.teUnknown, .errorOrClose, "parameters on the chunked transfer coding")] else []) ++
+           (if minor = 48 then
               [(Req.teHttp10, .errorOrClose, "Transfer-Encoding in an HTTP/1.0 request")] else []) ++
            (if cl ≠ [] then
-              [(Req.teAndCl, .errorOrClose, "both Transfer-Encoding and Content-Length")] else []))
+              [(Req.teAndCl, .errorOrClose, "both Transfer-Encoding and Content-Length")] else []) ++
+           (if ext > limitChunkExt then
+              [(Req.sizeLimits, .clientError, "chunk extensions longer than 4096 octets")] else []))
+          (if minor = 48 ∨ cl ≠ [] then close else none) lf
   else
     let ms := cl.flatMap members
     match ms with
-    | [] => .body [] 0 none .optional []
+    | [] => .body [] [] 0 none .optional [] none false
     | first :: _ =>
       if ms.any (fun v => (decimal? v).isNone) then
-        .refuse (.reject Req.contentLengthInvalid .status400 "Content-Length is not a decimal number")
+        .refuse (.reject Req.contentLengthInvalid .status400 "Content-Length is not a decimal number"
+          (.close Req.framingErrorClose))
       else if (ms.map decimal?).eraseDups.length > 1 then
-        .refuse (.reject Req.contentLengthInvalid .status400 "Content-Length values disagree")
+        .refuse (.reject Req.contentLengthInvalid .status400 "Content-Length values disagree"
+          (.close Req.framingErrorClose))
       else
         let n := (decimal? first).getD 0
         if rest.length < n then
-          .refuse (.unsupported "the body is not complete; what a streaming server may do meanwhile is not modeled")
+          .refuse (.incomplete (if n ≥ 2147483648 then Req.contentLengthOverflow else Req.bodyIncomplete))
         else
-          .body (rest.take n) n (some ([first, decimalText n].eraseDups))
+          .body (rest.take n) [] n (some ([first, decimalText n].eraseDups))
             (if n = 0 then .optional else .required)
             (if ms.length > 1 then
                [(Req.contentLengthRepeated, .status400, "Content-Length repeated with the same value")]
-             else [])
+             else []) none false
+
+/-- Whether a chunked body at the start of `bs` has a chunk extension. -/
+def hasChunkExtensions (bs : Bytes) : Bool :=
+  match decodeChunked true bs with
+  | .done _ _ ext _ => ext > 0
+  | _ => false
 
 /-! ## Expectations -/
 
@@ -348,11 +506,12 @@ structure Shape where
   /-- Permitted values of `SERVER_PROTOCOL`. -/
   protocols : List Bytes
   fields : List PField
-  /-- A further permitted value of `HTTP_HOST`: the authority of an
-  absolute-form target, which overrides `Host` (RFC 9112 §3.2.2). -/
-  hostAlso : Option Bytes
+  /-- The only permitted value of `HTTP_HOST`, when the request-target is in
+  absolute-form: its authority overrides `Host` (RFC 9112 §3.2.2). -/
+  hostOverride : Option Bytes
   body : Bytes
   bodyWire : Nat
+  trailers : List Field
   contentLength : Option (List Bytes)
   contentLengthPresence : Presence
   invokeRequirement : Requirement
@@ -363,6 +522,7 @@ structure Shape where
   lengthRequirement : Requirement
   /-- Environment keys governed by a rule other than the general one. -/
   keyRequirements : List (String × Requirement)
+  after : After
 
 /-- Fields a server that decodes the body may remove. -/
 def framingFields : List Bytes := ["transfer-encoding"].map ascii
@@ -376,29 +536,41 @@ def expectations (s : Shape) : Accept :=
      ⟨"SERVER_PROTOCOL", s.protocols.map ([·]), Req.envServerProtocol, .required⟩]
   let names := (fieldNames s.fields).filter fun n =>
     ¬(s.contentLength.isSome ∧ n = ascii "content-length")
+  let trailerKeys := (s.trailers.map fun t => envKey (t.name.map lower)).eraseDups
   let fieldEnv : List EnvExpect := names.map fun n =>
     let key := envKey n
     let pats := combined (fieldPatterns s.fields n)
     let governing : Option Requirement :=
       ((s.keyRequirements.find? fun kr => kr.1 = key).map (·.2)).orElse fun _ =>
-        (s.fields.filter fun f => f.name.map lower = n).findSome? (·.governedBy)
+        if trailerKeys.contains key then some Req.trailerNotMerged
+        else (s.fields.filter fun f => f.name.map lower = n).findSome? (·.governedBy)
     if key.startsWith "HTTP_" then
-      let pats := if n = ascii "host" then pats ++ (s.hostAlso.map ([·])).toList else pats
+      let pats := if n = ascii "host" then (match s.hostOverride with | some a => [[a]] | none => pats) else pats
+      let governing := if n = ascii "host" ∧ s.hostOverride.isSome then some Req.targetAbsolute else governing
       ⟨key, pats, governing.getD Req.envHttpFields,
-        if framingFields.contains n then .optional else .recommended Req.envHttpCorrespondence⟩
+        if framingFields.contains n then .optional
+        else if n = ascii "host" ∧ s.hostOverride.isSome then .optional
+        else .recommended Req.envHttpCorrespondence⟩
     else ⟨key, pats, governing.getD Req.envContentFields, .optional⟩
   let lengthEnv : List EnvExpect :=
     match s.contentLength with
-    | some vs => [⟨"CONTENT_LENGTH", vs.map ([·]), s.lengthRequirement, s.contentLengthPresence⟩]
+    | some vs =>
+      [⟨"CONTENT_LENGTH", vs.map ([·]),
+        if trailerKeys.contains "CONTENT_LENGTH" then Req.trailerNotMerged else s.lengthRequirement,
+        s.contentLengthPresence⟩]
     | none => []
   let env := base ++ fieldEnv ++ lengthEnv
+  let expected := env.map (·.key)
+  let trailerAbsent := (trailerKeys.filter fun k => ¬ expected.contains k).map fun k => (k, Req.trailerNotMerged)
   { env := env
-    absent := [("HTTP_CONTENT_TYPE", Req.envNoHttpContent), ("HTTP_CONTENT_LENGTH", Req.envNoHttpContent)]
-    httpKeys := (env.map (·.key)).filter (·.startsWith "HTTP_")
+    absent := [("HTTP_CONTENT_TYPE", Req.envNoHttpContent), ("HTTP_CONTENT_LENGTH", Req.envNoHttpContent)] ++
+      trailerAbsent.filter fun (k, _) => k ≠ "HTTP_CONTENT_TYPE" ∧ k ≠ "HTTP_CONTENT_LENGTH"
+    httpKeys := expected.filter (·.startsWith "HTTP_")
     body := s.body
     bodyWire := s.bodyWire
     bodyRequirement := s.bodyRequirement
-    invokeRequirement := s.invokeRequirement }
+    invokeRequirement := s.invokeRequirement
+    after := s.after }
 
 /-! ## Interpreting a request head -/
 
@@ -414,8 +586,8 @@ structure Wrapper where
   detail : String
   alternatives : List Outcome
 
-def mayReject (r : Requirement) (response : RejectResponse) (detail : String) : Wrapper :=
-  ⟨r, detail, [.reject r response detail]⟩
+def mayReject (r : Requirement) (response : RejectResponse) (detail : String) (after : After) : Wrapper :=
+  ⟨r, detail, [.reject r response detail after]⟩
 
 /-- Apply wrappers innermost first. -/
 def wrapAll (ws : List Wrapper) (inner : Outcome) : Outcome :=
@@ -434,7 +606,8 @@ def targetParts : Target → Option (List Bytes × Presence × Bytes × Option B
 /-- Decide what a server must do with a request head and the octets after it.
 Checks that make a request undeliverable come first; then the body is framed;
 then every latitude the standards give the server is recorded as a choice
-around the expectations. -/
+around the expectations. Offsets in the result count from the end of the
+head. -/
 def decide (req : Request) (rest : Bytes) : Decision :=
   let line := req.line
   let fs := req.fields
@@ -442,6 +615,22 @@ def decide (req : Request) (rest : Bytes) : Decision :=
   let target := classifyTarget line.target
   let isOptions := line.method = ascii "OPTIONS"
   let isConnect := line.method = ascii "CONNECT"
+  let options := connectionOptions fs
+  let framed := frame req rest
+  -- Whether the server must close the connection after this request, and why.
+  let closeAfter : Option Requirement :=
+    match framed with
+    | .body _ _ _ _ _ _ (some r) _ => some r
+    | _ =>
+      if options.contains (ascii "close") then some Req.connectionClose
+      else if line.minor = 48 ∧ ¬ options.contains (ascii "keep-alive") then some Req.http10Close
+      else none
+  -- What may follow a refusal that does not itself require closing.
+  let afterRefusal (r : Requirement) : After :=
+    match closeAfter, framed with
+    | some c, _ => .close c
+    | none, .body _ _ wire _ _ _ _ _ => .next wire
+    | none, _ => .stop r
   let parts : Option (List Bytes × Presence × Bytes × Option Bytes) :=
     match target with
     | .authority => if isConnect then some ([line.target], .required, [], none) else none
@@ -460,30 +649,42 @@ def decide (req : Request) (rest : Bytes) : Decision :=
     (if ¬ supportedMethods.contains line.method then
        [(Req.methodUnrecognized, .errorOrClose, "a method the server need not implement")] else []) ++
     (if line.minor ≠ 48 ∧ line.minor ≠ 49 then
-       [(Req.versionMinor, .errorOrClose, "HTTP/1 minor version above 1")] else [])
+       [(Req.versionMinor, .errorOrClose, "HTTP/1 minor version above 1")] else []) ++
+    sizeRefusals req
   -- A required rejection, when the server may also decline for another
   -- reason: either response is permitted.
-  let refuse (r : Requirement) (response : RejectResponse) (detail : String) : Decision :=
-    if declines = [] then .refuse (.reject r response detail)
+  let refuse (r : Requirement) (response : RejectResponse) (detail : String) (after : After) : Decision :=
+    if declines = [] then .refuse (.reject r response detail after)
     else .refuse (.choice r detail
-      (declines.map (fun (q, resp, d) => Outcome.reject q resp d) ++ [.reject r response detail]))
+      (.reject r response detail after :: declines.map (fun (q, resp, d) => Outcome.reject q resp d after)))
   if line.major ≠ 49 then
-    .refuse (.reject Req.versionMajor .errorOrClose "HTTP major version other than 1")
+    .refuse (.reject Req.versionMajor .errorOrClose "HTTP major version other than 1" (.stop Req.versionMajor))
   else if line.target.any isControl then
-    .refuse (.reject Req.targetControl .errorOrClose "the request-target contains a control octet")
+    .refuse (.reject Req.targetControl .errorOrClose "the request-target contains a control octet"
+      (afterRefusal Req.targetControl))
   else
   match parts with
   | none => refuse Req.targetInvalid .status400 "the request-target is not valid for this method"
+      (afterRefusal Req.targetInvalid)
   | some (paths, pathPresence, query, authority) =>
   if hosts.length > 1 then
-    refuse Req.hostDuplicate .status400 "more than one Host field line"
+    refuse Req.hostDuplicate .status400 "more than one Host field line" (afterRefusal Req.hostDuplicate)
   else if line.minor ≠ 48 ∧ hosts.length = 0 then
-    refuse Req.hostMissing .status400 "HTTP/1.1 request without a Host field"
+    refuse Req.hostMissing .status400 "HTTP/1.1 request without a Host field" (afterRefusal Req.hostMissing)
+  else if hosts.any (fun h => ¬ isHostValue h) then
+    refuse Req.hostInvalid .status400 "the Host value is not a host with an optional port"
+      (afterRefusal Req.hostInvalid)
   else
-  match frame req rest with
-  | .refuse (.reject r response detail) => refuse r response detail
+  match framed with
+  | .refuse (.reject r response detail after) => refuse r response detail after
   | .refuse r => .refuse r
-  | .body content wire contentLength presence framingRejects =>
+  | .body content trailers wire contentLength presence framingRejects _ trailerLF =>
+  -- Chunk extensions are present when the chunk-size lines hold more than
+  -- the sizes: the wire carries more than content, CRLFs and the last chunk.
+  let hasExtensions := contentLength.isSome ∧ hasChunkExtensions rest
+  let after : After := match closeAfter with
+    | some c => .close c
+    | none => .next wire
   let key (f : PField) := envKey (f.name.map lower)
   let plain := fs.filter fun f => ¬ f.name.contains 95
   let underscored := fs.filter fun f => f.name.contains 95
@@ -496,32 +697,50 @@ def decide (req : Request) (rest : Bytes) : Decision :=
       protocols :=
         if line.minor = 48 ∨ line.minor = 49 then [ascii "HTTP/1." ++ [line.minor]]
         else [ascii "HTTP/1.1", ascii "HTTP/1." ++ [line.minor]],
-      fields := fields, hostAlso := authority, body := content, bodyWire := wire,
+      fields := fields, hostOverride := authority, body := content, bodyWire := wire,
+      trailers := trailers,
       contentLength := contentLength, contentLengthPresence := presence,
-      invokeRequirement := if authority.isSome then Req.targetAbsolute else Req.invokeOnce,
+      invokeRequirement :=
+        if authority.isSome then Req.targetAbsolute
+        else if hasExtensions then Req.chunkExtIgnored
+        else Req.invokeOnce,
       methodRequirement :=
         if supportedMethods.contains line.method then Req.envRequestMethod else Req.methodUnrecognized,
       bodyRequirement :=
         match framingRejects.head? with
-        | some (r, _, _) => if r.id = Req.contentLengthRepeated.id then Req.inputBody else r
-        | none => Req.inputBody,
-      lengthRequirement := (framingRejects.head?.map (·.1)).getD Req.envContentFields,
-      keyRequirements := underscored.map fun u => (key u, Req.fieldNameUnderscore) }
+        | some (r, _, _) =>
+          if r.id = Req.contentLengthRepeated.id ∨ r.id = Req.sizeLimits.id then Req.inputBody else r
+        | none => if hasExtensions then Req.chunkExtIgnored else Req.inputBody,
+      lengthRequirement :=
+        match framingRejects.head? with
+        | some (r, _, _) => if r.id = Req.sizeLimits.id then Req.envContentFields else r
+        | none => Req.envContentFields,
+      keyRequirements := underscored.map fun u => (key u, Req.fieldNameUnderscore),
+      after := after }
   let dropped := Outcome.accept req 0 (expectations (shape plain))
   let underscoreWrappers : List Wrapper :=
     if underscored = [] then []
     else
       [⟨Req.fieldNameUnderscore, "a field name contains an underscore",
-        [.reject Req.fieldNameUnderscore .errorOrClose "a field name contains an underscore"] ++
+        [.reject Req.fieldNameUnderscore .errorOrClose "a field name contains an underscore"
+          (afterRefusal Req.fieldNameUnderscore)] ++
           (if collides then [] else [dropped])⟩]
+  let framingAfter (r : Requirement) : After :=
+    if r.id = Req.teAndCl.id ∨ r.id = Req.teHttp10.id then .close Req.teCloseAfter
+    else if r.id = Req.contentLengthRepeated.id then .close Req.framingErrorClose
+    else afterRefusal r
   let wrappers : List Wrapper :=
     underscoreWrappers ++
-    framingRejects.map (fun (r, response, detail) => mayReject r response detail) ++
+    (if trailerLF then
+       [mayReject Req.lineTerminator .errorOrClose "a trailer field line ended by a bare LF"
+         (.stop Req.chunkedMalformed)]
+     else []) ++
+    framingRejects.map (fun (r, response, detail) => mayReject r response detail (framingAfter r)) ++
     (if target matches .asterisk then
-       [mayReject Req.optionsAsterisk .anyResponse "OPTIONS in asterisk-form"]
+       [mayReject Req.optionsAsterisk .anyResponse "OPTIONS in asterisk-form" (afterRefusal Req.optionsAsterisk)]
      else []) ++
     (declines.filter fun (q, _, _) => q.id ≠ Req.fieldNameUnderscore.id).map
-      (fun (r, response, detail) => mayReject r response detail)
+      (fun (r, response, detail) => mayReject r response detail (afterRefusal r))
   let expect := expectations (shape (if collides then plain else fs))
   match wrappers.reverse with
   | [] => .deliver expect
@@ -529,13 +748,17 @@ def decide (req : Request) (rest : Bytes) : Decision :=
     .refuse (.choice last.requirement last.detail
       (last.alternatives ++ [wrapAll earlier.reverse (.accept req 0 expect)]))
 
-/-- Give every delivery inside an outcome its head length. -/
+/-- Give every delivery inside an outcome its head length, and make every
+offset count from the start of the request. -/
 def withHeadLength (n : Nat) : Outcome → Outcome
-  | .accept r _ a => .accept r n a
+  | .accept r _ a => .accept r n { a with after := a.after.shift n }
+  | .reject q resp d af => .reject q resp d (af.shift n)
   | .choice r d alts => .choice r d (alts.attach.map fun ⟨o, _⟩ => withHeadLength n o)
+  | .discouraged r d o => .discouraged r d (withHeadLength n o)
   | o => o
 
 def NonAccept.withHeadLength (n : Nat) : NonAccept → NonAccept
+  | .reject q resp d af => .reject q resp d (af.shift n)
   | .choice r d alts => .choice r d (alts.map (Rack.withHeadLength n))
   | r => r
 
@@ -543,7 +766,7 @@ def NonAccept.withHeadLength (n : Nat) : NonAccept → NonAccept
 def interpret (req : Request) (n : Nat) (rest : Bytes) : Outcome :=
   match decide req rest with
   | .refuse r => (r.withHeadLength n).toOutcome
-  | .deliver a => .accept req n a
+  | .deliver a => .accept req n { a with after := a.after.shift n }
 
 /-! ## Lenient parsing
 
@@ -650,16 +873,16 @@ def lenientFields : List Bytes → Folded → List Deviation → Except NonAccep
     else
       let name := l.takeWhile isTchar
       match l.dropWhile isTchar with
-      | [] => .error (.reject Req.fieldLineSyntax .errorOrClose "a field line has no colon")
+      | [] => .error (.reject Req.fieldLineSyntax .errorOrClose "a field line has no colon" (.stop Req.malformedClose))
       | c :: r =>
         if name = [] then
-          .error (.reject Req.fieldLineSyntax .errorOrClose "a field line has an empty or invalid field name")
+          .error (.reject Req.fieldLineSyntax .errorOrClose "a field line has an empty or invalid field name" (.stop Req.malformedClose))
         else if c = 58 then
           let (piece, d) := cleanValue r
           lenientFields ls ((name, [piece], r.contains 0) :: acc) (devs ++ d)
         else if isOWS c && ((c :: r).dropWhile isOWS).head? = some 58 then
-          .error (.reject Req.fieldWsBeforeColon .status400 "whitespace between a field name and the colon")
-        else .error (.reject Req.fieldLineSyntax .errorOrClose "a field line has an invalid field name")
+          .error (.reject Req.fieldWsBeforeColon .status400 "whitespace between a field name and the colon" (.stop Req.malformedClose))
+        else .error (.reject Req.fieldLineSyntax .errorOrClose "a field line has an invalid field name" (.stop Req.malformedClose))
 
 def foldedField (f : Bytes × List Bytes × Bool) : PField :=
   let pieces := (f.2.1.map trimOWS).filter (· ≠ [])
@@ -679,7 +902,7 @@ def lenient (lfTerminates : Bool) (bs : Bytes) : Lenient :=
   | some ([], _, _) => .incomplete
   | some (first :: ls, rest, d₁) =>
     match lenientRequestLine first with
-    | none => .fail (.reject Req.requestLineSyntax .errorOrClose "the first line is not a request line")
+    | none => .fail (.reject Req.requestLineSyntax .errorOrClose "the first line is not a request line" (.stop Req.malformedClose))
     | some (rl, d₂) =>
       match lenientFields ls [] [] with
       | .error r => .fail r
@@ -690,7 +913,7 @@ def lenient (lfTerminates : Bool) (bs : Bytes) : Lenient :=
 def lenientOutcome (bs : Bytes) : Outcome :=
   match lenient true bs with
   | .fail r => r.toOutcome
-  | .incomplete => .incomplete
+  | .incomplete => .incomplete Req.incompleteHead
   | .ok req n rest devs =>
     let primary := ((devs.find? fun d => d.requirement.level == .must).orElse fun _ => devs.head?).getD .control
     let response : RejectResponse :=
@@ -700,16 +923,16 @@ def lenientOutcome (bs : Bytes) : Outcome :=
       if devs.contains .bareLF then
         match lenient false bs with
         | .ok req' n' rest' _ => [interpret req' n' rest']
-        | .incomplete => [.incomplete]
+        | .incomplete => [.incomplete Req.incompleteHead]
         | .fail _ => []
       else []
     .choice primary.requirement primary.describe
-      ([.reject primary.requirement response primary.describe, interpret req n rest] ++ asSpace)
+      ([.reject primary.requirement response primary.describe (.stop Req.malformedClose), interpret req n rest] ++ asSpace)
 
 /-- The outcome a server is held to, given the syntactic verdict on `bs`. -/
 def ofParse (p : Parse) (bs : Bytes) : Outcome :=
   match p with
-  | .incomplete => .incomplete
+  | .incomplete => .incomplete Req.incompleteHead
   | .invalid _ => lenientOutcome bs
   | .head h consumed => interpret (Request.ofHead h) consumed (bs.drop consumed)
 

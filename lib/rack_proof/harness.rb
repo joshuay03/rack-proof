@@ -33,7 +33,6 @@ module RackProof
       @timeouts = timeouts
       @gap = gap
       @offset = 0
-      @checker = Checker.new(method(:mandatory?))
     end
 
     def run(scenarios)
@@ -45,24 +44,31 @@ module RackProof
     end
 
     def run_one(scenario)
-      verdict = @oracle.judge(scenario.input)
+      verdict = @oracle.judge(scenario.input, respond: scenario.respond)
       if verdict.unsupported?
         return Result.new(scenario: scenario, verdict: verdict, status: :unsupported,
                           failures: [], recommendations: [])
       end
 
-      leaves = verdict.flatten
-      exchange = Client.exchange(@server.host, @server.port, scenario.chunks,
-                                 timeout: timeout_for(leaves), gap: @gap,
-                                 head_only: leaves.any? { |v| v.accept? && v.request.method == "HEAD" })
+      @server.respond_with(scenario.respond)
+      plan = scenario.steps || [Step.new(parts: scenario.chunks.map { |c| [c, @gap] }, wait_for_response: false)]
+      exchange = Client.exchange(@server.host, @server.port, plan, expect: expectation(verdict, scenario.input),
+                                 timeout: timeout_for(verdict), quiet: @timeouts.quiet)
       records = drain_observations
-      findings = @checker.check(verdict, exchange, records.map { |r| JSON.parse(r) }, records)
+      checker = Checker.new(method(:mandatory?), input: scenario.input, respond: scenario.respond)
+      findings, unsupported = checker.check(verdict, exchange, records)
+      if unsupported
+        return Result.new(scenario: scenario, verdict: verdict, status: :unsupported, failures: [], recommendations: [])
+      end
+
       failures, recommendations = findings.partition { |f| mandatory?(f.requirement) }
       Result.new(scenario: scenario, verdict: verdict, status: failures.empty? ? :pass : :fail,
                  failures: failures, recommendations: recommendations)
+    ensure
+      @server.respond_with(nil)
     end
 
-    private
+        private
 
     def mandatory?(requirement_id)
       @oracle.requirements.fetch(requirement_id).level == :must
@@ -70,10 +76,40 @@ module RackProof
 
     # How long to wait for a response: as long as the most patient permitted
     # outcome needs.
-    def timeout_for(leaves)
+    def timeout_for(verdict)
+      leaves = verdict.each_on_connection.to_a
       if leaves.any?(&:accept?) then @timeouts.accept
       elsif leaves.any?(&:reject?) then @timeouts.reject
       else @timeouts.quiet
+      end
+    end
+
+    # What the client waits for: the most responses any path through the
+    # verdict produces, whether each answers a HEAD request, and whether that
+    # path ends with a required close. Purely a reading of the verdict tree.
+    def expectation(verdict, input)
+      best = paths(verdict, 0, input).max_by { |count, _, _| count } || [0, [], false]
+      Client::Expectation.new(responses: best[0], head: best[1], close: best[2])
+    end
+
+    # [responses, head flags, ends with close] for every path.
+    def paths(verdict, offset, input)
+      case verdict.kind
+      when :choice
+        verdict.alternatives.flat_map { |a| paths(Oracle::Verdict.from(a.raw.merge("continuations" => verdict.raw.fetch("continuations", []))), offset, input) }
+      when :discouraged
+        paths(Oracle::Verdict.from(verdict.outcome.raw.merge("continuations" => verdict.raw.fetch("continuations", []))), offset, input)
+      when :accept, :reject
+        head = verdict.accept? ? verdict.request.method == "HEAD" : input.byteslice(offset..).to_s.start_with?("HEAD ")
+        after = verdict.after
+        rest = if after&.kind == :next && (next_verdict = verdict.continuations[after.offset])
+                 paths(next_verdict, offset + after.offset, input)
+               else
+                 [[0, [], after&.kind == :close]]
+               end
+        rest.map { |count, heads, close| [count + 1, [head, *heads], close] }
+      else
+        [[0, [], false]]
       end
     end
 
@@ -84,9 +120,11 @@ module RackProof
     def drain_observations
       token = SecureRandom.hex(8)
       marker = "#{ProbeApp::SYNC_PREFIX}#{token}"
-      Client.exchange(@server.host, @server.port,
-                      ["GET #{marker} HTTP/1.1\r\nHost: rack-proof\r\nConnection: close\r\n\r\n"],
-                      timeout: @timeouts.sync)
+      sync = Step.new(parts: [["GET #{marker} HTTP/1.1\r\nHost: rack-proof\r\nConnection: close\r\n\r\n".b, 0]],
+                      wait_for_response: false)
+      Client.exchange(@server.host, @server.port, [sync],
+                      expect: Client::Expectation.new(responses: 1, head: [false], close: false),
+                      timeout: @timeouts.sync, quiet: 0)
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + @timeouts.sync
       loop do
         data = File.binread(@server.observation_log).byteslice(@offset..)

@@ -50,35 +50,90 @@ module RackProof
       end
     end
 
-    # The oracle's outcome for one input. +kind+ is :accept, :reject,
-    # :incomplete, :unsupported or :choice. A choice lists alternatives, each
-    # a verdict; a server conforms if it satisfies any one of them.
+    # What may happen on the connection after a request: :next (the next
+    # request starts +offset+ octets after the start of this one), :close (the
+    # server must close the connection) or :stop (the server must deliver
+    # nothing further). +requirement+ is cited for :close and :stop.
+    After = Data.define(:kind, :offset, :requirement) do
+      def self.from(raw)
+        new(kind: raw.fetch("kind").to_sym, offset: raw["offset"], requirement: raw["requirement"])
+      end
+    end
+
+    # What the response to a delivered request must look like. +content+ is
+    # :none or :application (exactly the body the application returned).
+    ResponseExpectation = Data.define(:status, :content, :content_requirement, :headers, :headers_requirement,
+                                      :forbidden, :length_of_application_body, :no_interim,
+                                      :announce_close, :version_requirement) do
+      def self.from(raw)
+        new(status: raw.fetch("status"), content: raw.fetch("content").to_sym,
+            content_requirement: raw.fetch("content_requirement"),
+            headers: raw.fetch("headers").map { |n, v| [Bytes.unhex(n), Bytes.unhex(v)] },
+            headers_requirement: raw.fetch("headers_requirement"),
+            forbidden: raw.fetch("forbidden").map { |f| [Bytes.unhex(f.fetch("name")), f.fetch("requirement")] },
+            length_of_application_body: raw["length_of_application_body"], no_interim: raw["no_interim"],
+            announce_close: raw["announce_close"], version_requirement: raw.fetch("version_requirement"))
+      end
+    end
+
+    # The oracle's outcome for the first request of a connection, and, in
+    # +continuations+, for what may follow it. +kind+ is :accept, :reject,
+    # :incomplete, :unsupported, :choice (a server conforms if it satisfies
+    # any one of the +alternatives+) or :discouraged (permitted, but a server
+    # that takes this path does not follow the cited recommendation).
     Verdict = Data.define(:kind, :raw) do
+      def self.from(raw) = new(kind: raw.fetch("verdict").to_sym, raw: raw)
+
       def accept? = kind == :accept
       def reject? = kind == :reject
       def incomplete? = kind == :incomplete
       def unsupported? = kind == :unsupported
       def choice? = kind == :choice
+      def discouraged? = kind == :discouraged
 
       def consumed = raw.fetch("consumed")
       def reason = raw["reason"]
       def detail = raw["detail"]
       def requirement = raw["requirement"]
       def response = raw["response"]
+      def statuses = raw.fetch("statuses", [])
       def http_keys = raw.fetch("http_keys")
       def http_keys_requirement = raw.fetch("http_keys_requirement")
       def invoke_requirement = raw.fetch("invoke_requirement")
       def response_requirement = raw.fetch("response_requirement")
       def body = Bytes.unhex(raw.fetch("body"))
       def body_requirement = raw.fetch("body_requirement")
+      def after = raw["after"] && After.from(raw["after"])
+      def expected_response = ResponseExpectation.from(raw.fetch("response"))
 
-      def alternatives
-        raw.fetch("alternatives").map { |a| Verdict.new(kind: a.fetch("verdict").to_sym, raw: a) }
+      def alternatives = raw.fetch("alternatives").map { |a| Verdict.from(a) }
+
+      # The outcome a :discouraged verdict permits.
+      def outcome = Verdict.from(raw.fetch("outcome"))
+
+      # offset => verdict for the request starting there.
+      def continuations
+        raw.fetch("continuations", []).to_h { |c| [c.fetch("offset"), Verdict.from(c.fetch("next"))] }
       end
 
-      # This verdict and every verdict nested in it.
+      # This verdict and every verdict nested in it, continuations excluded.
       def flatten
-        choice? ? alternatives.flat_map(&:flatten) : [self]
+        case kind
+        when :choice then [self, *alternatives.flat_map(&:flatten)]
+        when :discouraged then [self, *outcome.flatten]
+        else [self]
+        end
+      end
+
+      # Every leaf outcome of this request.
+      def leaves = flatten.reject { |v| v.choice? || v.discouraged? }
+
+      # Every verdict reachable on the connection, continuations included.
+      def each_on_connection(&block)
+        return enum_for(:each_on_connection) unless block
+
+        flatten.each(&block)
+        continuations.each_value { |v| v.each_on_connection(&block) }
       end
 
       def env
@@ -121,13 +176,15 @@ module RackProof
     end
 
     # The oracle's verdict on a client byte stream.
-    def judge(input)
-      verdict(call("op" => "judge", "input" => Bytes.hex(input)))
+    # +respond+ is what the application returns to every request (see
+    # Scenario#respond); nil means the probe application's own response.
+    def judge(input, respond: nil)
+      verdict(call({ "op" => "judge", "input" => Bytes.hex(input) }.merge(respond_args(respond))))
     end
 
     # The oracle's verdict on a byte stream delivered in the given fragments.
-    def judge_chunks(chunks)
-      verdict(call("op" => "judge", "chunks" => chunks.map { |c| Bytes.hex(c) }))
+    def judge_chunks(chunks, respond: nil)
+      verdict(call({ "op" => "judge", "chunks" => chunks.map { |c| Bytes.hex(c) } }.merge(respond_args(respond))))
     end
 
     # Every requirement the oracle can cite, keyed by identifier.
@@ -151,7 +208,14 @@ module RackProof
     private
 
     def verdict(reply)
-      Verdict.new(kind: reply.fetch("verdict").to_sym, raw: reply)
+      Verdict.from(reply)
+    end
+
+    def respond_args(respond)
+      return {} unless respond
+
+      { "respond" => { "status" => respond.status, "reads_body" => respond.reads_body,
+                       "headers" => respond.headers.map { |n, v| [Bytes.hex(n), Bytes.hex(v)] } } }
     end
 
     def call(request)

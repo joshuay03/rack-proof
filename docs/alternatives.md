@@ -129,7 +129,9 @@ The server "toy:raw-chunked-body" fails, violating "RACK-INPUT-BODY".
 ## An absolute-form target
 
 RFC 9112 §3.2.2 requires a server to accept a request-target in
-absolute-form. The application sees its path and query.
+absolute-form, and an origin server to ignore Host in favor of the target's
+own authority. In a Rack server that authority is what HTTP_HOST must carry,
+since that is what an application builds URLs from.
 
 A client sends this request head:
 
@@ -140,11 +142,24 @@ Host: example.com
 
 The application must observe:
 
-| key          | value |
-| ------------ | ----- |
-| PATH_INFO    | /a/b  |
-| QUERY_STRING | c=d   |
+| key          | value       |
+| ------------ | ----------- |
+| PATH_INFO    | /a/b        |
+| QUERY_STRING | c=d         |
+| HTTP_HOST    | example.org |
 
-The server "puma" passes.
+The server "toy" passes.
 
 The server "toy:reject-absolute-form" fails, violating "HTTP-TARGET-ABSOLUTE-FORM".
+
+Puma 8.1.4 puts the Host field in HTTP_HOST instead. That failure is recorded
+in its baseline.
+
+A client sends this request head:
+
+```http
+GET http://example.org/a/b?c=d HTTP/1.1
+Host: example.com
+```
+
+The server "puma" fails, violating "HTTP-TARGET-ABSOLUTE-FORM".

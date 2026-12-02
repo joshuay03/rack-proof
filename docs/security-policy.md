@@ -72,6 +72,29 @@ may drop the underscore field, or, only when its key collides with no other
 field and is not `CONTENT_LENGTH`, `CONTENT_TYPE`, `HTTP_HOST` or
 `HTTP_TRANSFER_ENCODING`, may deliver it.
 
+## §6 Size limits — `SEC-SIZE-LIMITS`
+
+RFC 9110 §5.4 lets a server refuse fields "larger than it wishes to process",
+and RFC 9112 §3 lets it refuse a request-target "longer than any URI it wishes
+to parse"; neither says how small that may be. Read literally, a server that
+refuses every request as too large would conform. Rack Proof therefore fixes
+the sizes every server must process:
+
+| Element | Limit |
+| --- | --- |
+| request line | 8000 octets (the minimum RFC 9112 §3 recommends) |
+| field name | 256 octets |
+| field line | 8000 octets |
+| field lines | 100, totalling 16000 octets |
+| chunk extensions | 4096 octets per body |
+
+A request within every limit must be processed like any other. Beyond a limit
+the oracle also permits refusing it: with 414 for a long request-target (RFC
+9112 §3), with a 4xx status for large fields (RFC 9110 §5.4), and with a 4xx
+status for long chunk extensions (RFC 9112 §7.1.1). The limits are
+deliberately modest, so that they describe what any server ought to handle
+rather than any one server's configuration.
+
 ## Not decided
 
 - Octets above 0x7F and other characters outside the URI grammar in the

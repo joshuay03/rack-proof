@@ -3,6 +3,7 @@
 require "socket"
 require "tmpdir"
 require "fileutils"
+require "json"
 
 module RackProof
   # Launches and stops one server under test. The harness always starts the
@@ -27,8 +28,9 @@ module RackProof
       @observation_log = File.join(@dir, "observations.jsonl")
       @output_log = File.join(@dir, "server.log")
       File.write(@observation_log, "")
+      @respond_file = File.join(@dir, "respond.json")
       @port = free_port
-      env = { "RACK_PROOF_LOG" => @observation_log }.merge(@adapter.env)
+      env = { "RACK_PROOF_LOG" => @observation_log, "RACK_PROOF_RESPOND" => @respond_file }.merge(@adapter.env)
       @pid = Process.spawn(env, *@adapter.command(port: @port, rackup: RACKUP),
                            out: @output_log, err: @output_log, pgroup: true)
       wait_until_listening
@@ -53,6 +55,19 @@ module RackProof
     ensure
       @pid = nil
       FileUtils.remove_entry(@dir) if @dir && File.directory?(@dir)
+    end
+
+    # Make the probe application answer every request with +response+ (a
+    # Response), or with its default response when nil.
+    def respond_with(response)
+      return unless @respond_file
+
+      if response
+        File.write("#{@respond_file}.tmp", JSON.generate(response.to_h_for_app))
+        File.rename("#{@respond_file}.tmp", @respond_file)
+      else
+        FileUtils.rm_f(@respond_file)
+      end
     end
 
     def output

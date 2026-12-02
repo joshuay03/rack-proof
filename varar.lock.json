@@ -2,7 +2,7 @@
   "version": 2,
   "oaths": {
     "docs/alternatives.md": {
-      "sourceHash": "fnv1a:37a25754",
+      "sourceHash": "fnv1a:df2dc16c",
       "examples": [
         {
           "name": "A client sends this request head:",
@@ -94,19 +94,27 @@
         },
         {
           "name": "A client sends this request head:",
-          "line": 134
+          "line": 136
         },
         {
           "name": "The application must observe:",
-          "line": 141
+          "line": 143
         },
         {
-          "name": "The server \"puma\" passes",
-          "line": 148
+          "name": "The server \"toy\" passes",
+          "line": 151
         },
         {
           "name": "The server \"toy:reject-absolute-form\" fails, violating \"HTTP-TARGET-ABSOLUTE-FORM\"",
-          "line": 150
+          "line": 153
+        },
+        {
+          "name": "A client sends this request head:",
+          "line": 158
+        },
+        {
+          "name": "The server \"puma\" fails, violating \"HTTP-TARGET-ABSOLUTE-FORM\"",
+          "line": 165
         }
       ]
     },
@@ -205,7 +213,7 @@
       ]
     },
     "docs/rejections.md": {
-      "sourceHash": "fnv1a:c2e3cab6",
+      "sourceHash": "fnv1a:d0942837",
       "examples": [
         {
           "name": "A client sends this request head:",
@@ -245,44 +253,48 @@
         },
         {
           "name": "A client sends these lines, but not the empty line that ends the head:",
-          "line": 60
+          "line": 61
         },
         {
           "name": "The oracle's verdict is \"incomplete\"",
-          "line": 67
+          "line": 68
         },
         {
           "name": "The server \"puma\" passes",
-          "line": 69
+          "line": 70
         },
         {
           "name": "A client sends this request head:",
-          "line": 79
+          "line": 72
         },
         {
           "name": "The head is followed by this body:",
-          "line": 87
+          "line": 80
         },
         {
-          "name": "The oracle's verdict is \"unsupported\"",
-          "line": 93
+          "name": "The oracle's verdict is \"incomplete\"",
+          "line": 86
+        },
+        {
+          "name": "The server \"puma\" passes",
+          "line": 88
         },
         {
           "name": "A client sends this request head:",
-          "line": 102
+          "line": 106
         },
         {
           "name": "The oracle requires the server to reject it, citing \"HTTP-HOST-DUPLICATE\"",
-          "line": 110
+          "line": 114
         },
         {
           "name": "The server \"puma\" fails, violating \"HTTP-HOST-DUPLICATE\"",
-          "line": 112
+          "line": 116
         }
       ]
     },
     "docs/requirements/http.md": {
-      "sourceHash": "fnv1a:b4e3118d",
+      "sourceHash": "fnv1a:838e171a",
       "examples": [
         {
           "name": "Requirement \"HTTP-FIELD-WS-BEFORE-COLON\"",
@@ -943,6 +955,738 @@
         {
           "name": "The oracle cites it",
           "line": 672
+        },
+        {
+          "name": "Requirement \"HTTP-BODY-INCOMPLETE\"",
+          "line": 676
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"must\" level",
+          "line": 678
+        },
+        {
+          "name": "\"RFC 9112\" section \"6.3\" says:",
+          "line": 680
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 686
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.frame\"",
+          "line": 692
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 694
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 700
+        },
+        {
+          "name": "Requirement \"HTTP-CHUNKED-MALFORMED\"",
+          "line": 706
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"must\" level",
+          "line": 708
+        },
+        {
+          "name": "\"RFC 9112\" section \"7.1\" says:",
+          "line": 710
+        },
+        {
+          "name": "\"RFC 9112\" section \"2.2\" says:",
+          "line": 716
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 722
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.HTTP.decodeChunked\"",
+          "line": 728
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.HTTP.chunkSizeLine\"",
+          "line": 730
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.HTTP.chunkExt\"",
+          "line": 732
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 734
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 740
+        },
+        {
+          "name": "Requirement \"HTTP-CHUNK-SIZE-OVERFLOW\"",
+          "line": 744
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"must\" level",
+          "line": 746
+        },
+        {
+          "name": "\"RFC 9112\" section \"7.1\" says:",
+          "line": 748
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 754
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.HTTP.decodeChunked\"",
+          "line": 760
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 762
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 768
+        },
+        {
+          "name": "Requirement \"HTTP-CHUNK-EXT-IGNORED\"",
+          "line": 774
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"must\" level",
+          "line": 776
+        },
+        {
+          "name": "\"RFC 9112\" section \"7.1.1\" says:",
+          "line": 778
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 784
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.HTTP.chunkExt\"",
+          "line": 790
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.frame\"",
+          "line": 792
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 794
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 800
+        },
+        {
+          "name": "Requirement \"HTTP-TRAILER-NOT-MERGED\"",
+          "line": 804
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"must\" level",
+          "line": 806
+        },
+        {
+          "name": "\"RFC 9110\" section \"6.5.1\" says:",
+          "line": 808
+        },
+        {
+          "name": "\"RFC 9112\" section \"7.1.2\" says:",
+          "line": 814
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 820
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.HTTP.trailerSection\"",
+          "line": 826
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.expectations\"",
+          "line": 828
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 830
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 836
+        },
+        {
+          "name": "Requirement \"HTTP-CONTENT-LENGTH-OVERFLOW\"",
+          "line": 840
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"must\" level",
+          "line": 842
+        },
+        {
+          "name": "\"RFC 9110\" section \"8.6\" says:",
+          "line": 844
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 850
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.frame\"",
+          "line": 856
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.decimal?\"",
+          "line": 858
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 860
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 866
+        },
+        {
+          "name": "Requirement \"HTTP-HOST-INVALID\"",
+          "line": 870
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"must\" level",
+          "line": 872
+        },
+        {
+          "name": "\"RFC 9112\" section \"3.2\" says:",
+          "line": 874
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 880
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.isHostValue\"",
+          "line": 886
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.decide\"",
+          "line": 888
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 890
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 896
+        },
+        {
+          "name": "Requirement \"HTTP-CONNECTION-CLOSE\"",
+          "line": 900
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"must\" level",
+          "line": 902
+        },
+        {
+          "name": "\"RFC 9112\" section \"9.6\" says:",
+          "line": 904
+        },
+        {
+          "name": "\"RFC 9112\" section \"9.6\" says:",
+          "line": 910
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 916
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.decide\"",
+          "line": 922
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.judgeConnection\"",
+          "line": 924
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 926
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 932
+        },
+        {
+          "name": "Requirement \"HTTP-CONNECTION-CLOSE-ANNOUNCED\"",
+          "line": 936
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"should\" level",
+          "line": 938
+        },
+        {
+          "name": "\"RFC 9112\" section \"9.6\" says:",
+          "line": 940
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 946
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.responseFor\"",
+          "line": 952
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 954
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 960
+        },
+        {
+          "name": "Requirement \"HTTP-1.0-CLOSE\"",
+          "line": 964
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"must\" level",
+          "line": 966
+        },
+        {
+          "name": "\"RFC 9112\" section \"9.3\" says:",
+          "line": 968
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 974
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.decide\"",
+          "line": 980
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.judgeConnection\"",
+          "line": 982
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 984
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 990
+        },
+        {
+          "name": "Requirement \"HTTP-TRANSFER-ENCODING-CLOSE\"",
+          "line": 996
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"must\" level",
+          "line": 998
+        },
+        {
+          "name": "\"RFC 9112\" section \"6.1\" says:",
+          "line": 1000
+        },
+        {
+          "name": "\"RFC 9112\" section \"6.1\" says:",
+          "line": 1006
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 1012
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.frame\"",
+          "line": 1018
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.decide\"",
+          "line": 1020
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 1022
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 1028
+        },
+        {
+          "name": "Requirement \"HTTP-FRAMING-ERROR-CLOSE\"",
+          "line": 1032
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"must\" level",
+          "line": 1034
+        },
+        {
+          "name": "\"RFC 9112\" section \"6.3\" says:",
+          "line": 1036
+        },
+        {
+          "name": "\"RFC 9112\" section \"6.3\" says:",
+          "line": 1042
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 1048
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.frame\"",
+          "line": 1054
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 1056
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 1062
+        },
+        {
+          "name": "Requirement \"HTTP-PIPELINE-ORDER\"",
+          "line": 1066
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"must\" level",
+          "line": 1068
+        },
+        {
+          "name": "\"RFC 9112\" section \"9.3.2\" says:",
+          "line": 1070
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 1076
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.inOrder\"",
+          "line": 1082
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.judgeConnection\"",
+          "line": 1084
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 1086
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 1092
+        },
+        {
+          "name": "Requirement \"HTTP-READ-BODY-OR-CLOSE\"",
+          "line": 1096
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"must\" level",
+          "line": 1098
+        },
+        {
+          "name": "\"RFC 9112\" section \"9.3\" says:",
+          "line": 1100
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 1106
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.judgeConnectionFuel\"",
+          "line": 1112
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.relabel\"",
+          "line": 1114
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 1116
+        },
+        {
+          "name": "The application does not read the request body",
+          "line": 1122
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 1124
+        },
+        {
+          "name": "Requirement \"HTTP-HEAD-NO-CONTENT\"",
+          "line": 1128
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"must\" level",
+          "line": 1130
+        },
+        {
+          "name": "\"RFC 9110\" section \"9.3.2\" says:",
+          "line": 1132
+        },
+        {
+          "name": "\"RFC 9112\" section \"6.3\" says:",
+          "line": 1138
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 1144
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.responseFor\"",
+          "line": 1150
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 1152
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 1158
+        },
+        {
+          "name": "Requirement \"HTTP-HEAD-CONTENT-LENGTH\"",
+          "line": 1162
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"must\" level",
+          "line": 1164
+        },
+        {
+          "name": "\"RFC 9110\" section \"8.6\" says:",
+          "line": 1166
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 1172
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.responseFor\"",
+          "line": 1178
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 1180
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 1186
+        },
+        {
+          "name": "Requirement \"HTTP-NO-CONTENT-STATUS\"",
+          "line": 1190
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"must\" level",
+          "line": 1192
+        },
+        {
+          "name": "\"RFC 9112\" section \"6.3\" says:",
+          "line": 1194
+        },
+        {
+          "name": "\"RFC 9110\" section \"8.6\" says:",
+          "line": 1200
+        },
+        {
+          "name": "\"RFC 9112\" section \"6.1\" says:",
+          "line": 1206
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 1212
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.responseFor\"",
+          "line": 1218
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.isNoContentStatus\"",
+          "line": 1220
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 1222
+        },
+        {
+          "name": "The application answers with status 204 and no content",
+          "line": 1228
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 1230
+        },
+        {
+          "name": "Requirement \"HTTP-NO-1XX-TO-1.0\"",
+          "line": 1234
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"must\" level",
+          "line": 1236
+        },
+        {
+          "name": "\"RFC 9110\" section \"15.2\" says:",
+          "line": 1238
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 1244
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.responseFor\"",
+          "line": 1250
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 1252
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 1258
+        },
+        {
+          "name": "Requirement \"HTTP-NO-CHUNKED-TO-1.0\"",
+          "line": 1262
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"must\" level",
+          "line": 1264
+        },
+        {
+          "name": "\"RFC 9112\" section \"6.1\" says:",
+          "line": 1266
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 1272
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.responseFor\"",
+          "line": 1278
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 1280
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 1286
+        },
+        {
+          "name": "Requirement \"HTTP-RESPONSE-VERSION\"",
+          "line": 1290
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"should\" level",
+          "line": 1292
+        },
+        {
+          "name": "\"RFC 9110\" section \"6.2\" says:",
+          "line": 1294
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 1300
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.responseFor\"",
+          "line": 1306
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 1308
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 1314
+        },
+        {
+          "name": "Requirement \"HTTP-FIELDS-TOO-LARGE\"",
+          "line": 1320
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"must\" level",
+          "line": 1322
+        },
+        {
+          "name": "\"RFC 9110\" section \"5.4\" says:",
+          "line": 1324
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 1330
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.sizeRefusals\"",
+          "line": 1336
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 1338
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 1344
+        },
+        {
+          "name": "Requirement \"HTTP-TARGET-TOO-LONG\"",
+          "line": 1348
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"must\" level",
+          "line": 1350
+        },
+        {
+          "name": "\"RFC 9112\" section \"3\" says:",
+          "line": 1352
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 1358
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.sizeRefusals\"",
+          "line": 1364
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 1366
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 1372
+        },
+        {
+          "name": "Requirement \"HTTP-MALFORMED-CLOSE\"",
+          "line": 1376
+        },
+        {
+          "name": "It is a \"http\" requirement at the \"should\" level",
+          "line": 1378
+        },
+        {
+          "name": "\"RFC 9112\" section \"2.2\" says:",
+          "line": 1380
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 1386
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.lenientOutcome\"",
+          "line": 1392
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 1394
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 1400
         }
       ]
     },
@@ -1468,7 +2212,7 @@
       ]
     },
     "docs/requirements/security.md": {
-      "sourceHash": "fnv1a:a76475aa",
+      "sourceHash": "fnv1a:c77f1ae0",
       "examples": [
         {
           "name": "Requirement \"SEC-REQUEST-LINE-SYNTAX\"",
@@ -1641,11 +2385,51 @@
         {
           "name": "The oracle cites it",
           "line": 152
+        },
+        {
+          "name": "Requirement \"SEC-SIZE-LIMITS\"",
+          "line": 156
+        },
+        {
+          "name": "It is a \"security\" requirement at the \"must\" level",
+          "line": 158
+        },
+        {
+          "name": "It is project policy: section \"6\" of the Rack Proof Security Policy",
+          "line": 160
+        },
+        {
+          "name": "\"RFC 9112\" section \"3\" says:",
+          "line": 162
+        },
+        {
+          "name": "\"RFC 9110\" section \"5.4\" says:",
+          "line": 168
+        },
+        {
+          "name": "Rack Proof enforces:",
+          "line": 174
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.sizeRefusals\"",
+          "line": 180
+        },
+        {
+          "name": "It is formalized by the Lean definition \"RackProof.Rack.limitFieldSection\"",
+          "line": 182
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 184
+        },
+        {
+          "name": "The oracle cites it",
+          "line": 190
         }
       ]
     },
     "docs/security-policy.md": {
-      "sourceHash": "fnv1a:e9c35609",
+      "sourceHash": "fnv1a:90532baa",
       "examples": []
     },
     "docs/theorems.md": {

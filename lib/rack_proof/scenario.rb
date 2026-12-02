@@ -4,38 +4,93 @@ require "json"
 require_relative "bytes"
 
 module RackProof
-  # One conformance scenario: the exact octets a client sends, and how they
-  # are split across writes. A scenario carries no expectation; that comes
-  # from the oracle. +expect+ is an optional pin of the oracle's verdict kind
-  # for hand-authored scenarios, used only to notice when the specification
-  # changes its mind.
-  Scenario = Data.define(:id, :input, :splits, :description, :expect) do
-    def initialize(id:, input:, splits: [], description: nil, expect: nil)
-      input = input.b
-      splits = splits.map(&:to_i).select { |i| i.positive? && i < input.bytesize }.uniq.sort
-      super
+  # What the probe application returns to every request of a scenario, in
+  # place of its default response (status 200 and a JSON body reporting what it
+  # observed). +headers+ are [name, value] pairs, +body+ is the octets it
+  # returns (nil means its default body), and +reads_body+ says whether it
+  # reads the request body before answering.
+  Response = Data.define(:status, :headers, :body, :reads_body) do
+    def initialize(status: 200, headers: [], body: nil, reads_body: true)
+      super(status: Integer(status), headers: headers.map { |n, v| [n.to_s.downcase.b, v.to_s.b] },
+            body: body&.b, reads_body: reads_body)
     end
 
-    # The fragments written to the socket, in order.
+    def to_h_for_app
+      { "status" => status, "headers" => headers.map { |n, v| [Bytes.hex(n), Bytes.hex(v)] },
+        "body" => body && Bytes.hex(body), "reads_body" => reads_body }
+    end
+  end
+
+  # One write, or several separated by pauses, after which the client may wait
+  # for a response before going on. +parts+ are [octets, pause in seconds].
+  Step = Data.define(:parts, :wait_for_response) do
+    def octets = parts.map(&:first).join.b
+  end
+
+  # One conformance scenario: the exact octets a client sends, how they are
+  # split across writes, and optionally what the application answers.
+  #
+  # A scenario carries no expectation; that comes from the oracle. +expect+ is
+  # an optional pin of the oracle's verdict kind for hand-authored scenarios,
+  # used only to notice when the specification changes its mind.
+  # +http11probe+ names the Http11Probe tests the scenario covers.
+  Scenario = Data.define(:id, :input, :splits, :description, :expect, :steps, :respond, :http11probe) do
+    def initialize(id:, input: nil, splits: [], description: nil, expect: nil, steps: nil, respond: nil,
+                   http11probe: [])
+      steps = steps&.map { |s| s.is_a?(Step) ? s : Step.new(parts: s.fetch(:parts), wait_for_response: s.fetch(:wait_for_response, false)) }
+      input = steps ? steps.map(&:octets).join.b : input.b
+      splits = steps ? [] : splits.map(&:to_i).select { |i| i.positive? && i < input.bytesize }.uniq.sort
+      super(id: id, input: input, splits: splits, description: description, expect: expect, steps: steps,
+            respond: respond, http11probe: Array(http11probe))
+    end
+
+    # The fragments written to the socket, in order, when there are no steps.
     def chunks
       bounds = [0, *splits, input.bytesize]
       bounds.each_cons(2).map { |a, b| input.byteslice(a, b - a) }.reject(&:empty?)
     end
 
+    # The steps to perform: those given, or one step writing the fragments.
+    def plan
+      steps || [Step.new(parts: chunks.map { |c| [c, 0] }, wait_for_response: false)]
+    end
+
     def with(**changes)
-      self.class.new(**to_h, **changes)
+      self.class.new(**to_h.merge(changes))
     end
 
     # Load hand-authored scenarios from a JSON file. Each entry has an "id", an
     # optional "description" and "expect", and either "input" (a JSON string;
-    # escape CRLF as \r\n) or "input_hex" for octets that are not valid UTF-8.
+    # escape CRLF as \r\n), "input_hex" for octets that are not valid UTF-8,
+    # or "steps": [{"send" | "send_hex", "wait_for_response", "parts":
+    # [{"send" | "send_hex", "pause_ms"}]}]. "respond" is {"status",
+    # "headers": [[name, value]], "body", "reads_body"}.
     def self.load_file(path)
       data = JSON.parse(File.read(path, encoding: "UTF-8"))
       data.fetch("scenarios").map do |s|
-        input = s.key?("input_hex") ? Bytes.unhex(s.fetch("input_hex")) : s.fetch("input")
-        new(id: s.fetch("id"), input: input, splits: s.fetch("splits", []),
-            description: s["description"], expect: s["expect"]&.to_sym)
+        new(id: s.fetch("id"), input: s.key?("steps") ? nil : octets(s), splits: s.fetch("splits", []),
+            steps: s["steps"]&.map { |step| step_from(step) }, respond: s["respond"] && response_from(s["respond"]),
+            description: s["description"], expect: s["expect"]&.to_sym, http11probe: s.fetch("http11probe", []))
       end
+    end
+
+    def self.octets(h, key = "input")
+      h.key?("#{key}_hex") ? Bytes.unhex(h.fetch("#{key}_hex")) : h.fetch(key).b
+    end
+
+    def self.step_from(step)
+      parts = if step.key?("parts")
+                step.fetch("parts").map { |p| [octets(p, "send"), p.fetch("pause_ms", 0) / 1000.0] }
+              else
+                [[octets(step, "send"), step.fetch("pause_ms", 0) / 1000.0]]
+              end
+      { parts: parts, wait_for_response: step.fetch("wait_for_response", false) }
+    end
+
+    def self.response_from(r)
+      Response.new(status: r.fetch("status", 200), headers: r.fetch("headers", []),
+                   body: r.key?("body_hex") ? Bytes.unhex(r["body_hex"]) : r["body"],
+                   reads_body: r.fetch("reads_body", true))
     end
 
     def self.load_dir(dir)

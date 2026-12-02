@@ -342,6 +342,159 @@ def fieldNameUnderscore : Requirement :=
       [],
     text := "A field whose name contains an underscore must not share an environment key with another field. A server rejects the request, drops the field, or, when its key collides with no other field, delivers it." }
 
+def bodyIncomplete : Requirement :=
+  { id := "HTTP-BODY-INCOMPLETE", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9112" "6.3" "If the sender closes the connection or the recipient times out before the indicated number of octets are received, the recipient MUST consider the message to be incomplete and close the connection."],
+    text := "While fewer octets of a body have arrived than its framing announces, the application does not complete reading the body, and no successful response is sent. The server may answer with an error status, or wait, or close." }
+
+def chunkedMalformed : Requirement :=
+  { id := "HTTP-CHUNKED-MALFORMED", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9112" "7.1" "A recipient MUST be able to parse and decode the chunked transfer coding.",
+       Quote.mk "RFC 9112" "2.2" "When a server listening only for HTTP request messages, or processing what appears from the start-line to be an HTTP request message, receives a sequence of octets that does not match the HTTP-message grammar aside from the robustness exceptions listed above, the server SHOULD respond with a 400 (Bad Request) response and close the connection."],
+    text := "A chunked body that does not match the chunked grammar of RFC 9112 section 7.1 is never read by the application as complete. The response, if any, is an error status, and nothing after it on the connection is delivered." }
+
+def chunkSizeOverflow : Requirement :=
+  { id := "HTTP-CHUNK-SIZE-OVERFLOW", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9112" "7.1" "Therefore, recipients MUST anticipate potentially large hexadecimal numerals and prevent parsing errors due to integer conversion overflows or precision loss due to integer representation."],
+    text := "A chunk size larger than the octets that follow is never read as a smaller number: the body is incomplete, and the application does not complete reading it. The server may refuse it with an error status." }
+
+def chunkExtIgnored : Requirement :=
+  { id := "HTTP-CHUNK-EXT-IGNORED", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9112" "7.1.1" "A recipient MUST ignore unrecognized chunk extensions."],
+    text := "Chunk extensions do not change the body the application reads, and a request is not refused for carrying them (unless they exceed the size limits of the security policy)." }
+
+def trailerNotMerged : Requirement :=
+  { id := "HTTP-TRAILER-NOT-MERGED", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9110" "6.5.1" "A recipient MUST NOT merge a trailer field into a header section unless the recipient understands the corresponding header field definition and that definition explicitly permits and defines how trailer field values can be safely merged.",
+       Quote.mk "RFC 9112" "7.1.2" "A recipient MUST NOT merge a received trailer field into the header section unless its corresponding header field definition explicitly permits and instructs how the trailer field value can be safely merged."],
+    text := "Fields received in the trailer section of a chunked body do not appear in the Rack environment as request header fields, and do not change the value of a header field received in the header section." }
+
+def contentLengthOverflow : Requirement :=
+  { id := "HTTP-CONTENT-LENGTH-OVERFLOW", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9110" "8.6" "Since there is no predefined limit to the length of content, a recipient MUST anticipate potentially large decimal numerals and prevent parsing errors due to integer conversion overflows or precision loss due to integer conversion (Section 17.5)."],
+    text := "A Content-Length larger than the octets that follow is never read as a smaller number: the body is incomplete, and the application does not complete reading it. The server may refuse it with an error status." }
+
+def hostInvalid : Requirement :=
+  { id := "HTTP-HOST-INVALID", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9112" "3.2" "A server MUST respond with a 400 (Bad Request) status code to any HTTP/1.1 request message that lacks a Host header field and to any request message that contains more than one Host header field line or a Host header field with an invalid field value."],
+    text := "A request whose Host value is not uri-host with an optional port (RFC 9110 section 7.2, RFC 3986 section 3.2.2) is not delivered to the application, and the response status is 400. An empty Host value is valid." }
+
+def connectionClose : Requirement :=
+  { id := "HTTP-CONNECTION-CLOSE", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9112" "9.6" "A server that receives a \"close\" connection option MUST initiate closure of the connection (see below) after it sends the final response to the request that contained the \"close\" connection option.",
+       Quote.mk "RFC 9112" "9.6" "The server MUST NOT process any further requests received on that connection."],
+    text := "After the response to a request carrying the close connection option, the server closes the connection and delivers no further request from it." }
+
+def connectionCloseAnnounced : Requirement :=
+  { id := "HTTP-CONNECTION-CLOSE-ANNOUNCED", category := .http, level := .should,
+    quotes :=
+      [Quote.mk "RFC 9112" "9.6" "The server SHOULD send a \"close\" connection option in its final response on that connection."],
+    text := "The response to a request carrying the close connection option carries the close connection option too." }
+
+def http10Close : Requirement :=
+  { id := "HTTP-1.0-CLOSE", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9112" "9.3" "A client MAY send additional requests on a persistent connection until it sends or receives a \"close\" connection option or receives an HTTP/1.0 response without a \"keep-alive\" connection option."],
+    text := "An HTTP/1.0 request without the keep-alive connection option ends the connection: the server closes it after the response and delivers no further request from it." }
+
+def teCloseAfter : Requirement :=
+  { id := "HTTP-TRANSFER-ENCODING-CLOSE", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9112" "6.1" "Regardless, the server MUST close the connection after responding to such a request to avoid the potential attacks.",
+       Quote.mk "RFC 9112" "6.1" "A server or client that receives an HTTP/1.0 message containing a Transfer-Encoding header field MUST treat the message as if the framing is faulty, even if a Content-Length is present, and close the connection after processing the message."],
+    text := "After responding to a request with both Transfer-Encoding and Content-Length, or an HTTP/1.0 request with Transfer-Encoding, the server closes the connection and delivers no further request from it." }
+
+def framingErrorClose : Requirement :=
+  { id := "HTTP-FRAMING-ERROR-CLOSE", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9112" "6.3" "If a Transfer-Encoding header field is present in a request and the chunked transfer coding is not the final encoding, the message body length cannot be determined reliably; the server MUST respond with the 400 (Bad Request) status code and then close the connection.",
+       Quote.mk "RFC 9112" "6.3" "If the unrecoverable error is in a request message, the server MUST respond with a 400 (Bad Request) status code and then close the connection."],
+    text := "After rejecting a request whose body length cannot be determined, the server closes the connection and delivers no further request from it." }
+
+def pipelineOrder : Requirement :=
+  { id := "HTTP-PIPELINE-ORDER", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9112" "9.3.2" "A server MAY process a sequence of pipelined requests in parallel if they all have safe methods (Section 9.2.1 of [HTTP]), but it MUST send the corresponding responses in the same order that the requests were received."],
+    text := "Requests sent on one connection without waiting for responses are answered in the order they were sent. A server may close the connection instead of answering later ones." }
+
+def readBodyOrClose : Requirement :=
+  { id := "HTTP-READ-BODY-OR-CLOSE", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9112" "9.3" "A server MUST read the entire request message body or close the connection after sending its response; otherwise, the remaining data on a persistent connection would be misinterpreted as the next request."],
+    text := "When the application does not read the request body, the next request on the connection still starts where the body ends: the server discards the rest of the body, or closes the connection." }
+
+def headNoContent : Requirement :=
+  { id := "HTTP-HEAD-NO-CONTENT", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9110" "9.3.2" "The HEAD method is identical to GET except that the server MUST NOT send content in the response.",
+       Quote.mk "RFC 9112" "6.3" "Any response to a HEAD request and any response with a 1xx (Informational), 204 (No Content), or 304 (Not Modified) status code is always terminated by the first empty line after the header fields, regardless of the header fields present in the message, and thus cannot contain a message body or trailer section."],
+    text := "The response to a HEAD request carries no content, even when the application returns a body. Framing messages is the server's job: the Rack specification leaves HEAD to the server, and an application commonly returns the body it would have returned for GET." }
+
+def headContentLength : Requirement :=
+  { id := "HTTP-HEAD-CONTENT-LENGTH", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9110" "8.6" "A server MAY send a Content-Length header field in a response to a HEAD request (Section 9.3.2); a server MUST NOT send Content-Length in such a response unless its field value equals the decimal number of octets that would have been sent in the content of a response if the same request had used the GET method."],
+    text := "A Content-Length in the response to a HEAD request equals the length of the body the application returned." }
+
+def noContentStatus : Requirement :=
+  { id := "HTTP-NO-CONTENT-STATUS", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9112" "6.3" "Any response to a HEAD request and any response with a 1xx (Informational), 204 (No Content), or 304 (Not Modified) status code is always terminated by the first empty line after the header fields, regardless of the header fields present in the message, and thus cannot contain a message body or trailer section.",
+       Quote.mk "RFC 9110" "8.6" "A server MUST NOT send a Content-Length header field in any response with a status code of 1xx (Informational) or 204 (No Content).",
+       Quote.mk "RFC 9112" "6.1" "A server MUST NOT send a Transfer-Encoding header field in any response with a status code of 1xx (Informational) or 204 (No Content)."],
+    text := "A 204 or 304 response carries no content, and a 204 response carries no Content-Length or Transfer-Encoding field." }
+
+def noInterimTo10 : Requirement :=
+  { id := "HTTP-NO-1XX-TO-1.0", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9110" "15.2" "Since HTTP/1.0 did not define any 1xx status codes, a server MUST NOT send a 1xx response to an HTTP/1.0 client."],
+    text := "No 1xx response is sent to an HTTP/1.0 request." }
+
+def noChunkedTo10 : Requirement :=
+  { id := "HTTP-NO-CHUNKED-TO-1.0", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9112" "6.1" "A server MUST NOT send a response containing Transfer-Encoding unless the corresponding request indicates HTTP/1.1 (or later minor revisions)."],
+    text := "The response to an HTTP/1.0 request carries no Transfer-Encoding field." }
+
+def responseVersion : Requirement :=
+  { id := "HTTP-RESPONSE-VERSION", category := .http, level := .should,
+    quotes :=
+      [Quote.mk "RFC 9110" "6.2" "A server SHOULD send a response version equal to the highest version to which the server is conformant that has a major version less than or equal to the one received in the request."],
+    text := "The status line of every response names HTTP/1.1." }
+
+def fieldsTooLarge : Requirement :=
+  { id := "HTTP-FIELDS-TOO-LARGE", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9110" "5.4" "A server that receives a request header field line, field value, or set of fields larger than it wishes to process MUST respond with an appropriate 4xx (Client Error) status code."],
+    text := "A server that refuses a request because its fields are too large answers with a 4xx status. It never drops the fields and delivers the rest." }
+
+def targetTooLong : Requirement :=
+  { id := "HTTP-TARGET-TOO-LONG", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9112" "3" "A server that receives a request-target longer than any URI it wishes to parse MUST respond with a 414 (URI Too Long) status code (see Section 15.5.15 of [HTTP])."],
+    text := "A server that refuses a request because its request-target is too long answers 414." }
+
+def sizeLimits : Requirement :=
+  { id := "SEC-SIZE-LIMITS", category := .security, level := .must, policy := some "6",
+    quotes :=
+      [Quote.mk "RFC 9112" "3" "It is RECOMMENDED that all HTTP senders and recipients support, at a minimum, request-line lengths of 8000 octets.",
+       Quote.mk "RFC 9110" "5.4" "A server that receives a request header field line, field value, or set of fields larger than it wishes to process MUST respond with an appropriate 4xx (Client Error) status code."],
+    text := "Requests within these limits are processed, not refused for their size: a request line of at most 8000 octets, field names of at most 256 octets, field lines of at most 8000 octets, at most 100 field lines totalling at most 16000 octets, and chunk extensions totalling at most 4096 octets per body. Beyond a limit a server may refuse the request with an error status." }
+
+def malformedClose : Requirement :=
+  { id := "HTTP-MALFORMED-CLOSE", category := .http, level := .should,
+    quotes :=
+      [Quote.mk "RFC 9112" "2.2" "When a server listening only for HTTP request messages, or processing what appears from the start-line to be an HTTP request message, receives a sequence of octets that does not match the HTTP-message grammar aside from the robustness exceptions listed above, the server SHOULD respond with a 400 (Bad Request) response and close the connection."],
+    text := "After rejecting a message that does not match the HTTP grammar, the server closes the connection rather than read further requests from it." }
+
 /-- Every requirement the oracle can cite. -/
 def all : List Requirement :=
   [fieldWsBeforeColon,
@@ -384,7 +537,31 @@ def all : List Requirement :=
    targetControl,
    fieldLineSyntax,
    incompleteHead,
-   fieldNameUnderscore]
+   fieldNameUnderscore,
+   bodyIncomplete,
+   chunkedMalformed,
+   chunkSizeOverflow,
+   chunkExtIgnored,
+   trailerNotMerged,
+   contentLengthOverflow,
+   hostInvalid,
+   connectionClose,
+   connectionCloseAnnounced,
+   http10Close,
+   teCloseAfter,
+   framingErrorClose,
+   pipelineOrder,
+   readBodyOrClose,
+   headNoContent,
+   headContentLength,
+   noContentStatus,
+   noInterimTo10,
+   noChunkedTo10,
+   responseVersion,
+   fieldsTooLarge,
+   targetTooLong,
+   sizeLimits,
+   malformedClose]
 
 end Req
 

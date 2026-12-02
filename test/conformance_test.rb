@@ -46,7 +46,19 @@ class ConformanceTest < Minitest::Test
     "short-body" => "RACK-INPUT-BODY",
     "raw-chunked-body" => "RACK-INPUT-BODY",
     "content-length-over-chunked" => "HTTP-TRANSFER-ENCODING-AND-CONTENT-LENGTH",
-    "ignore-transfer-coding" => "HTTP-TRANSFER-ENCODING-NOT-CHUNKED"
+    "ignore-transfer-coding" => "HTTP-TRANSFER-ENCODING-NOT-CHUNKED",
+    "ignore-connection-close" => "HTTP-CONNECTION-CLOSE",
+    "http10-keep-open" => "HTTP-1.0-CLOSE",
+    "head-body" => "HTTP-HEAD-NO-CONTENT",
+    "chunked-to-http10" => "HTTP-NO-CHUNKED-TO-1.0",
+    "length-in-204" => "HTTP-NO-CONTENT-STATUS",
+    "unread-body-desync" => "HTTP-READ-BODY-OR-CLOSE",
+    "lenient-chunk-line" => "HTTP-CHUNKED-MALFORMED",
+    "merge-trailers" => "HTTP-TRAILER-NOT-MERGED",
+    "host-not-validated" => "HTTP-HOST-INVALID",
+    "chunk-size-wrap" => "HTTP-CHUNK-SIZE-OVERFLOW",
+    "truncated-body" => "HTTP-BODY-INCOMPLETE",
+    "host-header-over-target" => "HTTP-TARGET-ABSOLUTE-FORM"
   }.freeze
 
   def test_every_mutation_has_an_expected_requirement

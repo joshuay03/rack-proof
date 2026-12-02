@@ -12,6 +12,13 @@ Requests (`"protocol": 1`):
 
 * `{"op":"judge","id":…,"input":"<hex>"}` — judge a byte stream.
 * `{"op":"judge","id":…,"chunks":["<hex>",…]}` — judge a fragmented stream.
+* Either may carry `"respond": {"status": 204, "headers": [["<hex name>", "<hex value>"]],
+  "reads_body": false}`: what the application answers to every request. The
+  default is the probe application's own response.
+
+A verdict describes the first request on the connection; `continuations`
+holds, for each offset at which a next request may start, the verdict for
+what follows.
 * `{"op":"requirements"}` — list every requirement the oracle can cite.
 
 This file is input/output plumbing only. It makes no conformance decision.
@@ -67,16 +74,46 @@ def presenceJson : Presence → List (String × Json)
 
 def patternJson (p : Pattern) : Json := Json.arr (p.map hex).toArray
 
+def afterJson : After → Json
+  | .next k => Json.mkObj [("kind", "next"), ("offset", toJson k)]
+  | .close r => Json.mkObj [("kind", "close"), ("requirement", r.id)]
+  | .stop r => Json.mkObj [("kind", "stop"), ("requirement", r.id)]
+
+def optReq : Option Requirement → Json
+  | some r => Json.str r.id
+  | none => Json.null
+
+def responseExpectJson (e : ResponseExpect) : Json :=
+  Json.mkObj [
+    ("status", toJson e.status),
+    ("content", match e.content with | .none => "none" | .application => "application"),
+    ("content_requirement", e.contentRequirement.id),
+    ("headers", Json.arr (e.headers.map fun (n, v) => Json.arr #[hex n, hex v]).toArray),
+    ("headers_requirement", Req.responseDelivered.id),
+    ("forbidden", Json.arr (e.forbidden.map fun (n, r) =>
+      Json.mkObj [("name", hex n), ("requirement", r.id)]).toArray),
+    ("length_of_application_body", optReq e.lengthOfApplicationBody),
+    ("no_interim", optReq e.noInterim),
+    ("announce_close", optReq e.announceClose),
+    ("version_requirement", Req.responseVersion.id)]
+
 partial def outcomeJson : Outcome → List (String × Json)
-  | .incomplete =>
-    [("verdict", "incomplete"), ("requirement", Req.incompleteHead.id)]
-  | .reject r resp detail =>
-    [("verdict", "reject"), ("requirement", r.id), ("response", resp.name), ("detail", detail)]
+  | .incomplete r =>
+    [("verdict", "incomplete"), ("requirement", r.id)]
+  | .reject r resp detail after =>
+    ([("verdict", "reject"), ("requirement", r.id), ("response", resp.name), ("detail", detail),
+     ("after", afterJson after)] : List (String × Json)) ++
+    (match resp with
+     | .exactly codes => [("statuses", Json.arr (codes.map toJson).toArray)]
+     | _ => [])
   | .unsupported reason =>
     [("verdict", "unsupported"), ("reason", reason)]
   | .choice r detail alts =>
     [("verdict", "choice"), ("requirement", r.id), ("detail", detail),
      ("alternatives", Json.arr (alts.map fun o => Json.mkObj (outcomeJson o)).toArray)]
+  | .discouraged r detail o =>
+    [("verdict", "discouraged"), ("requirement", r.id), ("detail", detail),
+     ("outcome", Json.mkObj (outcomeJson o))]
   | .accept req headLength a =>
     [("verdict", "accept"), ("consumed", toJson (headLength + a.bodyWire)),
      ("head_length", toJson headLength), ("request", requestJson req),
@@ -90,34 +127,65 @@ partial def outcomeJson : Outcome → List (String × Json)
      ("body", hex a.body),
      ("body_requirement", a.bodyRequirement.id),
      ("invoke_requirement", a.invokeRequirement.id),
-     ("response_requirement", Req.responseDelivered.id)]
+     ("response_requirement", a.responseRequirement.id),
+     ("after", afterJson a.after),
+     ("response", responseExpectJson a.response)]
+
+partial def connJson : Conn → Json
+  | .node o cs =>
+    Json.mkObj (outcomeJson o ++
+      [("continuations", Json.arr (cs.map fun (k, c) =>
+        Json.mkObj [("offset", toJson k), ("next", connJson c)]).toArray)])
 
 def errorJson (msg : String) : Json :=
   Json.mkObj [("protocol", toJson protocolVersion), ("error", msg)]
 
-def respond (line : String) : Json :=
+/-- Read the optional response directive: what the application returns. -/
+def specOf (req : Json) : Except String ResponseSpec :=
+  match req.getObjVal? "respond" with
+  | .error _ => .ok {}
+  | .ok r => do
+    let status := (r.getObjValAs? Nat "status").toOption.getD 200
+    let readsBody := (r.getObjValAs? Bool "reads_body").toOption.getD true
+    let headers ← match r.getObjValAs? (Array (Array String)) "headers" with
+      | .ok hs => hs.toList.mapM fun pair =>
+        match pair.toList with
+        | [n, v] =>
+          match fromHex n, fromHex v with
+          | some n, some v => .ok (n.map lower, v)
+          | _, _ => .error "respond.headers must be hexadecimal"
+        | _ => .error "respond.headers entries must be [name, value]"
+      | .error _ => .ok []
+    .ok { status := status, headers := headers, readsBody := readsBody }
+
+def handle (line : String) : Json :=
   match Json.parse line with
   | .error e => errorJson s!"invalid JSON: {e}"
   | .ok req =>
     match req.getObjValAs? Nat "protocol" with
     | .ok 1 =>
       let id := (req.getObjVal? "id").toOption.getD Json.null
-      let reply (fields : List (String × Json)) : Json :=
-        Json.mkObj ([("protocol", toJson protocolVersion), ("id", id)] ++ fields)
+      let reply (j : Json) : Json :=
+        match j with
+        | .obj kvs => Json.mkObj ([("protocol", toJson protocolVersion), ("id", id)] ++ kvs.toList)
+        | other => other
       match req.getObjValAs? String "op" with
       | .ok "requirements" =>
-        reply [("requirements", Json.arr (Req.all.map requirementJson).toArray)]
+        reply (Json.mkObj [("requirements", Json.arr (Req.all.map requirementJson).toArray)])
       | .ok "judge" =>
-        match req.getObjValAs? String "input", req.getObjValAs? (Array String) "chunks" with
-        | .ok input, _ =>
-          match fromHex input with
-          | some bs => reply (outcomeJson (judge bs))
-          | none => errorJson "input is not hexadecimal"
-        | _, .ok chunks =>
-          match chunks.toList.mapM fromHex with
-          | some cs => reply (outcomeJson (judgeChunks cs))
-          | none => errorJson "chunks are not hexadecimal"
-        | _, _ => errorJson "judge needs \"input\" or \"chunks\""
+        match specOf req with
+        | .error e => errorJson e
+        | .ok spec =>
+          match req.getObjValAs? String "input", req.getObjValAs? (Array String) "chunks" with
+          | .ok input, _ =>
+            match fromHex input with
+            | some bs => reply (connJson (judgeConnection spec bs))
+            | none => errorJson "input is not hexadecimal"
+          | _, .ok chunks =>
+            match chunks.toList.mapM fromHex with
+            | some cs => reply (connJson (judgeConnection spec cs.flatten))
+            | none => errorJson "chunks are not hexadecimal"
+          | _, _ => errorJson "judge needs \"input\" or \"chunks\""
       | _ => errorJson "unknown op"
     | _ => errorJson "unsupported protocol version"
 
@@ -126,7 +194,7 @@ partial def serve (stdin stdout : IO.FS.Stream) : IO Unit := do
   if line.isEmpty then return
   let line := line.trimAscii.toString
   unless line.isEmpty do
-    stdout.putStrLn (respond line).compress
+    stdout.putStrLn (handle line).compress
     stdout.flush
   serve stdin stdout
 

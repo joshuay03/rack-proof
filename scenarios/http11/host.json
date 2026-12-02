@@ -1,0 +1,11 @@
+{
+  "scenarios": [
+    {"id": "host/userinfo", "expect": "reject", "input": "GET / HTTP/1.1\r\nHost: user@example.com\r\n\r\n"},
+    {"id": "host/path", "expect": "reject", "input": "GET / HTTP/1.1\r\nHost: example.com/path\r\n\r\n"},
+    {"id": "host/two-values", "expect": "reject", "input": "GET / HTTP/1.1\r\nHost: a.example, b.example\r\n\r\n"},
+    {"id": "host/empty", "expect": "accept", "description": "an empty Host is how a client says the target has no authority", "input": "GET / HTTP/1.1\r\nHost:\r\n\r\n"},
+    {"id": "host/ipv6", "expect": "accept", "input": "GET / HTTP/1.1\r\nHost: [::1]:8080\r\n\r\n"},
+    {"id": "host/empty-port", "expect": "accept", "description": "port = *DIGIT may be empty", "input": "GET / HTTP/1.1\r\nHost: example.com:\r\n\r\n"},
+    {"id": "host/absolute-form-overrides", "expect": "accept", "description": "the authority of an absolute-form target, not Host, is the request's host", "input": "GET http://target.example/x HTTP/1.1\r\nHost: other.example\r\n\r\n"}
+  ]
+}

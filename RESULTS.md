@@ -12,9 +12,9 @@ Rack requirements.
 
 | Server | Version | Scenarios | Passed | Failed | Unsupported | HTTP | Rack | Security policy |
 | --- | --- | ---: | ---: | ---: | ---: | --- | --- | --- |
-| puma | 8.1.4 | 724 | 712 | 10 | 2 | **fail** (10) | pass | pass |
-| falcon | 0.57.0 | 724 | 361 | 361 | 2 | **fail** (18) | **fail** (339) | **fail** (11) |
-| pitchfork | 0.19.0 | 724 | 650 | 72 | 2 | **fail** (69) | pass | **fail** (3) |
+| puma | 8.1.4 | 778 | 733 | 45 | 0 | **fail** (44) | **fail** (1) | pass |
+| falcon | 0.57.0 | 778 | 405 | 373 | 0 | **fail** (36) | **fail** (330) | **fail** (15) |
+| pitchfork | 0.19.0 | 778 | 653 | 125 | 0 | **fail** (123) | **fail** (37) | pass |
 
 Generated scenarios use seed 20261202. Baselines are not applied here: every failure is counted.
 
@@ -22,23 +22,34 @@ Generated scenarios use seed 20261202. Baselines are not applied here: every fai
 
 | Requirement | Category | puma | falcon | pitchfork |
 | --- | --- | ---: | ---: | ---: |
+| `HTTP-CHUNK-EXT-IGNORED` | HTTP | 1 | 9 | 2 |
+| `HTTP-CHUNKED-MALFORMED` | HTTP | 6 | 2 | 2 |
 | `HTTP-CONTENT-LENGTH-INVALID` | HTTP | 0 | 0 | 17 |
 | `HTTP-CONTENT-LENGTH-REPEATED` | HTTP | 0 | 0 | 4 |
+| `HTTP-FRAMING-ERROR-CLOSE` | HTTP | 0 | 8 | 13 |
+| `HTTP-HEAD-NO-CONTENT` | HTTP | 0 | 0 | 43 |
 | `HTTP-HOST-DUPLICATE` | HTTP | 10 | 0 | 10 |
-| `HTTP-HOST-MISSING` | HTTP | 0 | 6 | 8 |
-| `HTTP-LINE-TERMINATOR` | HTTP | 0 | 0 | 2 |
-| `HTTP-TARGET-ABSOLUTE-FORM` | HTTP | 0 | 2 | 10 |
-| `HTTP-TRANSFER-ENCODING-AND-CONTENT-LENGTH` | HTTP | 0 | 0 | 11 |
+| `HTTP-HOST-INVALID` | HTTP | 3 | 3 | 3 |
+| `HTTP-HOST-MISSING` | HTTP | 0 | 7 | 9 |
+| `HTTP-LINE-TERMINATOR` | HTTP | 1 | 0 | 4 |
+| `HTTP-NO-1XX-TO-1.0` | HTTP | 2 | 0 | 0 |
+| `HTTP-NO-CONTENT-STATUS` | HTTP | 0 | 1 | 0 |
+| `HTTP-TARGET-ABSOLUTE-FORM` | HTTP | 20 | 2 | 10 |
+| `HTTP-TARGET-TOO-LONG` | HTTP | 1 | 1 | 0 |
+| `HTTP-TRANSFER-ENCODING-AND-CONTENT-LENGTH` | HTTP | 0 | 0 | 12 |
+| `HTTP-TRANSFER-ENCODING-CLOSE` | HTTP | 0 | 3 | 0 |
 | `HTTP-TRANSFER-ENCODING-IN-1.0` | HTTP | 0 | 2 | 2 |
 | `HTTP-TRANSFER-ENCODING-NOT-CHUNKED` | HTTP | 0 | 8 | 5 |
-| `RACK-APP-INVOKED-ONCE` | Rack | 0 | 30 | 0 |
-| `RACK-ENV-CONTENT-FIELDS` | Rack | 0 | 30 | 0 |
-| `RACK-ENV-HTTP-FIELDS` | Rack | 0 | 304 | 0 |
+| `RACK-APP-INVOKED-ONCE` | Rack | 1 | 32 | 37 |
+| `RACK-ENV-CONTENT-FIELDS` | Rack | 0 | 29 | 0 |
+| `RACK-ENV-HTTP-FIELDS` | Rack | 0 | 278 | 0 |
 | `RACK-ENV-NO-HTTP-CONTENT` | Rack | 0 | 1 | 0 |
-| `RACK-INPUT-BODY` | Rack | 0 | 23 | 0 |
-| `RACK-RESPONSE-DELIVERED` | Rack | 0 | 26 | 0 |
-| `SEC-FIELD-NAME-UNDERSCORE` | Security policy | 0 | 6 | 0 |
-| `SEC-REQUEST-LINE-SYNTAX` | Security policy | 0 | 0 | 3 |
+| `RACK-FIELD-REPEATED-SINGLETON` | Rack | 0 | 6 | 0 |
+| `RACK-INPUT-BODY` | Rack | 0 | 11 | 0 |
+| `RACK-METHOD-FAITHFUL` | Rack | 0 | 6 | 0 |
+| `RACK-OPTIONS-ASTERISK` | Rack | 0 | 3 | 0 |
+| `RACK-RESPONSE-DELIVERED` | Rack | 0 | 20 | 0 |
+| `SEC-FIELD-NAME-UNDERSCORE` | Security policy | 0 | 10 | 0 |
 | `SEC-TARGET-CONTROL-OCTET` | Security policy | 0 | 5 | 0 |
 
 Numbers are failing scenarios. Each requirement's text and citation is printed by `rack-proof requirements`.
@@ -48,15 +59,16 @@ Numbers are failing scenarios. Each requirement's text and citation is printed b
 These are "should"-level requirements. They do not affect a server's result.
 
 - puma: `HTTP-REQUEST-TARGET-INVALID` in 17 scenarios
-- puma: `HTTP-TRANSFER-CODING-UNKNOWN` in 6 scenarios
+- puma: `HTTP-RESPONSE-VERSION` in 119 scenarios
 - puma: `HTTP-VERSION-MAJOR` in 3 scenarios
 - falcon: `HTTP-EXPECT-UNKNOWN` in 3 scenarios
+- falcon: `HTTP-FIELD-VALUE-CONTROL` in 2 scenarios
 - falcon: `HTTP-REQUEST-TARGET-INVALID` in 14 scenarios
-- falcon: `HTTP-TRANSFER-CODING-UNKNOWN` in 6 scenarios
+- falcon: `HTTP-TRANSFER-CODING-UNKNOWN` in 5 scenarios
 - falcon: `HTTP-VERSION-MAJOR` in 3 scenarios
 - falcon: `HTTP-VERSION-MINOR` in 1 scenarios
-- falcon: `RACK-ENV-HTTP-CORRESPONDENCE` in 5 scenarios
+- falcon: `RACK-ENV-HTTP-CORRESPONDENCE` in 3 scenarios
+- pitchfork: `HTTP-MALFORMED-CLOSE` in 7 scenarios
 - pitchfork: `HTTP-REQUEST-TARGET-INVALID` in 8 scenarios
-- pitchfork: `HTTP-TRANSFER-CODING-UNKNOWN` in 6 scenarios
 - pitchfork: `HTTP-VERSION-MAJOR` in 3 scenarios
-- pitchfork: `RACK-ENV-HTTP-CORRESPONDENCE` in 472 scenarios
+- pitchfork: `RACK-ENV-HTTP-CORRESPONDENCE` in 508 scenarios

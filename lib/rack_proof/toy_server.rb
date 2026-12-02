@@ -40,12 +40,26 @@ module RackProof
       "short-body" => "loses the last octet of a request body",
       "raw-chunked-body" => "delivers a chunked body without decoding it",
       "content-length-over-chunked" => "frames by Content-Length when Transfer-Encoding is also present",
-      "ignore-transfer-coding" => "treats a request whose final transfer coding is not chunked as having no body"
+      "ignore-transfer-coding" => "treats a request whose final transfer coding is not chunked as having no body",
+      "ignore-connection-close" => "keeps the connection open after a request with Connection: close",
+      "http10-keep-open" => "keeps an HTTP/1.0 connection open without keep-alive",
+      "head-body" => "sends the application's body in response to HEAD",
+      "chunked-to-http10" => "answers HTTP/1.0 requests with a chunked response",
+      "length-in-204" => "sends Content-Length: 0 in 204 responses",
+      "unread-body-desync" => "does not skip a body the application left unread",
+      "lenient-chunk-line" => "accepts whitespace after a chunk size",
+      "merge-trailers" => "merges trailer fields into the environment",
+      "host-not-validated" => "accepts any Host value",
+      "chunk-size-wrap" => "reads chunk sizes modulo 2^32",
+      "truncated-body" => "hands the application a body that never fully arrived",
+      "host-header-over-target" => "puts the Host field, not the absolute-form authority, in HTTP_HOST",
     }.freeze
 
     TCHAR = "!#$%&'*+\\-.^_`|~0-9A-Za-z"
     TOKEN = /\A[#{TCHAR}]+\z/n
+    REG_NAME = /\A(?:[A-Za-z0-9\-._~!$&'()*+,;=]|%\h\h)*\z/n
     BadRequest = Class.new(StandardError)
+    Closed = Class.new(StandardError)
 
     def initialize(port:, mutation: nil, app: ProbeApp.new)
       @port = port
@@ -59,102 +73,209 @@ module RackProof
       server = TCPServer.new("127.0.0.1", @port)
       loop do
         client = server.accept
-        begin
-          serve(client)
+        Thread.new(client) do |c|
+          serve(c)
         rescue StandardError
           nil
         ensure
-          client.close unless client.closed?
+          c.close unless c.closed?
         end
       end
     end
 
+    # Serve requests on one connection until it must close.
     def serve(client)
-      head, rest = read_head(client)
-      return unless head
-
-      env = parse(head)
-      body = read_body(client, env, rest) or return
-      body = body.byteslice(0, [body.bytesize - 1, 0].max) if mutant?("short-body")
-      env["rack.input"] = StringIO.new(body)
-      env["CONTENT_LENGTH"] = body.bytesize.to_s if env.delete("toy.chunked")
-      status, headers, response_body = @app.call(env)
-      chunks = []
-      response_body.each { |part| chunks << part }
-      payload = env["REQUEST_METHOD"] == "HEAD" ? "" : chunks.join
-      lines = headers.map { |name, value| "#{name}: #{value}\r\n" }.join
-      client.write("HTTP/1.1 #{status} OK\r\n#{lines}connection: close\r\n\r\n#{payload}")
+      @buffer = String.new(encoding: Encoding::BINARY)
+      loop do
+        @buffer = @buffer.sub(/\A(?:\r\n)+/n, "") # RFC 9112 §2.2: ignore empty lines before a request
+        head = read_head(client) or return
+        keep = handle(client, head)
+        return unless keep
+      end
     rescue BadRequest
       client.write("HTTP/1.1 400 Bad Request\r\ncontent-length: 0\r\nconnection: close\r\n\r\n")
+    rescue Closed
+      nil
     end
 
-    # Read up to the end of the head. Returns the head and whatever arrived
-    # after it, or nil if the client goes away or stalls first.
-    def read_head(client)
-      buffer = String.new(encoding: Encoding::BINARY)
-      until (index = buffer.index("\r\n\r\n"))
-        unless client.wait_readable(mutant?("eager-dispatch") ? 0.05 : 10)
-          return eager_head(buffer)
-        end
+    # Handle one request. Returns whether the connection may stay open.
+    def handle(client, head)
+      @authority = nil
+      env, framing = parse(head)
+      body = read_body(client, env, framing)
+      body = body.byteslice(0, [body.bytesize - 1, 0].max) if mutant?("short-body")
+      env["rack.input"] = StringIO.new(body)
+      env["CONTENT_LENGTH"] = body.bytesize.to_s if framing[:chunked] && !mutant?("raw-chunked-body")
+      status, headers, response_body = @app.call(env)
+      # A defective server that leaves an unread body in the stream.
+      @buffer = body + @buffer if mutant?("unread-body-desync") && env["rack.input"].pos.zero? && !framing[:chunked]
+      persist = persistent?(env, framing)
+      write_response(client, env, status, headers, response_body, persist)
+      persist
+    end
 
-        begin
-          chunk = client.read_nonblock(65_536)
-        rescue EOFError, SystemCallError
-          return nil
+    def persistent?(env, framing)
+      options = env["HTTP_CONNECTION"].to_s.downcase.split(",").map(&:strip)
+      return true if mutant?("ignore-connection-close") && options.include?("close")
+      return false if options.include?("close") || framing[:close]
+      return true if mutant?("http10-keep-open")
+
+      env["SERVER_PROTOCOL"] != "HTTP/1.0" || options.include?("keep-alive")
+    end
+
+    def write_response(client, env, status, headers, response_body, persist)
+      content = String.new(encoding: Encoding::BINARY)
+      response_body.each { |part| content << part.b }
+      response_body.close if response_body.respond_to?(:close)
+      head_request = env["REQUEST_METHOD"] == "HEAD"
+      no_content = head_request || status == 204 || status == 304 || status < 200
+      http10 = env["SERVER_PROTOCOL"] == "HTTP/1.0"
+      lines = headers.flat_map { |name, value| Array(value).map { |v| "#{name}: #{v}\r\n" } }.join
+      framing = ""
+      if status == 204 && mutant?("length-in-204")
+        framing = "content-length: 0\r\n"
+      elsif !no_content && !headers.keys.any? { |k| k.casecmp?("content-length") }
+        if http10 && !mutant?("chunked-to-http10")
+          persist = false
+        else
+          framing = "transfer-encoding: chunked\r\n"
+          content = "#{content.bytesize.to_s(16)}\r\n#{content}\r\n0\r\n\r\n".b unless content.empty?
+          content = "0\r\n\r\n".b if content.empty?
         end
-        buffer.chomp!("\r") if mutant?("split-crlf")
-        buffer << chunk
-        return nil if buffer.bytesize > 65_536
       end
-      [buffer.byteslice(0, index), buffer.byteslice(index + 4..)]
+      connection = persist ? (http10 ? "connection: keep-alive\r\n" : "") : "connection: close\r\n"
+      payload = no_content && !(head_request && mutant?("head-body")) ? "" : content
+      client.write("HTTP/1.1 #{status} OK\r\n#{lines}#{framing}#{connection}\r\n#{payload}")
     end
 
-    def eager_head(buffer)
+    # Read up to the end of the next head. Returns the head, or nil if the
+    # client goes away or stalls first.
+    def read_head(client)
+      until (index = @buffer.index("\r\n\r\n"))
+        unless client.wait_readable(mutant?("eager-dispatch") ? 0.05 : 10)
+          return eager_head
+        end
+
+        chunk = read_more(client) or return nil
+        @buffer.chomp!("\r") if mutant?("split-crlf")
+        @buffer << chunk
+        raise BadRequest if @buffer.bytesize > 65_536
+      end
+      head = @buffer.byteslice(0, index)
+      @buffer = @buffer.byteslice(index + 4..)
+      head
+    end
+
+    def eager_head
       return nil unless mutant?("eager-dispatch")
 
-      index = buffer.rindex("\r\n")
-      index && [buffer.byteslice(0, index), "".b]
+      index = @buffer.rindex("\r\n")
+      return nil unless index
+
+      head = @buffer.byteslice(0, index)
+      @buffer = "".b
+      head
     end
 
-    # Read the request body, given what already arrived after the head.
-    def read_body(client, env, buffer)
-      if env["toy.chunked"] && !mutant?("content-length-over-chunked")
-        loop do
-          decoded = dechunk(buffer)
-          return mutant?("raw-chunked-body") ? buffer : decoded if decoded
-          return nil unless more(client, buffer)
-        end
-      end
-      length = env["CONTENT_LENGTH"].to_i
-      (return nil unless more(client, buffer)) while buffer.bytesize < length
-      buffer.byteslice(0, length)
-    end
-
-    def more(client, buffer)
-      return false unless client.wait_readable(10)
-
-      buffer << client.read_nonblock(65_536)
-      true
+    def read_more(client)
+      client.read_nonblock(65_536)
+    rescue IO::WaitReadable
+      ""
     rescue EOFError, SystemCallError
-      false
+      nil
     end
 
-    # The content of a complete chunked body, or nil if it is not complete.
-    def dechunk(data)
+    # Make sure at least +n+ octets are buffered; raise Closed if the client
+    # goes away first.
+    def fill(client, n)
+      while @buffer.bytesize < n
+        raise Closed unless client.wait_readable(10)
+
+        chunk = read_more(client)
+        raise Closed if chunk.nil?
+
+        @buffer << chunk
+      end
+    end
+
+    # Read the request body. The octets of the body are removed from the
+    # buffer, so the next request starts after it.
+    def read_body(client, env, framing)
+      if framing[:chunked]
+        mutant?("raw-chunked-body") ? raw_chunked(client) : dechunk(client, env)
+      else
+        length = framing[:length]
+        if mutant?("truncated-body")
+          client.wait_readable(0.3)
+          @buffer << (read_more(client) || "")
+          length = [length, @buffer.bytesize].min
+        end
+        fill(client, length)
+        body = @buffer.byteslice(0, length)
+        @buffer = @buffer.byteslice(length..)
+        body
+      end
+    end
+
+    def chunk_line(client)
+      until (index = @buffer.index("\r\n"))
+        raise BadRequest if @buffer.include?("\n")
+
+        fill(client, @buffer.bytesize + 1)
+      end
+      line = @buffer.byteslice(0, index)
+      @buffer = @buffer.byteslice(index + 2..)
+      raise BadRequest if line.match?(/[\r\n]/n)
+
+      line
+    end
+
+    CHUNK_EXT = /\A(?:[ \t]*;[ \t]*[#{TCHAR}]+(?:[ \t]*=[ \t]*(?:[#{TCHAR}]+|"(?:[^"\\\x00-\x08\x0a-\x1f\x7f]|\\[\t \x21-\x7e\x80-\xff])*"))?)*\z/n
+
+    def dechunk(client, env)
       out = String.new(encoding: Encoding::BINARY)
-      at = 0
       loop do
-        line_end = data.index("\r\n", at) or return nil
-        raise BadRequest unless (m = data.byteslice(at, line_end - at).match(/\A(\h+)(;.*)?\z/n))
+        line = chunk_line(client)
+        line = line.rstrip if mutant?("lenient-chunk-line")
+        size_text = line[/\A\h+/n]
+        raise BadRequest unless size_text && line.byteslice(size_text.bytesize..).match?(CHUNK_EXT)
 
-        size = m[1].to_i(16)
-        at = line_end + 2
-        return data.index("\r\n\r\n", at - 2) && out if size.zero?
-        return nil if data.bytesize < at + size + 2
-        raise BadRequest unless data.byteslice(at + size, 2) == "\r\n"
+        size = size_text.to_i(16)
+        size %= 2**32 if mutant?("chunk-size-wrap")
+        if size.zero?
+          trailers(client, env)
+          return out
+        end
+        fill(client, size + 2)
+        raise BadRequest unless @buffer.byteslice(size, 2) == "\r\n"
 
-        out << data.byteslice(at, size)
-        at += size + 2
+        out << @buffer.byteslice(0, size)
+        @buffer = @buffer.byteslice(size + 2..)
+      end
+    end
+
+    def trailers(client, env)
+      loop do
+        line = chunk_line(client)
+        return if line.empty?
+
+        name, value = line.split(":", 2)
+        raise BadRequest unless value && name.match?(TOKEN)
+
+        env["HTTP_#{name.upcase.tr("-", "_")}"] = value.strip if mutant?("merge-trailers")
+      end
+    end
+
+    def raw_chunked(client)
+      start = String.new(encoding: Encoding::BINARY)
+      loop do
+        index = @buffer.index("0\r\n\r\n")
+        if index && (index.zero? || @buffer.byteslice(index - 2, 2) == "\r\n")
+          start << @buffer.byteslice(0, index + 5)
+          @buffer = @buffer.byteslice(index + 5..)
+          return start
+        end
+        fill(client, @buffer.bytesize + 1)
       end
     end
 
@@ -164,10 +285,8 @@ module RackProof
       request_line, *field_lines = head.split("\r\n", -1)
       method, target, minor = parse_request_line(request_line.to_s)
       fields = parse_fields(unfold(field_lines))
-      chunked = check_fields(fields, minor)
-      env = build_env(method, target, minor, fields)
-      env["toy.chunked"] = true if chunked
-      env
+      framing = check_fields(fields, minor)
+      [build_env(method, target, minor, fields), framing]
     end
 
     def unfold(lines)
@@ -183,17 +302,27 @@ module RackProof
         return [m[1], m[2], "1"]
       end
 
-      m = line.match(%r{\A([#{TCHAR}]+) ([^ ]+) HTTP/1\.([01])\z}n) or raise BadRequest
+      m = line.match(%r{\A([#{TCHAR}]+) ([^ ]+) HTTP/1\.(\d)\z}n) or raise BadRequest
       method, target, minor = m.captures
+      minor = "1" if minor.to_i > 1
       raise BadRequest if target.match?(/[\x00-\x20\x7f]/n) && !mutant?("control-in-target")
+      raise BadRequest if target.include?("#")
 
-      if (absolute = target.match(%r{\Ahttps?://[^/?]+(.*)\z}in))
+      if (absolute = target.match(%r{\Ahttps?://(?:[^/?@]*@)?([^/?]+)(.*)\z}in))
         raise BadRequest if mutant?("reject-absolute-form")
 
-        target = absolute[1].start_with?("/") ? absolute[1] : "/#{absolute[1]}" unless mutant?("absolute-form-raw")
+        @authority = absolute[1]
+        path = absolute[2]
+        target = path.start_with?("/") ? path : "/#{path}" unless mutant?("absolute-form-raw")
+      elsif target == "*"
+        raise BadRequest unless method == "OPTIONS"
+      elsif method == "CONNECT"
+        raise BadRequest unless target.match?(/\A[A-Za-z0-9.\-]+:\d+\z/n)
       else
         raise BadRequest unless target.start_with?("/")
       end
+      raise BadRequest if target.match?(/%(?!\h\h)/n)
+
       method = method.upcase if mutant?("upcase-method")
       [method, target, minor]
     end
@@ -217,23 +346,34 @@ module RackProof
       end
     end
 
-    # Validate Host and the framing fields. Returns whether the body is chunked.
+    # Validate Host and the framing fields. Returns the body framing.
     def check_fields(fields, minor)
-      hosts = fields.count { |name, _| name == "host" }
-      raise BadRequest if hosts > 1 && !mutant?("duplicate-host")
-      raise BadRequest if hosts.zero? && minor == "1" && !mutant?("no-host-check")
+      hosts = fields.select { |name, _| name == "host" }.map(&:last)
+      raise BadRequest if hosts.length > 1 && !mutant?("duplicate-host")
+      raise BadRequest if hosts.empty? && minor == "1" && !mutant?("no-host-check")
+      raise BadRequest if hosts.length == 1 && !valid_host?(hosts.first) && !mutant?("host-not-validated")
 
       lengths = fields.select { |name, _| name == "content-length" }.map(&:last)
       codings = fields.select { |name, _| name == "transfer-encoding" }.map(&:last)
       unless mutant?("lenient-content-length")
         raise BadRequest if lengths.length > 1 || !lengths.all? { |v| v.match?(/\A[0-9]+\z/) }
       end
-      return false if codings.empty?
-      return true if mutant?("content-length-over-chunked") && !lengths.empty?
-      return false if mutant?("ignore-transfer-coding") && codings != ["chunked"] && minor == "1"
+      if codings.empty? || (mutant?("content-length-over-chunked") && !lengths.empty?)
+        return { chunked: false, length: lengths.first.to_i, close: false }
+      end
+      return { chunked: false, length: 0, close: false } if mutant?("ignore-transfer-coding") && codings.map(&:downcase) != ["chunked"] && minor == "1"
       raise BadRequest unless codings.map(&:downcase) == ["chunked"] && minor == "1" && lengths.empty?
 
-      true
+      { chunked: true, length: nil, close: false }
+    end
+
+    def valid_host?(value)
+      if value.start_with?("[")
+        value.match?(/\A\[[0-9A-Fa-f:.]+\](?::\d*)?\z/n)
+      else
+        host, port = value.split(":", 2)
+        host.to_s.match?(REG_NAME) && (port.nil? || port.match?(/\A\d*\z/))
+      end
     end
 
     def build_env(method, target, minor, fields)
@@ -247,15 +387,18 @@ module RackProof
         "QUERY_STRING" => mutant?("drop-query") ? "" : query.to_s,
         "SERVER_NAME" => "127.0.0.1",
         "SERVER_PORT" => @port.to_s,
-        "SERVER_PROTOCOL" => mutant?("protocol-always-1.1") ? "HTTP/1.1" : "HTTP/1.#{minor}"
+        "SERVER_PROTOCOL" => mutant?("protocol-always-1.1") ? "HTTP/1.1" : "HTTP/1.#{minor}",
+        "rack.url_scheme" => "http"
       }
       fields.each do |name, value|
         key = name.upcase.tr("-", "_")
         next if key == "CONTENT_LENGTH" && env.key?("CONTENT_LENGTH") && !mutant?("lenient-content-length")
+
         env["HTTP_CONTENT_LENGTH"] = value if key == "CONTENT_LENGTH" && mutant?("http-content-length")
         key = "HTTP_#{key}" unless %w[CONTENT_TYPE CONTENT_LENGTH].include?(key)
         env[key] = env.key?(key) && !mutant?("last-field-wins") ? "#{env[key]},#{value}" : value
       end
+      env["HTTP_HOST"] = @authority if @authority && !mutant?("host-header-over-target")
       env
     end
   end

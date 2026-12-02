@@ -38,7 +38,8 @@ module DocSteps
   end
 
   def scenario(state)
-    RackProof::Scenario.new(id: "documentation", input: state.fetch(:input), splits: state.fetch(:splits, []))
+    RackProof::Scenario.new(id: "documentation", input: state.fetch(:input), splits: state.fetch(:splits, []),
+                            respond: state[:respond])
   end
 
   # Servers are started on first use and shared by all examples.
@@ -66,6 +67,15 @@ steps(-> { {} }) do
   # fenced block cannot show.
   stimulus("A client sends these octets:") do |state, text|
     state.merge(input: DocSteps.unescape(text.chomp))
+  end
+
+  stimulus("The application answers with status {int} and no content.") do |state, status|
+    state.merge(respond: RackProof::Response.new(status: status, headers: [], body: ""))
+  end
+
+  stimulus("The application does not read the request body.") do |state|
+    state.merge(respond: RackProof::Response.new(status: 200, headers: [%w[content-length 2]], body: "ok",
+                                                 reads_body: false))
   end
 
   # The steps below tie a requirement of the Lean registry to its sources.
@@ -116,7 +126,7 @@ steps(-> { {} }) do
   # name the requirement.
   sensor("The oracle cites it.") do |state|
     id = state.fetch(:requirement)
-    verdict = DocSteps.oracle.judge(state.fetch(:input))
+    verdict = DocSteps.oracle.judge(state.fetch(:input), respond: state[:respond])
     raise "the oracle's #{verdict.kind} verdict does not cite #{id}" unless JSON.generate(verdict.raw).include?("\"#{id}\"")
 
     nil
