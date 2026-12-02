@@ -1,0 +1,235 @@
+# Rack Proof
+
+An executable formal specification and architecture-independent conformance framework for Ruby web servers.
+
+Rack Proof defines the correct observable relationship between HTTP clients and Rack applications. It derives conformance checks from a mathematically precise specification, verifies properties of that specification, and provides a foundation for implementation-level proofs of correctness.
+
+Servers participate without modification, regardless of their language, parser, concurrency model, or process architecture.
+
+Our long-term objective is to make correctness a mechanically verifiable property of Ruby web servers rather than a matter of convention, implementation history, or reviewer confidence.
+
+**Status:** Design agreed; implementation has not started. This document records the decisions made in the founding discussion and the proposed implementation plan. It is not a claim of existing conformance coverage or verified implementations.
+
+## Motivation
+
+Rack Proof grew out of reviewing changes to Puma's HTTP parser. Generated-parser equivalence checking is useful, but tying the specification to Ragel, C, Java, or a particular parser interface would limit its usefulness as implementations evolve.
+
+Puma may eventually support alternative parsers or a separate frontend process that parses and buffers requests, then communicates with Ruby workers. The same external correctness contract should remain applicable across such changes, and across independent Rack servers.
+
+Rack Proof is an ecosystem project, with Puma as its first consumer. It complements rather than replaces existing HTTP probes, Rack::Lint, application tests, and performance benchmarks such as Duel.
+
+## Goals
+
+All three are first-class goals:
+
+1. **Executable formal specification:** Define the permitted observable behavior of HTTP-to-Rack servers, and use that definition to derive conformance expectations.
+2. **Proofs of the specification:** Machine-check mathematical properties of the model and of the executable oracle.
+3. **Implementation refinement:** Enable individual server implementations to prove correspondence to the shared specification, including implementations with different parsers and process architectures.
+
+The third goal is outside V1. The first two are not deferred until after a conventional test suite has been built.
+
+Passing black-box conformance tests provides evidence of correctness, not a mathematical proof that an arbitrary implementation is correct for every input. Exhaustive bounded exploration proves only what is within its stated bounds. Implementation-level proofs require additional correspondence arguments.
+
+## Observable contract
+
+The external interfaces are the network client and the Rack application. Parser states, threads, processes, IPC, and language choices are implementation details.
+
+```text
+HTTP client <--> server under test <--> Rack application
+```
+
+Model observable event traces, including client input, application invocation, request metadata and body, application responses, network output, and resource lifecycle events as appropriate to the modeled scope.
+
+The specification defines a relation between input traces and permitted observable outcomes, rather than forcing a single exact result where the standards permit alternatives. A conforming implementation's observable traces must be permitted by the specification. Progress obligations must also be stated where appropriate so that an implementation that never responds cannot satisfy correctness vacuously.
+
+Do not turn current Puma behavior into normative requirements merely because it exists. Preserve exact semantic guarantees such as request data and isolation, while allowing differences in scheduling, chunk boundaries, and ordering wherever permitted. Features such as socket hijacking require explicit capability contracts.
+
+Keep the model reusable across:
+
+- Protocol-specific syntax and framing.
+- HTTP-to-Rack request/response semantics.
+- Server lifecycle and operational guarantees.
+
+The eventual architecture should accommodate HTTP/2 and HTTP/3 without duplicating protocol-independent Rack semantics.
+
+## Scope
+
+The final vision is the entire HTTP-to-Rack lifecycle, including parsing, request bodies, message framing, persistent connections and pipelining, response serialization and body lifecycle, request isolation, concurrency, buffering, backpressure, cancellation, resource limits, and server failures/shutdown.
+
+| Capability | Decision |
+| --- | --- |
+| HTTP/1.0 | V1 |
+| HTTP/1.1 | V1 |
+| HTTP/2 and HTTP/3 | Future; accommodate architecturally |
+| Rack 3 | V1 |
+| Rack 2 | Deferred |
+| TLS | Deferred |
+| Hijacking | Optional capability |
+| Operational correctness | Eventual scope |
+| Misbehaving Rack applications | Separate robustness tests, eventually |
+
+The first vertical slice is request-head parsing and Rack environment correspondence. Implementation staging is delegated; the milestones below are the proposed plan, not a restriction on the final scope. The harness should test direct connections initially rather than requiring a reverse proxy.
+
+## Normative sources and policy
+
+- [RFC 1945](https://www.rfc-editor.org/rfc/rfc1945.html) — HTTP/1.0.
+- [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html) — HTTP semantics.
+- [RFC 9112](https://www.rfc-editor.org/rfc/rfc9112.html) — HTTP/1.1 messaging.
+- [Rack 3 specification](https://rack.github.io/rack/3.2/SPEC_rdoc.html) — application-facing contract.
+- Rack Proof Security Policy — project-specific requirements where justified; to be written as requirements are identified.
+
+Pin authoritative document versions rather than silently tracking moving specifications. Give each normative requirement a stable identifier, a citation, and an executable definition.
+
+Allow every standards-compliant outcome when the standards permit alternatives. Where standards are silent, Rack Proof may introduce explicitly documented requirements, particularly for security. Do not silently treat project-specific policy as an RFC or Rack requirement.
+
+Report three distinct categories of conformance: HTTP, Rack, and project security requirements. Security requirements are mandatory for an overall passing result; distinguish failures of those requirements from failures of HTTP or Rack conformance. Distinguish required, recommended, permitted, and unspecified behavior. Recommendations are not mandatory conformance failures.
+
+Maintainer review is necessary to establish that the formal requirements accurately represent the standards and project policies. Mathematical verification does not itself resolve ambiguity in normative text.
+
+## Architecture
+
+Lean is the single source of truth for normative behavioral decisions. The executable oracle is derived from the Lean specification, rather than maintaining a separate normative Ruby parser that could drift.
+
+```text
+Normative requirements
+        |
+        v
+Lean formal specification ---> Machine-checked theorems
+        |
+        v
+Executable oracle <------> Ruby harness <------> unmodified server
+                                  |
+                                  v
+                         Observations and reports
+```
+
+- **Lean:** Formal relations, executable oracle, and machine-checked properties.
+- **Ruby:** Scenario generation, process orchestration, observation, shrinking and reporting, wherever practical.
+- **Adapters:** Start and configure servers; never decide correctness.
+- **Oracle boundary:** A versioned JSON protocol with lossless encoding of binary values, not an assumption that all wire bytes are UTF-8.
+- **Dependencies:** Formal toolchain dependencies are acceptable; prefer no native extensions in Rack Proof. Docker is acceptable.
+
+Start with a small explicitly supported domain. Unsupported cases must be reported as unsupported, never counted as passing.
+
+The intended verification chain connects the normative requirements to the formal model, the model to the executable oracle, and (eventually) the implementation to the model. Implementation-specific techniques such as generated-parser translation validation, source-level refinement, or proofs of internal IPC contracts can supplement the shared specification without binding it to one implementation.
+
+## Formal verification requirements
+
+Begin proving substantive properties immediately, rather than using Lean only as a programming language.
+
+The V1 proof objectives, within the modeled domain, are:
+
+- Deterministic interpretation where the standards require it, while permitting explicitly allowed alternatives.
+- Correct attribution of consumed bytes to request components.
+- Independence from input fragmentation.
+- Preservation of request boundaries and no unintended consumption of bytes belonging to another request.
+- Soundness and completeness of the executable conformance oracle relative to the formal relation.
+
+Proof-checking CI must reject incomplete proofs, unauthorized axioms, and uses of `sorry`. Audit theorem axiom dependencies. Pin the Lean and Ruby toolchains; specific versions have not been chosen.
+
+For future implementation refinement, prove that implementations produce observable behavior allowed by the shared contract. A model proof or a passing conformance run alone does not establish that correspondence.
+
+## Conformance harness
+
+- Servers require no modifications to participate.
+- The harness launches and manages the server; attaching to an already-running server is not required.
+- Supply a controlled, instrumented Rack application. Prefer reporting its observations in the HTTP response itself. An independent application-side channel is acceptable if needed, provided the server requires no modification.
+- Generate requests and scenarios from the specification, supplemented by hand-authored regression scenarios.
+- Exercise malformed and valid traffic, varied client write boundaries, and other conditions as the supported scope expands. Client write boundaries alone do not guarantee the server's internal read boundaries.
+- Use reproducible seeds. Produce minimized counterexamples, expected/permitted behavior, observed behavior, normative citations, and exact reproduction commands.
+- Support conformance baselines so existing failures can be recorded and new failures prevented.
+- Use mutation testing from the beginning: deliberately incorrect toy server behavior must be detected by the suite.
+- Preserve discovered defects as shared ecosystem regression scenarios.
+
+Use [Http11Probe](https://github.com/http-arena/Http11Probe) as a reference for scenarios and conformance baselines, but do not reuse any of its code.
+
+Initially target Puma, Falcon, and Pitchfork, covering threaded/native-parser, fiber-based asynchronous, and prefork process architectures. Other servers should be able to participate via adapters without changes to the specification or server implementation.
+
+Publish comparative conformance results for Rack servers, distinguishing normative failures, security requirements, and unsupported capabilities. Certification levels are deferred. CI runtime targets are not fixed yet.
+
+## Implementation plan
+
+The implementation sequence below is the proposed starting plan. The maintainer has delegated staging decisions; no implementation is implied by this document.
+
+| Milestone | Deliverable |
+| --- | --- |
+| M0 — Foundation | Repository, charter, architecture, pinned toolchains, proof-checking CI. |
+| M1 — Vertical slice | Lean oracle, Ruby harness launching unmodified Puma, initial HTTP/1.0 and HTTP/1.1 request scenarios, substantive machine-checked theorems. |
+| M2 — Request-head conformance | Request-line syntax, target forms, headers, Rack environment mapping, generated scenarios, mutation testing. |
+| M3 — Multi-server support | Falcon and Pitchfork, reproducible minimized failures, baselines, published results. |
+| M4 — Puma CI adoption | Pin Rack Proof in Puma CI and prevent new conformance failures. |
+| M5 — Complete HTTP lifecycle | Body framing, streaming, responses, persistent connections, pipelining, operational invariants. |
+| M6 — Implementation refinement | Mathematical correspondence between specific server implementations and the shared specification. |
+
+**V1 success criterion:** adoption into Puma CI.
+
+### First vertical slice
+
+Given a raw request such as:
+
+```http
+GET /hello?name=world HTTP/1.1
+Host: example.com
+```
+
+Derive permitted Rack observations from the Lean oracle and compare them to what a controlled Rack application sees under unmodified Puma. This includes method, path, query and protocol within the supported domain.
+
+The initial implementation PR should establish:
+
+- [ ] Charter and architecture documented.
+- [ ] Pinned Lean and Ruby toolchains.
+- [ ] Lean executable oracle builds.
+- [ ] Ruby harness launches unmodified Puma.
+- [ ] HTTP/1.0 and HTTP/1.1 scenarios pass.
+- [ ] At least one substantive machine-checked theorem.
+- [ ] Deliberately incorrect server behavior is detected.
+- [ ] CI checks tests and proof dependencies.
+
+The full V1 proof objectives remain as stated above.
+
+### Proposed repository layout
+
+This is the previously discussed implementation layout, not a commitment to particular dependencies, file contents, or toolchain versions.
+
+```text
+rack-proof/
+  README.md
+  AGENTS.md
+  LICENSE
+  Gemfile
+  rack-proof.gemspec
+  formal/
+    lean-toolchain
+    lakefile.lean
+    RackProof/
+      HTTP/
+      Rack/
+      Security/
+      Proofs/
+    Main.lean
+  lib/rack_proof/
+    harness.rb
+    oracle.rb
+    scenario.rb
+    generator.rb
+    shrinker.rb
+    adapters/
+      puma.rb
+      falcon.rb
+      pitchfork.rb
+  scenarios/
+    http10/
+    http11/
+    rack/
+    security/
+    regressions/
+  baselines/
+  test/
+  .github/workflows/
+```
+
+## Governance
+
+Rack Proof is an independent public project at [nateberkopec/rack-proof](https://github.com/nateberkopec/rack-proof). Nate Berkopec is the specification authority.
+
+The project will publish results across Rack servers. Versioned certification levels may be considered later. No license, exact toolchain versions, concrete security policy rules, fixed CI budget, or certification scheme has been chosen in the founding discussion.
