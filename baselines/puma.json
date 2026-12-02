@@ -5854,6 +5854,12 @@
     },
     {
       "requirement": "HTTP-NO-1XX-TO-1.0",
+      "input_hex": "474554202f20485454502f312e300d0a486f73743a206578616d706c652e636f6d0d0a0d0a",
+      "input": "GET / HTTP/1.0\\r\\nHost: example.com\\r\\n\\r\\n",
+      "scenario": "rack/early-hints-http10"
+    },
+    {
+      "requirement": "HTTP-NO-1XX-TO-1.0",
       "input_hex": "504f5354202f20485454502f312e300d0a4578706563743a203130302d636f6e74696e75650d0a436f6e74656e742d4c656e6774683a20320d0a0d0a6f6b",
       "input": "POST / HTTP/1.0\\r\\nExpect: 100-continue\\r\\nContent-Length: 2\\r\\n\\r\\nok",
       "scenario": "responses/http10-expect-continue"
