@@ -105,6 +105,7 @@ Executable oracle <------> Ruby harness <------> unmodified server
 
 - **Lean:** Formal relations, executable oracle, and machine-checked properties.
 - **Ruby:** Scenario generation, process orchestration, observation, shrinking and reporting, wherever practical.
+- **[Varar](https://github.com/varar-dev/varar):** Executable Markdown documentation and acceptance tests for Rack Proof. Use Varar to verify documented examples and end-to-end behavior through the Ruby harness and Lean oracle; Lean remains the source of normative conformance decisions.
 - **Adapters:** Start and configure servers; never decide correctness.
 - **Oracle boundary:** A versioned JSON protocol with lossless encoding of binary values, not an assumption that all wire bytes are UTF-8.
 - **Dependencies:** Formal toolchain dependencies are acceptable; prefer no native extensions in Rack Proof. Docker is acceptable.
@@ -138,6 +139,7 @@ For future implementation refinement, prove that implementations produce observa
 - Exercise malformed and valid traffic, varied client write boundaries, and other conditions as the supported scope expands. Client write boundaries alone do not guarantee the server's internal read boundaries.
 - Use reproducible seeds. Produce minimized counterexamples, expected/permitted behavior, observed behavior, normative citations, and exact reproduction commands.
 - Support conformance baselines so existing failures can be recorded and new failures prevented.
+- Use Varar for executable acceptance documentation, so documented examples are checked in CI rather than drifting from the implementation.
 - Use mutation testing from the beginning: deliberately incorrect toy server behavior must be detected by the suite.
 - Preserve discovered defects as shared ecosystem regression scenarios.
 
@@ -183,7 +185,8 @@ The initial implementation PR should establish:
 - [ ] HTTP/1.0 and HTTP/1.1 scenarios pass.
 - [ ] At least one substantive machine-checked theorem.
 - [ ] Deliberately incorrect server behavior is detected.
-- [ ] CI checks tests and proof dependencies.
+- [ ] Varar acceptance documentation executes successfully.
+- [ ] CI checks tests, including Varar acceptance tests, and proof dependencies.
 
 The full V1 proof objectives remain as stated above.
 
