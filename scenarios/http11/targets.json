@@ -1,0 +1,18 @@
+{
+  "scenarios": [
+    {"id": "http11/absolute-form-with-query", "expect": "accept", "description": "PATH_INFO and QUERY_STRING come from the target's path and query", "input": "GET http://example.org:8080/a/b?c=d HTTP/1.1\r\nHost: example.com\r\n\r\n"},
+    {"id": "http11/absolute-form-empty-path", "expect": "accept", "description": "an empty path in absolute-form denotes /", "input": "GET http://example.org HTTP/1.1\r\nHost: example.com\r\n\r\n"},
+    {"id": "http11/absolute-form-https-uppercase-scheme", "expect": "accept", "input": "GET HTTPS://example.org/x HTTP/1.1\r\nHost: example.com\r\n\r\n"},
+    {"id": "http11/absolute-form-without-host", "expect": "reject", "description": "Host is still required", "input": "GET http://example.org/ HTTP/1.1\r\n\r\n"},
+    {"id": "http11/asterisk-not-options", "expect": "reject", "input": "GET * HTTP/1.1\r\nHost: example.com\r\n\r\n"},
+    {"id": "http11/connect-authority-form", "expect": "choice", "input": "CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\n\r\n"},
+    {"id": "http11/authority-form-not-connect", "expect": "reject", "input": "GET example.com:443 HTTP/1.1\r\nHost: example.com\r\n\r\n"},
+    {"id": "http11/fragment-in-target", "expect": "reject", "description": "a fragment is not part of a request-target; rejecting is recommended, not required", "input": "GET /page#section HTTP/1.1\r\nHost: example.com\r\n\r\n"},
+    {"id": "http11/invalid-percent-encoding", "expect": "reject", "input": "GET /a%zz HTTP/1.1\r\nHost: example.com\r\n\r\n"},
+    {"id": "http11/other-scheme", "expect": "reject", "input": "GET ftp://example.org/ HTTP/1.1\r\nHost: example.com\r\n\r\n"},
+    {"id": "http11/unknown-method", "expect": "choice", "input": "PROPFIND /dav HTTP/1.1\r\nHost: example.com\r\n\r\n"},
+    {"id": "http11/trace", "expect": "choice", "input": "TRACE / HTTP/1.1\r\nHost: example.com\r\n\r\n"},
+    {"id": "http11/version-1.2", "expect": "choice", "description": "a higher minor version is processed as HTTP/1.1, or refused", "input": "GET / HTTP/1.2\r\nHost: example.com\r\n\r\n"},
+    {"id": "http11/version-0.9", "expect": "reject", "input": "GET / HTTP/0.9\r\nHost: example.com\r\n\r\n"}
+  ]
+}

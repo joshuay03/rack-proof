@@ -1,6 +1,115 @@
 {
   "version": 2,
   "oaths": {
+    "docs/alternatives.md": {
+      "sourceHash": "fnv1a:37a25754",
+      "examples": [
+        {
+          "name": "A client sends this request head:",
+          "line": 13
+        },
+        {
+          "name": "The oracle permits a choice, citing \"HTTP-OBS-FOLD\"",
+          "line": 22
+        },
+        {
+          "name": "The permitted alternatives are:",
+          "line": 24
+        },
+        {
+          "name": "The server \"puma\" passes",
+          "line": 31
+        },
+        {
+          "name": "The server \"toy\" passes",
+          "line": 33
+        },
+        {
+          "name": "A client sends this request head:",
+          "line": 38
+        },
+        {
+          "name": "The server \"toy:unfold-without-space\" fails, violating \"HTTP-OBS-FOLD\"",
+          "line": 47
+        },
+        {
+          "name": "A client sends this request head:",
+          "line": 54
+        },
+        {
+          "name": "The oracle permits a choice, citing \"RACK-METHOD-FAITHFUL\"",
+          "line": 61
+        },
+        {
+          "name": "The server \"puma\" passes",
+          "line": 63
+        },
+        {
+          "name": "The server \"toy:upcase-method\" fails, violating \"RACK-METHOD-FAITHFUL\"",
+          "line": 65
+        },
+        {
+          "name": "A client sends this request head:",
+          "line": 73
+        },
+        {
+          "name": "The head is followed by these lines of a chunked body:",
+          "line": 82
+        },
+        {
+          "name": "The oracle permits a choice, citing \"HTTP-TRANSFER-ENCODING-AND-CONTENT-LENGTH\"",
+          "line": 91
+        },
+        {
+          "name": "The server \"puma\" passes",
+          "line": 93
+        },
+        {
+          "name": "The server \"toy:content-length-over-chunked\" fails, violating \"HTTP-TRANSFER-ENCODING-AND-CONTENT-LENGTH\"",
+          "line": 95
+        },
+        {
+          "name": "A client sends this request head:",
+          "line": 102
+        },
+        {
+          "name": "The head is followed by these lines of a chunked body:",
+          "line": 110
+        },
+        {
+          "name": "The oracle's verdict is \"accept\"",
+          "line": 121
+        },
+        {
+          "name": "The application must read the body \"hello world\"",
+          "line": 123
+        },
+        {
+          "name": "The server \"puma\" passes",
+          "line": 125
+        },
+        {
+          "name": "The server \"toy:raw-chunked-body\" fails, violating \"RACK-INPUT-BODY\"",
+          "line": 127
+        },
+        {
+          "name": "A client sends this request head:",
+          "line": 134
+        },
+        {
+          "name": "The application must observe:",
+          "line": 141
+        },
+        {
+          "name": "The server \"puma\" passes",
+          "line": 148
+        },
+        {
+          "name": "The server \"toy:reject-absolute-form\" fails, violating \"HTTP-TARGET-ABSOLUTE-FORM\"",
+          "line": 150
+        }
+      ]
+    },
     "docs/detecting-defects.md": {
       "sourceHash": "fnv1a:b1829585",
       "examples": [
@@ -96,80 +205,84 @@
       ]
     },
     "docs/rejections.md": {
-      "sourceHash": "fnv1a:0d57ed74",
+      "sourceHash": "fnv1a:c2e3cab6",
       "examples": [
         {
           "name": "A client sends this request head:",
-          "line": 12
+          "line": 13
         },
         {
           "name": "The oracle requires the server to reject it, citing \"HTTP-HOST-MISSING\"",
-          "line": 19
+          "line": 20
         },
         {
           "name": "The server \"puma\" passes",
-          "line": 21
+          "line": 22
         },
         {
           "name": "A client sends this request head:",
-          "line": 26
+          "line": 27
         },
         {
           "name": "The oracle requires the server to reject it, citing \"HTTP-FIELD-WS-BEFORE-COLON\"",
-          "line": 34
+          "line": 35
         },
         {
           "name": "The server \"puma\" passes",
-          "line": 36
+          "line": 37
         },
         {
           "name": "A client sends this request head:",
-          "line": 42
+          "line": 43
         },
         {
           "name": "The oracle requires the server to reject it, citing \"SEC-REQUEST-LINE-SYNTAX\"",
-          "line": 49
+          "line": 50
         },
         {
           "name": "The server \"puma\" passes",
-          "line": 51
+          "line": 52
         },
         {
           "name": "A client sends these lines, but not the empty line that ends the head:",
-          "line": 59
+          "line": 60
         },
         {
           "name": "The oracle's verdict is \"incomplete\"",
-          "line": 66
+          "line": 67
         },
         {
           "name": "The server \"puma\" passes",
-          "line": 68
+          "line": 69
         },
         {
           "name": "A client sends this request head:",
-          "line": 77
+          "line": 79
+        },
+        {
+          "name": "The head is followed by this body:",
+          "line": 87
         },
         {
           "name": "The oracle's verdict is \"unsupported\"",
-          "line": 85
+          "line": 93
         },
         {
           "name": "A client sends this request head:",
-          "line": 94
-        },
-        {
-          "name": "The oracle requires the server to reject it, citing \"HTTP-HOST-DUPLICATE\"",
           "line": 102
         },
         {
+          "name": "The oracle requires the server to reject it, citing \"HTTP-HOST-DUPLICATE\"",
+          "line": 110
+        },
+        {
           "name": "The server \"puma\" fails, violating \"HTTP-HOST-DUPLICATE\"",
-          "line": 104
+          "line": 112
         }
       ]
     },
     "docs/security-policy.md": {
-      "sourceHash": "fnv1a:3bb0a7cc",
+      "sourceHash": "fnv1a:e9c35609",
       "examples": []
     }
   }

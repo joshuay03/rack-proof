@@ -35,7 +35,7 @@ def headlineTheorems : List Name := [
   ``RackProof.Rack.judge_accept_sound,
   ``RackProof.Rack.judge_accept_within_input,
   ``RackProof.Rack.judge_prefix_incomplete,
-  ``RackProof.Rack.judge_stable,
+  ``RackProof.Rack.judge_head_stable,
   ``RackProof.Rack.judgeChunks_eq_judge]
 
 elab "#audit_axioms" : command => do

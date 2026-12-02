@@ -100,13 +100,13 @@ module RackProof
     end
 
     def compare
-      options = { servers: %w[puma falcon pitchfork], seed: 20_261_202, count: 400,
+      options = { servers: %w[puma falcon pitchfork], seed: 20_261_202, count: 600,
                   scenarios: File.join(ROOT, "scenarios"), authored: true, generated: true }
       OptionParser.new do |o|
         o.banner = "Usage: rack-proof compare [options]"
         o.on("--servers A,B", Array, "servers to compare (default: puma,falcon,pitchfork)") { |v| options[:servers] = v }
         o.on("--seed N", Integer, "seed for generated scenarios (default: 20261202)") { |v| options[:seed] = v }
-        o.on("--count N", Integer, "number of generated scenarios (default: 400)") { |v| options[:count] = v }
+        o.on("--count N", Integer, "number of generated scenarios (default: 600)") { |v| options[:count] = v }
       end.parse!(@argv)
       scenarios = collect_scenarios(options, options[:seed])
       oracle = Oracle.new

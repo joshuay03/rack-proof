@@ -33,6 +33,7 @@ module RackProof
       @timeouts = timeouts
       @gap = gap
       @offset = 0
+      @checker = Checker.new(method(:mandatory?))
     end
 
     def run(scenarios)
@@ -50,11 +51,12 @@ module RackProof
                           failures: [], recommendations: [])
       end
 
+      leaves = verdict.flatten
       exchange = Client.exchange(@server.host, @server.port, scenario.chunks,
-                                 timeout: timeout_for(verdict), gap: @gap,
-                                 head_only: verdict.accept? && verdict.request.method == "HEAD")
+                                 timeout: timeout_for(leaves), gap: @gap,
+                                 head_only: leaves.any? { |v| v.accept? && v.request.method == "HEAD" })
       records = drain_observations
-      findings = Checker.check(verdict, exchange, records.map { |r| JSON.parse(r) }, records)
+      findings = @checker.check(verdict, exchange, records.map { |r| JSON.parse(r) }, records)
       failures, recommendations = findings.partition { |f| mandatory?(f.requirement) }
       Result.new(scenario: scenario, verdict: verdict, status: failures.empty? ? :pass : :fail,
                  failures: failures, recommendations: recommendations)
@@ -66,10 +68,11 @@ module RackProof
       @oracle.requirements.fetch(requirement_id).level == :must
     end
 
-    def timeout_for(verdict)
-      case verdict.kind
-      when :accept then @timeouts.accept
-      when :reject then @timeouts.reject
+    # How long to wait for a response: as long as the most patient permitted
+    # outcome needs.
+    def timeout_for(leaves)
+      if leaves.any?(&:accept?) then @timeouts.accept
+      elsif leaves.any?(&:reject?) then @timeouts.reject
       else @timeouts.quiet
       end
     end

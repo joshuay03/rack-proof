@@ -11,7 +11,7 @@ module RackProofTest
 
   AUTHORED = RackProof::Scenario.load_dir(File.join(RackProof::ROOT, "scenarios")).freeze
   SEED = 20_261_202
-  GENERATED = RackProof::Generator.new(seed: SEED).take(400).freeze
+  GENERATED = RackProof::Generator.new(seed: SEED).take(600).freeze
 
   def oracle = ORACLE
 
@@ -24,7 +24,7 @@ module RackProofTest
   def run_against(server_spec, scenarios, quiet: 0.1, until_violated: nil)
     server = RackProof::Server.new(RackProof::Adapters.fetch(server_spec)).start
     harness = RackProof::Harness.new(oracle: ORACLE, server: server,
-                                     timeouts: RackProof::Harness::Timeouts.new(quiet: quiet))
+                                     timeouts: RackProof::Harness::Timeouts.new(accept: 2.0, reject: 1.0, quiet: quiet))
     results = []
     scenarios.each do |scenario|
       results << harness.run_one(scenario)

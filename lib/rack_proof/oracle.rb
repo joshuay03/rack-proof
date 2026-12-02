@@ -16,16 +16,43 @@ module RackProof
     class Error < StandardError; end
 
     Requirement = Data.define(:id, :category, :level, :source, :text)
-    EnvExpectation = Data.define(:key, :permitted, :requirement, :presence, :presence_requirement)
     Request = Data.define(:method, :target, :version, :fields)
 
+    # What the environment must hold for one key. +permitted+ is a list of
+    # patterns; a pattern is a list of segments that must appear in order,
+    # separated by one or more spaces. An ordinary value is one segment.
+    EnvExpectation = Data.define(:key, :permitted, :requirement, :presence, :presence_requirement) do
+      def permits?(value)
+        permitted.any? { |pattern| EnvExpectation.match?(pattern, value) }
+      end
+
+      # The permitted values with single spaces, for display.
+      def values = permitted.map { |pattern| pattern.join(" ") }
+
+      def self.match?(pattern, value)
+        rest = value.b
+        pattern.each_with_index do |segment, i|
+          if i.positive?
+            spaces = rest[/\A +/n] or return false
+            rest = rest.byteslice(spaces.bytesize..)
+          end
+          return false unless rest.start_with?(segment)
+
+          rest = rest.byteslice(segment.bytesize..)
+        end
+        rest.empty?
+      end
+    end
+
     # The oracle's outcome for one input. +kind+ is :accept, :reject,
-    # :incomplete or :unsupported.
+    # :incomplete, :unsupported or :choice. A choice lists alternatives, each
+    # a verdict; a server conforms if it satisfies any one of them.
     Verdict = Data.define(:kind, :raw) do
       def accept? = kind == :accept
       def reject? = kind == :reject
       def incomplete? = kind == :incomplete
       def unsupported? = kind == :unsupported
+      def choice? = kind == :choice
 
       def consumed = raw.fetch("consumed")
       def reason = raw["reason"]
@@ -36,11 +63,22 @@ module RackProof
       def http_keys_requirement = raw.fetch("http_keys_requirement")
       def invoke_requirement = raw.fetch("invoke_requirement")
       def response_requirement = raw.fetch("response_requirement")
+      def body = Bytes.unhex(raw.fetch("body"))
+      def body_requirement = raw.fetch("body_requirement")
+
+      def alternatives
+        raw.fetch("alternatives").map { |a| Verdict.new(kind: a.fetch("verdict").to_sym, raw: a) }
+      end
+
+      # This verdict and every verdict nested in it.
+      def flatten
+        choice? ? alternatives.flat_map(&:flatten) : [self]
+      end
 
       def env
         raw.fetch("env").map do |e|
           EnvExpectation.new(key: e.fetch("key"),
-                             permitted: e.fetch("permitted").map { |h| Bytes.unhex(h) },
+                             permitted: e.fetch("permitted").map { |p| p.map { |h| Bytes.unhex(h) } },
                              requirement: e.fetch("requirement"),
                              presence: e.fetch("presence").to_sym,
                              presence_requirement: e["presence_requirement"])

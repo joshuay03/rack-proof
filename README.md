@@ -8,7 +8,7 @@ Servers participate without modification, regardless of their language, parser, 
 
 Our long-term objective is to make correctness a mechanically verifiable property of Ruby web servers rather than a matter of convention, implementation history, or reviewer confidence.
 
-**Status:** The first vertical slice is implemented: milestones M0 and M1, most of M2, and the multi-server part of M3 (see [Implementation plan](#implementation-plan)). The specification covers the request head of a single HTTP/1.0 or HTTP/1.1 request without a body. V1's success criterion, adoption into Puma CI, has not been met. The security policy rules are provisional and await review by the specification authority.
+**Status:** The first vertical slice is implemented: milestones M0 and M1, most of M2, and the multi-server part of M3 (see [Implementation plan](#implementation-plan)). The specification covers a single HTTP/1.0 or HTTP/1.1 request with a complete body: the request head, every request-target form, bodies framed by Content-Length or chunked coding, and the cases where the RFCs let a server choose. What a server may do while a body is still arriving, persistent connections, pipelining and responses are not modeled. V1's success criterion, adoption into Puma CI, has not been met. The security policy rules are provisional and await review by the specification authority.
 
 ## Using Rack Proof
 
@@ -26,7 +26,8 @@ bundle exec exe/rack-proof requirements
 `rack-proof run` starts the server itself, sends hand-authored and generated requests, and exits 0 only if there is no failure outside the baseline. A failure is reported with the requirement it violates and its citation, the permitted and observed behavior, a minimized input and a command that reproduces it. `--seed` makes generated scenarios reproducible.
 
 - [docs/first-request.md](docs/first-request.md) follows one request through the oracle and a server.
-- [docs/rejections.md](docs/rejections.md) shows the verdicts other than `accept`.
+- [docs/rejections.md](docs/rejections.md) shows the `reject`, `incomplete` and `unsupported` verdicts.
+- [docs/alternatives.md](docs/alternatives.md) shows `choice`: what happens where the standards permit several behaviors, and request bodies.
 - [docs/detecting-defects.md](docs/detecting-defects.md) shows deliberately broken servers being caught.
 - [docs/security-policy.md](docs/security-policy.md) is the provisional security policy.
 - [RESULTS.md](RESULTS.md) has current results for Puma, Falcon and Pitchfork.
@@ -43,22 +44,22 @@ The Lean specification defines which octet strings are wire forms of a request h
 | `parseHead_sound` | Whatever the oracle accepts starts with a wire form of the reported head, and the reported length is that wire form's length. |
 | `parseHead_complete` | Every wire form of a head is accepted as exactly that head, consuming exactly its own octets, whatever follows it. |
 | `encodes_unique` | A byte stream starts with at most one request head and has one boundary: interpretation is deterministic, and no octet of the following request is consumed. |
-| `parseHead_stable`, `judge_stable` | A verdict other than "incomplete" is never changed by later input. |
+| `parseHead_stable`, `judge_head_stable` | A syntactic verdict on the head other than "incomplete" is never changed by later input. (The oracle's outcome as a whole can still change while a body is arriving.) |
 | `receive_eq_parseHead`, `judgeChunks_eq_judge` | The verdict does not depend on how the input is fragmented. |
 | `judge_prefix_incomplete` | No verdict is given on a proper prefix of a request head. |
-| `judge_accept_sound` | Every "accept" verdict of the complete oracle is about a genuine request head and its exact extent. |
+| `judge_accept_sound` | Every plain "accept" verdict of the complete oracle is about a genuine request head and its exact extent. |
 
-These are theorems about the specification and its oracle. They say nothing about any server. The step from a syntactically valid head to Rack expectations and rejections (`RackProof.Rack.Interpret`) is an executable definition tied to cited requirements; it has no independent relational specification yet, so soundness and completeness are proven for the syntactic layer only. Whether the Lean definitions faithfully represent the RFCs and the Rack specification is a matter for maintainer review.
+These are theorems about the specification and its oracle. They say nothing about any server. They cover the strict syntactic layer only. Everything built on it in `RackProof.Rack.Interpret` and `RackProof.HTTP.Body` is an executable definition tied to cited requirements, with no independent relational specification and no proofs: the step from a head to Rack expectations and rejections, the lenient parser behind the `choice` verdicts, request-target interpretation, and body framing including the chunked decoder. Whether the Lean definitions faithfully represent the RFCs and the Rack specification is a matter for maintainer review.
 
 ### What the suite found
 
-With seed 20261202, in the modeled domain (see [RESULTS.md](RESULTS.md)):
+With seed 20261202 (see [RESULTS.md](RESULTS.md)):
 
-- **Puma 8.1.4** delivers requests with more than one `Host` field line to the application; RFC 9112 §3.2 requires a 400. Nothing else fails.
-- **Pitchfork 0.19.0** also accepts HTTP/1.1 requests without `Host` and requests with an empty or conflicting `Content-Length`, and accepts an HTTP/0.9-style request line, which the provisional security policy forbids.
-- **Falcon 0.57.0** leaves trailing whitespace on field values, accepts HTTP/1.1 requests without `Host`, and passes control octets in the request-target to the application, which the provisional security policy forbids.
+- **Puma 8.1.4** delivers requests with more than one `Host` field line to the application; RFC 9112 §3.2 requires a 400. Nothing else fails, including bodies, chunked coding, line folding, absolute-form targets and the other cases where the RFCs permit a choice.
+- **Pitchfork 0.19.0** also accepts HTTP/1.1 requests without `Host`; accepts empty, conflicting and repeated `Content-Length` values; delivers a request with both `Transfer-Encoding` and `Content-Length` while still reporting the client's `Content-Length`; accepts a `Transfer-Encoding` whose final coding is not chunked; rejects some absolute-form targets; and accepts an HTTP/0.9-style request line, which the provisional security policy forbids.
+- **Falcon 0.57.0** leaves trailing whitespace on field values. That accounts for most of its failures, including requests it rejects or misframes because a `Content-Length` or `Transfer-Encoding` value is followed by whitespace. It also accepts HTTP/1.1 requests without `Host` and requests whose final transfer coding is not chunked, and, against the provisional security policy, passes control octets in the request-target to the application and lets a field named with underscores share a key with its hyphenated twin.
 
-Each server's failures are recorded in `baselines/`, so the test suite fails only on a new one. These findings have not been reported upstream.
+Each server's failures are recorded in `baselines/`, so the test suite fails only on a new one. These findings have not been reported upstream, and each deserves a look at the cited text before it is.
 
 ## Motivation
 
@@ -207,10 +208,10 @@ The implementation sequence below is the proposed starting plan. The maintainer 
 | --- | --- | --- |
 | M0 — Foundation | Repository, charter, architecture, pinned toolchains, proof-checking CI. | Done. The CI workflow has not yet run on GitHub. |
 | M1 — Vertical slice | Lean oracle, Ruby harness launching unmodified Puma, initial HTTP/1.0 and HTTP/1.1 request scenarios, substantive machine-checked theorems. | Done. |
-| M2 — Request-head conformance | Request-line syntax, target forms, headers, Rack environment mapping, generated scenarios, mutation testing. | Mostly done. Only origin-form targets are modeled; inputs where the RFCs permit alternatives are reported as unsupported; the generator is written in Ruby rather than derived from the Lean grammar. |
+| M2 — Request-head conformance | Request-line syntax, target forms, headers, Rack environment mapping, generated scenarios, mutation testing. | Done, except that the generator is written in Ruby rather than derived from the Lean grammar. All target forms are modeled, and inputs where the RFCs permit alternatives get a `choice` verdict listing them. |
 | M3 — Multi-server support | Falcon and Pitchfork, reproducible minimized failures, baselines, published results. | Adapters, minimization, baselines and `RESULTS.md` exist. Results are not published anywhere else. |
 | M4 — Puma CI adoption | Pin Rack Proof in Puma CI and prevent new conformance failures. | Not started. |
-| M5 — Complete HTTP lifecycle | Body framing, streaming, responses, persistent connections, pipelining, operational invariants. | Not started. |
+| M5 — Complete HTTP lifecycle | Body framing, streaming, responses, persistent connections, pipelining, operational invariants. | Started: complete bodies framed by Content-Length and chunked coding are modeled, without proofs. Incomplete and malformed bodies are reported as unsupported. The rest is not started. |
 | M6 — Implementation refinement | Mathematical correspondence between specific server implementations and the shared specification. | Not started. |
 
 **V1 success criterion:** adoption into Puma CI.

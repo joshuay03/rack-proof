@@ -10,7 +10,7 @@ class OracleTest < Minitest::Test
 
     assert_predicate verdict, :accept?
     assert_equal 53, verdict.consumed
-    env = verdict.env.to_h { |e| [e.key, e.permitted] }
+    env = verdict.env.to_h { |e| [e.key, e.values] }
     assert_equal ["GET"], env["REQUEST_METHOD"]
     assert_equal [""], env["SCRIPT_NAME"]
     assert_equal ["/hello"], env["PATH_INFO"]
@@ -32,14 +32,14 @@ class OracleTest < Minitest::Test
     verdict = oracle.judge(crlf("GET / HTTP/1.1\nHost: a\nAccept: x\naccept: y\n\n"))
     accept = verdict.env.find { |e| e.key == "HTTP_ACCEPT" }
 
-    assert_equal ["x,y", "x, y"], accept.permitted
+    assert_equal ["x,y", "x, y"], accept.values
   end
 
   def test_octets_survive_the_protocol
     value = "\xE9\xFF\x80".b
     verdict = oracle.judge("GET / HTTP/1.1\r\nHost: a\r\nX-Bin: ".b + value + "\r\n\r\n".b)
 
-    assert_equal [value], verdict.env.find { |e| e.key == "HTTP_X_BIN" }.permitted
+    assert_equal [value], verdict.env.find { |e| e.key == "HTTP_X_BIN" }.values
   end
 
   def test_fragmentation_does_not_change_the_verdict
@@ -96,19 +96,52 @@ class OracleTest < Minitest::Test
   def test_generated_scenarios_reach_every_kind_of_verdict
     kinds = GENERATED.map { |s| oracle.judge(s.input).kind }.tally
 
-    %i[accept reject incomplete unsupported].each do |kind|
+    %i[accept reject incomplete choice].each do |kind|
       assert_operator kinds.fetch(kind, 0), :>, 0, "no generated scenario is judged #{kind}"
     end
     assert_operator kinds.fetch(:accept), :>, GENERATED.length / 3
+    assert_operator kinds.fetch(:unsupported, 0), :<, GENERATED.length / 20
   end
 
-  def test_generated_scenarios_exercise_every_mandatory_rejection
-    cited = GENERATED.map { |s| oracle.judge(s.input) }.select(&:reject?).map(&:requirement).uniq
-    rejections = %w[HTTP-FIELD-WS-BEFORE-COLON HTTP-HOST-MISSING HTTP-HOST-DUPLICATE
-                    HTTP-CONTENT-LENGTH-INVALID SEC-REQUEST-LINE-SYNTAX SEC-TARGET-CONTROL-OCTET
-                    SEC-FIELD-LINE-SYNTAX]
+  def test_generated_scenarios_exercise_every_mandatory_requirement
+    verdicts = GENERATED.flat_map { |s| oracle.judge(s.input).then { |v| [v, *v.flatten] } }
+    cited = verdicts.flat_map do |v|
+      [v.requirement, *(v.accept? ? v.env.map(&:requirement) + [v.body_requirement, v.invoke_requirement] : [])]
+    end.compact.uniq
+    mandatory = oracle.requirements.values.select { |r| r.level == :must }.map(&:id)
 
-    assert_empty rejections - cited
+    assert_empty mandatory - cited - %w[RACK-ENV-NO-HTTP-CONTENT RACK-RESPONSE-DELIVERED]
+  end
+
+  def test_alternatives_are_listed_where_the_standards_permit_them
+    verdict = oracle.judge(crlf("GET / HTTP/1.1\nHost: a\nX-Folded: one\n  two\n\n"))
+
+    assert_predicate verdict, :choice?
+    assert_equal "HTTP-OBS-FOLD", verdict.requirement
+    reject, deliver = verdict.alternatives
+    assert_equal "status-400", reject.response
+    folded = deliver.env.find { |e| e.key == "HTTP_X_FOLDED" }
+    assert folded.permits?("one two")
+    assert folded.permits?("one   two")
+    refute folded.permits?("onetwo")
+    refute folded.permits?("one\ttwo")
+  end
+
+  def test_bodies_are_framed
+    by_length = oracle.judge(crlf("POST / HTTP/1.1\nHost: a\nContent-Length: 5\n\n") + "helloNEXT")
+    chunked = oracle.judge(crlf("POST / HTTP/1.1\nHost: a\nTransfer-Encoding: chunked\n\n3\nhel\n2;x\nlo\n0\n\n") + "NEXT")
+
+    assert_equal "hello", by_length.body
+    assert_equal by_length.raw.fetch("head_length") + 5, by_length.consumed
+    assert_equal "hello", chunked.body
+    assert_equal chunked.raw.fetch("head_length") + 22, chunked.consumed
+    assert_equal ["5"], chunked.env.find { |e| e.key == "CONTENT_LENGTH" }.values
+  end
+
+  def test_an_incomplete_body_is_unsupported_not_accepted
+    verdict = oracle.judge(crlf("POST / HTTP/1.1\nHost: a\nContent-Length: 5\n\n") + "hel")
+
+    assert_predicate verdict, :unsupported?
   end
 
   def test_generation_is_reproducible

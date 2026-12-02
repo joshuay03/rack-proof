@@ -15,13 +15,17 @@ class HarnessTest < Minitest::Test
                  write_error: nil)
   end
 
+  def checker
+    RackProof::Checker.new(->(id) { oracle.requirements.fetch(id).level == :must })
+  end
+
   def record(env)
     JSON.generate("env" => env.transform_values { |v| RackProof::Bytes.hex(v) })
   end
 
   def check(input, exchange, env_records)
     verdict = oracle.judge(crlf(input))
-    RackProof::Checker.check(verdict, exchange, env_records.map { |r| JSON.parse(r) }, env_records)
+    checker.check(verdict, exchange, env_records.map { |r| JSON.parse(r) }, env_records)
   end
 
   GOOD_ENV = { "REQUEST_METHOD" => "GET", "SCRIPT_NAME" => "", "PATH_INFO" => "/p", "QUERY_STRING" => "q",
@@ -97,11 +101,45 @@ class HarnessTest < Minitest::Test
     assert_equal 1, check(no_version, exchange, []).length
   end
 
+  def test_a_choice_is_satisfied_by_any_one_alternative
+    folded = "GET /p?q HTTP/1.1\nHost: h\nX-F: a\n b\n\n"
+    unfolded = record(GOOD_ENV.merge("HTTP_X_F" => "a  b"))
+    joined = record(GOOD_ENV.merge("HTTP_X_F" => "ab"))
+
+    assert_empty check(folded, exchange(status: 400), [])
+    assert_empty check(folded, exchange(status: 200, body: unfolded), [unfolded])
+    assert_equal ["HTTP-OBS-FOLD"], check(folded, exchange(status: 200, body: joined), [joined]).map(&:requirement)
+    assert_equal ["HTTP-OBS-FOLD"], check(folded, exchange(status: 404), []).map(&:requirement)
+  end
+
+  def test_a_failed_choice_is_reported_under_the_requirement_that_was_broken
+    request = "get /p?q HTTP/1.1\nHost: h\n\n"
+    lowercase = GOOD_ENV.merge("REQUEST_METHOD" => "get")
+    upcased = record(GOOD_ENV)
+    wrong_query = record(lowercase.merge("QUERY_STRING" => ""))
+
+    assert_equal ["RACK-METHOD-FAITHFUL"], check(request, exchange(status: 200, body: upcased), [upcased]).map(&:requirement)
+    assert_equal ["RACK-ENV-QUERY-STRING"],
+                 check(request, exchange(status: 200, body: wrong_query), [wrong_query]).map(&:requirement)
+  end
+
+  def test_the_request_body_must_be_the_one_sent
+    request = "POST /p?q HTTP/1.1\nHost: h\nContent-Length: 3\n\n"
+    verdict = oracle.judge(crlf(request) + "abc")
+    env = GOOD_ENV.merge("REQUEST_METHOD" => "POST", "CONTENT_LENGTH" => "3")
+    good = JSON.generate("env" => env.transform_values { |v| RackProof::Bytes.hex(v) }, "body" => RackProof::Bytes.hex("abc"))
+    short = JSON.generate("env" => env.transform_values { |v| RackProof::Bytes.hex(v) }, "body" => RackProof::Bytes.hex("ab"))
+
+    assert_empty checker.check(verdict, exchange(status: 200, body: good), [JSON.parse(good)], [good])
+    assert_equal ["RACK-INPUT-BODY"],
+                 checker.check(verdict, exchange(status: 200, body: short), [JSON.parse(short)], [short]).map(&:requirement)
+  end
+
   def test_incomplete_forbids_invocation
     verdict = oracle.judge("GET / HTTP/1.1\r\nHost: h\r\n")
 
-    assert_empty RackProof::Checker.check(verdict, exchange, [], [])
-    findings = RackProof::Checker.check(verdict, exchange, [{}], ["{}"])
+    assert_empty checker.check(verdict, exchange, [], [])
+    findings = checker.check(verdict, exchange, [{}], ["{}"])
     assert_equal ["SEC-INCOMPLETE-HEAD"], findings.map(&:requirement)
   end
 
@@ -159,7 +197,7 @@ class HarnessTest < Minitest::Test
   end
 
   def test_unsupported_scenarios_are_never_counted_as_passing
-    scenario = RackProof::Scenario.new(id: "u", input: "GET / HTTP/2.0\r\n\r\n")
+    scenario = RackProof::Scenario.new(id: "u", input: "POST / HTTP/1.1\r\nHost: h\r\nContent-Length: 5\r\n\r\nhel")
     verdict = oracle.judge(scenario.input)
     unsupported = RackProof::Result.new(scenario: scenario, verdict: verdict, status: :unsupported,
                                         failures: [], recommendations: [])

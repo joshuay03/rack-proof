@@ -1,0 +1,22 @@
+{
+  "scenarios": [
+    {"id": "http11/body-content-length", "expect": "accept", "description": "the body is exactly the octets Content-Length frames", "input": "POST /upload HTTP/1.1\r\nHost: example.com\r\nContent-Length: 11\r\n\r\nhello world"},
+    {"id": "http11/body-binary", "expect": "accept", "description": "body octets are not text", "input": null, "input_hex": "504f5354202f20485454502f312e310d0a486f73743a20610d0a436f6e74656e742d4c656e6774683a20360d0a0d0a00ff0d0a807f"},
+    {"id": "http11/body-leading-zeros", "expect": "accept", "input": "PUT /r HTTP/1.1\r\nHost: example.com\r\nContent-Length: 005\r\n\r\nhello"},
+    {"id": "http11/body-split-across-writes", "expect": "accept", "input": "POST /upload HTTP/1.1\r\nHost: example.com\r\nContent-Length: 10\r\n\r\n0123456789", "splits": [40, 62, 67]},
+    {"id": "http11/body-on-get", "expect": "accept", "description": "a body is permitted on any method", "input": "GET /search HTTP/1.1\r\nHost: example.com\r\nContent-Length: 3\r\n\r\nabc"},
+    {"id": "http11/chunked", "expect": "accept", "description": "the application sees the chunks' content, not the chunked framing", "input": "POST /upload HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n6\r\n world\r\n0\r\n\r\n"},
+    {"id": "http11/chunked-extensions-and-trailers", "expect": "accept", "description": "chunk extensions are ignored; uppercase hexadecimal sizes are valid", "input": "POST /upload HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\nA;name=value\r\n0123456789\r\n0\r\nX-Trailer: 1\r\n\r\n"},
+    {"id": "http11/chunked-containing-crlf", "expect": "accept", "description": "chunk data may itself contain CRLF", "input": "POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n4\r\n\r\n\r\n\r\n0\r\n\r\n"},
+    {"id": "http11/chunked-coding-case", "expect": "accept", "description": "transfer coding names are case-insensitive", "input": "POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: Chunked\r\n\r\n1\r\nx\r\n0\r\n\r\n"},
+    {"id": "http11/chunked-and-content-length", "expect": "choice", "description": "a request-smuggling shape: reject, or frame by Transfer-Encoding alone", "input": "POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 3\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n"},
+    {"id": "http11/transfer-encoding-not-chunked", "expect": "reject", "input": "POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: gzip\r\n\r\n"},
+    {"id": "http11/transfer-encoding-chunked-not-final", "expect": "reject", "input": "POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked, gzip\r\n\r\n0\r\n\r\n"},
+    {"id": "http11/transfer-coding-unknown", "expect": "reject", "description": "RFC 9112 §6.1 recommends 501; the requirement is a recommendation", "input": "POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: gzip, chunked\r\n\r\n0\r\n\r\n"},
+    {"id": "http11/content-length-list", "expect": "choice", "input": "POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5, 5\r\n\r\nhello"},
+    {"id": "http11/body-incomplete", "expect": "unsupported", "description": "a streaming server may run the application before the body is complete; not modeled", "input": "POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhel"},
+    {"id": "http11/chunked-incomplete", "expect": "unsupported", "input": "POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhel"},
+    {"id": "http10/transfer-encoding", "expect": "choice", "description": "HTTP/1.0 has no chunked coding: the framing is faulty", "input": "POST / HTTP/1.0\r\nTransfer-Encoding: chunked\r\n\r\n1\r\nx\r\n0\r\n\r\n"},
+    {"id": "http10/body-content-length", "expect": "accept", "input": "POST /upload HTTP/1.0\r\nContent-Length: 5\r\n\r\nhello"}
+  ]
+}

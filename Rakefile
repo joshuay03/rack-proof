@@ -26,7 +26,7 @@ SERVERS = %w[puma falcon pitchfork].freeze
 desc "Record each server's current failures as its conformance baseline"
 task baseline: :oracle do
   SERVERS.each do |server|
-    sh "bundle exec exe/rack-proof run --server #{server} --seed 20261202 --count 400 " \
+    sh "bundle exec exe/rack-proof run --server #{server} --seed 20261202 --count 600 " \
        "--baseline baselines/#{server}.json --update-baseline --no-shrink > /dev/null"
   end
 end

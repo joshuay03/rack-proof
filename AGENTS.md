@@ -31,9 +31,17 @@ Toolchains are pinned in `mise.toml` (Ruby) and `formal/lean-toolchain`
 - **A theorem is a claim.** New headline theorems go in the list in
   `formal/Audit.lean` so they cannot be dropped unnoticed. Do not weaken a
   statement to get a proof through; say what could not be proved.
-- **Unsupported is not passing.** When the RFCs permit several behaviors and
-  the model does not cover them all, the oracle answers `unsupported`. Never
-  turn that into `accept` or `reject` to raise a pass count.
+- **Unsupported is not passing.** Outside the modeled domain the oracle
+  answers `unsupported`. Never turn that into `accept` or `reject` to raise a
+  pass count.
+- **Permitted alternatives are a `choice`.** When the RFCs permit several
+  behaviors, the oracle lists each as an alternative under the requirement
+  that grants the latitude. Do not pick one for the server. A requirement the
+  source states with SHOULD or MAY is `should`-level and is reported as a
+  recommendation, never as a failure.
+- **Say what is proven.** Only the strict syntactic layer has theorems. The
+  lenient parser, target handling and body framing do not; do not describe
+  them as verified.
 - **Cite pinned text.** Each requirement in `formal/RackProof/Requirements.lean`
   has an identifier, a category, a level and a citation. Quote or closely
   follow the source. Project policy goes in the `security` category and in
@@ -55,9 +63,11 @@ Toolchains are pinned in `mise.toml` (Ruby) and `formal/lean-toolchain`
 formal/RackProof/Bytes.lean          octet classes
 formal/RackProof/HTTP/Lines.lean     CRLF framing: wire (spec) and scan (parser)
 formal/RackProof/HTTP/Head.lean      request line, field lines, Encodes, parseHead
+formal/RackProof/HTTP/Body.lean      chunked decoding (no proofs)
 formal/RackProof/Proofs/             soundness, completeness, boundaries, fragmentation
 formal/RackProof/Requirements.lean   requirement registry with citations
-formal/RackProof/Rack/Interpret.lean head -> reject / unsupported / Rack expectations
+formal/RackProof/Rack/Interpret.lean head and body -> reject / choice / Rack expectations;
+                                     lenient parser (no proofs)
 formal/Main.lean                     JSON protocol for the oracle executable
 formal/Audit.lean                    axiom audit
 lib/rack_proof/                      harness: oracle client, generator, client, checker,

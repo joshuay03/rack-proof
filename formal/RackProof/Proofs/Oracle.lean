@@ -6,58 +6,66 @@ import RackProof.Proofs.Head
 
 These lift the syntactic results to `judge`, the function the conformance
 harness consults.
+
+What is and is not covered: an `accept` outcome at the top level arises only
+from the strict parser, and the theorems below tie it to the specification
+`Encodes`. Alternatives inside a `choice`, the lenient parser and body framing
+are not covered by any theorem here.
 -/
 
 namespace RackProof.Rack
 
 open RackProof RackProof.HTTP
 
-theorem Refusal.toOutcome_ne_accept (r : Refusal) {h : Head} {n : Nat} {env : List EnvExpect}
-    {absent : List (String × Requirement)} {keys : List String} :
-    r.toOutcome ≠ .accept h n env absent keys := by
-  cases r <;> simp [Refusal.toOutcome]
+theorem NonAccept.toOutcome_ne_accept (r : NonAccept) {req : Request} {n : Nat} {a : Accept} :
+    r.toOutcome ≠ .accept req n a := by
+  cases r <;> simp [NonAccept.toOutcome]
 
 /-- Interpretation never alters the head or the extent it was handed. -/
-theorem interpret_accept {h h' : Head} {n n' : Nat} {env : List EnvExpect}
-    {absent : List (String × Requirement)} {keys : List String}
-    (hi : interpret h n = .accept h' n' env absent keys) : h' = h ∧ n' = n := by
+theorem interpret_accept {req req' : Request} {n n' : Nat} {rest : Bytes} {a : Accept}
+    (hi : interpret req n rest = .accept req' n' a) : req' = req ∧ n' = n := by
   unfold interpret at hi
-  cases hr : refuse h with
-  | some r => rw [hr] at hi; exact absurd hi (Refusal.toOutcome_ne_accept r)
-  | none =>
-    rw [hr] at hi
+  cases hd : decide req rest with
+  | refuse r => rw [hd] at hi; exact absurd hi (NonAccept.toOutcome_ne_accept _)
+  | deliver a' =>
+    rw [hd] at hi
     injection hi with e1 e2
     exact ⟨e1.symm, e2.symm⟩
 
-/-- **Accepted requests are requests.** Whenever the oracle requires the
-application to be invoked, the input starts with a wire form of the reported
-head, and the reported extent is exactly that wire form. No expectation is
-ever derived from octets outside it. -/
-theorem judge_accept_sound {bs : Bytes} {h : Head} {n : Nat} {env : List EnvExpect}
-    {absent : List (String × Requirement)} {keys : List String}
-    (hj : judge bs = .accept h n env absent keys) :
-    ∃ pre rest, bs = pre ++ rest ∧ n = pre.length ∧ Encodes h pre := by
-  unfold judge at hj
+/-- Input that is not strictly a request head is never simply accepted: at
+most, accepting it is one of several permitted alternatives. -/
+theorem lenientOutcome_ne_accept (bs : Bytes) {req : Request} {n : Nat} {a : Accept} :
+    lenientOutcome bs ≠ .accept req n a := by
+  unfold lenientOutcome
+  cases lenient true bs with
+  | fail r => exact NonAccept.toOutcome_ne_accept r
+  | incomplete => simp
+  | ok req' n' rest devs => simp
+
+/-- **Accepted requests are requests.** Whenever the oracle requires, without
+alternative, that the application be invoked, the input starts with a wire
+form of the reported head, and the reported head length is exactly the length
+of that wire form. -/
+theorem judge_accept_sound {bs : Bytes} {req : Request} {n : Nat} {a : Accept}
+    (hj : judge bs = .accept req n a) :
+    ∃ h pre rest, req = Request.ofHead h ∧ bs = pre ++ rest ∧ n = pre.length ∧ Encodes h pre := by
+  unfold judge ofParse at hj
   cases hp : parseHead bs with
   | incomplete => rw [hp] at hj; cases hj
-  | invalid why =>
-    rw [hp] at hj
-    cases why with
-    | bareLineBreak => cases hj
-    | leadingEmptyLine => cases hj
-    | badRequestLine l => exact absurd hj (Refusal.toOutcome_ne_accept _)
-    | badFieldLine l => exact absurd hj (Refusal.toOutcome_ne_accept _)
+  | invalid why => rw [hp] at hj; exact absurd hj (lenientOutcome_ne_accept bs)
   | head h₀ n₀ =>
     rw [hp] at hj
     obtain ⟨rfl, rfl⟩ := interpret_accept hj
-    exact parseHead_sound hp
+    obtain ⟨pre, rest, e, hn, enc⟩ := parseHead_sound hp
+    exact ⟨h₀, pre, rest, rfl, e, hn, enc⟩
 
-/-- **The oracle's outcome is final.** Once the oracle has an outcome other
-than `incomplete` for some input, no continuation of that input changes it.
-In particular, a requirement to reject cannot be undone, and an accepted
-request cannot be reinterpreted, by octets that arrive later. -/
-theorem judge_stable {bs : Bytes} (h : parseHead bs ≠ .incomplete) (ext : Bytes) :
-    judge (bs ++ ext) = judge bs := by
+/-- **The syntactic verdict behind the oracle is final.** Once the head of the
+input has a verdict other than `incomplete`, later octets cannot change that
+verdict; they can only matter as what follows the head. (Whether a body is
+complete does depend on later octets, so the outcome as a whole is not final
+until the body is.) -/
+theorem judge_head_stable {bs : Bytes} (h : parseHead bs ≠ .incomplete) (ext : Bytes) :
+    judge (bs ++ ext) = ofParse (parseHead bs) (bs ++ ext) := by
   unfold judge
   rw [parseHead_stable h]
 
@@ -67,18 +75,17 @@ theorem judgeChunks_eq_judge (chunks : List Bytes) :
   unfold judgeChunks judge
   rw [receive_eq_parseHead]
 
-/-- An accepted extent lies within the input: the oracle never attributes more
-octets to a request than it was given. -/
-theorem judge_accept_within_input {bs : Bytes} {h : Head} {n : Nat}
-    {env : List EnvExpect} {absent : List (String × Requirement)} {keys : List String}
-    (hj : judge bs = .accept h n env absent keys) : n ≤ bs.length := by
-  obtain ⟨pre, rest, rfl, rfl, _⟩ := judge_accept_sound hj
+/-- An accepted head lies within the input: the oracle never attributes more
+octets to a request head than it was given. -/
+theorem judge_accept_within_input {bs : Bytes} {req : Request} {n : Nat} {a : Accept}
+    (hj : judge bs = .accept req n a) : n ≤ bs.length := by
+  obtain ⟨_, pre, rest, _, rfl, rfl, _⟩ := judge_accept_sound hj
   simp
 
 /-- **No verdict before the head is complete.** On any proper prefix of a
-request head's wire form the oracle's verdict is `incomplete`: it neither
-demands that the application be invoked nor that the request be rejected until
-the terminating empty line has arrived. -/
+request head's wire form the syntactic verdict is `incomplete`, and so is the
+oracle's outcome: it neither demands that the application be invoked nor that
+the request be rejected until the terminating empty line has arrived. -/
 theorem judge_prefix_incomplete {h : Head} {pre p ext : Bytes} (enc : Encodes h pre)
     (hp : pre = p ++ ext) (hne : ext ≠ []) : parseHead p = .incomplete := by
   by_cases hi : parseHead p = .incomplete

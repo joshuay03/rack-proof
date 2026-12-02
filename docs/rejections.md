@@ -1,8 +1,9 @@
 # Requests a server must not deliver
 
-The oracle gives one of four verdicts. `accept` means the application must be
-invoked once and must observe what the oracle lists. This page shows the other
-three. Every example is run as a test.
+The oracle gives one of five verdicts. `accept` means the application must be
+invoked once and must observe what the oracle lists. This page shows
+`reject`, `incomplete` and `unsupported`; [alternatives.md](alternatives.md)
+shows `choice`. Every example is run as a test.
 
 ## Rejection
 
@@ -69,17 +70,24 @@ The server "puma" passes.
 
 ## Unsupported input
 
-The specification covers a small domain on purpose. Outside it, or where the
-RFCs permit several behaviors that are not all modeled yet, the oracle says
-`unsupported` and makes no claim. An unsupported scenario is reported as such
-and is never counted as passing.
+One thing is still outside the specification: what a server may do while a
+request body is arriving. A server that streams may run the application
+before the body is complete, and a server that buffers may not, so until that
+is modeled the oracle says `unsupported` and makes no claim. An unsupported
+scenario is reported as such and is never counted as passing.
 
 A client sends this request head:
 
 ```http
 POST /upload HTTP/1.1
 Host: example.com
-Transfer-Encoding: chunked
+Content-Length: 5
+```
+
+The head is followed by this body:
+
+```text
+hel
 ```
 
 The oracle's verdict is "unsupported".

@@ -36,7 +36,17 @@ class ConformanceTest < Minitest::Test
     "split-crlf" => "RACK-APP-INVOKED-ONCE",
     "control-in-target" => "SEC-TARGET-CONTROL-OCTET",
     "ignore-bad-field-line" => "SEC-FIELD-LINE-SYNTAX",
-    "missing-version" => "SEC-REQUEST-LINE-SYNTAX"
+    "missing-version" => "SEC-REQUEST-LINE-SYNTAX",
+    "upcase-method" => "RACK-METHOD-FAITHFUL",
+    "absolute-form-raw" => "RACK-ENV-PATH-INFO",
+    "reject-absolute-form" => "HTTP-TARGET-ABSOLUTE-FORM",
+    "underscore-collision" => "SEC-FIELD-NAME-UNDERSCORE",
+    "unfold-without-space" => "HTTP-OBS-FOLD",
+    "keep-nul" => "HTTP-FIELD-VALUE-NUL",
+    "short-body" => "RACK-INPUT-BODY",
+    "raw-chunked-body" => "RACK-INPUT-BODY",
+    "content-length-over-chunked" => "HTTP-TRANSFER-ENCODING-AND-CONTENT-LENGTH",
+    "ignore-transfer-coding" => "HTTP-TRANSFER-ENCODING-NOT-CHUNKED"
   }.freeze
 
   def test_every_mutation_has_an_expected_requirement
@@ -63,7 +73,7 @@ class ConformanceTest < Minitest::Test
       report = RackProof::Report.new(results: results, requirements: oracle.requirements,
                                      server: server, baseline: baseline)
 
-      assert_predicate report, :pass?, report.to_text
+      assert report.pass?, report.to_text
       assert_operator results.count(&:pass?), :>, 100
     end
   end

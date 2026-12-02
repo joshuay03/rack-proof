@@ -46,6 +46,14 @@ steps(-> { {} }) do
     state.merge(input: DocSteps.head(text, terminated: false))
   end
 
+  stimulus("The head is followed by this body:") do |state, text|
+    state.merge(input: state.fetch(:input) + text.chomp)
+  end
+
+  stimulus("The head is followed by these lines of a chunked body:") do |state, text|
+    state.merge(input: state.fetch(:input) + DocSteps.head(text, terminated: false))
+  end
+
   stimulus("The client writes it one octet at a time.") do |state|
     state.merge(splits: (1...state.fetch(:input).bytesize).to_a)
   end
@@ -61,15 +69,32 @@ steps(-> { {} }) do
     verdict.requirement
   end
 
+  sensor("The oracle permits a choice, citing {string}.") do |state, _requirement|
+    verdict = DocSteps.oracle.judge(state.fetch(:input))
+    raise "the oracle's verdict is #{verdict.kind}, not choice" unless verdict.choice?
+
+    verdict.requirement
+  end
+
+  sensor("The permitted alternatives are:") do |state, _table|
+    DocSteps.oracle.judge(state.fetch(:input)).alternatives.map do |alternative|
+      [alternative.reject? ? "reject (#{alternative.response})" : alternative.kind.to_s]
+    end
+  end
+
+  sensor("The application must read the body {string}.") do |state, _body|
+    DocSteps.oracle.judge(state.fetch(:input)).body
+  end
+
   sensor("The head occupies exactly {int} octets.") do |state, _count|
-    DocSteps.oracle.judge(state.fetch(:input)).consumed
+    DocSteps.oracle.judge(state.fetch(:input)).raw.fetch("head_length")
   end
 
   sensor("The application must observe:") do |state, table|
     verdict = DocSteps.oracle.judge(state.fetch(:input))
     raise "the oracle's verdict is #{verdict.kind}, not accept" unless verdict.accept?
 
-    permitted = verdict.env.to_h { |e| [e.key, e.permitted] }
+    permitted = verdict.env.to_h { |e| [e.key, e.values] }
     table.drop(1).map do |key, value|
       values = permitted.fetch(key) { raise "the oracle has no expectation for #{key}" }
       [key, values.include?(value) ? value : values.join(" or ")]
@@ -83,8 +108,9 @@ steps(-> { {} }) do
     server
   end
 
-  sensor("The server {string} fails, violating {string}.") do |state, server, _requirement|
+  sensor("The server {string} fails, violating {string}.") do |state, server, requirement|
     result = DocSteps.run(server, state)
-    [server, result.failures.map(&:requirement).uniq.first || "nothing (#{result.status})"]
+    violated = result.failures.map(&:requirement).uniq
+    [server, violated.include?(requirement) ? requirement : "#{violated.join(", ")} (#{result.status})"]
   end
 end

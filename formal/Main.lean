@@ -50,35 +50,43 @@ def requirementJson (r : Requirement) : Json :=
   Json.mkObj [("id", r.id), ("category", r.category.name), ("level", r.level.name),
     ("source", r.source), ("text", r.text)]
 
-def headJson (h : Head) : Json :=
+def requestJson (r : Request) : Json :=
   Json.mkObj [
-    ("method", hex h.line.method),
-    ("target", hex h.line.target),
-    ("version", Json.str (asciiString (ascii "HTTP/" ++ [h.line.major, 46, h.line.minor]))),
-    ("fields", Json.arr (h.fields.map fun f => Json.arr #[hex f.name, hex f.value]).toArray)]
+    ("method", hex r.line.method),
+    ("target", hex r.line.target),
+    ("version", Json.str (asciiString (ascii "HTTP/" ++ [r.line.major, 46, r.line.minor]))),
+    ("fields", Json.arr (r.fields.map fun f => Json.arr #[hex f.name, hex f.value]).toArray)]
 
 def presenceJson : Presence → List (String × Json)
   | .required => [("presence", "required")]
   | .optional => [("presence", "optional")]
   | .recommended r => [("presence", "recommended"), ("presence_requirement", r.id)]
 
-def outcomeJson : Outcome → List (String × Json)
+def patternJson (p : Pattern) : Json := Json.arr (p.map hex).toArray
+
+partial def outcomeJson : Outcome → List (String × Json)
   | .incomplete =>
     [("verdict", "incomplete"), ("requirement", Req.incompleteHead.id)]
   | .reject r resp detail =>
     [("verdict", "reject"), ("requirement", r.id), ("response", resp.name), ("detail", detail)]
   | .unsupported reason =>
     [("verdict", "unsupported"), ("reason", reason)]
-  | .accept h consumed env absent keys =>
-    [("verdict", "accept"), ("consumed", toJson consumed), ("request", headJson h),
-     ("env", Json.arr (env.map fun e => Json.mkObj ([("key", e.key),
-        ("permitted", Json.arr (e.permitted.map hex).toArray),
+  | .choice r detail alts =>
+    [("verdict", "choice"), ("requirement", r.id), ("detail", detail),
+     ("alternatives", Json.arr (alts.map fun o => Json.mkObj (outcomeJson o)).toArray)]
+  | .accept req headLength a =>
+    [("verdict", "accept"), ("consumed", toJson (headLength + a.bodyWire)),
+     ("head_length", toJson headLength), ("request", requestJson req),
+     ("env", Json.arr (a.env.map fun e => Json.mkObj ([("key", e.key),
+        ("permitted", Json.arr (e.permitted.map patternJson).toArray),
         ("requirement", e.requirement.id)] ++ presenceJson e.presence)).toArray),
-     ("absent", Json.arr (absent.map fun (k, r) =>
+     ("absent", Json.arr (a.absent.map fun (k, r) =>
         Json.mkObj [("key", k), ("requirement", r.id)]).toArray),
-     ("http_keys", Json.arr (keys.map Json.str).toArray),
+     ("http_keys", Json.arr (a.httpKeys.map Json.str).toArray),
      ("http_keys_requirement", Req.envHttpCorrespondence.id),
-     ("invoke_requirement", Req.invokeOnce.id),
+     ("body", hex a.body),
+     ("body_requirement", a.bodyRequirement.id),
+     ("invoke_requirement", a.invokeRequirement.id),
      ("response_requirement", Req.responseDelivered.id)]
 
 def errorJson (msg : String) : Json :=
