@@ -38,10 +38,14 @@ jobs:
       - name: Reject manual baseline edits in pull requests
         if: github.event_name == 'pull_request'
         run: |
-          git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
-          if ! git diff --quiet "origin/${{ github.base_ref }}...HEAD" -- baselines/; then
+          git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}"
+          rc=0
+          git diff --quiet FETCH_HEAD HEAD -- baselines/ || rc=$?
+          if [ "$rc" -eq 1 ]; then
             echo "::error::Do not edit baselines/ in pull requests; CI records baselines on main."
             exit 1
+          elif [ "$rc" -ne 0 ]; then
+            exit "$rc"
           fi
 
       # Proofs and the axiom audit (which fails on sorry, on any axiom beyond
