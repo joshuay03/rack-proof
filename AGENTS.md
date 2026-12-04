@@ -1,6 +1,6 @@
 # Working on Rack Proof
 
-Read `README.md` first. It is the charter.
+Read `README.md` first. It is the charter. Toolchains are managed by mise.
 
 ```sh
 rake            # quick checks; do what any failure tells you
