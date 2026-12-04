@@ -16,7 +16,6 @@ The objective of this project is to make (HTTP) correctness a verifiable propert
 
 In docs/, you'll find relevant quotations from the HTTP specs. These quotations are executable. Each quote is linked to a Lean formalization (using [Varar](varar.dev)).
 
-
 ### What is proven
 
 The Lean specification defines which octet strings are wire forms of a request head (`Encodes`) and an executable parser (`parseHead`). These statements are machine-checked, with no `sorry` and no axioms beyond Lean's three standard ones (`formal/Audit.lean` enforces this):
@@ -35,7 +34,7 @@ These are theorems about the specification and its oracle. They say nothing abou
 
 ### What the suite found
 
-With seed 20261202, over 1043 scenarios including pipelined and sequential requests on one connection, responses the application is told to give, and an equivalent of every Http11Probe test (see the `results` artifact of the [Baselines and results workflow](https://github.com/nateberkopec/rack-proof/actions/workflows/baselines.yml)):
+With seed 20261202, over 830 scenarios including pipelined and sequential requests on one connection and responses the application is told to give (see the `results` artifact of the [Baselines and results workflow](https://github.com/nateberkopec/rack-proof/actions/workflows/baselines.yml)):
 
 - **Puma 8.1.4** accepts duplicate `Host` lines and invalid `Host` values (`user@host`, `host/path`) and rejects an empty one; puts the `Host` field rather than an absolute-form target's authority in `HTTP_HOST`; accepts chunk-size lines the chunked grammar forbids (trailing whitespace, a bare `;`, a bare LF) and rejects ones it allows (whitespace around `;` and `=`); answers 400 rather than 414 for a request-target beyond 8000 octets; sends `100 Continue` and, with early hints switched on, `103 Early Hints` to HTTP/1.0 clients, which RFC 9110 §15.2 forbids; and waits forever on a trailer ended by a bare LF. It also answers HTTP/1.0 requests with an `HTTP/1.0` status line, against a recommendation.
 - **Pitchfork 0.19.0** sends the application's body in response to HEAD, which desynchronizes a persistent connection; answers `GET /` with no HTTP version as HTTP/0.9, with the body and no status line; with early hints switched on, sends `103 Early Hints` to HTTP/1.0 clients; hangs instead of answering 400 to conflicting `Content-Length` values and keeps such connections open; and fails the `Host`, absolute-form and `Transfer-Encoding` rules above and in the earlier list.
@@ -241,9 +240,7 @@ rack-proof/
   baselines/             known failures per server, recorded by CI on main
   docs/                  executable acceptance documentation; security policy
   docs/requirements/     every requirement, quoted from its source and wired to Lean
-  docs/inventory/        audit 1: every normative statement of every pinned text, with its disposition
-  docs/http11probe.md    audit 2: every Http11Probe test and the scenario that covers it
-  audits/                the pinned Http11Probe test list
+  docs/inventory/        inventory of normative statements with their dispositions
   test/                  Minitest suites and Varar step definitions
   script/check-proofs    proof-checking gate
   .github/workflows/     CI

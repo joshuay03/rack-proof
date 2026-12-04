@@ -1,28 +1,21 @@
 # frozen_string_literal: true
 
-require "json"
 require "rack_proof"
 
-# Step definitions for the audits in docs/inventory/ and docs/http11probe.md.
+# Step definitions for the inventory audit in docs/inventory/ and docs/grammar.md.
 #
 # The inventory lists normative statements from the standards and says what
 # becomes of them. These steps check that a requirement said to enforce a
 # statement really quotes it, and that every other disposition is one of the
-# few the audit allows. docs/http11probe.md does the same for every
-# Http11Probe test.
+# few the audit allows.
 module AuditSteps
   PARTIES = %w[client user-agent sender intermediary cache application cgi-script websocket-endpoint
                spec-author recipient-of-responses].freeze
-  PROBE = JSON.parse(File.read(File.join(RackProof::ROOT, "audits", "http11probe-tests.json"), encoding: "UTF-8"))
 
   module_function
 
   def oracle = RackProofTest::ORACLE
   def squeeze(text) = text.gsub(/\s+/, " ").strip
-
-  def scenarios
-    @scenarios ||= RackProof::Scenario.load_dir(File.join(RackProof::ROOT, "scenarios"))
-  end
 end
 
 steps(-> { {} }) do
@@ -59,20 +52,5 @@ steps(-> { {} }) do
   # A grammar rule quoted from its section.
   stimulus("{string} section {string} defines:") do |state, document, section, text|
     state.merge(document: document, section: section, rule: AuditSteps.squeeze(text))
-  end
-
-  stimulus("Http11Probe's test {string}.") do |state, id|
-    raise "#{id} is not in audits/http11probe-tests.json" unless AuditSteps::PROBE.fetch("tests").any? { |t| t["id"] == id }
-
-    state.merge(probe: id)
-  end
-
-  sensor("It is covered by the scenario {string}.") do |state, scenario_id|
-    scenario = AuditSteps.scenarios.find { |s| s.id == scenario_id }
-    next "#{scenario_id} (no such scenario)" unless scenario
-    next "#{scenario_id} (not tagged with #{state[:probe]})" unless scenario.http11probe.include?(state.fetch(:probe))
-
-    verdict = AuditSteps.oracle.judge(scenario.input, respond: scenario.respond)
-    verdict.unsupported? ? "#{scenario_id} (judged unsupported)" : scenario_id
   end
 end

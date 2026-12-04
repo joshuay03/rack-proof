@@ -21,10 +21,7 @@ class ConformanceTest < Minitest::Test
     methods.sort.select.with_index { |_, k| k % count == index }
   end
 
-  # The Http11Probe scenarios mostly repeat what the others cover, and many
-  # wait out a timeout, so a mutant is looked for in them last.
-  PROBE, OWN = AUTHORED.partition { |s| s.http11probe.any? }
-  SCENARIOS = (OWN + GENERATED + PROBE).freeze
+  SCENARIOS = (AUTHORED + GENERATED).freeze
 
   # The unmodified toy server passes every scenario. The scenarios are run in
   # slices, each against a server of its own, so that they run side by side.

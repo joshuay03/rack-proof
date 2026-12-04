@@ -2,10 +2,8 @@
 
 require_relative "test_helper"
 
-# The two audits. Audit 1: every statement in docs/inventory/ has a
-# disposition, and every requirement that quotes one is listed there as
-# enforcing it. Audit 2: every Http11Probe test of the pinned list has an
-# equivalent Rack Proof scenario that the oracle judges.
+# Inventory audit: every statement in docs/inventory/ has a disposition, and
+# every requirement that quotes one is listed there as enforcing it.
 class AuditTest < Minitest::Test
   include RackProofTest
 
@@ -57,21 +55,6 @@ class AuditTest < Minitest::Test
                           "#{requirement.id} quotes #{quote.document} section #{section}, but the inventory does not say it enforces: #{text[0, 80]}"
         end
       end
-    end
-  end
-
-  # Audit 2: every Http11Probe test has a section and an equivalent scenario
-  # the oracle judges.
-  def test_every_http11probe_test_is_covered
-    pinned = JSON.parse(File.read(File.join(RackProof::ROOT, "audits", "http11probe-tests.json"), encoding: "UTF-8")).fetch("tests").map { |t| t["id"] }
-    page = File.read(File.join(DOCS, "http11probe.md"), encoding: "UTF-8")
-    tagged = AUTHORED.flat_map(&:http11probe)
-
-    assert_equal pinned.sort, page.scan(/^Http11Probe's test "([^"]+)"\.$/).flatten.sort
-    assert_empty pinned - tagged, "Http11Probe tests without a Rack Proof scenario"
-    assert_empty tagged - pinned, "scenarios tagged with tests Http11Probe does not have"
-    AUTHORED.select { |s| s.http11probe.any? }.each do |scenario|
-      refute_predicate oracle.judge(scenario.input, respond: scenario.respond), :unsupported?, scenario.id
     end
   end
 end
