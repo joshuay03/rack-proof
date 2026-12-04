@@ -1,6 +1,6 @@
 # HTTP Specification
 
-Rack Proof models HTTP/1.0 (RFC 1945) and HTTP/1.1 (RFC 9110, RFC 9112, and supporting RFCs). Each page opens with a summary table of its requirements; every requirement has a stable `HTTP-*` identifier, its RFC citation and quotation, and an executable example checked against the Lean oracle.
+Rack Proof models HTTP/1.0 (RFC 1945) and HTTP/1.1 (RFC 9110, RFC 9112, and supporting RFCs). Every requirement has a stable `HTTP-*` identifier, its RFC citation and quotation, and an executable example checked against the Lean oracle.
 
 | Page | Covers |
 | --- | --- |
