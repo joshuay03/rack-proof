@@ -62,4 +62,25 @@ class DocumentationTest < Minitest::Test
     assert_equal Formal.headline_theorems.sort, explained.sort
     explained.each { |name| assert Formal.machine_checked?(name), name }
   end
+
+  # Every relative Markdown link in README.md and docs/ must resolve to an
+  # existing file or directory so prose cannot drift into dead references.
+  def test_markdown_links_resolve
+    pages = [File.join(RackProof::ROOT, "README.md")] + Dir.glob(File.join(DOCS, "**/*.md")).sort
+
+    pages.each do |page_path|
+      dir = File.dirname(page_path)
+      content = File.read(page_path, encoding: "UTF-8")
+      content.scan(/\[[^\]]+\]\(([^)]+)\)/).flatten.each do |target|
+        next if target.start_with?("http://", "https://", "mailto:", "#")
+
+        path = target.split("#", 2).first
+        next if path.empty?
+
+        resolved = File.expand_path(path, dir)
+        assert File.exist?(resolved),
+               "broken link #{target.inspect} in #{page_path.delete_prefix("#{RackProof::ROOT}/")}"
+      end
+    end
+  end
 end
