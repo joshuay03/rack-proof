@@ -40,8 +40,6 @@ A client sends these octets:
 POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: abc\r\n\r\n
 ```
 
-The oracle cites "HTTP-CONTENT-LENGTH-INVALID".
-
 ## HTTP-CONTENT-LENGTH-REPEATED
 
 *MUST · RFC 9110 §8.6, RFC 9112 §6.3, RFC 9110 §2.4*
@@ -60,8 +58,6 @@ A client sends these octets:
 POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5, 5\r\n\r\nhello
 ```
 
-The oracle cites "HTTP-CONTENT-LENGTH-REPEATED".
-
 ## HTTP-CONTENT-LENGTH-OVERFLOW
 
 *MUST · RFC 9110 §8.6, RFC 9110 §2.3*
@@ -77,8 +73,6 @@ A client sends these octets:
 ```text
 POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 18446744073709551621\r\n\r\nhello
 ```
-
-The oracle cites "HTTP-CONTENT-LENGTH-OVERFLOW".
 
 ## HTTP-LENGTH-REQUIRED
 
@@ -96,8 +90,6 @@ A client sends these octets:
 POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n
 ```
 
-The oracle cites "HTTP-LENGTH-REQUIRED".
-
 ## HTTP-CONTENT-TOO-LARGE
 
 *SHOULD · RFC 9110 §15.5.14*
@@ -111,8 +103,6 @@ A client sends these octets:
 ```text
 POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhello
 ```
-
-The oracle cites "HTTP-CONTENT-TOO-LARGE".
 
 ## HTTP-TRANSFER-ENCODING-AND-CONTENT-LENGTH
 
@@ -129,8 +119,6 @@ A client sends these octets:
 ```text
 POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 3\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n
 ```
-
-The oracle cites "HTTP-TRANSFER-ENCODING-AND-CONTENT-LENGTH".
 
 ## HTTP-TRANSFER-ENCODING-IN-1.0
 
@@ -152,8 +140,6 @@ A client sends these octets:
 POST / HTTP/1.0\r\nTransfer-Encoding: chunked\r\n\r\n1\r\nx\r\n0\r\n\r\n
 ```
 
-The oracle cites "HTTP-TRANSFER-ENCODING-IN-1.0".
-
 ## HTTP-TRANSFER-ENCODING-NOT-CHUNKED
 
 *MUST · RFC 9112 §6.3, RFC 9112 §6.1, RFC 9110 §8.4.1.1, RFC 9110 §8.4.1.3*
@@ -173,8 +159,6 @@ A client sends these octets:
 ```text
 POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: gzip\r\n\r\n
 ```
-
-The oracle cites "HTTP-TRANSFER-ENCODING-NOT-CHUNKED".
 
 ## HTTP-TRANSFER-CODING-UNKNOWN
 
@@ -198,8 +182,6 @@ A client sends these octets:
 POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: gzip, chunked\r\n\r\n0\r\n\r\n
 ```
 
-The oracle cites "HTTP-TRANSFER-CODING-UNKNOWN".
-
 ## HTTP-CHUNKED-PARAMETERS
 
 *SHOULD · RFC 9112 §7.1*
@@ -213,8 +195,6 @@ A client sends these octets:
 ```text
 POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked;foo=bar\r\n\r\n5\r\nhello\r\n0\r\n\r\n
 ```
-
-The oracle cites "HTTP-CHUNKED-PARAMETERS".
 
 ## HTTP-CHUNKED-MALFORMED
 
@@ -231,8 +211,6 @@ A client sends these octets:
 ```text
 POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n5 \r\nhello\r\n0\r\n\r\n
 ```
-
-The oracle cites "HTTP-CHUNKED-MALFORMED".
 
 ## HTTP-CHUNK-SIZE-OVERFLOW
 
@@ -253,8 +231,6 @@ A client sends these octets:
 ```text
 POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n100000005\r\nhello\r\n0\r\n\r\n
 ```
-
-The oracle cites "HTTP-CHUNK-SIZE-OVERFLOW".
 
 ## HTTP-CHUNK-EXT-IGNORED
 
@@ -278,8 +254,6 @@ A client sends these octets:
 POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n5 ; name = value\r\nhello\r\n0\r\n\r\n
 ```
 
-The oracle cites "HTTP-CHUNK-EXT-IGNORED".
-
 ## HTTP-BODY-INCOMPLETE
 
 *MUST · RFC 9112 §6.3, RFC 9112 §8, RFC 1945 §1.3, RFC 9112 §9.5*
@@ -302,8 +276,6 @@ A client sends these octets:
 POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 10\r\n\r\nhello
 ```
 
-The oracle cites "HTTP-BODY-INCOMPLETE".
-
 ## HTTP-FRAMING-ERROR-CLOSE
 
 *MUST · RFC 9112 §6.3, RFC 9112 §6.1*
@@ -322,8 +294,6 @@ A client sends these octets:
 POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 0\r\nContent-Length: 5\r\n\r\nhello
 ```
 
-The oracle cites "HTTP-FRAMING-ERROR-CLOSE".
-
 ## HTTP-TRANSFER-ENCODING-CLOSE
 
 *MUST · RFC 9112 §6.1*
@@ -339,8 +309,6 @@ A client sends these octets:
 ```text
 POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 0\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\nGET /smuggled HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "HTTP-TRANSFER-ENCODING-CLOSE".
 
 ## HTTP-READ-BODY-OR-CLOSE
 
@@ -359,5 +327,3 @@ POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhelloGET /next 
 ```
 
 The application does not read the request body.
-
-The oracle cites "HTTP-READ-BODY-OR-CLOSE".

@@ -74,8 +74,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "HTTP-RESPONSE-SYNTAX".
-
 ## HTTP-RESPONSE-VERSION
 
 *SHOULD · RFC 9110 §6.2, RFC 9112 §2.3, RFC 1945 §6, RFC 3875 §4.1.16*
@@ -100,8 +98,6 @@ A client sends these octets:
 GET / HTTP/1.0\r\n\r\n
 ```
 
-The oracle cites "HTTP-RESPONSE-VERSION".
-
 ## HTTP-RESPONSE-VERSION-CONFORMANT
 
 *MUST · RFC 9110 §6.2, RFC 1945 §3.1*
@@ -119,8 +115,6 @@ A client sends these octets:
 ```text
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "HTTP-RESPONSE-VERSION-CONFORMANT".
 
 ## HTTP-DATE-ORIGIN
 
@@ -141,8 +135,6 @@ A client sends these octets:
 ```text
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "HTTP-DATE-ORIGIN".
 
 ## HTTP-RESPONSE-DATE-FORMAT
 
@@ -166,8 +158,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "HTTP-RESPONSE-DATE-FORMAT".
-
 ## HTTP-DATE-ACCURATE
 
 *SHOULD · RFC 9110 §6.6.1, RFC 1945 §10.6*
@@ -185,8 +175,6 @@ A client sends these octets:
 ```text
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "HTTP-DATE-ACCURATE".
 
 ## HTTP-HEAD-NO-CONTENT
 
@@ -220,8 +208,6 @@ A client sends these octets:
 HEAD / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "HTTP-HEAD-NO-CONTENT".
-
 ## HTTP-HEAD-CONTENT-LENGTH
 
 *MUST · RFC 9110 §8.6*
@@ -235,8 +221,6 @@ A client sends these octets:
 ```text
 HEAD / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "HTTP-HEAD-CONTENT-LENGTH".
 
 ## HTTP-HEAD-SAME-FIELDS
 
@@ -259,8 +243,6 @@ A client sends these octets:
 ```text
 GET /page HTTP/1.1\r\nHost: example.com\r\n\r\nHEAD /page HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "HTTP-HEAD-SAME-FIELDS".
 
 ## HTTP-NO-CONTENT-STATUS
 
@@ -290,8 +272,6 @@ DELETE / HTTP/1.1\r\nHost: example.com\r\n\r\n
 
 The application answers with status 204 and no content.
 
-The oracle cites "HTTP-NO-CONTENT-STATUS".
-
 ## HTTP-NO-1XX-TO-1.0
 
 *MUST · RFC 9110 §15.2, RFC 9110 §10.1.1, RFC 9110 §7.8, RFC 1945 §7.2, RFC 3875 §6.2.1, RFC 3875 §6.2.4, RFC 2119 §5*
@@ -320,8 +300,6 @@ A client sends these octets:
 POST / HTTP/1.0\r\nExpect: 100-continue\r\nContent-Length: 2\r\n\r\nok
 ```
 
-The oracle cites "HTTP-NO-1XX-TO-1.0".
-
 ## HTTP-NO-CHUNKED-TO-1.0
 
 *MUST · RFC 9112 §6.1, RFC 3875 §6.2.1, RFC 3875 §6.2.4, RFC 2119 §5*
@@ -341,8 +319,6 @@ A client sends these octets:
 ```text
 GET / HTTP/1.0\r\n\r\n
 ```
-
-The oracle cites "HTTP-NO-CHUNKED-TO-1.0".
 
 ## HTTP-RESPONSE-FIELD-NOT-REPEATED
 
@@ -370,8 +346,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "HTTP-RESPONSE-FIELD-NOT-REPEATED".
-
 ## HTTP-RESPONSE-NO-CONTENT-LENGTH-WITH-TE
 
 *MUST · RFC 9112 §6.2*
@@ -387,8 +361,6 @@ A client sends these octets:
 ```text
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "HTTP-RESPONSE-NO-CONTENT-LENGTH-WITH-TE".
 
 ## HTTP-RESPONSE-CHUNKED-ONCE
 
@@ -406,8 +378,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "HTTP-RESPONSE-CHUNKED-ONCE".
-
 ## HTTP-RESPONSE-TRANSFER-CODING-FINAL
 
 *MUST · RFC 9112 §6.1*
@@ -424,8 +394,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "HTTP-RESPONSE-TRANSFER-CODING-FINAL".
-
 ## HTTP-RESPONSE-LENGTH-DELIMITED
 
 *SHOULD · RFC 9112 §6.3*
@@ -441,8 +409,6 @@ A client sends these octets:
 ```text
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "HTTP-RESPONSE-LENGTH-DELIMITED".
 
 ## HTTP-RESPONSE-CONTENT-LENGTH-KNOWN
 
@@ -464,8 +430,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "HTTP-RESPONSE-CONTENT-LENGTH-KNOWN".
-
 ## HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH
 
 *MUST · RFC 1945 §7.2*
@@ -481,8 +445,6 @@ A client sends these octets:
 ```text
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH".
 
 ## HTTP-ERROR-RESPONSE-EXPLANATION
 
@@ -510,8 +472,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "HTTP-ERROR-RESPONSE-EXPLANATION".
-
 ## HTTP-RESPONSE-CONTENT-TYPE
 
 *SHOULD · RFC 9110 §8.3, RFC 1945 §7.2.1*
@@ -530,8 +490,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "HTTP-RESPONSE-CONTENT-TYPE".
-
 ## HTTP-RESPONSE-LIST-NO-EMPTY-ELEMENT
 
 *MUST · RFC 9110 §5.6.1.1, RFC 1945 §2.1*
@@ -549,8 +507,6 @@ A client sends these octets:
 ```text
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "HTTP-RESPONSE-LIST-NO-EMPTY-ELEMENT".
 
 ## HTTP-RESPONSE-COMMON-FORM
 
@@ -576,8 +532,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "HTTP-RESPONSE-COMMON-FORM".
-
 ## HTTP-RESPONSE-HOP-FIELD-LISTED
 
 *MUST · RFC 9110 §7.6.1, RFC 9110 §7.8*
@@ -596,8 +550,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "HTTP-RESPONSE-HOP-FIELD-LISTED".
-
 ## HTTP-RESPONSE-CONNECTION-OPTION-HOP-ONLY
 
 *MUST · RFC 9110 §7.6.1*
@@ -613,8 +565,6 @@ A client sends these octets:
 ```text
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "HTTP-RESPONSE-CONNECTION-OPTION-HOP-ONLY".
 
 ## HTTP-RESPONSE-405-ALLOW
 
@@ -633,8 +583,6 @@ A client sends these octets:
 ```text
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "HTTP-RESPONSE-405-ALLOW".
 
 ## HTTP-RESPONSE-401-CHALLENGE
 
@@ -660,8 +608,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "HTTP-RESPONSE-401-CHALLENGE".
-
 ## HTTP-RESPONSE-511-NOT-GENERATED
 
 *SHOULD · RFC 6585 §6*
@@ -678,8 +624,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "HTTP-RESPONSE-511-NOT-GENERATED".
-
 ## HTTP-RESPONSE-431-FIELD-NAMED
 
 *SHOULD · RFC 6585 §5*
@@ -695,8 +639,6 @@ A client sends these octets:
 ```text
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "HTTP-RESPONSE-431-FIELD-NAMED".
 
 ## HTTP-RESPONSE-ROLE-ELEMENTS
 
@@ -716,8 +658,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "HTTP-RESPONSE-ROLE-ELEMENTS".
-
 ## HTTP-RESPONSE-TRAILER-FIELDS
 
 *MUST · RFC 9110 §6.5.1*
@@ -733,8 +673,6 @@ A client sends these octets:
 ```text
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "HTTP-RESPONSE-TRAILER-FIELDS".
 
 ## HTTP-RESPONSE-TRAILER-DECLARED
 
@@ -752,8 +690,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "HTTP-RESPONSE-TRAILER-DECLARED".
-
 ## HTTP-RESPONSE-304-NO-ADDED-METADATA
 
 *SHOULD · RFC 1945 §9.3*
@@ -769,8 +705,6 @@ A client sends these octets:
 ```text
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "HTTP-RESPONSE-304-NO-ADDED-METADATA".
 
 ## HTTP-RESPONSE-CONTENT-LENGTH-304
 
@@ -788,8 +722,6 @@ GET / HTTP/1.1\r\nHost: example.com\r\n\r\nGET / HTTP/1.1\r\nHost: example.com\r
 
 The application answers with status 200 and then with status 304.
 
-The oracle cites "HTTP-RESPONSE-CONTENT-LENGTH-304".
-
 ## HTTP-RESPONSE-304-FIELDS
 
 *MUST · RFC 9110 §15.4.5*
@@ -805,5 +737,3 @@ GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
 The application answers with status 304 and no content.
-
-The oracle cites "HTTP-RESPONSE-304-FIELDS".

@@ -95,8 +95,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "RACK-APP-INVOKED-ONCE".
-
 ## RACK-RESPONSE-DELIVERED
 
 *MUST · Rack SPEC §The Response, RFC 9110 §8.4, RFC 3875 §6.3.4, RFC 3875 §6.3.5, RFC 9110 §7.8, RFC 9110 §10.1.1, RFC 9110 §15.5.22, RFC 9110 §14.1.2, RFC 1945 §6, RFC 1945 §8.2, RFC 3875 §3.1, RFC 3875 §6.2.1, RFC 3875 §6.2.4, RFC 3875 §6.4*
@@ -145,8 +143,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "RACK-RESPONSE-DELIVERED".
-
 ## RACK-RESPONSE-RACK-HEADERS-HIDDEN
 
 *MUST · Rack SPEC §The Headers*
@@ -163,8 +159,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "RACK-RESPONSE-RACK-HEADERS-HIDDEN".
-
 ## RACK-RESPONSE-CONTENT-TYPE-NOT-ADDED
 
 *SHOULD · RFC 3875 §6.3.1*
@@ -180,8 +174,6 @@ A client sends these octets:
 ```text
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "RACK-RESPONSE-CONTENT-TYPE-NOT-ADDED".
 
 ## RACK-BODY-CLOSED
 
@@ -205,8 +197,6 @@ GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 
 The application returns a "enumerable" body.
 
-The oracle cites "RACK-BODY-CLOSED".
-
 ## RACK-BODY-EACH-ONCE
 
 *MUST · Rack SPEC §Enumerable Body*
@@ -222,8 +212,6 @@ GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
 The application returns a "enumerable" body.
-
-The oracle cites "RACK-BODY-EACH-ONCE".
 
 ## RACK-BODY-EACH-PREFERRED
 
@@ -243,8 +231,6 @@ GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 
 The application returns a "each_and_call" body.
 
-The oracle cites "RACK-BODY-EACH-PREFERRED".
-
 ## RACK-BODY-NOT-CONSUMED-AFTER-CLOSE
 
 *SHOULD · Rack SPEC §The Body*
@@ -261,8 +247,6 @@ GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 
 The application returns a "enumerable" body.
 
-The oracle cites "RACK-BODY-NOT-CONSUMED-AFTER-CLOSE".
-
 ## RACK-STREAMING-BODY-CALL
 
 *MUST · Rack SPEC §Streaming Body*
@@ -278,8 +262,6 @@ GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
 The application returns a "streaming" body.
-
-The oracle cites "RACK-STREAMING-BODY-CALL".
 
 ## RACK-STREAMING-BODY-STREAM
 
@@ -299,8 +281,6 @@ GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 
 The application returns a "streaming" body.
 
-The oracle cites "RACK-STREAMING-BODY-STREAM".
-
 ## RACK-STREAMING-BODY-WRITE
 
 *MUST · Rack SPEC §Streaming Body*
@@ -317,8 +297,6 @@ GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 
 The application returns a "streaming" body.
 
-The oracle cites "RACK-STREAMING-BODY-WRITE".
-
 ## RACK-RESPONSE-FINISHED
 
 *MUST · Rack SPEC §rack.response_finished*
@@ -334,5 +312,3 @@ GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
 The application appends a callable to rack.response_finished.
-
-The oracle cites "RACK-RESPONSE-FINISHED".

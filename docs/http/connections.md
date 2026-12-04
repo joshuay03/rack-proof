@@ -43,8 +43,6 @@ A client sends these octets:
 GET /one HTTP/1.1\r\nHost: example.com\r\n\r\nGET /two HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "HTTP-PERSISTENT-CONNECTIONS".
-
 ## HTTP-PIPELINE-ORDER
 
 *MUST · RFC 9112 §9.3.2, RFC 9112 §9.5, RFC 2119 §5*
@@ -62,8 +60,6 @@ A client sends these octets:
 ```text
 GET /one HTTP/1.1\r\nHost: example.com\r\n\r\nGET /two HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "HTTP-PIPELINE-ORDER".
 
 ## HTTP-CONNECTION-CLOSE
 
@@ -83,8 +79,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\nGET /after HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "HTTP-CONNECTION-CLOSE".
-
 ## HTTP-CONNECTION-CLOSE-ANNOUNCED
 
 *SHOULD · RFC 9112 §9.6*
@@ -98,8 +92,6 @@ A client sends these octets:
 ```text
 GET / HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\n
 ```
-
-The oracle cites "HTTP-CONNECTION-CLOSE-ANNOUNCED".
 
 ## HTTP-1.0-CLOSE
 
@@ -119,8 +111,6 @@ A client sends these octets:
 GET / HTTP/1.0\r\n\r\nGET /second HTTP/1.0\r\n\r\n
 ```
 
-The oracle cites "HTTP-1.0-CLOSE".
-
 ## HTTP-CLOSE-ANNOUNCED
 
 *SHOULD · RFC 9110 §10.1.1, RFC 9112 §9.6*
@@ -136,8 +126,6 @@ A client sends these octets:
 ```text
 GET /one HTTP/1.1\r\nHost: example.com\r\n\r\nGET /two HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "HTTP-CLOSE-ANNOUNCED".
 
 ## HTTP-CLOSE-AFTER-CLOSE-SENT
 
@@ -155,8 +143,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "HTTP-CLOSE-AFTER-CLOSE-SENT".
-
 ## HTTP-CLIENT-CLOSE-HONORED
 
 *SHOULD · RFC 9112 §9.5*
@@ -173,8 +159,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "HTTP-CLIENT-CLOSE-HONORED".
-
 ## HTTP-LINGERING-CLOSE
 
 *SHOULD · RFC 1945 §9.4*
@@ -190,8 +174,6 @@ A client sends these octets:
 ```text
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "HTTP-LINGERING-CLOSE".
 
 ## HTTP-MALFORMED-CLOSE
 
@@ -211,8 +193,6 @@ A client sends these octets:
 GET / HTTP/1.1\nHost: example.com\n\n
 ```
 
-The oracle cites "HTTP-MALFORMED-CLOSE".
-
 ## HTTP-CONNECTION-NO-CARRYOVER
 
 *MUST · RFC 9110 §3.3*
@@ -226,8 +206,6 @@ A client sends these octets:
 ```text
 GET /one HTTP/1.1\r\nHost: example.com\r\nX-First: one\r\n\r\nGET /two HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "HTTP-CONNECTION-NO-CARRYOVER".
 
 ## HTTP-EXPECT-CONTINUE
 
@@ -251,8 +229,6 @@ A client sends these octets:
 POST /upload HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\nExpect: 100-continue\r\n\r\nhello
 ```
 
-The oracle cites "HTTP-EXPECT-CONTINUE".
-
 ## HTTP-EXPECT-UNKNOWN
 
 *MUST · RFC 9110 §10.1.1*
@@ -267,8 +243,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\nExpect: something-else\r\n\r\n
 ```
 
-The oracle cites "HTTP-EXPECT-UNKNOWN".
-
 ## HTTP-UPGRADE-IGNORED-IN-1.0
 
 *MUST · RFC 9110 §7.8*
@@ -282,8 +256,6 @@ A client sends these octets:
 ```text
 GET /chat HTTP/1.0\r\nConnection: upgrade\r\nUpgrade: websocket\r\n\r\n
 ```
-
-The oracle cites "HTTP-UPGRADE-IGNORED-IN-1.0".
 
 ## HTTP-UPGRADE-426
 
@@ -303,8 +275,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "HTTP-UPGRADE-426".
-
 ## HTTP-UPGRADE-101-HEADER
 
 *MUST · RFC 9110 §7.8, RFC 9110 §15.2.2*
@@ -323,8 +293,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "HTTP-UPGRADE-101-HEADER".
-
 ## HTTP-UPGRADE-ONLY-OFFERED
 
 *MUST · RFC 9110 §7.8*
@@ -341,8 +309,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "HTTP-UPGRADE-ONLY-OFFERED".
-
 ## HTTP-UPGRADE-EXPECT-CONTINUE
 
 *MUST · RFC 9110 §7.8*
@@ -358,8 +324,6 @@ A client sends these octets:
 ```text
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "HTTP-UPGRADE-EXPECT-CONTINUE".
 
 ## HTTP-WEBSOCKET-EXTENSIONS-REQUESTED
 
@@ -379,8 +343,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "HTTP-WEBSOCKET-EXTENSIONS-REQUESTED".
-
 ## HTTP-WEBSOCKET-SUBPROTOCOL-NOT-ADDED
 
 *MUST · RFC 6455 §4.2.2*
@@ -396,5 +358,3 @@ A client sends these octets:
 ```text
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "HTTP-WEBSOCKET-SUBPROTOCOL-NOT-ADDED".

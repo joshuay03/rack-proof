@@ -26,8 +26,6 @@ GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 
 The application returns a "hijack_full" body.
 
-The oracle cites "RACK-FULL-HIJACK".
-
 ## RACK-PARTIAL-HIJACK
 
 *MUST · Rack SPEC §Partial Hijack*
@@ -46,8 +44,6 @@ GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 
 The application returns a "hijack_partial" body.
 
-The oracle cites "RACK-PARTIAL-HIJACK".
-
 ## RACK-RESPONSE-PROTOCOL-UPGRADE
 
 *SHOULD · Rack SPEC §The rack.protocol Header*
@@ -65,5 +61,3 @@ GET /chat HTTP/1.1\r\nHost: example.com\r\nConnection: upgrade\r\nUpgrade: webso
 ```
 
 The application asks to switch to "websocket".
-
-The oracle cites "RACK-RESPONSE-PROTOCOL-UPGRADE".

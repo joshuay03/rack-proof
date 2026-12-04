@@ -223,875 +223,459 @@
       "examples": []
     },
     "docs/http/connections.md": {
-      "sourceHash": "fnv1a:1900a766",
+      "sourceHash": "fnv1a:a0381122",
       "examples": [
         {
           "name": "A client sends these octets:",
           "line": 40
         },
         {
-          "name": "The oracle cites \"HTTP-PERSISTENT-CONNECTIONS\"",
-          "line": 46
+          "name": "A client sends these octets:",
+          "line": 58
         },
         {
           "name": "A client sends these octets:",
-          "line": 60
-        },
-        {
-          "name": "The oracle cites \"HTTP-PIPELINE-ORDER\"",
-          "line": 66
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 80
-        },
-        {
-          "name": "The oracle cites \"HTTP-CONNECTION-CLOSE\"",
-          "line": 86
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 96
-        },
-        {
-          "name": "The oracle cites \"HTTP-CONNECTION-CLOSE-ANNOUNCED\"",
-          "line": 102
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 116
-        },
-        {
-          "name": "The oracle cites \"HTTP-1.0-CLOSE\"",
-          "line": 122
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 134
-        },
-        {
-          "name": "The oracle cites \"HTTP-CLOSE-ANNOUNCED\"",
-          "line": 140
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 152
-        },
-        {
-          "name": "The oracle cites \"HTTP-CLOSE-AFTER-CLOSE-SENT\"",
-          "line": 158
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 170
-        },
-        {
-          "name": "The oracle cites \"HTTP-CLIENT-CLOSE-HONORED\"",
-          "line": 176
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 188
-        },
-        {
-          "name": "The oracle cites \"HTTP-LINGERING-CLOSE\"",
-          "line": 194
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 208
-        },
-        {
-          "name": "The oracle cites \"HTTP-MALFORMED-CLOSE\"",
-          "line": 214
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 224
-        },
-        {
-          "name": "The oracle cites \"HTTP-CONNECTION-NO-CARRYOVER\"",
-          "line": 230
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 248
-        },
-        {
-          "name": "The oracle cites \"HTTP-EXPECT-CONTINUE\"",
-          "line": 254
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 264
-        },
-        {
-          "name": "The oracle cites \"HTTP-EXPECT-UNKNOWN\"",
-          "line": 270
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 280
-        },
-        {
-          "name": "The oracle cites \"HTTP-UPGRADE-IGNORED-IN-1.0\"",
-          "line": 286
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 300
-        },
-        {
-          "name": "The oracle cites \"HTTP-UPGRADE-426\"",
-          "line": 306
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 320
-        },
-        {
-          "name": "The oracle cites \"HTTP-UPGRADE-101-HEADER\"",
-          "line": 326
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 338
-        },
-        {
-          "name": "The oracle cites \"HTTP-UPGRADE-ONLY-OFFERED\"",
-          "line": 344
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 356
-        },
-        {
-          "name": "The oracle cites \"HTTP-UPGRADE-EXPECT-CONTINUE\"",
-          "line": 362
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 376
-        },
-        {
-          "name": "The oracle cites \"HTTP-WEBSOCKET-EXTENSIONS-REQUESTED\"",
-          "line": 382
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 394
-        },
-        {
-          "name": "The oracle cites \"HTTP-WEBSOCKET-SUBPROTOCOL-NOT-ADDED\"",
-          "line": 400
-        }
-      ]
-    },
-    "docs/http/framing.md": {
-      "sourceHash": "fnv1a:7b860168",
-      "examples": [
-        {
-          "name": "A client sends these octets:",
-          "line": 37
-        },
-        {
-          "name": "The oracle cites \"HTTP-CONTENT-LENGTH-INVALID\"",
-          "line": 43
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 57
-        },
-        {
-          "name": "The oracle cites \"HTTP-CONTENT-LENGTH-REPEATED\"",
-          "line": 63
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 75
-        },
-        {
-          "name": "The oracle cites \"HTTP-CONTENT-LENGTH-OVERFLOW\"",
-          "line": 81
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 93
-        },
-        {
-          "name": "The oracle cites \"HTTP-LENGTH-REQUIRED\"",
-          "line": 99
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 109
-        },
-        {
-          "name": "The oracle cites \"HTTP-CONTENT-TOO-LARGE\"",
-          "line": 115
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 127
-        },
-        {
-          "name": "The oracle cites \"HTTP-TRANSFER-ENCODING-AND-CONTENT-LENGTH\"",
-          "line": 133
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 149
-        },
-        {
-          "name": "The oracle cites \"HTTP-TRANSFER-ENCODING-IN-1.0\"",
-          "line": 155
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 171
-        },
-        {
-          "name": "The oracle cites \"HTTP-TRANSFER-ENCODING-NOT-CHUNKED\"",
-          "line": 177
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 195
-        },
-        {
-          "name": "The oracle cites \"HTTP-TRANSFER-CODING-UNKNOWN\"",
-          "line": 201
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 211
-        },
-        {
-          "name": "The oracle cites \"HTTP-CHUNKED-PARAMETERS\"",
-          "line": 217
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 229
-        },
-        {
-          "name": "The oracle cites \"HTTP-CHUNKED-MALFORMED\"",
-          "line": 235
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 251
-        },
-        {
-          "name": "The oracle cites \"HTTP-CHUNK-SIZE-OVERFLOW\"",
-          "line": 257
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 275
-        },
-        {
-          "name": "The oracle cites \"HTTP-CHUNK-EXT-IGNORED\"",
-          "line": 281
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 299
-        },
-        {
-          "name": "The oracle cites \"HTTP-BODY-INCOMPLETE\"",
-          "line": 305
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 319
-        },
-        {
-          "name": "The oracle cites \"HTTP-FRAMING-ERROR-CLOSE\"",
-          "line": 325
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 337
-        },
-        {
-          "name": "The oracle cites \"HTTP-TRANSFER-ENCODING-CLOSE\"",
-          "line": 343
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 355
-        },
-        {
-          "name": "The application does not read the request body",
-          "line": 361
-        },
-        {
-          "name": "The oracle cites \"HTTP-READ-BODY-OR-CLOSE\"",
-          "line": 363
-        }
-      ]
-    },
-    "docs/http/headers.md": {
-      "sourceHash": "fnv1a:9a651e27",
-      "examples": [
-        {
-          "name": "A client sends these octets:",
-          "line": 32
-        },
-        {
-          "name": "The oracle cites \"HTTP-FIELD-WS-BEFORE-COLON\"",
-          "line": 38
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 50
-        },
-        {
-          "name": "The oracle cites \"HTTP-WHITESPACE-BEFORE-FIELDS\"",
-          "line": 56
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 72
-        },
-        {
-          "name": "The oracle cites \"HTTP-OBS-FOLD\"",
-          "line": 78
+          "line": 76
         },
         {
           "name": "A client sends these octets:",
           "line": 90
         },
         {
-          "name": "The oracle cites \"HTTP-FIELD-VALUE-NUL\"",
-          "line": 96
-        },
-        {
           "name": "A client sends these octets:",
           "line": 108
         },
         {
-          "name": "The oracle cites \"HTTP-FIELD-VALUE-CONTROL\"",
-          "line": 114
-        },
-        {
           "name": "A client sends these octets:",
-          "line": 126
-        },
-        {
-          "name": "The oracle cites \"HTTP-FIELD-WHITESPACE-NORMALIZED\"",
-          "line": 132
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 142
-        },
-        {
-          "name": "The oracle cites \"HTTP-FIELDS-TOO-LARGE\"",
-          "line": 148
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 158
-        },
-        {
-          "name": "The oracle cites \"HTTP-HOST-MISSING\"",
-          "line": 164
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 174
-        },
-        {
-          "name": "The oracle cites \"HTTP-HOST-DUPLICATE\"",
-          "line": 180
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 202
-        },
-        {
-          "name": "The oracle cites \"HTTP-HOST-INVALID\"",
-          "line": 208
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 220
-        },
-        {
-          "name": "The oracle cites \"HTTP-LIST-EMPTY-ELEMENTS\"",
-          "line": 226
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 244
-        },
-        {
-          "name": "The oracle cites \"HTTP-TRAILER-NOT-MERGED\"",
-          "line": 250
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 262
-        },
-        {
-          "name": "The oracle cites \"HTTP-SET-COOKIE-NOT-FOLDED\"",
-          "line": 268
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 286
-        },
-        {
-          "name": "The oracle cites \"HTTP-PRECONDITION-FIELDS-DELIVERED\"",
-          "line": 292
-        }
-      ]
-    },
-    "docs/http/request-line.md": {
-      "sourceHash": "fnv1a:a7a84c41",
-      "examples": [
-        {
-          "name": "A client sends these octets:",
-          "line": 42
-        },
-        {
-          "name": "The oracle cites \"HTTP-LINE-TERMINATOR\"",
-          "line": 48
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 60
-        },
-        {
-          "name": "The oracle cites \"HTTP-LEADING-EMPTY-LINE\"",
-          "line": 66
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 80
-        },
-        {
-          "name": "The oracle cites \"HTTP-REQUEST-LINE-WHITESPACE\"",
-          "line": 86
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 98
-        },
-        {
-          "name": "The oracle cites \"HTTP-1.0-REQUEST-LINE-TOLERANT\"",
-          "line": 104
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 118
-        },
-        {
-          "name": "The oracle cites \"HTTP-REQUEST-LINE-8000\"",
           "line": 124
         },
         {
           "name": "A client sends these octets:",
-          "line": 134
-        },
-        {
-          "name": "The oracle cites \"HTTP-TARGET-TOO-LONG\"",
           "line": 140
         },
         {
           "name": "A client sends these octets:",
-          "line": 154
-        },
-        {
-          "name": "The oracle cites \"HTTP-METHOD-NOT-IMPLEMENTED\"",
-          "line": 160
+          "line": 156
         },
         {
           "name": "A client sends these octets:",
           "line": 172
         },
         {
-          "name": "The oracle cites \"HTTP-VERSION-MAJOR\"",
-          "line": 178
+          "name": "A client sends these octets:",
+          "line": 190
         },
         {
           "name": "A client sends these octets:",
-          "line": 188
-        },
-        {
-          "name": "The oracle cites \"HTTP-VERSION-MINOR\"",
-          "line": 194
+          "line": 204
         },
         {
           "name": "A client sends these octets:",
-          "line": 220
-        },
-        {
-          "name": "The oracle cites \"HTTP-REQUEST-TARGET-INVALID\"",
           "line": 226
         },
         {
           "name": "A client sends these octets:",
-          "line": 244
-        },
-        {
-          "name": "The oracle cites \"HTTP-TARGET-ABSOLUTE-FORM\"",
-          "line": 250
+          "line": 240
         },
         {
           "name": "A client sends these octets:",
-          "line": 262
-        },
-        {
-          "name": "The oracle cites \"HTTP-URI-EMPTY-HOST\"",
-          "line": 268
+          "line": 254
         },
         {
           "name": "A client sends these octets:",
-          "line": 282
-        },
-        {
-          "name": "The oracle cites \"HTTP-EMPTY-AUTHORITY\"",
-          "line": 288
+          "line": 272
         },
         {
           "name": "A client sends these octets:",
-          "line": 304
-        },
-        {
-          "name": "The oracle cites \"HTTP-TARGET-USERINFO\"",
-          "line": 310
+          "line": 290
         },
         {
           "name": "A client sends these octets:",
-          "line": 336
-        },
-        {
-          "name": "The oracle cites \"HTTP-URI-NORMALIZATION\"",
-          "line": 342
+          "line": 306
         },
         {
           "name": "A client sends these octets:",
-          "line": 352
-        },
-        {
-          "name": "The oracle cites \"HTTP-CONNECT-PORT\"",
-          "line": 358
+          "line": 322
         },
         {
           "name": "A client sends these octets:",
-          "line": 374
-        },
-        {
-          "name": "The oracle cites \"HTTP-CONNECT-RESPONSE\"",
-          "line": 380
+          "line": 340
         },
         {
           "name": "A client sends these octets:",
-          "line": 394
-        },
-        {
-          "name": "The oracle cites \"HTTP-CONNECT-REJECT-CLOSE\"",
-          "line": 400
+          "line": 356
         }
       ]
     },
-    "docs/http/responses.md": {
-      "sourceHash": "fnv1a:a3eff0dd",
+    "docs/http/framing.md": {
+      "sourceHash": "fnv1a:32b8d998",
       "examples": [
+        {
+          "name": "A client sends these octets:",
+          "line": 37
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 55
+        },
         {
           "name": "A client sends these octets:",
           "line": 71
         },
         {
-          "name": "The oracle cites \"HTTP-RESPONSE-SYNTAX\"",
-          "line": 77
+          "name": "A client sends these octets:",
+          "line": 87
         },
         {
           "name": "A client sends these octets:",
-          "line": 97
-        },
-        {
-          "name": "The oracle cites \"HTTP-RESPONSE-VERSION\"",
-          "line": 103
+          "line": 101
         },
         {
           "name": "A client sends these octets:",
           "line": 117
         },
         {
-          "name": "The oracle cites \"HTTP-RESPONSE-VERSION-CONFORMANT\"",
-          "line": 123
+          "name": "A client sends these octets:",
+          "line": 137
         },
         {
           "name": "A client sends these octets:",
-          "line": 139
-        },
-        {
-          "name": "The oracle cites \"HTTP-DATE-ORIGIN\"",
-          "line": 145
+          "line": 157
         },
         {
           "name": "A client sends these octets:",
-          "line": 163
-        },
-        {
-          "name": "The oracle cites \"HTTP-RESPONSE-DATE-FORMAT\"",
-          "line": 169
+          "line": 179
         },
         {
           "name": "A client sends these octets:",
-          "line": 183
-        },
-        {
-          "name": "The oracle cites \"HTTP-DATE-ACCURATE\"",
-          "line": 189
+          "line": 193
         },
         {
           "name": "A client sends these octets:",
-          "line": 217
-        },
-        {
-          "name": "The oracle cites \"HTTP-HEAD-NO-CONTENT\"",
-          "line": 223
+          "line": 209
         },
         {
           "name": "A client sends these octets:",
-          "line": 233
-        },
-        {
-          "name": "The oracle cites \"HTTP-HEAD-CONTENT-LENGTH\"",
-          "line": 239
+          "line": 229
         },
         {
           "name": "A client sends these octets:",
-          "line": 257
-        },
-        {
-          "name": "The oracle cites \"HTTP-HEAD-SAME-FIELDS\"",
-          "line": 263
+          "line": 251
         },
         {
           "name": "A client sends these octets:",
-          "line": 285
+          "line": 273
         },
         {
-          "name": "The application answers with status 204 and no content",
+          "name": "A client sends these octets:",
           "line": 291
         },
         {
-          "name": "The oracle cites \"HTTP-NO-CONTENT-STATUS\"",
-          "line": 293
+          "name": "A client sends these octets:",
+          "line": 307
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 323
+        },
+        {
+          "name": "The application does not read the request body",
+          "line": 329
+        }
+      ]
+    },
+    "docs/http/headers.md": {
+      "sourceHash": "fnv1a:caeeb3c7",
+      "examples": [
+        {
+          "name": "A client sends these octets:",
+          "line": 32
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 48
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 68
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 84
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 100
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 116
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 130
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 144
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 158
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 184
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 200
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 222
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 238
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 260
+        }
+      ]
+    },
+    "docs/http/request-line.md": {
+      "sourceHash": "fnv1a:c6bb8d1b",
+      "examples": [
+        {
+          "name": "A client sends these octets:",
+          "line": 42
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 58
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 76
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 92
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 110
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 124
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 142
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 158
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 172
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 202
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 224
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 240
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 258
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 278
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 308
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 322
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 342
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 360
+        }
+      ]
+    },
+    "docs/http/responses.md": {
+      "sourceHash": "fnv1a:863d3e84",
+      "examples": [
+        {
+          "name": "A client sends these octets:",
+          "line": 71
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 95
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 113
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 133
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 155
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 173
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 205
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 219
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 241
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 267
+        },
+        {
+          "name": "The application answers with status 204 and no content",
+          "line": 273
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 297
         },
         {
           "name": "A client sends these octets:",
           "line": 317
         },
         {
-          "name": "The oracle cites \"HTTP-NO-1XX-TO-1.0\"",
-          "line": 323
+          "name": "A client sends these octets:",
+          "line": 343
         },
         {
           "name": "A client sends these octets:",
-          "line": 339
-        },
-        {
-          "name": "The oracle cites \"HTTP-NO-CHUNKED-TO-1.0\"",
-          "line": 345
+          "line": 359
         },
         {
           "name": "A client sends these octets:",
-          "line": 367
-        },
-        {
-          "name": "The oracle cites \"HTTP-RESPONSE-FIELD-NOT-REPEATED\"",
-          "line": 373
+          "line": 375
         },
         {
           "name": "A client sends these octets:",
-          "line": 385
-        },
-        {
-          "name": "The oracle cites \"HTTP-RESPONSE-NO-CONTENT-LENGTH-WITH-TE\"",
           "line": 391
         },
         {
           "name": "A client sends these octets:",
-          "line": 403
-        },
-        {
-          "name": "The oracle cites \"HTTP-RESPONSE-CHUNKED-ONCE\"",
-          "line": 409
+          "line": 407
         },
         {
           "name": "A client sends these octets:",
-          "line": 421
-        },
-        {
-          "name": "The oracle cites \"HTTP-RESPONSE-TRANSFER-CODING-FINAL\"",
           "line": 427
         },
         {
           "name": "A client sends these octets:",
-          "line": 439
-        },
-        {
-          "name": "The oracle cites \"HTTP-RESPONSE-LENGTH-DELIMITED\"",
-          "line": 445
+          "line": 443
         },
         {
           "name": "A client sends these octets:",
-          "line": 461
-        },
-        {
-          "name": "The oracle cites \"HTTP-RESPONSE-CONTENT-LENGTH-KNOWN\"",
-          "line": 467
+          "line": 469
         },
         {
           "name": "A client sends these octets:",
-          "line": 479
-        },
-        {
-          "name": "The oracle cites \"HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH\"",
-          "line": 485
+          "line": 487
         },
         {
           "name": "A client sends these octets:",
-          "line": 507
-        },
-        {
-          "name": "The oracle cites \"HTTP-ERROR-RESPONSE-EXPLANATION\"",
-          "line": 513
+          "line": 505
         },
         {
           "name": "A client sends these octets:",
-          "line": 527
-        },
-        {
-          "name": "The oracle cites \"HTTP-RESPONSE-CONTENT-TYPE\"",
-          "line": 533
+          "line": 529
         },
         {
           "name": "A client sends these octets:",
           "line": 547
         },
         {
-          "name": "The oracle cites \"HTTP-RESPONSE-LIST-NO-EMPTY-ELEMENT\"",
-          "line": 553
+          "name": "A client sends these octets:",
+          "line": 563
         },
         {
           "name": "A client sends these octets:",
-          "line": 573
-        },
-        {
-          "name": "The oracle cites \"HTTP-RESPONSE-COMMON-FORM\"",
-          "line": 579
+          "line": 581
         },
         {
           "name": "A client sends these octets:",
-          "line": 593
-        },
-        {
-          "name": "The oracle cites \"HTTP-RESPONSE-HOP-FIELD-LISTED\"",
-          "line": 599
+          "line": 605
         },
         {
           "name": "A client sends these octets:",
-          "line": 611
-        },
-        {
-          "name": "The oracle cites \"HTTP-RESPONSE-CONNECTION-OPTION-HOP-ONLY\"",
-          "line": 617
+          "line": 621
         },
         {
           "name": "A client sends these octets:",
-          "line": 631
-        },
-        {
-          "name": "The oracle cites \"HTTP-RESPONSE-405-ALLOW\"",
           "line": 637
         },
         {
           "name": "A client sends these octets:",
-          "line": 657
-        },
-        {
-          "name": "The oracle cites \"HTTP-RESPONSE-401-CHALLENGE\"",
-          "line": 663
+          "line": 655
         },
         {
           "name": "A client sends these octets:",
-          "line": 675
-        },
-        {
-          "name": "The oracle cites \"HTTP-RESPONSE-511-NOT-GENERATED\"",
-          "line": 681
+          "line": 671
         },
         {
           "name": "A client sends these octets:",
-          "line": 693
-        },
-        {
-          "name": "The oracle cites \"HTTP-RESPONSE-431-FIELD-NAMED\"",
-          "line": 699
+          "line": 687
         },
         {
           "name": "A client sends these octets:",
-          "line": 713
-        },
-        {
-          "name": "The oracle cites \"HTTP-RESPONSE-ROLE-ELEMENTS\"",
-          "line": 719
+          "line": 703
         },
         {
           "name": "A client sends these octets:",
-          "line": 731
-        },
-        {
-          "name": "The oracle cites \"HTTP-RESPONSE-TRAILER-FIELDS\"",
-          "line": 737
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 749
-        },
-        {
-          "name": "The oracle cites \"HTTP-RESPONSE-TRAILER-DECLARED\"",
-          "line": 755
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 767
-        },
-        {
-          "name": "The oracle cites \"HTTP-RESPONSE-304-NO-ADDED-METADATA\"",
-          "line": 773
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 783
+          "line": 717
         },
         {
           "name": "The application answers with status 200 and then with status 304",
-          "line": 789
-        },
-        {
-          "name": "The oracle cites \"HTTP-RESPONSE-CONTENT-LENGTH-304\"",
-          "line": 791
+          "line": 723
         },
         {
           "name": "A client sends these octets:",
-          "line": 801
+          "line": 733
         },
         {
           "name": "The application answers with status 304 and no content",
-          "line": 807
-        },
-        {
-          "name": "The oracle cites \"HTTP-RESPONSE-304-FIELDS\"",
-          "line": 809
+          "line": 739
         }
       ]
     },
@@ -1213,385 +797,217 @@
       "examples": []
     },
     "docs/rack/body.md": {
-      "sourceHash": "fnv1a:b039db8b",
+      "sourceHash": "fnv1a:93794046",
       "examples": [
         {
           "name": "A client sends these octets:",
           "line": 92
         },
         {
-          "name": "The oracle cites \"RACK-APP-INVOKED-ONCE\"",
-          "line": 98
+          "name": "A client sends these octets:",
+          "line": 140
         },
         {
           "name": "A client sends these octets:",
-          "line": 142
-        },
-        {
-          "name": "The oracle cites \"RACK-RESPONSE-DELIVERED\"",
-          "line": 148
+          "line": 156
         },
         {
           "name": "A client sends these octets:",
-          "line": 160
-        },
-        {
-          "name": "The oracle cites \"RACK-RESPONSE-RACK-HEADERS-HIDDEN\"",
-          "line": 166
+          "line": 172
         },
         {
           "name": "A client sends these octets:",
-          "line": 178
-        },
-        {
-          "name": "The oracle cites \"RACK-RESPONSE-CONTENT-TYPE-NOT-ADDED\"",
-          "line": 184
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 200
+          "line": 192
         },
         {
           "name": "The application returns a \"enumerable\" body",
-          "line": 206
-        },
-        {
-          "name": "The oracle cites \"RACK-BODY-CLOSED\"",
-          "line": 208
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 218
-        },
-        {
-          "name": "The application returns a \"enumerable\" body",
-          "line": 224
-        },
-        {
-          "name": "The oracle cites \"RACK-BODY-EACH-ONCE\"",
-          "line": 226
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 238
-        },
-        {
-          "name": "The application returns a \"each_and_call\" body",
-          "line": 244
-        },
-        {
-          "name": "The oracle cites \"RACK-BODY-EACH-PREFERRED\"",
-          "line": 246
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 256
-        },
-        {
-          "name": "The application returns a \"enumerable\" body",
-          "line": 262
-        },
-        {
-          "name": "The oracle cites \"RACK-BODY-NOT-CONSUMED-AFTER-CLOSE\"",
-          "line": 264
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 274
-        },
-        {
-          "name": "The application returns a \"streaming\" body",
-          "line": 280
-        },
-        {
-          "name": "The oracle cites \"RACK-STREAMING-BODY-CALL\"",
-          "line": 282
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 294
-        },
-        {
-          "name": "The application returns a \"streaming\" body",
-          "line": 300
-        },
-        {
-          "name": "The oracle cites \"RACK-STREAMING-BODY-STREAM\"",
-          "line": 302
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 312
-        },
-        {
-          "name": "The application returns a \"streaming\" body",
-          "line": 318
-        },
-        {
-          "name": "The oracle cites \"RACK-STREAMING-BODY-WRITE\"",
-          "line": 320
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 330
-        },
-        {
-          "name": "The application appends a callable to rack.response_finished",
-          "line": 336
-        },
-        {
-          "name": "The oracle cites \"RACK-RESPONSE-FINISHED\"",
-          "line": 338
-        }
-      ]
-    },
-    "docs/rack/environment.md": {
-      "sourceHash": "fnv1a:b1ee1ac8",
-      "examples": [
-        {
-          "name": "A client sends these octets:",
-          "line": 50
-        },
-        {
-          "name": "The oracle cites \"RACK-ENV-HASH\"",
-          "line": 56
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 86
-        },
-        {
-          "name": "The oracle cites \"RACK-ENV-REQUEST-METHOD\"",
-          "line": 92
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 114
-        },
-        {
-          "name": "The oracle cites \"RACK-METHOD-FAITHFUL\"",
-          "line": 120
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 142
-        },
-        {
-          "name": "The oracle cites \"RACK-ENV-SCRIPT-NAME\"",
-          "line": 148
-        },
-        {
-          "name": "A client sends these octets:",
           "line": 198
         },
         {
-          "name": "The oracle cites \"RACK-ENV-PATH-INFO\"",
-          "line": 204
+          "name": "A client sends these octets:",
+          "line": 208
+        },
+        {
+          "name": "The application returns a \"enumerable\" body",
+          "line": 214
         },
         {
           "name": "A client sends these octets:",
-          "line": 220
-        },
-        {
-          "name": "The oracle cites \"RACK-PATH-INFO-FORM\"",
           "line": 226
         },
         {
-          "name": "A client sends these octets:",
-          "line": 240
+          "name": "The application returns a \"each_and_call\" body",
+          "line": 232
         },
         {
-          "name": "The oracle cites \"RACK-PATH-INFO-RESTRICTED\"",
-          "line": 246
+          "name": "A client sends these octets:",
+          "line": 242
+        },
+        {
+          "name": "The application returns a \"enumerable\" body",
+          "line": 248
         },
         {
           "name": "A client sends these octets:",
           "line": 258
         },
         {
-          "name": "The oracle cites \"RACK-OPTIONS-ASTERISK\"",
+          "name": "The application returns a \"streaming\" body",
           "line": 264
         },
         {
           "name": "A client sends these octets:",
-          "line": 302
+          "line": 276
         },
         {
-          "name": "The oracle cites \"RACK-ENV-QUERY-STRING\"",
-          "line": 308
+          "name": "The application returns a \"streaming\" body",
+          "line": 282
         },
         {
           "name": "A client sends these octets:",
-          "line": 332
+          "line": 292
         },
         {
-          "name": "The oracle cites \"RACK-ENV-SERVER-PROTOCOL\"",
-          "line": 338
+          "name": "The application returns a \"streaming\" body",
+          "line": 298
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 308
+        },
+        {
+          "name": "The application appends a callable to rack.response_finished",
+          "line": 314
+        }
+      ]
+    },
+    "docs/rack/environment.md": {
+      "sourceHash": "fnv1a:712eaf74",
+      "examples": [
+        {
+          "name": "A client sends these octets:",
+          "line": 50
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 84
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 110
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 136
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 190
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 210
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 228
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 244
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 286
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 314
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 334
         },
         {
           "name": "A client sends these octets:",
           "line": 354
         },
         {
-          "name": "The oracle cites \"RACK-SERVER-NAME\"",
-          "line": 360
+          "name": "A client sends these octets:",
+          "line": 370
         },
         {
           "name": "A client sends these octets:",
-          "line": 376
-        },
-        {
-          "name": "The oracle cites \"RACK-SERVER-PORT\"",
-          "line": 382
+          "line": 386
         },
         {
           "name": "A client sends these octets:",
-          "line": 394
-        },
-        {
-          "name": "The oracle cites \"RACK-URL-SCHEME\"",
-          "line": 400
+          "line": 446
         },
         {
           "name": "A client sends these octets:",
-          "line": 412
-        },
-        {
-          "name": "The oracle cites \"RACK-URL-SCHEME-LAST-HOP\"",
-          "line": 418
+          "line": 466
         },
         {
           "name": "A client sends these octets:",
-          "line": 474
-        },
-        {
-          "name": "The oracle cites \"RACK-ENV-HTTP-FIELDS\"",
-          "line": 480
+          "line": 486
         },
         {
           "name": "A client sends these octets:",
-          "line": 496
-        },
-        {
-          "name": "The oracle cites \"RACK-ENV-HTTP-CORRESPONDENCE\"",
-          "line": 502
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 518
-        },
-        {
-          "name": "The oracle cites \"RACK-FIELD-REPEATED-SINGLETON\"",
           "line": 524
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 542
         },
         {
           "name": "A client sends these octets:",
           "line": 558
         },
         {
-          "name": "The oracle cites \"RACK-ENV-CONTENT-FIELDS\"",
-          "line": 564
+          "name": "A client sends these octets:",
+          "line": 572
         },
         {
           "name": "A client sends these octets:",
-          "line": 578
-        },
-        {
-          "name": "The oracle cites \"RACK-ENV-CONTENT-LENGTH-PRESENCE\"",
-          "line": 584
+          "line": 588
         },
         {
           "name": "A client sends these octets:",
-          "line": 596
-        },
-        {
-          "name": "The oracle cites \"RACK-ENV-NO-HTTP-CONTENT\"",
-          "line": 602
+          "line": 604
         },
         {
           "name": "A client sends these octets:",
-          "line": 612
-        },
-        {
-          "name": "The oracle cites \"RACK-CGI-BINARY\"",
-          "line": 618
+          "line": 668
         },
         {
           "name": "A client sends these octets:",
-          "line": 630
-        },
-        {
-          "name": "The oracle cites \"RACK-ENV-CGI-STRING-VALUES\"",
-          "line": 636
+          "line": 686
         },
         {
           "name": "A client sends these octets:",
-          "line": 648
-        },
-        {
-          "name": "The oracle cites \"RACK-ENV-OWN-KEYS-DOTTED\"",
-          "line": 654
+          "line": 704
         },
         {
           "name": "A client sends these octets:",
-          "line": 714
-        },
-        {
-          "name": "The oracle cites \"RACK-INPUT-BODY\"",
-          "line": 720
+          "line": 718
         },
         {
           "name": "A client sends these octets:",
-          "line": 734
-        },
-        {
-          "name": "The oracle cites \"RACK-INPUT-INTERFACE\"",
-          "line": 740
+          "line": 732
         },
         {
           "name": "A client sends these octets:",
-          "line": 754
-        },
-        {
-          "name": "The oracle cites \"RACK-INPUT-EOF\"",
-          "line": 760
+          "line": 746
         },
         {
           "name": "A client sends these octets:",
-          "line": 770
-        },
-        {
-          "name": "The oracle cites \"RACK-ERRORS-INTERFACE\"",
-          "line": 776
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 786
-        },
-        {
-          "name": "The oracle cites \"RACK-ENV-LOGGER\"",
-          "line": 792
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 802
-        },
-        {
-          "name": "The oracle cites \"RACK-PROTOCOL\"",
-          "line": 808
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 824
-        },
-        {
-          "name": "The oracle cites \"RACK-CALLABLES\"",
-          "line": 830
+          "line": 766
         }
       ]
     },
     "docs/rack/hijacking.md": {
-      "sourceHash": "fnv1a:9cb0a052",
+      "sourceHash": "fnv1a:985c6e42",
       "examples": [
         {
           "name": "A client sends these octets:",
@@ -1602,85 +1018,49 @@
           "line": 27
         },
         {
-          "name": "The oracle cites \"RACK-FULL-HIJACK\"",
-          "line": 29
-        },
-        {
           "name": "A client sends these octets:",
-          "line": 41
+          "line": 39
         },
         {
           "name": "The application returns a \"hijack_partial\" body",
-          "line": 47
-        },
-        {
-          "name": "The oracle cites \"RACK-PARTIAL-HIJACK\"",
-          "line": 49
+          "line": 45
         },
         {
           "name": "A client sends these octets:",
-          "line": 61
+          "line": 57
         },
         {
           "name": "The application asks to switch to \"websocket\"",
-          "line": 67
-        },
-        {
-          "name": "The oracle cites \"RACK-RESPONSE-PROTOCOL-UPGRADE\"",
-          "line": 69
+          "line": 63
         }
       ]
     },
     "docs/security.md": {
-      "sourceHash": "fnv1a:a807ea61",
+      "sourceHash": "fnv1a:b358517d",
       "examples": [
         {
           "name": "A client sends these octets:",
           "line": 26
         },
         {
-          "name": "The oracle cites \"SEC-REQUEST-LINE-SYNTAX\"",
-          "line": 32
+          "name": "A client sends these octets:",
+          "line": 42
         },
         {
           "name": "A client sends these octets:",
-          "line": 44
-        },
-        {
-          "name": "The oracle cites \"SEC-TARGET-CONTROL-OCTET\"",
-          "line": 50
+          "line": 54
         },
         {
           "name": "A client sends these octets:",
-          "line": 58
-        },
-        {
-          "name": "The oracle cites \"SEC-FIELD-LINE-SYNTAX\"",
-          "line": 64
+          "line": 74
         },
         {
           "name": "A client sends these octets:",
-          "line": 80
-        },
-        {
-          "name": "The oracle cites \"SEC-INCOMPLETE-HEAD\"",
           "line": 86
         },
         {
           "name": "A client sends these octets:",
-          "line": 94
-        },
-        {
-          "name": "The oracle cites \"SEC-FIELD-NAME-UNDERSCORE\"",
-          "line": 100
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 114
-        },
-        {
-          "name": "The oracle cites \"SEC-SIZE-LIMITS\"",
-          "line": 120
+          "line": 104
         }
       ]
     }

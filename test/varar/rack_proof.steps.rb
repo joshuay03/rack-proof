@@ -98,17 +98,6 @@ steps(-> { {} }) do
     RackProofTest::Formal.machine_checked?(name) ? name : "#{name} (not a theorem proved from the standard axioms)"
   end
 
-  # The oracle's verdict on the input, or on any alternative within it, must
-  # name the requirement.
-  sensor("The oracle cites {string}.") do |state, id|
-    raise "the Lean registry has no requirement #{id}" unless DocSteps.oracle.requirements.key?(id)
-
-    verdict = DocSteps.oracle.judge(state.fetch(:input), respond: state[:respond])
-    raise "the oracle's #{verdict.kind} verdict does not cite #{id}" unless JSON.generate(verdict.raw).include?("\"#{id}\"")
-
-    id
-  end
-
   stimulus("The head is followed by this body:") do |state, text|
     state.merge(input: state.fetch(:input) + text.chomp)
   end

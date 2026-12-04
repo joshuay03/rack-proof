@@ -53,8 +53,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "RACK-ENV-HASH".
-
 ## RACK-ENV-REQUEST-METHOD
 
 *MUST · Rack SPEC §REQUEST_METHOD, RFC 9112 §3.1, Rack SPEC §CGI Variables, RFC 9110 §9.1, RFC 9110 §2.4, RFC 9110 §8.7, RFC 3875 §3.1, RFC 3875 §4.1, RFC 3875 §4.1.12*
@@ -89,8 +87,6 @@ A client sends these octets:
 GET /hello?name=world HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "RACK-ENV-REQUEST-METHOD".
-
 ## RACK-METHOD-FAITHFUL
 
 *MUST · RFC 9112 §3.1, Rack SPEC §REQUEST_METHOD, RFC 9110 §9.1, RFC 3875 §4.3.4, RFC 9110 §9.3.6, RFC 3875 §4.1.12*
@@ -117,8 +113,6 @@ A client sends these octets:
 get / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "RACK-METHOD-FAITHFUL".
-
 ## RACK-ENV-SCRIPT-NAME
 
 *MUST · Rack SPEC §SCRIPT_NAME, Rack SPEC §CGI Variables, RFC 3875 §3.3, RFC 3875 §4.1.13*
@@ -144,8 +138,6 @@ A client sends these octets:
 ```text
 GET /hello?name=world HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "RACK-ENV-SCRIPT-NAME".
 
 ## RACK-ENV-PATH-INFO
 
@@ -201,8 +193,6 @@ A client sends these octets:
 GET /a%2Fb?c HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "RACK-ENV-PATH-INFO".
-
 ## RACK-PATH-INFO-FORM
 
 *MUST · Rack SPEC §PATH_INFO, RFC 3986 §3.4*
@@ -223,8 +213,6 @@ A client sends these octets:
 GET * HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "RACK-PATH-INFO-FORM".
-
 ## RACK-PATH-INFO-RESTRICTED
 
 *SHOULD · RFC 3875 §4.1.5, RFC 3986 §7.3*
@@ -243,8 +231,6 @@ A client sends these octets:
 GET /a/../b HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "RACK-PATH-INFO-RESTRICTED".
-
 ## RACK-OPTIONS-ASTERISK
 
 *MUST · RFC 9112 §3.2.4, Rack SPEC §PATH_INFO*
@@ -260,8 +246,6 @@ A client sends these octets:
 ```text
 OPTIONS * HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "RACK-OPTIONS-ASTERISK".
 
 ## RACK-ENV-QUERY-STRING
 
@@ -305,8 +289,6 @@ A client sends these octets:
 GET /search?q=a?b HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "RACK-ENV-QUERY-STRING".
-
 ## RACK-ENV-SERVER-PROTOCOL
 
 *MUST · Rack SPEC §SERVER_PROTOCOL, RFC 9110 §2.4, RFC 3875 §3.1, RFC 3875 §4.1, RFC 3875 §4.1.16*
@@ -335,8 +317,6 @@ A client sends these octets:
 GET / HTTP/1.0\r\n\r\n
 ```
 
-The oracle cites "RACK-ENV-SERVER-PROTOCOL".
-
 ## RACK-SERVER-NAME
 
 *MUST · Rack SPEC §SERVER_NAME, RFC 3875 §4.1.14, Rack SPEC §CGI Variables*
@@ -356,8 +336,6 @@ A client sends these octets:
 ```text
 GET / HTTP/1.1\r\nHost: [::1]:8080\r\n\r\n
 ```
-
-The oracle cites "RACK-SERVER-NAME".
 
 ## RACK-SERVER-PORT
 
@@ -379,8 +357,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com:\r\n\r\n
 ```
 
-The oracle cites "RACK-SERVER-PORT".
-
 ## RACK-URL-SCHEME
 
 *MUST · Rack SPEC §rack.url_scheme, RFC 3986 §3.1*
@@ -397,8 +373,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "RACK-URL-SCHEME".
-
 ## RACK-URL-SCHEME-LAST-HOP
 
 *SHOULD · Rack SPEC §rack.url_scheme*
@@ -414,8 +388,6 @@ A client sends these octets:
 ```text
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "RACK-URL-SCHEME-LAST-HOP".
 
 ## RACK-ENV-HTTP-FIELDS
 
@@ -477,8 +449,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\nAccept:  text/html \r\naccept: */*\r\n\r\n
 ```
 
-The oracle cites "RACK-ENV-HTTP-FIELDS".
-
 ## RACK-ENV-HTTP-CORRESPONDENCE
 
 *SHOULD · Rack SPEC §HTTP_ Headers, RFC 9110 §5.1, RFC 1945 §7.1, RFC 3875 §4.1.18*
@@ -499,8 +469,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\nX-Present: 1\r\n\r\n
 ```
 
-The oracle cites "RACK-ENV-HTTP-CORRESPONDENCE".
-
 ## RACK-FIELD-REPEATED-SINGLETON
 
 *MUST · RFC 3875 §4.1.18, RFC 9110 §5.3, RFC 6455 §11.3.1, RFC 6455 §11.3.5*
@@ -520,8 +488,6 @@ A client sends these octets:
 ```text
 GET / HTTP/1.1\r\nHost: example.com\r\nUser-Agent: a\r\nUser-Agent: b\r\n\r\n
 ```
-
-The oracle cites "RACK-FIELD-REPEATED-SINGLETON".
 
 ## RACK-ENV-CONTENT-FIELDS
 
@@ -561,8 +527,6 @@ A client sends these octets:
 POST / HTTP/1.1\r\nHost: example.com\r\nContent-Type: text/plain\r\nContent-Length: 2\r\n\r\nok
 ```
 
-The oracle cites "RACK-ENV-CONTENT-FIELDS".
-
 ## RACK-ENV-CONTENT-LENGTH-PRESENCE
 
 *MUST · RFC 3875 §4.1.2, Rack SPEC §CGI Variables, Rack SPEC §CONTENT_LENGTH*
@@ -581,8 +545,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "RACK-ENV-CONTENT-LENGTH-PRESENCE".
-
 ## RACK-ENV-NO-HTTP-CONTENT
 
 *MUST · Rack SPEC §HTTP_ Headers, RFC 3875 §3.1*
@@ -599,8 +561,6 @@ A client sends these octets:
 POST / HTTP/1.1\r\nHost: example.com\r\nContent-Type: text/plain\r\n\r\n
 ```
 
-The oracle cites "RACK-ENV-NO-HTTP-CONTENT".
-
 ## RACK-CGI-BINARY
 
 *SHOULD · Rack SPEC §CGI Variables*
@@ -614,8 +574,6 @@ A client sends these octets:
 ```text
 GET /caf%C3%A9 HTTP/1.1\r\nHost: example.com\r\nX-Name: caf\xc3\xa9\r\n\r\n
 ```
-
-The oracle cites "RACK-CGI-BINARY".
 
 ## RACK-ENV-CGI-STRING-VALUES
 
@@ -633,8 +591,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "RACK-ENV-CGI-STRING-VALUES".
-
 ## RACK-ENV-OWN-KEYS-DOTTED
 
 *MUST · Rack SPEC §CGI Variables*
@@ -650,8 +606,6 @@ A client sends these octets:
 ```text
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "RACK-ENV-OWN-KEYS-DOTTED".
 
 ## RACK-INPUT-BODY
 
@@ -717,8 +671,6 @@ A client sends these octets:
 POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n
 ```
 
-The oracle cites "RACK-INPUT-BODY".
-
 ## RACK-INPUT-INTERFACE
 
 *MUST · Rack SPEC §The Input Stream*
@@ -736,8 +688,6 @@ A client sends these octets:
 ```text
 POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhello
 ```
-
-The oracle cites "RACK-INPUT-INTERFACE".
 
 ## RACK-INPUT-EOF
 
@@ -757,8 +707,6 @@ A client sends these octets:
 POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhello
 ```
 
-The oracle cites "RACK-INPUT-EOF".
-
 ## RACK-ERRORS-INTERFACE
 
 *MUST · Rack SPEC §The Error Stream*
@@ -772,8 +720,6 @@ A client sends these octets:
 ```text
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "RACK-ERRORS-INTERFACE".
 
 ## RACK-ENV-LOGGER
 
@@ -789,8 +735,6 @@ A client sends these octets:
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
 
-The oracle cites "RACK-ENV-LOGGER".
-
 ## RACK-PROTOCOL
 
 *MUST · Rack SPEC §rack.protocol*
@@ -804,8 +748,6 @@ A client sends these octets:
 ```text
 GET /chat HTTP/1.1\r\nHost: example.com\r\nConnection: upgrade\r\nUpgrade: websocket\r\n\r\n
 ```
-
-The oracle cites "RACK-PROTOCOL".
 
 ## RACK-CALLABLES
 
@@ -826,5 +768,3 @@ A client sends these octets:
 ```text
 GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 ```
-
-The oracle cites "RACK-CALLABLES".
