@@ -19,8 +19,7 @@ bundle exec exe/rack-proof run --server puma     # see `rack-proof --help`
 bundle exec exe/rack-proof judge --input 'GET / HTTP/1.1\r\nHost: a\r\n\r\n'
 ```
 
-Toolchains are pinned in `mise.toml` (Ruby) and `formal/lean-toolchain`
-(Lean). `lake` and `lean` come from elan; Ruby from mise.
+Toolchains are managed by mise.
 
 ## Rules
 

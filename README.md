@@ -20,9 +20,10 @@ Our long-term objective is to make correctness a mechanically verifiable propert
 
 ## Using Rack Proof
 
-Ruby is pinned in `mise.toml` and Lean in `formal/lean-toolchain`. With [mise](https://mise.jdx.dev) and [elan](https://github.com/leanprover/elan) installed:
+Ruby and Lean are pinned in `mise.toml`. With [mise](https://mise.jdx.dev) installed:
 
 ```sh
+mise install
 bundle install
 rake                                    # quick checks: proofs, axiom audit, tests that start no server (seconds)
 rake ci                                 # everything CI runs, side by side (about a minute)
@@ -195,7 +196,7 @@ The V1 proof objectives, within the modeled domain, are:
 - Preservation of request boundaries and no unintended consumption of bytes belonging to another request.
 - Soundness and completeness of the executable conformance oracle relative to the formal relation.
 
-Proof-checking CI must reject incomplete proofs, unauthorized axioms, and uses of `sorry`. Audit theorem axiom dependencies. Pin the Lean and Ruby toolchains (Lean v4.36.0 in `formal/lean-toolchain`, Ruby 4.0.10 in `mise.toml`).
+Proof-checking CI must reject incomplete proofs, unauthorized axioms, and uses of `sorry`. Audit theorem axiom dependencies. Pin the Lean and Ruby toolchains in `mise.toml` (Lean 4.36.0, Ruby 4.0.10).
 
 For future implementation refinement, prove that implementations produce observable behavior allowed by the shared contract. A model proof or a passing conformance run alone does not establish that correspondence.
 

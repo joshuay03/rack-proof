@@ -1,2 +1,13 @@
 [tools]
 ruby = "4.0.10"
+
+[tools."github:leanprover/lean4"]
+version = "4.36.0"
+bin_path = "mise-bin"
+postinstall = 'mkdir -p "$MISE_TOOL_INSTALL_PATH/mise-bin" && cd "$MISE_TOOL_INSTALL_PATH/mise-bin" && for b in lean lake leanc leanmake; do ln -sf ../lean-*/bin/"$b" "$b"; done'
+
+[tools."github:leanprover/lean4".platforms]
+"linux-x64" = { asset_pattern = "lean-*-linux.tar.zst" }
+"linux-arm64" = { asset_pattern = "lean-*-linux_aarch64.tar.zst" }
+"macos-x64" = { asset_pattern = "lean-*-darwin.tar.zst" }
+"macos-arm64" = { asset_pattern = "lean-*-darwin_aarch64.tar.zst" }
