@@ -1,6 +1,6 @@
 # The Rack Specification (rack 3.2.9): normative statements
 
-Every sentence of Rack SPEC that states a requirement — this text predates or never adopted RFC 2119's capitalized key words, so each sentence with must, should, may, required or cannot — quoted word for word from `sources/`, with what Rack Proof does with it. Every entry is run as a test: the quotation must be in the cited section, a requirement said to enforce it must quote it, and every other disposition must name who the statement binds or why it cannot be checked.
+Every sentence of Rack SPEC that states a requirement — this text predates or never adopted RFC 2119's capitalized key words, so each sentence with must, should, may, required or cannot — with what Rack Proof does with it. Every entry is run as a test: a requirement said to enforce it must quote it, and every other disposition must name who the statement binds or why it cannot be checked.
 
 83 statements: 51 enforced, 30 binding another party, 2 not conformance requirements.
 

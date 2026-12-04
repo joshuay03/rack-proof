@@ -8,46 +8,14 @@ This repository is actively being slopped up by Claude and friends. It will be r
 
 ### ON WITH THE CLAUDESLOP
 
-An executable formal specification and architecture-independent conformance framework for Ruby web servers.
+When you put HTTP bytes in, what Rack env comes out? `rack-proof` is an attempt to formally model that relationship.
 
-Rack Proof defines the correct observable relationship between HTTP clients and Rack applications. It derives conformance checks from a mathematically precise specification, verifies properties of that specification, and provides a foundation for implementation-level proofs of correctness.
+The objective of this project is to make (HTTP) correctness a verifiable property of Ruby web servers. `rack-proof` provides an executable interpretation of the relevant standards documents, so that any Rack server can use it to determine if they're accurately following the standards.
 
-Servers participate without modification, regardless of their language, parser, concurrency model, or process architecture.
+## How does it work?
 
-Our long-term objective is to make correctness a mechanically verifiable property of Ruby web servers rather than a matter of convention, implementation history, or reviewer confidence.
+In docs/, you'll find relevant quotations from the HTTP specs. These quotations are executable. Each quote is linked to a Lean formalization (using [Varar](varar.dev)).
 
-**Status:** The first vertical slice is implemented: milestones M0 and M1, most of M2, and the multi-server part of M3 (see [Implementation plan](#implementation-plan)). The specification covers HTTP/1.0 and HTTP/1.1 connections: every request a connection carries, pipelined or sequential; request heads, every request-target form, bodies framed by Content-Length or chunked coding with trailers; incomplete input; persistence and closing; `Expect: 100-continue`; every response as the server writes it (grammar, `Date`, framing, hop-by-hop fields, the statuses that need a field); the Rack bodies, streaming, hijacking, early hints and callbacks; and how responses must be framed for what the application returns (HEAD, 204, 304, HTTP/1.0, a list of responses on one connection). Where the RFCs let a server choose, the oracle lists the alternatives. Two audits keep it complete: every normative statement of every pinned text has a disposition in [docs/inventory/](docs/inventory/), and every test of [Http11Probe](https://github.com/http-arena/Http11Probe) has an equivalent scenario in [docs/http11probe.md](docs/http11probe.md). TLS, HTTP/2 and HTTP/3 are not modeled. V1's success criterion, adoption into Puma CI, has not been met. The security policy rules are provisional and await review by the specification authority.
-
-## Using Rack Proof
-
-Ruby and Lean are pinned in `mise.toml`. With [mise](https://mise.jdx.dev) installed:
-
-```sh
-mise install
-bundle install
-rake                                    # quick checks: proofs, axiom audit, tests that start no server (seconds)
-rake ci                                 # everything CI runs, side by side (about a minute)
-bundle exec exe/rack-proof run --server puma
-bundle exec exe/rack-proof run --server puma --baseline baselines/puma.json
-bundle exec exe/rack-proof judge --input 'GET /hello?name=world HTTP/1.1\r\nHost: example.com\r\n\r\n'
-bundle exec exe/rack-proof requirements
-```
-
-`rack-proof run` starts the server itself, sends hand-authored and generated requests, and exits 0 only if there is no failure outside the baseline. A failure is reported with the requirement it violates and its citation, the permitted and observed behavior, a minimized input and a command that reproduces it. `--seed` makes generated scenarios reproducible.
-
-- [docs/first-request.md](docs/first-request.md) follows one request through the oracle and a server.
-- [docs/rejections.md](docs/rejections.md) shows the `reject`, `incomplete` and `unsupported` verdicts.
-- [docs/alternatives.md](docs/alternatives.md) shows `choice`: what happens where the standards permit several behaviors, and request bodies.
-- [docs/detecting-defects.md](docs/detecting-defects.md) shows deliberately broken servers being caught.
-- [docs/requirements/](docs/requirements/) has one section per requirement: [HTTP](docs/requirements/http.md), [Rack](docs/requirements/rack.md) and [security policy](docs/requirements/security.md). Each quotes its source verbatim, or states project policy in plain words, and is wired to the Lean registry, the Lean declarations that formalize it, and an input for which the oracle cites it.
-- [docs/inventory/](docs/inventory/) is the first audit: every sentence of every pinned text that states a requirement, quoted word for word, with what Rack Proof does with it (enforced by a named requirement, binding another party, not a requirement, outside the charter, or not observable from outside the server, each with its reason).
-- [docs/http11probe.md](docs/http11probe.md) is the second audit: every Http11Probe test, the Rack Proof scenario that covers it, and why the two judge differently where they do.
-- [docs/theorems.md](docs/theorems.md) explains each machine-checked theorem in plain words.
-- [docs/security-policy.md](docs/security-policy.md) is the provisional security policy.
-- Current results for Puma, Falcon and Pitchfork are published as `RESULTS.md` in the `results` artifact of each run of the [Baselines and results workflow](https://github.com/nateberkopec/rack-proof/actions/workflows/baselines.yml) on main; `rake baseline results` writes the same file locally.
-- [AGENTS.md](AGENTS.md) has the commands, rules and layout for contributors.
-
-The pages under `docs/` are executable: Varar runs their examples as tests. A quotation fails unless it is the one the Lean registry holds and it occurs word for word in the cited section of the pinned text in `sources/`. A separate test fails if any requirement or headline theorem lacks its section.
 
 ### What is proven
 
@@ -144,11 +112,11 @@ The first vertical slice is request-head parsing and Rack environment correspond
 - [RFC 1945](https://www.rfc-editor.org/rfc/rfc1945.html) — HTTP/1.0.
 - [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html) — HTTP semantics.
 - [RFC 9112](https://www.rfc-editor.org/rfc/rfc9112.html) — HTTP/1.1 messaging.
-- RFC 9931, RFC 3875, RFC 3986, RFC 6265, RFC 6455, RFC 6585, RFC 8297, RFC 5234, RFC 7405, RFC 2119 and RFC 8174 — the texts these build on; [sources/README.md](sources/README.md) says why each is pinned and why others are not.
+- RFC 9931, RFC 3875, RFC 3986, RFC 6265, RFC 6455, RFC 6585, RFC 8297, RFC 5234, RFC 7405, RFC 2119 and RFC 8174 — the texts these build on.
 - [Rack 3 specification](https://rack.github.io/rack/3.2/SPEC_rdoc.html) — application-facing contract.
 - Rack Proof Security Policy — project-specific requirements where justified; to be written as requirements are identified.
 
-Pin authoritative document versions rather than silently tracking moving specifications. Give each normative requirement a stable identifier, a citation, and an executable definition. The pinned texts are in `sources/`, with the Rack specification shipped with rack 3.2.9; [docs/inventory/](docs/inventory/) accounts for every normative statement in them.
+Pin authoritative document versions rather than silently tracking moving specifications. Give each normative requirement a stable identifier, a citation, and an executable definition. [docs/inventory/](docs/inventory/) accounts for every normative statement in them.
 
 Allow every standards-compliant outcome when the standards permit alternatives. Where standards are silent, Rack Proof may introduce explicitly documented requirements, particularly for security. Do not silently treat project-specific policy as an RFC or Rack requirement.
 
@@ -276,7 +244,6 @@ rack-proof/
   docs/inventory/        audit 1: every normative statement of every pinned text, with its disposition
   docs/http11probe.md    audit 2: every Http11Probe test and the scenario that covers it
   audits/                the pinned Http11Probe test list
-  sources/               pinned RFC and Rack specification texts
   test/                  Minitest suites and Varar step definitions
   script/check-proofs    proof-checking gate
   .github/workflows/     CI

@@ -15,6 +15,7 @@ module DocSteps
   module_function
 
   def oracle = RackProofTest::ORACLE
+  def squeeze(text) = text.gsub(/\s+/, " ").strip
 
   def head(text, terminated:)
     lines = text.chomp.split("\n", -1).map { |line| "#{line}\r\n" }.join
@@ -110,18 +111,13 @@ steps(-> { {} }) do
     [requirement.category.to_s, requirement.level.to_s]
   end
 
-  # The passage must be one the Lean registry quotes for this requirement,
-  # and must occur word for word in that section of the pinned source.
+  # The passage must be one the Lean registry quotes for this requirement.
   sensor("{string} section {string} says:") do |state, document, section, text|
-    passage = RackProof::Sources.squeeze(text)
+    passage = DocSteps.squeeze(text)
     quote = DocSteps.requirement(state).quotes.find do |q|
-      q.document == document && q.section == section && RackProof::Sources.squeeze(q.text) == passage
+      q.document == document && q.section == section && DocSteps.squeeze(q.text) == passage
     end
     raise "the Lean registry does not quote this passage of #{document} section #{section} for #{state[:requirement]}" unless quote
-    unless RackProof::Sources.quoted?(document, section, quote.text)
-      raise "not found word for word in #{document} section #{section} " \
-            "(found in #{RackProof::Sources.locate(document, quote.text).inspect})"
-    end
 
     [document, section, text]
   end

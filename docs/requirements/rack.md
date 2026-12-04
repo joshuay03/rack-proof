@@ -2,8 +2,7 @@
 
 Requirements taken from the Rack specification shipped with rack 3.2.9, and from the CGI and HTTP RFCs where the Rack specification relies on them.
 
-Every example on this page is run as a test. A quotation fails the test unless it is the one the Lean
-registry holds and it occurs word for word in the cited section of the pinned text in `sources/`.
+Every example on this page is run as a test. A quotation fails the test unless it is the one the Lean registry holds.
 
 ## RACK-ENV-REQUEST-METHOD
 

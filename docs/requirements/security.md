@@ -2,8 +2,7 @@
 
 Requirements of the provisional [Rack Proof Security Policy](../security-policy.md). These are project policy stated in plain words. Where a passage of an RFC is shown it is context, not the requirement's authority.
 
-Every example on this page is run as a test. A quotation fails the test unless it is the one the Lean
-registry holds and it occurs word for word in the cited section of the pinned text in `sources/`.
+Every example on this page is run as a test. A quotation fails the test unless it is the one the Lean registry holds.
 
 ## SEC-REQUEST-LINE-SYNTAX
 

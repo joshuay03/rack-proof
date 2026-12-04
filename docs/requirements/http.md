@@ -2,8 +2,7 @@
 
 Requirements taken from the HTTP RFCs. Each section quotes the passages the requirement rests on, says in plain words what Rack Proof enforces, names the Lean declarations that formalize it, and shows an input for which the oracle cites it.
 
-Every example on this page is run as a test. A quotation fails the test unless it is the one the Lean
-registry holds and it occurs word for word in the cited section of the pinned text in `sources/`.
+Every example on this page is run as a test. A quotation fails the test unless it is the one the Lean registry holds.
 
 ## HTTP-FIELD-WS-BEFORE-COLON
 

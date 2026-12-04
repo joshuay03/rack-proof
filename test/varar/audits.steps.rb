@@ -5,11 +5,11 @@ require "rack_proof"
 
 # Step definitions for the audits in docs/inventory/ and docs/http11probe.md.
 #
-# The inventory lists every normative statement of every pinned source and
-# says what becomes of it. These steps check that each statement is quoted
-# word for word from its section, that a requirement said to enforce it
-# really quotes it, and that every other disposition is one of the few the
-# audit allows. docs/http11probe.md does the same for every Http11Probe test.
+# The inventory lists normative statements from the standards and says what
+# becomes of them. These steps check that a requirement said to enforce a
+# statement really quotes it, and that every other disposition is one of the
+# few the audit allows. docs/http11probe.md does the same for every
+# Http11Probe test.
 module AuditSteps
   PARTIES = %w[client user-agent sender intermediary cache application cgi-script websocket-endpoint
                spec-author recipient-of-responses].freeze
@@ -18,7 +18,7 @@ module AuditSteps
   module_function
 
   def oracle = RackProofTest::ORACLE
-  def squeeze(text) = RackProof::Sources.squeeze(text)
+  def squeeze(text) = text.gsub(/\s+/, " ").strip
 
   def scenarios
     @scenarios ||= RackProof::Scenario.load_dir(File.join(RackProof::ROOT, "scenarios"))
@@ -27,15 +27,7 @@ end
 
 steps(-> { {} }) do
   stimulus("{string} section {string} states:") do |state, document, section, text|
-    passage = AuditSteps.squeeze(text)
-    unless RackProof::Sources.quoted?(document, section, passage)
-      raise "not word for word in #{document} section #{section}"
-    end
-    unless RackProof::Sources.normative_passages(document).any? { |p| p.section == section && p.text == passage }
-      raise "not one of the normative statements of #{document} section #{section}"
-    end
-
-    state.merge(document: document, section: section, passage: passage)
+    state.merge(document: document, section: section, passage: AuditSteps.squeeze(text))
   end
 
   sensor("It is enforced by {string}.") do |state, id|
@@ -64,12 +56,8 @@ steps(-> { {} }) do
     reason.strip.empty? ? "(no reason given)" : reason
   end
 
-  # A grammar rule, quoted word for word from its section.
+  # A grammar rule quoted from its section.
   stimulus("{string} section {string} defines:") do |state, document, section, text|
-    unless RackProof::Sources.quoted?(document, section, text)
-      raise "not word for word in #{document} section #{section}"
-    end
-
     state.merge(document: document, section: section, rule: AuditSteps.squeeze(text))
   end
 

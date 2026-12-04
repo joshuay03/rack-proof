@@ -15,7 +15,7 @@ Gem::Specification.new do |spec|
   # The harness has no runtime gem dependencies. The oracle is a Lean
   # executable built from formal/ with `lake build`; it is not prebuilt here.
   spec.files = Dir["lib/**/*", "exe/*", "scenarios/**/*.json", "baselines/*.json",
-                   "formal/**/*.{lean,toml}", "sources/*", "README.md", "RESULTS.md"]
+                   "formal/**/*.{lean,toml}", "README.md", "RESULTS.md"]
                .reject { |path| path.start_with?("formal/.lake/") }
   spec.bindir = "exe"
   spec.executables = ["rack-proof"]

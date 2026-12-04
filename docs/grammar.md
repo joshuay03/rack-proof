@@ -5,9 +5,8 @@ a method or field name, which are optional whitespace, which may appear in a
 field value or a request-target. Each is defined by an ABNF rule in a pinned
 text. For every one, a Lean theorem proves that the classifier accepts
 exactly the octets the rule allows, by checking all 256 octet values. Every
-example on this page is run as a test: the rule must be quoted word for word
-from the cited section, and the theorem must be machine-checked without
-`sorry` from Lean's three standard axioms.
+example on this page is run as a test: the theorem must be machine-checked
+without `sorry` from Lean's three standard axioms.
 
 ABNF strings are case-insensitive (RFC 5234 section 2.3), so `"A"` in HEXDIG
 also allows `a`.

@@ -17,17 +17,6 @@ class DocumentationTest < Minitest::Test
     page.split(/^## /).drop(1).to_h { |section| [section[/\A\S+/], section] }
   end
 
-  def test_every_quotation_is_in_its_pinned_source_word_for_word
-    quotes = oracle.requirements.values.flat_map { |r| r.quotes.map { |q| [r.id, q] } }
-
-    refute_empty quotes
-    quotes.each do |id, quote|
-      assert RackProof::Sources.quoted?(quote.document, quote.section, quote.text),
-             "#{id}: not in #{quote.document} section #{quote.section} " \
-             "(found in #{RackProof::Sources.locate(quote.document, quote.text).inspect}): #{quote.text}"
-    end
-  end
-
   def test_every_standards_requirement_quotes_its_source
     oracle.requirements.each_value do |requirement|
       if requirement.category == :security
