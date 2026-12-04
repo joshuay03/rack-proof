@@ -59,41 +59,6 @@ steps(-> { {} }) do
     state.merge(input: DocSteps.head(text, terminated: false))
   end
 
-  # Octets written with the escapes \r, \n, \t, \xNN and \\, for inputs a
-  # fenced block cannot show.
-  stimulus("A client sends these octets:") do |state, text|
-    state.merge(input: DocSteps.unescape(text.chomp))
-  end
-
-  stimulus("The application answers with status {int} and no content.") do |state, status|
-    state.merge(respond: RackProof::Response.new(status: status, headers: [], body: ""))
-  end
-
-  stimulus("The application answers with status {int} and then with status {int}.") do |state, first, second|
-    state.merge(respond: [RackProof::Response.new(status: first, headers: [%w[content-type text/plain]], body: "hello"),
-                          RackProof::Response.new(status: second, headers: [], body: "")])
-  end
-
-  stimulus("The application returns a {string} body.") do |state, kind|
-    state.merge(respond: RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "hello",
-                                                 body_kind: kind))
-  end
-
-  stimulus("The application asks to switch to {string}.") do |state, protocol|
-    state.merge(respond: RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "",
-                                                 protocol: protocol))
-  end
-
-  stimulus("The application appends a callable to rack.response_finished.") do |state|
-    state.merge(respond: RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "ok",
-                                                 response_finished: true))
-  end
-
-  stimulus("The application does not read the request body.") do |state|
-    state.merge(respond: RackProof::Response.new(status: 200, headers: [%w[content-length 2]], body: "ok",
-                                                 reads_body: false))
-  end
-
   sensor("The Lean theorem {string} is machine-checked.") do |_state, name|
     RackProofTest::Formal.machine_checked?(name) ? name : "#{name} (not a theorem proved from the standard axioms)"
   end

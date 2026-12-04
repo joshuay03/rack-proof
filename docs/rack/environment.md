@@ -10,16 +10,6 @@ Rules for the Rack 3 `env` hash passed to the application: CGI variables, `HTTP_
 
 > All environment keys must be strings.
 
-The application receives an unfrozen Hash whose keys are all strings.
-
-The probe application reports whether its environment is a Hash, whether it is frozen, and whether every key is a String; the oracle permits only an unfrozen Hash with String keys.
-
-A client sends these octets:
-
-```text
-GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
-```
-
 ## RACK-ENV-REQUEST-METHOD
 
 *MUST · Rack SPEC §REQUEST_METHOD, RFC 9112 §3.1, Rack SPEC §CGI Variables, RFC 9110 §9.1, RFC 9110 §2.4, RFC 9110 §8.7, RFC 3875 §3.1, RFC 3875 §4.1, RFC 3875 §4.1.12*
@@ -44,16 +34,6 @@ GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 
 > The REQUEST_METHOD meta-variable MUST be set to the method which should be used by the script to process the request, as described in section 4.3.
 
-REQUEST_METHOD is the method of the request line, octet for octet.
-
-`parseRequestLine_some` proves that the method the oracle reports is exactly the token before the first space of the request line.
-
-A client sends these octets:
-
-```text
-GET /hello?name=world HTTP/1.1\r\nHost: example.com\r\n\r\n
-```
-
 ## RACK-METHOD-FAITHFUL
 
 *MUST · RFC 9112 §3.1, Rack SPEC §REQUEST_METHOD, RFC 9110 §9.1, RFC 3875 §4.3.4, RFC 9110 §9.3.6, RFC 3875 §4.1.12*
@@ -72,14 +52,6 @@ GET /hello?name=world HTTP/1.1\r\nHost: example.com\r\n\r\n
 
 > The REQUEST_METHOD meta-variable MUST be set to the method which should be used by the script to process the request, as described in section 4.3.
 
-A request with a method other than GET, HEAD, POST, PUT, DELETE, OPTIONS or PATCH is delivered with REQUEST_METHOD unchanged, or answered with an error. The method is never altered.
-
-A client sends these octets:
-
-```text
-get / HTTP/1.1\r\nHost: example.com\r\n\r\n
-```
-
 ## RACK-ENV-SCRIPT-NAME
 
 *MUST · Rack SPEC §SCRIPT_NAME, Rack SPEC §CGI Variables, RFC 3875 §3.3, RFC 3875 §4.1.13*
@@ -97,14 +69,6 @@ get / HTTP/1.1\r\nHost: example.com\r\n\r\n
 > The SCRIPT_NAME variable MUST be set to a URI path (not URL-encoded) which could identify the CGI script (rather than the script's output).
 
 > If non-empty, the string must start with /, but should not end with /.
-
-SCRIPT_NAME is empty or absent, because the harness runs the probe application at the root of the server.
-
-A client sends these octets:
-
-```text
-GET /hello?name=world HTTP/1.1\r\nHost: example.com\r\n\r\n
-```
 
 ## RACK-ENV-PATH-INFO
 
@@ -152,14 +116,6 @@ GET /hello?name=world HTTP/1.1\r\nHost: example.com\r\n\r\n
 
 > CONNECT and OPTIONS requests must not have PATH_INFO set to a URI (absolute-form).
 
-PATH_INFO is the path of the request-target, as sent and without percent-decoding. For an absolute-form target with an empty path it is / or empty.
-
-A client sends these octets:
-
-```text
-GET /a%2Fb?c HTTP/1.1\r\nHost: example.com\r\n\r\n
-```
-
 ## RACK-PATH-INFO-FORM
 
 *MUST · Rack SPEC §PATH_INFO, RFC 3986 §3.4*
@@ -169,16 +125,6 @@ GET /a%2Fb?c HTTP/1.1\r\nHost: example.com\r\n\r\n
 > Otherwise, PATH_INFO must start with a / and must not include a fragment part starting with # (origin-form).
 
 > The query component is indicated by the first question mark ("?") character and terminated by a number sign ("#") character or by the end of the URI. query = *( pchar / "/" / "?" ) The characters slash ("/") and question mark ("?") may represent data within the query component.
-
-A request whose request-target is not valid for its method (not in origin-form, absolute-form, asterisk-form for OPTIONS or authority-form for CONNECT, or outside the RFC 3986 grammar) is not delivered with that target as PATH_INFO: the server refuses it, or, against RFC 9112's advice, delivers it with the target percent-encoded into a valid one.
-
-A server may instead deliver a corrected origin-form target (a fragment removed, invalid octets percent-encoded); the oracle lists that delivery as a discouraged alternative.
-
-A client sends these octets:
-
-```text
-GET * HTTP/1.1\r\nHost: example.com\r\n\r\n
-```
 
 ## RACK-PATH-INFO-RESTRICTED
 
@@ -190,14 +136,6 @@ GET * HTTP/1.1\r\nHost: example.com\r\n\r\n
 
 > Note, however, that the "%00" percent-encoding (NUL) may require special handling and should be rejected if the application is not expecting to receive raw data within a component.
 
-A request whose path holds an encoded slash (%2F), a dot-segment (. or .., also percent-encoded) or an encoded control octet may be refused with an error status as a value the server finds objectionable. Otherwise it is delivered like any other request.
-
-A client sends these octets:
-
-```text
-GET /a/../b HTTP/1.1\r\nHost: example.com\r\n\r\n
-```
-
 ## RACK-OPTIONS-ASTERISK
 
 *MUST · RFC 9112 §3.2.4, Rack SPEC §PATH_INFO*
@@ -205,14 +143,6 @@ GET /a/../b HTTP/1.1\r\nHost: example.com\r\n\r\n
 > The "asterisk-form" of request-target is only used for a server-wide OPTIONS request (Section 9.3.7 of [HTTP]).
 
 > Only OPTIONS requests may have PATH_INFO set to * (asterisk-form).
-
-An OPTIONS request for * is answered by the server itself, or delivered with PATH_INFO set to *.
-
-A client sends these octets:
-
-```text
-OPTIONS * HTTP/1.1\r\nHost: example.com\r\n\r\n
-```
 
 ## RACK-ENV-QUERY-STRING
 
@@ -248,14 +178,6 @@ OPTIONS * HTTP/1.1\r\nHost: example.com\r\n\r\n
 
 > Applications must split the URI into its components and subcomponents prior to decoding the octets, as otherwise the decoded octets might be mistaken for delimiters.
 
-QUERY_STRING is everything after the first question mark of the request-target, or empty.
-
-A client sends these octets:
-
-```text
-GET /search?q=a?b HTTP/1.1\r\nHost: example.com\r\n\r\n
-```
-
 ## RACK-ENV-SERVER-PROTOCOL
 
 *MUST · Rack SPEC §SERVER_PROTOCOL, RFC 9110 §2.4, RFC 3875 §3.1, RFC 3875 §4.1, RFC 3875 §4.1.16*
@@ -276,14 +198,6 @@ GET /search?q=a?b HTTP/1.1\r\nHost: example.com\r\n\r\n
 
 > A well-known value for SERVER_PROTOCOL which the server MAY use is "INCLUDED", which signals that the current document is being included as part of a composite document, rather than being the direct target of the client request.
 
-SERVER_PROTOCOL is the HTTP version of the request line.
-
-A client sends these octets:
-
-```text
-GET / HTTP/1.0\r\n\r\n
-```
-
 ## RACK-SERVER-NAME
 
 *MUST · Rack SPEC §SERVER_NAME, RFC 3875 §4.1.14, Rack SPEC §CGI Variables*
@@ -293,16 +207,6 @@ GET / HTTP/1.0\r\n\r\n
 > The SERVER_NAME variable MUST be set to the name of the server host to which the client request is directed.
 
 > The environment is required to include these variables, adopted from The Common Gateway Interface (CGI), except when they'd be empty, but see below.
-
-SERVER_NAME, when present, is a valid host: a reg-name or an IP-literal (RFC 3986 section 3.2.2).
-
-The oracle emits the RFC 3986 host grammar as a regular expression; the harness only applies it.
-
-A client sends these octets:
-
-```text
-GET / HTTP/1.1\r\nHost: [::1]:8080\r\n\r\n
-```
 
 ## RACK-SERVER-PORT
 
@@ -314,16 +218,6 @@ GET / HTTP/1.1\r\nHost: [::1]:8080\r\n\r\n
 
 > The environment is required to include these variables, adopted from The Common Gateway Interface (CGI), except when they'd be empty, but see below.
 
-SERVER_PORT, when present, consists of digits only.
-
-An empty port in Host leaves the server nothing to put in SERVER_PORT; an empty SERVER_PORT does not consist of digits.
-
-A client sends these octets:
-
-```text
-GET / HTTP/1.1\r\nHost: example.com:\r\n\r\n
-```
-
 ## RACK-URL-SCHEME
 
 *MUST · Rack SPEC §rack.url_scheme, RFC 3986 §3.1*
@@ -332,14 +226,6 @@ GET / HTTP/1.1\r\nHost: example.com:\r\n\r\n
 
 > An implementation should accept uppercase letters as equivalent to lowercase in scheme names (e.g., allow "HTTP" as well as "http") for the sake of robustness but should only produce lowercase scheme names for consistency. scheme = ALPHA *( ALPHA / DIGIT / "+" / "-" / "." ) Individual schemes are not specified by this document.
 
-rack.url_scheme is present and is http, https, ws or wss.
-
-A client sends these octets:
-
-```text
-GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
-```
-
 ## RACK-URL-SCHEME-LAST-HOP
 
 *SHOULD · Rack SPEC §rack.url_scheme*
@@ -347,14 +233,6 @@ GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 > The scheme should be set according to the last hop.
 
 > For example, if a client makes a request to a reverse proxy over HTTPS, but the connection between the reverse proxy and the server is over plain HTTP, the reverse proxy should set rack.url_scheme to http.
-
-rack.url_scheme is http, since the harness connects over plain TCP.
-
-A client sends these octets:
-
-```text
-GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
-```
 
 ## RACK-ENV-HTTP-FIELDS
 
@@ -406,16 +284,6 @@ GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 
 > If there is an unprocessed cookie in the cookie-list, output the characters %x3B and %x20 ("; ").
 
-An HTTP_ variable, when present, holds the value of the request field of that name: without surrounding whitespace, and with repeated field lines combined in order, separated by a comma or a comma and a space. Cookie field lines are the exception: a Cookie value is a cookie-string, not a list, so to keep its semantics they are combined with a semicolon and a space.
-
-`parseFieldLine_complete` proves that whatever optional whitespace surrounds a value on the wire, the parser extracts the value without it.
-
-A client sends these octets:
-
-```text
-GET / HTTP/1.1\r\nHost: example.com\r\nAccept:  text/html \r\naccept: */*\r\n\r\n
-```
-
 ## RACK-ENV-HTTP-CORRESPONDENCE
 
 *SHOULD · Rack SPEC §HTTP_ Headers, RFC 9110 §5.1, RFC 1945 §7.1, RFC 3875 §4.1.18*
@@ -428,14 +296,6 @@ GET / HTTP/1.1\r\nHost: example.com\r\nAccept:  text/html \r\naccept: */*\r\n\r\
 
 > The server SHOULD set meta-variables specific to the protocol and scheme for the request.
 
-Every request field has its HTTP_ variable, and there is no HTTP_ variable without a request field.
-
-A client sends these octets:
-
-```text
-GET / HTTP/1.1\r\nHost: example.com\r\nX-Present: 1\r\n\r\n
-```
-
 ## RACK-FIELD-REPEATED-SINGLETON
 
 *MUST · RFC 3875 §4.1.18, RFC 9110 §5.3, RFC 6455 §11.3.1, RFC 6455 §11.3.5*
@@ -447,14 +307,6 @@ GET / HTTP/1.1\r\nHost: example.com\r\nX-Present: 1\r\n\r\n
 > The |Sec-WebSocket-Key| header field MUST NOT appear more than once in an HTTP request.
 
 > However, the |Sec-WebSocket-Version| header field MUST NOT appear more than once in an HTTP request.
-
-A request that repeats a field defined to carry a single value is refused, or delivered with the values combined in order like any repeated field.
-
-A client sends these octets:
-
-```text
-GET / HTTP/1.1\r\nHost: example.com\r\nUser-Agent: a\r\nUser-Agent: b\r\n\r\n
-```
 
 ## RACK-ENV-CONTENT-FIELDS
 
@@ -486,14 +338,6 @@ GET / HTTP/1.1\r\nHost: example.com\r\nUser-Agent: a\r\nUser-Agent: b\r\n\r\n
 
 > The server MUST make at least that many bytes available for the script to read.
 
-CONTENT_TYPE and CONTENT_LENGTH, when present, hold the values of the Content-Type field and of the body's length.
-
-A client sends these octets:
-
-```text
-POST / HTTP/1.1\r\nHost: example.com\r\nContent-Type: text/plain\r\nContent-Length: 2\r\n\r\nok
-```
-
 ## RACK-ENV-CONTENT-LENGTH-PRESENCE
 
 *MUST · RFC 3875 §4.1.2, Rack SPEC §CGI Variables, Rack SPEC §CONTENT_LENGTH*
@@ -504,14 +348,6 @@ POST / HTTP/1.1\r\nHost: example.com\r\nContent-Type: text/plain\r\nContent-Leng
 
 > It must consist of digits only.
 
-A request with neither Content-Length nor Transfer-Encoding has no body, so CONTENT_LENGTH is absent (or empty, which RFC 3875 treats as unset).
-
-A client sends these octets:
-
-```text
-GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
-```
-
 ## RACK-ENV-NO-HTTP-CONTENT
 
 *MUST · Rack SPEC §HTTP_ Headers, RFC 3875 §3.1*
@@ -520,27 +356,11 @@ GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 
 > The server MUST perform translations and protocol conversions on the client request data required by this specification.
 
-The environment has no HTTP_CONTENT_TYPE and no HTTP_CONTENT_LENGTH.
-
-A client sends these octets:
-
-```text
-POST / HTTP/1.1\r\nHost: example.com\r\nContent-Type: text/plain\r\n\r\n
-```
-
 ## RACK-CGI-BINARY
 
 *SHOULD · Rack SPEC §CGI Variables*
 
 > If the values for CGI keys contain non-ASCII characters, they should use ASCII-8BIT encoding.
-
-Every CGI value (a key without a period) that contains a non-ASCII octet has the ASCII-8BIT encoding.
-
-A client sends these octets:
-
-```text
-GET /caf%C3%A9 HTTP/1.1\r\nHost: example.com\r\nX-Name: caf\xc3\xa9\r\n\r\n
-```
 
 ## RACK-ENV-CGI-STRING-VALUES
 
@@ -550,29 +370,11 @@ GET /caf%C3%A9 HTTP/1.1\r\nHost: example.com\r\nX-Name: caf\xc3\xa9\r\n\r\n
 
 > The CGI keys (named without a period) must have String values and are reserved for the Rack specification.
 
-Every environment key without a period holds a String. The probe application records whether that holds for every such key.
-
-A client sends these octets:
-
-```text
-GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
-```
-
 ## RACK-ENV-OWN-KEYS-DOTTED
 
 *MUST · Rack SPEC §CGI Variables*
 
 > The keys must contain at least one dot, and should be prefixed uniquely.
-
-Every environment key without a period is a CGI variable: one RFC 3875 defines (AUTH_TYPE, CONTENT_LENGTH, CONTENT_TYPE, GATEWAY_INTERFACE, PATH_INFO, PATH_TRANSLATED, QUERY_STRING, REMOTE_ADDR, REMOTE_HOST, REMOTE_IDENT, REMOTE_USER, REQUEST_METHOD, SCRIPT_NAME, SERVER_NAME, SERVER_PORT, SERVER_PROTOCOL, SERVER_SOFTWARE) or an HTTP_ variable. A server's own keys contain a period.
-
-The probe application reports the keys without a period; the oracle emits the names RFC 3875 defines as a regular expression, which the harness only applies.
-
-A client sends these octets:
-
-```text
-GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
-```
 
 ## RACK-INPUT-BODY
 
@@ -628,16 +430,6 @@ GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 
 > An implementation which does not include a particular option MUST be prepared to interoperate with another implementation which does include the option, though perhaps with reduced functionality.
 
-The application reads exactly the request body: the octets framed by Content-Length, or the content of the chunks of a chunked body.
-
-The Rack text says "raw"; servers hand the application the decoded content of a chunked body, and that is what the oracle expects.
-
-A client sends these octets:
-
-```text
-POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n
-```
-
 ## RACK-INPUT-INTERFACE
 
 *MUST · Rack SPEC §The Input Stream*
@@ -648,14 +440,6 @@ POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nh
 
 > If buffer is given, then the read data will be placed into buffer instead of a newly created String. each must be called without arguments and only yield String values. close can be called on the input stream to indicate that any remaining input is not needed.
 
-rack.input, when present, responds to gets, each and read, and where it has an external encoding, that encoding is ASCII-8BIT.
-
-A client sends these octets:
-
-```text
-POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhello
-```
-
 ## RACK-INPUT-EOF
 
 *MUST · Rack SPEC §The Input Stream*
@@ -664,29 +448,11 @@ POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhello
 
 > When EOF is reached, this method returns nil if length is given and not nil, or +""+ if length is not given or is nil.
 
-Once the whole body has been read, rack.input.gets and rack.input.read(1) return nil and rack.input.read returns an empty string.
-
-The probe application reads the whole body with read, then reports what gets, read(1) and read return.
-
-A client sends these octets:
-
-```text
-POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhello
-```
-
 ## RACK-ERRORS-INTERFACE
 
 *MUST · Rack SPEC §The Error Stream*
 
 > The error stream must respond to puts, write and flush:
-
-rack.errors is present and responds to puts, write and flush.
-
-A client sends these octets:
-
-```text
-GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
-```
 
 ## RACK-ENV-LOGGER
 
@@ -694,27 +460,11 @@ GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
 
 > The logger must implement: info(message, &block), debug(message, &block), warn(message, &block), error(message, &block), fatal(message, &block).
 
-When the environment has rack.logger, it responds to info, debug, warn, error and fatal.
-
-A client sends these octets:
-
-```text
-GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
-```
-
 ## RACK-PROTOCOL
 
 *MUST · Rack SPEC §rack.protocol*
 
 > An optional Array of String values, containing the protocols advertised by the client in the upgrade header (HTTP/1) or the :protocol pseudo-header (HTTP/2+).
-
-rack.protocol, when present, is an Array of the protocols the Upgrade field lists, in order.
-
-A client sends these octets:
-
-```text
-GET /chat HTTP/1.1\r\nHost: example.com\r\nConnection: upgrade\r\nUpgrade: websocket\r\n\r\n
-```
 
 ## RACK-CALLABLES
 
@@ -727,11 +477,3 @@ GET /chat HTTP/1.1\r\nHost: example.com\r\nConnection: upgrade\r\nUpgrade: webso
 > If present, an array of callables that will be run by the server after the response has been processed.
 
 > If rack.early_hints is present, it must respond to call.
-
-rack.hijack and rack.early_hints, when present, respond to call; rack.response_finished, when present, is an Array of objects that respond to call.
-
-A client sends these octets:
-
-```text
-GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
-```

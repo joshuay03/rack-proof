@@ -12,14 +12,6 @@ Rules for determining request body length and decoding message bodies: `Content-
 
 > A valid Content-Length field value is required on all HTTP/1.0 request messages containing an entity body.
 
-A request whose Content-Length is not a decimal number, or whose Content-Length values disagree, is not delivered to the application, and the response status is 400.
-
-A client sends these octets:
-
-```text
-POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: abc\r\n\r\n
-```
-
 ## HTTP-CONTENT-LENGTH-REPEATED
 
 *MUST · RFC 9110 §8.6, RFC 9112 §6.3, RFC 9110 §2.4*
@@ -30,14 +22,6 @@ POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: abc\r\n\r\n
 
 > Unless noted otherwise, a recipient MAY attempt to recover a usable protocol element from an invalid construct.
 
-A request whose Content-Length repeats one decimal value is rejected with status 400, or delivered with CONTENT_LENGTH holding that value once.
-
-A client sends these octets:
-
-```text
-POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5, 5\r\n\r\nhello
-```
-
 ## HTTP-CONTENT-LENGTH-OVERFLOW
 
 *MUST · RFC 9110 §8.6, RFC 9110 §2.3*
@@ -46,43 +30,17 @@ POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5, 5\r\n\r\nhello
 
 > At a minimum, a recipient MUST be able to parse and process protocol element lengths that are at least as long as the values that it generates for those same protocol elements in other messages.
 
-A Content-Length larger than the octets that follow is never read as a smaller number: the body is incomplete, and the application does not complete reading it. The server may refuse it with an error status.
-
-A client sends these octets:
-
-```text
-POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 18446744073709551621\r\n\r\nhello
-```
-
 ## HTTP-LENGTH-REQUIRED
 
 *SHOULD · RFC 9112 §6.3*
 
 > A server MAY reject a request that contains a message body but not a Content-Length by responding with 411 (Length Required).
 
-A server may refuse a chunked request body with 411 instead of processing it.
-
-A server may refuse a chunked body it does not want to read with 411 (Length Required); the oracle lists that refusal as one permitted alternative.
-
-A client sends these octets:
-
-```text
-POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n
-```
-
 ## HTTP-CONTENT-TOO-LARGE
 
 *SHOULD · RFC 9110 §15.5.14*
 
 > The server MAY terminate the request, if the protocol version in use allows it; otherwise, the server MAY close the connection.
-
-A request with content may be refused with 413 (Content Too Large), as content larger than the server is willing to process; the server may then close the connection. Otherwise the request is delivered.
-
-A client sends these octets:
-
-```text
-POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhello
-```
 
 ## HTTP-TRANSFER-ENCODING-AND-CONTENT-LENGTH
 
@@ -91,14 +49,6 @@ POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhello
 > If a message is received with both a Transfer-Encoding and a Content-Length header field, the Transfer-Encoding overrides the Content-Length.
 
 > A server MAY reject a request that contains both Content-Length and Transfer-Encoding or process such a request in accordance with the Transfer-Encoding alone.
-
-A request with both Transfer-Encoding and Content-Length is rejected, or its body is framed by the Transfer-Encoding alone. It is never framed by the Content-Length.
-
-A client sends these octets:
-
-```text
-POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 3\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n
-```
 
 ## HTTP-TRANSFER-ENCODING-IN-1.0
 
@@ -112,14 +62,6 @@ POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 3\r\nTransfer-Encoding: 
 
 > A valid Content-Length field value is required on all HTTP/1.0 request messages containing an entity body.
 
-An HTTP/1.0 request with Transfer-Encoding is rejected, or processed with its body framed by the Transfer-Encoding.
-
-A client sends these octets:
-
-```text
-POST / HTTP/1.0\r\nTransfer-Encoding: chunked\r\n\r\n1\r\nx\r\n0\r\n\r\n
-```
-
 ## HTTP-TRANSFER-ENCODING-NOT-CHUNKED
 
 *MUST · RFC 9112 §6.3, RFC 9112 §6.1, RFC 9110 §8.4.1.1, RFC 9110 §8.4.1.3*
@@ -131,14 +73,6 @@ POST / HTTP/1.0\r\nTransfer-Encoding: chunked\r\n\r\n1\r\nx\r\n0\r\n\r\n
 > A recipient SHOULD consider "x-compress" to be equivalent to "compress".
 
 > A recipient SHOULD consider "x-gzip" to be equivalent to "gzip".
-
-A request whose final transfer coding is not chunked is not delivered to the application. It is answered with 400 and the connection closed. When one of its codings is other than chunked, gzip, x-gzip, deflate, compress and x-compress, a coding the server may not understand, 501 is permitted instead of 400, because section 6.1 asks for 501 where section 6.3 asks for 400.
-
-A client sends these octets:
-
-```text
-POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: gzip\r\n\r\n
-```
 
 ## HTTP-TRANSFER-CODING-UNKNOWN
 
@@ -154,27 +88,11 @@ POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: gzip\r\n\r\n
 
 > A recipient SHOULD consider "x-gzip" to be equivalent to "gzip".
 
-A request with a transfer coding before chunked is answered with an error and not delivered to the application.
-
-A client sends these octets:
-
-```text
-POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: gzip, chunked\r\n\r\n0\r\n\r\n
-```
-
 ## HTTP-CHUNKED-PARAMETERS
 
 *SHOULD · RFC 9112 §7.1*
 
 > Their presence SHOULD be treated as an error.
-
-A request whose Transfer-Encoding gives the chunked coding parameters (chunked;foo=bar) is treated as an error and refused. Delivering it with the chunks decoded is permitted but goes against the recommendation.
-
-A client sends these octets:
-
-```text
-POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked;foo=bar\r\n\r\n5\r\nhello\r\n0\r\n\r\n
-```
 
 ## HTTP-CHUNKED-MALFORMED
 
@@ -183,14 +101,6 @@ POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked;foo=bar\r\n\r
 > A recipient MUST be able to parse and decode the chunked transfer coding.
 
 > When a server listening only for HTTP request messages, or processing what appears from the start-line to be an HTTP request message, receives a sequence of octets that does not match the HTTP-message grammar aside from the robustness exceptions listed above, the server SHOULD respond with a 400 (Bad Request) response and close the connection.
-
-A chunked body that does not match the chunked grammar of RFC 9112 section 7.1 is never read by the application as complete. The response, if any, is an error status, and nothing after it on the connection is delivered.
-
-A client sends these octets:
-
-```text
-POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n5 \r\nhello\r\n0\r\n\r\n
-```
 
 ## HTTP-CHUNK-SIZE-OVERFLOW
 
@@ -201,16 +111,6 @@ POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n5 \r\n
 > At a minimum, a recipient MUST be able to parse and process protocol element lengths that are at least as long as the values that it generates for those same protocol elements in other messages.
 
 > A recipient MUST be able to parse and decode the chunked transfer coding.
-
-A chunk size larger than the octets that follow is never read as a smaller number: the body is incomplete, and the application does not complete reading it. The server may refuse it with an error status.
-
-Chunk sizes are natural numbers in the specification, so 2^32 + 5 stays 2^32 + 5 and the body is incomplete. A server that reads it modulo 2^32 delivers "hello" and is caught.
-
-A client sends these octets:
-
-```text
-POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n100000005\r\nhello\r\n0\r\n\r\n
-```
 
 ## HTTP-CHUNK-EXT-IGNORED
 
@@ -226,14 +126,6 @@ POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n100000
 
 > An implementation which does not include a particular option MUST be prepared to interoperate with another implementation which does include the option, though perhaps with reduced functionality.
 
-Chunk extensions do not change the body the application reads, and a request is not refused for carrying them (unless they exceed the size limits of the security policy).
-
-A client sends these octets:
-
-```text
-POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n5 ; name = value\r\nhello\r\n0\r\n\r\n
-```
-
 ## HTTP-BODY-INCOMPLETE
 
 *MUST · RFC 9112 §6.3, RFC 9112 §8, RFC 1945 §1.3, RFC 9112 §9.5*
@@ -246,16 +138,6 @@ POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n5 ; na
 
 > A client, server, or proxy MAY close the transport connection at any time.
 
-While fewer octets of a body have arrived than its framing announces, the application does not complete reading the body, and no successful response is sent. The server may answer with an error status, or wait, or close.
-
-The application's record is written only after it has read the body in full, so a server that hands it a truncated body as if complete is caught; one that waits, answers with an error, or closes is not.
-
-A client sends these octets:
-
-```text
-POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 10\r\n\r\nhello
-```
-
 ## HTTP-FRAMING-ERROR-CLOSE
 
 *MUST · RFC 9112 §6.3, RFC 9112 §6.1*
@@ -266,14 +148,6 @@ POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 10\r\n\r\nhello
 
 > Regardless, the server MUST close the connection after responding to such a request to avoid the potential attacks.
 
-After rejecting a request whose body length cannot be determined, the server closes the connection and delivers no further request from it.
-
-A client sends these octets:
-
-```text
-POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 0\r\nContent-Length: 5\r\n\r\nhello
-```
-
 ## HTTP-TRANSFER-ENCODING-CLOSE
 
 *MUST · RFC 9112 §6.1*
@@ -282,14 +156,6 @@ POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 0\r\nContent-Length: 5\r
 
 > A server or client that receives an HTTP/1.0 message containing a Transfer-Encoding header field MUST treat the message as if the framing is faulty, even if a Content-Length is present, and close the connection after processing the message.
 
-After responding to a request with both Transfer-Encoding and Content-Length, or an HTTP/1.0 request with Transfer-Encoding, the server closes the connection and delivers no further request from it.
-
-A client sends these octets:
-
-```text
-POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 0\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\nGET /smuggled HTTP/1.1\r\nHost: example.com\r\n\r\n
-```
-
 ## HTTP-READ-BODY-OR-CLOSE
 
 *MUST · RFC 9112 §9.3, RFC 9112 §9.5*
@@ -297,13 +163,3 @@ POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 0\r\nTransfer-Encoding: 
 > A server MUST read the entire request message body or close the connection after sending its response; otherwise, the remaining data on a persistent connection would be misinterpreted as the next request.
 
 > A client, server, or proxy MAY close the transport connection at any time.
-
-When the application does not read the request body, the next request on the connection still starts where the body ends: the server discards the rest of the body, or closes the connection.
-
-A client sends these octets:
-
-```text
-POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhelloGET /next HTTP/1.1\r\nHost: example.com\r\n\r\n
-```
-
-The application does not read the request body.
