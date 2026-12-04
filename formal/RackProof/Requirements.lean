@@ -6,8 +6,7 @@ has a stable identifier, a category, a level, the passages of the pinned
 sources it rests on, quoted verbatim, and a statement in plain words of what
 the oracle enforces.
 
-Each requirement is exercised by the executable documentation under
-`docs/requirements/`.
+Each requirement is exercised by the executable documentation under `docs/`.
 
 Categories are reported separately:
 

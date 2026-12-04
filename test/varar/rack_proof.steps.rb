@@ -15,7 +15,6 @@ module DocSteps
   module_function
 
   def oracle = RackProofTest::ORACLE
-  def squeeze(text) = text.gsub(/\s+/, " ").strip
 
   def head(text, terminated:)
     lines = text.chomp.split("\n", -1).map { |line| "#{line}\r\n" }.join
@@ -32,10 +31,6 @@ module DocSteps
       else [escape[1..]].pack("H2")
       end
     end
-  end
-
-  def requirement(state)
-    oracle.requirements.fetch(state.fetch(:requirement))
   end
 
   def scenario(state)
@@ -99,53 +94,19 @@ steps(-> { {} }) do
                                                  reads_body: false))
   end
 
-  # The steps below tie a requirement of the Lean registry to its sources.
-  stimulus("Requirement {string}.") do |state, id|
-    raise "the Lean registry has no requirement #{id}" unless DocSteps.oracle.requirements.key?(id)
-
-    state.merge(requirement: id)
-  end
-
-  sensor("It is a {string} requirement at the {string} level.") do |state, _category, _level|
-    requirement = DocSteps.requirement(state)
-    [requirement.category.to_s, requirement.level.to_s]
-  end
-
-  # The passage must be one the Lean registry quotes for this requirement.
-  sensor("{string} section {string} says:") do |state, document, section, text|
-    passage = DocSteps.squeeze(text)
-    quote = DocSteps.requirement(state).quotes.find do |q|
-      q.document == document && q.section == section && DocSteps.squeeze(q.text) == passage
-    end
-    raise "the Lean registry does not quote this passage of #{document} section #{section} for #{state[:requirement]}" unless quote
-
-    [document, section, text]
-  end
-
-  sensor("It is project policy: section {string} of the Rack Proof Security Policy.") do |state, _section|
-    DocSteps.requirement(state).policy.to_s
-  end
-
-  sensor("Rack Proof enforces:") do |state, _text|
-    "#{DocSteps.requirement(state).text}\n"
-  end
-
-  sensor("It is formalized by the Lean {word} {string}.") do |_state, _kind, name|
-    [RackProofTest::Formal.kind(name) || "missing declaration", name]
-  end
-
   sensor("The Lean theorem {string} is machine-checked.") do |_state, name|
     RackProofTest::Formal.machine_checked?(name) ? name : "#{name} (not a theorem proved from the standard axioms)"
   end
 
   # The oracle's verdict on the input, or on any alternative within it, must
   # name the requirement.
-  sensor("The oracle cites it.") do |state|
-    id = state.fetch(:requirement)
+  sensor("The oracle cites {string}.") do |state, id|
+    raise "the Lean registry has no requirement #{id}" unless DocSteps.oracle.requirements.key?(id)
+
     verdict = DocSteps.oracle.judge(state.fetch(:input), respond: state[:respond])
     raise "the oracle's #{verdict.kind} verdict does not cite #{id}" unless JSON.generate(verdict.raw).include?("\"#{id}\"")
 
-    nil
+    id
   end
 
   stimulus("The head is followed by this body:") do |state, text|

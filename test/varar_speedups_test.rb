@@ -28,7 +28,7 @@ class VararSpeedupsTest < Minitest::Test
   end
 
   def test_offsets_agree_on_a_documentation_page
-    source = File.read(File.join(RackProof::ROOT, "docs", "first-request.md"), encoding: "UTF-8")
+    source = File.read(File.join(RackProof::ROOT, "docs", "how-it-works.md"), encoding: "UTF-8")
     length = OFFSETS.utf16_len(source)
     assert_agrees(source, (0..length).step(37).to_a + [length, length + 1])
     # The same text in another string object, as after the page is read again.
@@ -38,7 +38,7 @@ class VararSpeedupsTest < Minitest::Test
   # Lock entries of every kind: an example's own name, the same words in
   # another order, a name reworded in part, and one that matches nothing.
   def test_drift_detection_agrees
-    path = "docs/requirements/security.md"
+    path = "docs/security.md"
     doc = Varar::Core::Parse.parse(path, File.read(File.join(RackProof::ROOT, path), encoding: "UTF-8"))
     entries = doc.examples.each_with_index.flat_map do |example, i|
       words = Varar::Core::Plan.derive_example_name(example.body).split

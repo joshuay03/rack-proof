@@ -115,7 +115,7 @@ The first vertical slice is request-head parsing and Rack environment correspond
 - [Rack 3 specification](https://rack.github.io/rack/3.2/SPEC_rdoc.html) — application-facing contract.
 - Rack Proof Security Policy — project-specific requirements where justified; to be written as requirements are identified.
 
-Pin authoritative document versions rather than silently tracking moving specifications. Give each normative requirement a stable identifier, a citation, and an executable definition. [docs/inventory/](docs/inventory/) accounts for every normative statement in them.
+Pin authoritative document versions rather than silently tracking moving specifications. Give each normative requirement a stable identifier, a citation, and an executable definition in [docs/](docs/README.md).
 
 Allow every standards-compliant outcome when the standards permit alternatives. Where standards are silent, Rack Proof may introduce explicitly documented requirements, particularly for security. Do not silently treat project-specific policy as an RFC or Rack requirement.
 
@@ -238,9 +238,7 @@ rack-proof/
   exe/rack-proof         command-line interface
   scenarios/             hand-authored scenarios
   baselines/             known failures per server, recorded by CI on main
-  docs/                  executable acceptance documentation; security policy
-  docs/requirements/     every requirement, quoted from its source and wired to Lean
-  docs/inventory/        inventory of normative statements with their dispositions
+  docs/                  executable specification (start at docs/README.md)
   test/                  Minitest suites and Varar step definitions
   script/check-proofs    proof-checking gate
   .github/workflows/     CI
@@ -250,4 +248,4 @@ rack-proof/
 
 Rack Proof is an independent public project at [nateberkopec/rack-proof](https://github.com/nateberkopec/rack-proof). Nate Berkopec is the specification authority.
 
-The project will publish results across Rack servers. Versioned certification levels may be considered later. No license, fixed CI budget, or certification scheme has been chosen. The security policy rules in `docs/security-policy.md` are provisional.
+The project will publish results across Rack servers. Versioned certification levels may be considered later. No license, fixed CI budget, or certification scheme has been chosen. The security policy rules in `docs/security.md` are provisional.
