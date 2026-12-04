@@ -2,26 +2,6 @@
 
 Rules for determining request body length and decoding message bodies: `Content-Length`, `Transfer-Encoding`, chunked transfer coding, incomplete bodies, and closing connections after framing errors.
 
-| Requirement | Level | Summary |
-| --- | --- | --- |
-| [`HTTP-CONTENT-LENGTH-INVALID`](#http-content-length-invalid) | MUST | A request whose Content-Length is not a decimal number, or whose Content-Length values disagree, is not delivered to ... |
-| [`HTTP-CONTENT-LENGTH-REPEATED`](#http-content-length-repeated) | MUST | A request whose Content-Length repeats one decimal value is rejected with status 400, or delivered with CONTENT_LENGT... |
-| [`HTTP-CONTENT-LENGTH-OVERFLOW`](#http-content-length-overflow) | MUST | A Content-Length larger than the octets that follow is never read as a smaller number: the body is incomplete, and th... |
-| [`HTTP-LENGTH-REQUIRED`](#http-length-required) | SHOULD | A server may refuse a chunked request body with 411 instead of processing it. |
-| [`HTTP-CONTENT-TOO-LARGE`](#http-content-too-large) | SHOULD | A request with content may be refused with 413 (Content Too Large), as content larger than the server is willing to p... |
-| [`HTTP-TRANSFER-ENCODING-AND-CONTENT-LENGTH`](#http-transfer-encoding-and-content-length) | MUST | A request with both Transfer-Encoding and Content-Length is rejected, or its body is framed by the Transfer-Encoding ... |
-| [`HTTP-TRANSFER-ENCODING-IN-1.0`](#http-transfer-encoding-in-1.0) | MUST | An HTTP/1.0 request with Transfer-Encoding is rejected, or processed with its body framed by the Transfer-Encoding. |
-| [`HTTP-TRANSFER-ENCODING-NOT-CHUNKED`](#http-transfer-encoding-not-chunked) | MUST | A request whose final transfer coding is not chunked is not delivered to the application. It is answered with 400 and... |
-| [`HTTP-TRANSFER-CODING-UNKNOWN`](#http-transfer-coding-unknown) | SHOULD | A request with a transfer coding before chunked is answered with an error and not delivered to the application. |
-| [`HTTP-CHUNKED-PARAMETERS`](#http-chunked-parameters) | SHOULD | A request whose Transfer-Encoding gives the chunked coding parameters (chunked;foo=bar) is treated as an error and re... |
-| [`HTTP-CHUNKED-MALFORMED`](#http-chunked-malformed) | MUST | A chunked body that does not match the chunked grammar of RFC 9112 section 7.1 is never read by the application as co... |
-| [`HTTP-CHUNK-SIZE-OVERFLOW`](#http-chunk-size-overflow) | MUST | A chunk size larger than the octets that follow is never read as a smaller number: the body is incomplete, and the ap... |
-| [`HTTP-CHUNK-EXT-IGNORED`](#http-chunk-ext-ignored) | MUST | Chunk extensions do not change the body the application reads, and a request is not refused for carrying them (unless... |
-| [`HTTP-BODY-INCOMPLETE`](#http-body-incomplete) | MUST | While fewer octets of a body have arrived than its framing announces, the application does not complete reading the b... |
-| [`HTTP-FRAMING-ERROR-CLOSE`](#http-framing-error-close) | MUST | After rejecting a request whose body length cannot be determined, the server closes the connection and delivers no fu... |
-| [`HTTP-TRANSFER-ENCODING-CLOSE`](#http-transfer-encoding-close) | MUST | After responding to a request with both Transfer-Encoding and Content-Length, or an HTTP/1.0 request with Transfer-En... |
-| [`HTTP-READ-BODY-OR-CLOSE`](#http-read-body-or-close) | MUST | When the application does not read the request body, the next request on the connection still starts where the body e... |
-
 ## HTTP-CONTENT-LENGTH-INVALID
 
 *MUST · RFC 9112 §6.3, RFC 1945 §10.4*

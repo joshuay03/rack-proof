@@ -2,21 +2,6 @@
 
 Rules for invoking the Rack application and consuming its response: single invocation per request, response delivery, hiding `rack.*` response headers, `each`/`call`/`close` body protocols, streaming, and `rack.response_finished`.
 
-| Requirement | Level | Summary |
-| --- | --- | --- |
-| [`RACK-APP-INVOKED-ONCE`](#rack-app-invoked-once) | MUST | A request the specification accepts is delivered to the application exactly once, within the harness time limit. |
-| [`RACK-RESPONSE-DELIVERED`](#rack-response-delivered) | MUST | The client receives the status and the body the application returned. |
-| [`RACK-RESPONSE-RACK-HEADERS-HIDDEN`](#rack-response-rack-headers-hidden) | MUST | No response carries a field whose name starts with rack.: those headers are for the server. |
-| [`RACK-RESPONSE-CONTENT-TYPE-NOT-ADDED`](#rack-response-content-type-not-added) | SHOULD | When the application returns content and no content-type header, the response carries no Content-Type: the server doe... |
-| [`RACK-BODY-CLOSED`](#rack-body-closed) | MUST | When the application returns a body that responds to close, the server calls close on it once it is done with the bod... |
-| [`RACK-BODY-EACH-ONCE`](#rack-body-each-once) | MUST | The server calls each on an Enumerable Body once, and not after close: the body reports each, then close. |
-| [`RACK-BODY-EACH-PREFERRED`](#rack-body-each-preferred) | MUST | A body that responds to both each and call is treated as an Enumerable Body: the server calls each and never call. |
-| [`RACK-BODY-NOT-CONSUMED-AFTER-CLOSE`](#rack-body-not-consumed-after-close) | SHOULD | After the server calls close on a body it calls neither each nor call on it. |
-| [`RACK-STREAMING-BODY-CALL`](#rack-streaming-body-call) | MUST | The server calls a Streaming Body's call once, with one argument, the stream, and not after close. |
-| [`RACK-STREAMING-BODY-STREAM`](#rack-streaming-body-stream) | MUST | The stream a server passes to a Streaming Body responds to read, write, <<, flush, close, close_read, close_write and... |
-| [`RACK-STREAMING-BODY-WRITE`](#rack-streaming-body-write) | MUST | The octets a Streaming Body writes to the stream reach the client, in order, as the content of the response, framed f... |
-| [`RACK-RESPONSE-FINISHED`](#rack-response-finished) | MUST | When the environment has rack.response_finished, each callable the application appends to it is called once after the... |
-
 ## RACK-APP-INVOKED-ONCE
 
 *MUST · Rack SPEC §The Application, RFC 9110 §2.3, RFC 9110 §8.6, RFC 9110 §9.1, RFC 9110 §10.1.1, RFC 9110 §5.1, RFC 9110 §5.5, RFC 9110 §7.6.2, RFC 9110 §7.8, RFC 9110 §8.3.1, RFC 9110 §14.1.2, RFC 9112 §2.2, RFC 9112 §6.1, RFC 9112 §7.1, RFC 9112 §7.1.2, RFC 1945 §2.2, RFC 1945 §3.6, RFC 1945 §3.6.1, RFC 1945 §5.1.2, RFC 1945 §7.1, RFC 1945 §7.2.2, RFC 1945 §8.2, RFC 1945 §10.1, RFC 1945 §10.12, RFC 3986 §2.2, RFC 6455 §9.1, RFC 6455 §11.3.2, RFC 6455 §11.3.4, RFC 2119 §5*

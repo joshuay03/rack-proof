@@ -2,44 +2,6 @@
 
 Rules for outgoing HTTP responses written by the server: status-line syntax and version, `Date`, framing and `Content-Length`, `HEAD`/`204`/`304`/`1xx` restrictions, hop-by-hop fields, trailers, and status-specific headers.
 
-| Requirement | Level | Summary |
-| --- | --- | --- |
-| [`HTTP-RESPONSE-SYNTAX`](#http-response-syntax) | MUST | Every response the server writes matches the response grammar: a status line HTTP-version SP 3DIGIT SP reason-phrase ... |
-| [`HTTP-RESPONSE-VERSION`](#http-response-version) | SHOULD | The status line of every response names HTTP/1.1. |
-| [`HTTP-RESPONSE-VERSION-CONFORMANT`](#http-response-version-conformant) | MUST | Every status line names HTTP/1.1 or HTTP/1.0, versions the server implements, never one echoed from the request such ... |
-| [`HTTP-DATE-ORIGIN`](#http-date-origin) | MUST | Every 2xx, 3xx and 4xx response carries a Date field: the server adds one to the responses it writes itself and to an... |
-| [`HTTP-RESPONSE-DATE-FORMAT`](#http-response-date-format) | MUST | A Date field the server generates is an IMF-fixdate: day-name, comma, SP, two-digit day, SP, month name, SP, four-dig... |
-| [`HTTP-DATE-ACCURATE`](#http-date-accurate) | SHOULD | A Date field the server generates is within five seconds of the time the harness exchanged the request and response. |
-| [`HTTP-HEAD-NO-CONTENT`](#http-head-no-content) | MUST | The response to a HEAD request carries no content, even when the application returns a body. Framing messages is the ... |
-| [`HTTP-HEAD-CONTENT-LENGTH`](#http-head-content-length) | MUST | A Content-Length in the response to a HEAD request equals the length of the body the application returned. |
-| [`HTTP-HEAD-SAME-FIELDS`](#http-head-same-fields) | SHOULD | When a GET and then a HEAD for the same target reach an application that answers both alike, the HEAD response carrie... |
-| [`HTTP-NO-CONTENT-STATUS`](#http-no-content-status) | MUST | A 204 or 304 response carries no content, and a 204 response carries no Content-Length or Transfer-Encoding field. |
-| [`HTTP-NO-1XX-TO-1.0`](#http-no-1xx-to-1.0) | MUST | No 1xx response is sent to an HTTP/1.0 request, even one that carries Expect: 100-continue or whose application calls... |
-| [`HTTP-NO-CHUNKED-TO-1.0`](#http-no-chunked-to-1.0) | MUST | The response to an HTTP/1.0 request carries no Transfer-Encoding field. |
-| [`HTTP-RESPONSE-FIELD-NOT-REPEATED`](#http-response-field-not-repeated) | MUST | No response carries more than one field line for a field whose value is not a list, such as Content-Length, Content-T... |
-| [`HTTP-RESPONSE-NO-CONTENT-LENGTH-WITH-TE`](#http-response-no-content-length-with-te) | MUST | No response carries both Content-Length and Transfer-Encoding. |
-| [`HTTP-RESPONSE-CHUNKED-ONCE`](#http-response-chunked-once) | MUST | The Transfer-Encoding of a response names chunked at most once. |
-| [`HTTP-RESPONSE-TRANSFER-CODING-FINAL`](#http-response-transfer-coding-final) | MUST | A response whose Transfer-Encoding names a coding other than chunked either names chunked last or is ended by the ser... |
-| [`HTTP-RESPONSE-LENGTH-DELIMITED`](#http-response-length-delimited) | SHOULD | A response with content to an HTTP/1.1 request is delimited by Content-Length or the chunked coding, not only by clos... |
-| [`HTTP-RESPONSE-CONTENT-LENGTH-KNOWN`](#http-response-content-length-known) | SHOULD | When the application returns an Array body without content-length or transfer-encoding, the response that has content... |
-| [`HTTP-1.0-RESPONSE-EMPTY-CONTENT-LENGTH`](#http-1.0-response-empty-content-length) | MUST | A response to an HTTP/1.0 request that may carry content (not to HEAD, not 1xx, 204 or 304) and carries none has Cont... |
-| [`HTTP-ERROR-RESPONSE-EXPLANATION`](#http-error-response-explanation) | SHOULD | A 4xx or 5xx response the server writes itself, except to HEAD, carries content explaining the error. |
-| [`HTTP-RESPONSE-CONTENT-TYPE`](#http-response-content-type) | SHOULD | A response the server writes itself with content carries a Content-Type field. |
-| [`HTTP-RESPONSE-LIST-NO-EMPTY-ELEMENT`](#http-response-list-no-empty-element) | MUST | A list-valued field the server generates (Connection, Transfer-Encoding, Upgrade, Allow, Vary) has no empty element. |
-| [`HTTP-RESPONSE-COMMON-FORM`](#http-response-common-form) | SHOULD | A field line the server generates, and every Set-Cookie line, is name, colon, one SP and the value with no whitespace... |
-| [`HTTP-RESPONSE-HOP-FIELD-LISTED`](#http-response-hop-field-listed) | MUST | A response with a Keep-Alive, Upgrade or Proxy-Connection field lists that field's name in its Connection field. |
-| [`HTTP-RESPONSE-CONNECTION-OPTION-HOP-ONLY`](#http-response-connection-option-hop-only) | MUST | The Connection field of a response names no field meant for every recipient of the content, such as Content-Type, Con... |
-| [`HTTP-RESPONSE-405-ALLOW`](#http-response-405-allow) | MUST | A 405 response the server writes itself carries an Allow field. |
-| [`HTTP-RESPONSE-401-CHALLENGE`](#http-response-401-challenge) | MUST | A 401 response the server writes itself carries a WWW-Authenticate field. |
-| [`HTTP-RESPONSE-511-NOT-GENERATED`](#http-response-511-not-generated) | SHOULD | The server, an origin server, writes no 511 response of its own. |
-| [`HTTP-RESPONSE-431-FIELD-NAMED`](#http-response-431-field-named) | SHOULD | A 431 response the server writes when exactly one field line is longer than 8000 octets names that field in its content. |
-| [`HTTP-RESPONSE-ROLE-ELEMENTS`](#http-response-role-elements) | MUST | The server adds no field that only a client, an intermediary or a cache generates (Host, Expect, TE, Authorization, C... |
-| [`HTTP-RESPONSE-TRAILER-FIELDS`](#http-response-trailer-fields) | MUST | The trailer section of a chunked response carries no field used for framing, routing, authentication, response contro... |
-| [`HTTP-RESPONSE-TRAILER-DECLARED`](#http-response-trailer-declared) | SHOULD | A chunked response that ends with trailer fields names each of them in a Trailer field of its header section. |
-| [`HTTP-RESPONSE-304-NO-ADDED-METADATA`](#http-response-304-no-added-metadata) | SHOULD | The server adds no representation metadata (Content-Type, Content-Encoding, Content-Language, Last-Modified) to a 304... |
-| [`HTTP-RESPONSE-CONTENT-LENGTH-304`](#http-response-content-length-304) | MUST | A 304 response carries no Content-Length, or one equal to the length of the body the application returned, which is t... |
-| [`HTTP-RESPONSE-304-FIELDS`](#http-response-304-fields) | MUST | A 304 response carries every Content-Location, Date, ETag, Vary, Cache-Control and Expires field the application retu... |
-
 ## HTTP-RESPONSE-SYNTAX
 
 *MUST · RFC 9110 §2.2, RFC 9110 §5.6.3, RFC 9112 §2.2, RFC 9112 §4, RFC 9112 §5.2, RFC 1945 §2.2, RFC 1945 §3.6, RFC 1945 §3.6.1*

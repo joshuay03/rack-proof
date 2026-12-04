@@ -6,215 +6,215 @@
       "examples": []
     },
     "docs/how-it-works.md": {
-      "sourceHash": "fnv1a:20c6ce82",
+      "sourceHash": "fnv1a:242a99ad",
       "examples": [
         {
           "name": "A client sends this request head:",
-          "line": 16
+          "line": 11
         },
         {
           "name": "The oracle's verdict is \"accept\"",
-          "line": 23
+          "line": 18
         },
         {
           "name": "The head occupies exactly 53 octets",
-          "line": 25
+          "line": 20
         },
         {
           "name": "The application must observe:",
-          "line": 27
+          "line": 22
         },
         {
           "name": "The server \"toy\" passes",
-          "line": 38
+          "line": 33
         },
         {
           "name": "A client sends this request head:",
-          "line": 42
+          "line": 37
         },
         {
           "name": "The client writes it one octet at a time",
-          "line": 49
+          "line": 44
         },
         {
           "name": "The server \"toy\" passes",
-          "line": 51
+          "line": 46
         },
         {
           "name": "A client sends this request head:",
-          "line": 57
+          "line": 52
         },
         {
           "name": "The oracle requires the server to reject it, citing \"HTTP-HOST-MISSING\"",
-          "line": 64
+          "line": 59
         },
         {
           "name": "The server \"toy\" passes",
-          "line": 66
+          "line": 61
         },
         {
           "name": "A client sends this request head:",
-          "line": 70
+          "line": 65
         },
         {
           "name": "The oracle requires the server to reject it, citing \"HTTP-FIELD-WS-BEFORE-COLON\"",
-          "line": 78
+          "line": 73
         },
         {
           "name": "The server \"toy\" passes",
-          "line": 80
+          "line": 75
         },
         {
           "name": "A client sends this request head:",
-          "line": 84
+          "line": 79
         },
         {
           "name": "The oracle requires the server to reject it, citing \"SEC-REQUEST-LINE-SYNTAX\"",
-          "line": 91
+          "line": 86
         },
         {
           "name": "The server \"toy\" passes",
-          "line": 93
+          "line": 88
         },
         {
           "name": "A client sends these lines, but not the empty line that ends the head:",
-          "line": 97
+          "line": 92
         },
         {
           "name": "The oracle's verdict is \"incomplete\"",
-          "line": 104
+          "line": 99
         },
         {
           "name": "The server \"toy\" passes",
-          "line": 106
+          "line": 101
         },
         {
           "name": "A client sends this request head:",
-          "line": 108
+          "line": 103
         },
         {
           "name": "The head is followed by this body:",
-          "line": 116
+          "line": 111
         },
         {
           "name": "The oracle's verdict is \"incomplete\"",
-          "line": 122
+          "line": 117
         },
         {
           "name": "The server \"toy\" passes",
-          "line": 124
+          "line": 119
         },
         {
           "name": "A client sends this request head:",
-          "line": 134
+          "line": 129
         },
         {
           "name": "The oracle permits a choice, citing \"HTTP-OBS-FOLD\"",
-          "line": 143
+          "line": 138
         },
         {
           "name": "The permitted alternatives are:",
-          "line": 145
+          "line": 140
         },
         {
           "name": "The server \"toy\" passes",
-          "line": 152
+          "line": 147
         },
         {
           "name": "The server \"toy:unfold-without-space\" fails, violating \"HTTP-OBS-FOLD\"",
-          "line": 154
+          "line": 149
         },
         {
           "name": "A client sends this request head:",
-          "line": 158
+          "line": 153
         },
         {
           "name": "The head is followed by these lines of a chunked body:",
-          "line": 167
+          "line": 162
         },
         {
           "name": "The oracle permits a choice, citing \"HTTP-TRANSFER-ENCODING-AND-CONTENT-LENGTH\"",
-          "line": 176
+          "line": 171
         },
         {
           "name": "The server \"toy\" passes",
-          "line": 178
+          "line": 173
         },
         {
           "name": "The server \"toy:content-length-over-chunked\" fails, violating \"HTTP-TRANSFER-ENCODING-AND-CONTENT-LENGTH\"",
-          "line": 180
+          "line": 175
         },
         {
           "name": "A client sends this request head:",
-          "line": 184
+          "line": 179
         },
         {
           "name": "The head is followed by these lines of a chunked body:",
-          "line": 192
+          "line": 187
         },
         {
           "name": "The oracle's verdict is \"choice\"",
-          "line": 203
+          "line": 198
         },
         {
           "name": "The application must read the body \"hello world\"",
-          "line": 205
+          "line": 200
         },
         {
           "name": "The server \"toy\" passes",
-          "line": 207
+          "line": 202
         },
         {
           "name": "The server \"toy:raw-chunked-body\" fails, violating \"RACK-INPUT-BODY\"",
-          "line": 209
+          "line": 204
         },
         {
           "name": "A client sends this request head:",
-          "line": 215
+          "line": 210
         },
         {
           "name": "The application must observe:",
-          "line": 224
+          "line": 219
         },
         {
           "name": "The server \"toy\" passes",
-          "line": 232
+          "line": 227
         },
         {
           "name": "The server \"toy:decode-path\" fails, violating \"RACK-ENV-PATH-INFO\"",
-          "line": 234
+          "line": 229
         },
         {
           "name": "The server \"toy:last-field-wins\" fails, violating \"RACK-ENV-HTTP-FIELDS\"",
-          "line": 236
+          "line": 231
         },
         {
           "name": "A client sends these lines, but not the empty line that ends the head:",
-          "line": 238
+          "line": 233
         },
         {
           "name": "The server \"toy:eager-dispatch\" fails, violating \"SEC-INCOMPLETE-HEAD\"",
-          "line": 245
+          "line": 240
         },
         {
           "name": "A client sends this request head:",
-          "line": 249
+          "line": 244
         },
         {
           "name": "The oracle requires the server to reject it, citing \"HTTP-HOST-DUPLICATE\"",
-          "line": 257
+          "line": 252
         },
         {
           "name": "The server \"puma\" fails, violating \"HTTP-HOST-DUPLICATE\"",
-          "line": 259
+          "line": 254
         },
         {
           "name": "A client sends this request head:",
-          "line": 261
+          "line": 256
         },
         {
           "name": "The server \"puma\" fails, violating \"HTTP-TARGET-ABSOLUTE-FORM\"",
-          "line": 268
+          "line": 263
         }
       ]
     },
@@ -223,93 +223,235 @@
       "examples": []
     },
     "docs/http/connections.md": {
-      "sourceHash": "fnv1a:a0381122",
+      "sourceHash": "fnv1a:dc8c09e0",
       "examples": [
         {
           "name": "A client sends these octets:",
-          "line": 40
+          "line": 17
         },
         {
           "name": "A client sends these octets:",
-          "line": 58
+          "line": 35
         },
         {
           "name": "A client sends these octets:",
-          "line": 76
+          "line": 53
         },
         {
           "name": "A client sends these octets:",
-          "line": 90
+          "line": 67
         },
         {
           "name": "A client sends these octets:",
-          "line": 108
+          "line": 85
         },
         {
           "name": "A client sends these octets:",
-          "line": 124
+          "line": 101
         },
         {
           "name": "A client sends these octets:",
-          "line": 140
+          "line": 117
         },
         {
           "name": "A client sends these octets:",
-          "line": 156
+          "line": 133
         },
         {
           "name": "A client sends these octets:",
-          "line": 172
+          "line": 149
         },
         {
           "name": "A client sends these octets:",
-          "line": 190
+          "line": 167
         },
         {
           "name": "A client sends these octets:",
-          "line": 204
+          "line": 181
         },
         {
           "name": "A client sends these octets:",
-          "line": 226
+          "line": 203
         },
         {
           "name": "A client sends these octets:",
-          "line": 240
+          "line": 217
         },
         {
           "name": "A client sends these octets:",
-          "line": 254
+          "line": 231
         },
         {
           "name": "A client sends these octets:",
-          "line": 272
+          "line": 249
         },
         {
           "name": "A client sends these octets:",
-          "line": 290
+          "line": 267
         },
         {
           "name": "A client sends these octets:",
-          "line": 306
+          "line": 283
         },
         {
           "name": "A client sends these octets:",
-          "line": 322
+          "line": 299
         },
         {
           "name": "A client sends these octets:",
-          "line": 340
+          "line": 317
         },
         {
           "name": "A client sends these octets:",
-          "line": 356
+          "line": 333
         }
       ]
     },
     "docs/http/framing.md": {
-      "sourceHash": "fnv1a:32b8d998",
+      "sourceHash": "fnv1a:afd03d28",
       "examples": [
+        {
+          "name": "A client sends these octets:",
+          "line": 17
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 35
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 51
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 67
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 81
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 97
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 117
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 137
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 159
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 173
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 189
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 209
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 231
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 253
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 271
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 287
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 303
+        },
+        {
+          "name": "The application does not read the request body",
+          "line": 309
+        }
+      ]
+    },
+    "docs/http/headers.md": {
+      "sourceHash": "fnv1a:64122715",
+      "examples": [
+        {
+          "name": "A client sends these octets:",
+          "line": 15
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 31
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 51
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 67
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 83
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 99
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 113
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 127
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 141
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 167
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 183
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 205
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 221
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 243
+        }
+      ]
+    },
+    "docs/http/request-line.md": {
+      "sourceHash": "fnv1a:c72fe4b7",
+      "examples": [
+        {
+          "name": "A client sends these octets:",
+          "line": 21
+        },
         {
           "name": "A client sends these octets:",
           "line": 37
@@ -324,15 +466,15 @@
         },
         {
           "name": "A client sends these octets:",
-          "line": 87
+          "line": 89
         },
         {
           "name": "A client sends these octets:",
-          "line": 101
+          "line": 103
         },
         {
           "name": "A client sends these octets:",
-          "line": 117
+          "line": 121
         },
         {
           "name": "A client sends these octets:",
@@ -340,218 +482,15 @@
         },
         {
           "name": "A client sends these octets:",
-          "line": 157
+          "line": 151
         },
         {
           "name": "A client sends these octets:",
-          "line": 179
+          "line": 181
         },
         {
           "name": "A client sends these octets:",
-          "line": 193
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 209
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 229
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 251
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 273
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 291
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 307
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 323
-        },
-        {
-          "name": "The application does not read the request body",
-          "line": 329
-        }
-      ]
-    },
-    "docs/http/headers.md": {
-      "sourceHash": "fnv1a:caeeb3c7",
-      "examples": [
-        {
-          "name": "A client sends these octets:",
-          "line": 32
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 48
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 68
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 84
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 100
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 116
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 130
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 144
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 158
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 184
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 200
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 222
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 238
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 260
-        }
-      ]
-    },
-    "docs/http/request-line.md": {
-      "sourceHash": "fnv1a:c6bb8d1b",
-      "examples": [
-        {
-          "name": "A client sends these octets:",
-          "line": 42
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 58
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 76
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 92
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 110
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 124
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 142
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 158
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 172
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 202
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 224
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 240
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 258
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 278
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 308
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 322
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 342
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 360
-        }
-      ]
-    },
-    "docs/http/responses.md": {
-      "sourceHash": "fnv1a:863d3e84",
-      "examples": [
-        {
-          "name": "A client sends these octets:",
-          "line": 71
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 95
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 113
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 133
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 155
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 173
-        },
-        {
-          "name": "A client sends these octets:",
-          "line": 205
+          "line": 203
         },
         {
           "name": "A client sends these octets:",
@@ -559,236 +498,297 @@
         },
         {
           "name": "A client sends these octets:",
-          "line": 241
+          "line": 237
         },
         {
           "name": "A client sends these octets:",
-          "line": 267
+          "line": 257
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 287
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 301
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 321
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 339
+        }
+      ]
+    },
+    "docs/http/responses.md": {
+      "sourceHash": "fnv1a:384dc5fb",
+      "examples": [
+        {
+          "name": "A client sends these octets:",
+          "line": 33
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 57
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 75
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 95
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 117
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 135
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 167
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 181
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 203
+        },
+        {
+          "name": "A client sends these octets:",
+          "line": 229
         },
         {
           "name": "The application answers with status 204 and no content",
-          "line": 273
+          "line": 235
         },
         {
           "name": "A client sends these octets:",
-          "line": 297
+          "line": 259
         },
         {
           "name": "A client sends these octets:",
-          "line": 317
+          "line": 279
         },
         {
           "name": "A client sends these octets:",
-          "line": 343
+          "line": 305
         },
         {
           "name": "A client sends these octets:",
-          "line": 359
+          "line": 321
         },
         {
           "name": "A client sends these octets:",
-          "line": 375
+          "line": 337
         },
         {
           "name": "A client sends these octets:",
-          "line": 391
+          "line": 353
         },
         {
           "name": "A client sends these octets:",
-          "line": 407
+          "line": 369
         },
         {
           "name": "A client sends these octets:",
-          "line": 427
+          "line": 389
         },
         {
           "name": "A client sends these octets:",
-          "line": 443
+          "line": 405
         },
         {
           "name": "A client sends these octets:",
-          "line": 469
+          "line": 431
         },
         {
           "name": "A client sends these octets:",
-          "line": 487
+          "line": 449
         },
         {
           "name": "A client sends these octets:",
-          "line": 505
+          "line": 467
         },
         {
           "name": "A client sends these octets:",
-          "line": 529
+          "line": 491
         },
         {
           "name": "A client sends these octets:",
-          "line": 547
+          "line": 509
         },
         {
           "name": "A client sends these octets:",
-          "line": 563
+          "line": 525
         },
         {
           "name": "A client sends these octets:",
-          "line": 581
+          "line": 543
         },
         {
           "name": "A client sends these octets:",
-          "line": 605
+          "line": 567
         },
         {
           "name": "A client sends these octets:",
-          "line": 621
+          "line": 583
         },
         {
           "name": "A client sends these octets:",
-          "line": 637
+          "line": 599
         },
         {
           "name": "A client sends these octets:",
-          "line": 655
+          "line": 617
         },
         {
           "name": "A client sends these octets:",
-          "line": 671
+          "line": 633
         },
         {
           "name": "A client sends these octets:",
-          "line": 687
+          "line": 649
         },
         {
           "name": "A client sends these octets:",
-          "line": 703
+          "line": 665
         },
         {
           "name": "A client sends these octets:",
-          "line": 717
+          "line": 679
         },
         {
           "name": "The application answers with status 200 and then with status 304",
-          "line": 723
+          "line": 685
         },
         {
           "name": "A client sends these octets:",
-          "line": 733
+          "line": 695
         },
         {
           "name": "The application answers with status 304 and no content",
-          "line": 739
+          "line": 701
         }
       ]
     },
     "docs/proofs.md": {
-      "sourceHash": "fnv1a:bcc3b35d",
+      "sourceHash": "fnv1a:e15c85e0",
       "examples": [
         {
           "name": "The Lean theorem \"RackProof.HTTP.scan_sound\" is machine-checked",
-          "line": 22
+          "line": 13
         },
         {
           "name": "The Lean theorem \"RackProof.HTTP.scan_complete\" is machine-checked",
-          "line": 26
+          "line": 17
         },
         {
           "name": "The Lean theorem \"RackProof.HTTP.parseRequestLine_some\" is machine-checked",
-          "line": 32
+          "line": 23
         },
         {
           "name": "The Lean theorem \"RackProof.HTTP.parseRequestLine_wire\" is machine-checked",
-          "line": 34
+          "line": 25
         },
         {
           "name": "The Lean theorem \"RackProof.HTTP.parseFieldLine_some\" is machine-checked",
-          "line": 38
+          "line": 29
         },
         {
           "name": "The Lean theorem \"RackProof.HTTP.parseFieldLine_complete\" is machine-checked",
-          "line": 40
+          "line": 31
         },
         {
           "name": "The Lean theorem \"RackProof.HTTP.parseHead_sound\" is machine-checked",
-          "line": 46
+          "line": 37
         },
         {
           "name": "The Lean theorem \"RackProof.HTTP.parseHead_complete\" is machine-checked",
-          "line": 50
+          "line": 41
         },
         {
           "name": "The Lean theorem \"RackProof.HTTP.encodes_unique\" is machine-checked",
-          "line": 54
+          "line": 45
         },
         {
           "name": "The Lean theorem \"RackProof.HTTP.parseHead_stable\" is machine-checked",
-          "line": 58
+          "line": 49
         },
         {
           "name": "The Lean theorem \"RackProof.HTTP.receive_eq_parseHead\" is machine-checked",
-          "line": 64
+          "line": 55
         },
         {
           "name": "The Lean theorem \"RackProof.HTTP.receive_fragmentation_independent\" is machine-checked",
-          "line": 66
+          "line": 57
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.judge_accept_sound\" is machine-checked",
-          "line": 74
+          "line": 65
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.judge_accept_within_input\" is machine-checked",
-          "line": 76
+          "line": 67
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.judge_prefix_incomplete\" is machine-checked",
-          "line": 80
+          "line": 71
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.judge_head_stable\" is machine-checked",
-          "line": 84
+          "line": 75
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.judgeChunks_eq_judge\" is machine-checked",
-          "line": 86
+          "line": 77
         },
         {
           "name": "The Lean theorem \"RackProof.isDigit_abnf\" is machine-checked",
-          "line": 94
+          "line": 85
         },
         {
           "name": "The Lean theorem \"RackProof.isAlpha_abnf\" is machine-checked",
-          "line": 98
+          "line": 89
         },
         {
           "name": "The Lean theorem \"RackProof.isHexDigit_abnf\" is machine-checked",
-          "line": 102
+          "line": 93
         },
         {
           "name": "The Lean theorem \"RackProof.isOWS_abnf\" is machine-checked",
-          "line": 106
+          "line": 97
         },
         {
           "name": "The Lean theorem \"RackProof.isTchar_abnf\" is machine-checked",
-          "line": 110
+          "line": 101
         },
         {
           "name": "The Lean theorem \"RackProof.isFieldByte_abnf\" is machine-checked",
-          "line": 114
+          "line": 105
         },
         {
           "name": "The Lean theorem \"RackProof.isUnreserved_abnf\" is machine-checked",
-          "line": 118
+          "line": 109
         },
         {
           "name": "The Lean theorem \"RackProof.isSubDelim_abnf\" is machine-checked",
-          "line": 120
+          "line": 111
         },
         {
           "name": "The Lean theorem \"RackProof.isPcharByte_abnf\" is machine-checked",
-          "line": 122
+          "line": 113
         },
         {
           "name": "The Lean theorem \"RackProof.isControl_abnf\" is machine-checked",
-          "line": 126
+          "line": 117
         }
       ]
     },
@@ -797,270 +797,270 @@
       "examples": []
     },
     "docs/rack/body.md": {
-      "sourceHash": "fnv1a:93794046",
+      "sourceHash": "fnv1a:7aedfa02",
       "examples": [
         {
           "name": "A client sends these octets:",
-          "line": 92
+          "line": 77
         },
         {
           "name": "A client sends these octets:",
-          "line": 140
+          "line": 125
         },
         {
           "name": "A client sends these octets:",
-          "line": 156
+          "line": 141
         },
         {
           "name": "A client sends these octets:",
-          "line": 172
+          "line": 157
         },
         {
           "name": "A client sends these octets:",
-          "line": 192
+          "line": 177
         },
         {
           "name": "The application returns a \"enumerable\" body",
-          "line": 198
+          "line": 183
         },
         {
           "name": "A client sends these octets:",
-          "line": 208
+          "line": 193
         },
         {
           "name": "The application returns a \"enumerable\" body",
-          "line": 214
+          "line": 199
         },
         {
           "name": "A client sends these octets:",
-          "line": 226
+          "line": 211
         },
         {
           "name": "The application returns a \"each_and_call\" body",
-          "line": 232
+          "line": 217
         },
         {
           "name": "A client sends these octets:",
-          "line": 242
+          "line": 227
         },
         {
           "name": "The application returns a \"enumerable\" body",
-          "line": 248
+          "line": 233
         },
         {
           "name": "A client sends these octets:",
-          "line": 258
+          "line": 243
         },
         {
           "name": "The application returns a \"streaming\" body",
-          "line": 264
+          "line": 249
         },
         {
           "name": "A client sends these octets:",
-          "line": 276
+          "line": 261
         },
         {
           "name": "The application returns a \"streaming\" body",
-          "line": 282
+          "line": 267
         },
         {
           "name": "A client sends these octets:",
-          "line": 292
+          "line": 277
         },
         {
           "name": "The application returns a \"streaming\" body",
-          "line": 298
+          "line": 283
         },
         {
           "name": "A client sends these octets:",
-          "line": 308
+          "line": 293
         },
         {
           "name": "The application appends a callable to rack.response_finished",
-          "line": 314
+          "line": 299
         }
       ]
     },
     "docs/rack/environment.md": {
-      "sourceHash": "fnv1a:712eaf74",
+      "sourceHash": "fnv1a:112b2894",
       "examples": [
         {
           "name": "A client sends these octets:",
-          "line": 50
+          "line": 17
         },
         {
           "name": "A client sends these octets:",
-          "line": 84
+          "line": 51
         },
         {
           "name": "A client sends these octets:",
-          "line": 110
+          "line": 77
         },
         {
           "name": "A client sends these octets:",
-          "line": 136
+          "line": 103
         },
         {
           "name": "A client sends these octets:",
-          "line": 190
+          "line": 157
         },
         {
           "name": "A client sends these octets:",
-          "line": 210
+          "line": 177
         },
         {
           "name": "A client sends these octets:",
-          "line": 228
+          "line": 195
         },
         {
           "name": "A client sends these octets:",
-          "line": 244
+          "line": 211
         },
         {
           "name": "A client sends these octets:",
-          "line": 286
+          "line": 253
         },
         {
           "name": "A client sends these octets:",
-          "line": 314
+          "line": 281
         },
         {
           "name": "A client sends these octets:",
-          "line": 334
+          "line": 301
         },
         {
           "name": "A client sends these octets:",
-          "line": 354
+          "line": 321
         },
         {
           "name": "A client sends these octets:",
-          "line": 370
+          "line": 337
         },
         {
           "name": "A client sends these octets:",
-          "line": 386
+          "line": 353
         },
         {
           "name": "A client sends these octets:",
-          "line": 446
+          "line": 413
         },
         {
           "name": "A client sends these octets:",
-          "line": 466
+          "line": 433
         },
         {
           "name": "A client sends these octets:",
-          "line": 486
+          "line": 453
         },
         {
           "name": "A client sends these octets:",
-          "line": 524
+          "line": 491
         },
         {
           "name": "A client sends these octets:",
-          "line": 542
+          "line": 509
         },
         {
           "name": "A client sends these octets:",
-          "line": 558
+          "line": 525
         },
         {
           "name": "A client sends these octets:",
-          "line": 572
+          "line": 539
         },
         {
           "name": "A client sends these octets:",
-          "line": 588
+          "line": 555
         },
         {
           "name": "A client sends these octets:",
-          "line": 604
+          "line": 571
         },
         {
           "name": "A client sends these octets:",
-          "line": 668
+          "line": 635
         },
         {
           "name": "A client sends these octets:",
-          "line": 686
+          "line": 653
         },
         {
           "name": "A client sends these octets:",
-          "line": 704
+          "line": 671
         },
         {
           "name": "A client sends these octets:",
-          "line": 718
+          "line": 685
         },
         {
           "name": "A client sends these octets:",
-          "line": 732
+          "line": 699
         },
         {
           "name": "A client sends these octets:",
-          "line": 746
+          "line": 713
         },
         {
           "name": "A client sends these octets:",
-          "line": 766
+          "line": 733
         }
       ]
     },
     "docs/rack/hijacking.md": {
-      "sourceHash": "fnv1a:985c6e42",
+      "sourceHash": "fnv1a:cabf68f3",
       "examples": [
         {
           "name": "A client sends these octets:",
-          "line": 21
+          "line": 15
         },
         {
           "name": "The application returns a \"hijack_full\" body",
-          "line": 27
+          "line": 21
         },
         {
           "name": "A client sends these octets:",
-          "line": 39
+          "line": 33
         },
         {
           "name": "The application returns a \"hijack_partial\" body",
-          "line": 45
+          "line": 39
         },
         {
           "name": "A client sends these octets:",
-          "line": 57
+          "line": 51
         },
         {
           "name": "The application asks to switch to \"websocket\"",
-          "line": 63
+          "line": 57
         }
       ]
     },
     "docs/security.md": {
-      "sourceHash": "fnv1a:b358517d",
+      "sourceHash": "fnv1a:cdf42b27",
       "examples": [
         {
           "name": "A client sends these octets:",
-          "line": 26
+          "line": 17
         },
         {
           "name": "A client sends these octets:",
-          "line": 42
+          "line": 33
         },
         {
           "name": "A client sends these octets:",
-          "line": 54
+          "line": 45
         },
         {
           "name": "A client sends these octets:",
-          "line": 74
+          "line": 65
         },
         {
           "name": "A client sends these octets:",
-          "line": 86
+          "line": 77
         },
         {
           "name": "A client sends these octets:",
-          "line": 104
+          "line": 95
         }
       ]
     }

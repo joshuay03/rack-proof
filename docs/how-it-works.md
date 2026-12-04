@@ -4,11 +4,6 @@ Rack Proof judges Ruby web servers by comparing what a client sends and what a R
 
 Every example on this page is run as a test against the Lean oracle and real servers.
 
-- [Accepting a request](#accepting-a-request) — raw bytes to Rack `env`
-- [Rejecting invalid or incomplete input](#rejecting-invalid-or-incomplete-input) — `reject` and `incomplete` verdicts
-- [Permitted alternatives](#permitted-alternatives) — `choice` verdicts where standards allow more than one outcome
-- [Detecting server defects](#detecting-server-defects) — catching mutants in the toy server and known failures in Puma
-
 ## Accepting a request
 
 Given raw wire bytes, the Lean oracle derives the exact head length and every Rack environment variable the application must observe. None of these expectations are written in Ruby; the harness only starts an unmodified server, sends the bytes, and compares observations.

@@ -2,27 +2,6 @@
 
 Rules governing the start line of an HTTP/1.0 or HTTP/1.1 request: line terminators, whitespace, methods, request-target forms (origin, absolute, authority, asterisk), URI syntax, and HTTP version handling.
 
-| Requirement | Level | Summary |
-| --- | --- | --- |
-| [`HTTP-LINE-TERMINATOR`](#http-line-terminator) | MUST | A CR without LF is rejected or read as SP. An LF without CR is rejected, read as a line terminator, or read as SP. Ne... |
-| [`HTTP-LEADING-EMPTY-LINE`](#http-leading-empty-line) | SHOULD | Empty lines before the request line are ignored, or the request is rejected. |
-| [`HTTP-REQUEST-LINE-WHITESPACE`](#http-request-line-whitespace) | SHOULD | A request line whose three components are separated or surrounded by other whitespace is rejected, with 400 or a 301 ... |
-| [`HTTP-1.0-REQUEST-LINE-TOLERANT`](#http-1.0-request-line-tolerant) | SHOULD | An HTTP/1.0 request line that differs from the grammar only in its whitespace is accepted as the request it reads as.... |
-| [`HTTP-REQUEST-LINE-8000`](#http-request-line-8000) | SHOULD | A request line of more than 1024 and at most 8000 octets, which the recommendation says every recipient should suppor... |
-| [`HTTP-TARGET-TOO-LONG`](#http-target-too-long) | MUST | A server that refuses a request because its request-target is too long answers 414. |
-| [`HTTP-METHOD-NOT-IMPLEMENTED`](#http-method-not-implemented) | SHOULD | A server that declines a request method answers 501, or 405 for a method it knows but does not allow. |
-| [`HTTP-VERSION-MAJOR`](#http-version-major) | SHOULD | A request in HTTP/1 syntax that names a major version other than 1 is answered with an error and not delivered to the... |
-| [`HTTP-VERSION-MINOR`](#http-version-minor) | SHOULD | A request naming HTTP/1.2 or higher is processed as HTTP/1.1, or refused. |
-| [`HTTP-REQUEST-TARGET-INVALID`](#http-request-target-invalid) | SHOULD | A request whose request-target is invalid is answered with 400 or a 301 redirect, and is not autocorrected and proces... |
-| [`HTTP-TARGET-ABSOLUTE-FORM`](#http-target-absolute-form) | MUST | A request with an http or https URI as its request-target is delivered to the application. |
-| [`HTTP-URI-EMPTY-HOST`](#http-uri-empty-host) | MUST | A request whose request-target is an http or https URI with an empty host (http:///x, http://:80/x, http://u@/x) is r... |
-| [`HTTP-EMPTY-AUTHORITY`](#http-empty-authority) | SHOULD | A request whose target URI has an empty authority, because its Host field is empty or, for an HTTP/1.0 request whose ... |
-| [`HTTP-TARGET-USERINFO`](#http-target-userinfo) | SHOULD | A request whose absolute-form request-target carries userinfo (http://u:p@host/) is treated as an error: answered wit... |
-| [`HTTP-URI-NORMALIZATION`](#http-uri-normalization) | SHOULD | A server may normalize the request-target before it delivers it, as RFC 3986 section 6.2.2 describes: PATH_INFO and Q... |
-| [`HTTP-CONNECT-PORT`](#http-connect-port) | MUST | A CONNECT request whose target has an empty or invalid port is not delivered to the application, and the response is ... |
-| [`HTTP-CONNECT-RESPONSE`](#http-connect-response) | MUST | A 2xx response to a CONNECT request carries no Content-Length or Transfer-Encoding field. |
-| [`HTTP-CONNECT-REJECT-CLOSE`](#http-connect-reject-close) | MUST | When a CONNECT request is not answered with a 2xx status, whether the server refuses it or the application answers ot... |
-
 ## HTTP-LINE-TERMINATOR
 
 *MUST · RFC 9112 §2.2, RFC 9110 §5.5, RFC 9110 §2.4*

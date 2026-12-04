@@ -4,15 +4,6 @@ The Lean specification in `formal/` defines which octet strings are wire forms o
 
 These proofs cover the strict syntactic layer and byte classifiers. The lenient parser, request-target interpretation, Rack mapping, and body framing are executable Lean definitions without proofs.
 
-| Layer | What is proved |
-| --- | --- |
-| [Line framing](#line-framing) | `scan` is sound and complete for CRLF-delimited heads |
-| [Request & field lines](#request-and-field-lines) | `parseRequestLine` and `parseFieldLine` match their wire grammar |
-| [Request head](#the-request-head) | `parseHead` is sound, complete, deterministic, and stable |
-| [Fragmentation](#independence-from-fragmentation) | Chunking bytes arbitrarily never changes the verdict |
-| [Complete oracle](#the-complete-oracle) | `judge` soundness, prefix incompleteness, stability, and chunk independence |
-| [ABNF grammar](#abnf-byte-classifiers) | Every byte classifier matches its RFC 5234 / 9110 / 9112 / 3986 rule on all 256 octets |
-
 ## Line framing
 
 `wire` defines the octet encoding of CRLF-terminated lines followed by an empty line; `scan` extracts them from a byte stream.

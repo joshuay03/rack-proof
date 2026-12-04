@@ -2,39 +2,6 @@
 
 Rules for the Rack 3 `env` hash passed to the application: CGI variables, `HTTP_*` header mapping, `rack.*` keys, string encodings, `rack.input` and `rack.errors`, and server extension keys.
 
-| Requirement | Level | Summary |
-| --- | --- | --- |
-| [`RACK-ENV-HASH`](#rack-env-hash) | MUST | The application receives an unfrozen Hash whose keys are all strings. |
-| [`RACK-ENV-REQUEST-METHOD`](#rack-env-request-method) | MUST | REQUEST_METHOD is the method of the request line, octet for octet. |
-| [`RACK-METHOD-FAITHFUL`](#rack-method-faithful) | MUST | A request with a method other than GET, HEAD, POST, PUT, DELETE, OPTIONS or PATCH is delivered with REQUEST_METHOD un... |
-| [`RACK-ENV-SCRIPT-NAME`](#rack-env-script-name) | MUST | SCRIPT_NAME is empty or absent, because the harness runs the probe application at the root of the server. |
-| [`RACK-ENV-PATH-INFO`](#rack-env-path-info) | MUST | PATH_INFO is the path of the request-target, as sent and without percent-decoding. For an absolute-form target with a... |
-| [`RACK-PATH-INFO-FORM`](#rack-path-info-form) | MUST | A request whose request-target is not valid for its method (not in origin-form, absolute-form, asterisk-form for OPTI... |
-| [`RACK-PATH-INFO-RESTRICTED`](#rack-path-info-restricted) | SHOULD | A request whose path holds an encoded slash (%2F), a dot-segment (. or .., also percent-encoded) or an encoded contro... |
-| [`RACK-OPTIONS-ASTERISK`](#rack-options-asterisk) | MUST | An OPTIONS request for * is answered by the server itself, or delivered with PATH_INFO set to *. |
-| [`RACK-ENV-QUERY-STRING`](#rack-env-query-string) | MUST | QUERY_STRING is everything after the first question mark of the request-target, or empty. |
-| [`RACK-ENV-SERVER-PROTOCOL`](#rack-env-server-protocol) | MUST | SERVER_PROTOCOL is the HTTP version of the request line. |
-| [`RACK-SERVER-NAME`](#rack-server-name) | MUST | SERVER_NAME, when present, is a valid host: a reg-name or an IP-literal (RFC 3986 section 3.2.2). |
-| [`RACK-SERVER-PORT`](#rack-server-port) | MUST | SERVER_PORT, when present, consists of digits only. |
-| [`RACK-URL-SCHEME`](#rack-url-scheme) | MUST | rack.url_scheme is present and is http, https, ws or wss. |
-| [`RACK-URL-SCHEME-LAST-HOP`](#rack-url-scheme-last-hop) | SHOULD | rack.url_scheme is http, since the harness connects over plain TCP. |
-| [`RACK-ENV-HTTP-FIELDS`](#rack-env-http-fields) | MUST | An HTTP_ variable, when present, holds the value of the request field of that name: without surrounding whitespace, a... |
-| [`RACK-ENV-HTTP-CORRESPONDENCE`](#rack-env-http-correspondence) | SHOULD | Every request field has its HTTP_ variable, and there is no HTTP_ variable without a request field. |
-| [`RACK-FIELD-REPEATED-SINGLETON`](#rack-field-repeated-singleton) | MUST | A request that repeats a field defined to carry a single value is refused, or delivered with the values combined in o... |
-| [`RACK-ENV-CONTENT-FIELDS`](#rack-env-content-fields) | MUST | CONTENT_TYPE and CONTENT_LENGTH, when present, hold the values of the Content-Type field and of the body's length. |
-| [`RACK-ENV-CONTENT-LENGTH-PRESENCE`](#rack-env-content-length-presence) | MUST | A request with neither Content-Length nor Transfer-Encoding has no body, so CONTENT_LENGTH is absent (or empty, which... |
-| [`RACK-ENV-NO-HTTP-CONTENT`](#rack-env-no-http-content) | MUST | The environment has no HTTP_CONTENT_TYPE and no HTTP_CONTENT_LENGTH. |
-| [`RACK-CGI-BINARY`](#rack-cgi-binary) | SHOULD | Every CGI value (a key without a period) that contains a non-ASCII octet has the ASCII-8BIT encoding. |
-| [`RACK-ENV-CGI-STRING-VALUES`](#rack-env-cgi-string-values) | MUST | Every environment key without a period holds a String. The probe application records whether that holds for every suc... |
-| [`RACK-ENV-OWN-KEYS-DOTTED`](#rack-env-own-keys-dotted) | MUST | Every environment key without a period is a CGI variable: one RFC 3875 defines (AUTH_TYPE, CONTENT_LENGTH, CONTENT_TY... |
-| [`RACK-INPUT-BODY`](#rack-input-body) | MUST | The application reads exactly the request body: the octets framed by Content-Length, or the content of the chunks of ... |
-| [`RACK-INPUT-INTERFACE`](#rack-input-interface) | MUST | rack.input, when present, responds to gets, each and read, and where it has an external encoding, that encoding is AS... |
-| [`RACK-INPUT-EOF`](#rack-input-eof) | MUST | Once the whole body has been read, rack.input.gets and rack.input.read(1) return nil and rack.input.read returns an e... |
-| [`RACK-ERRORS-INTERFACE`](#rack-errors-interface) | MUST | rack.errors is present and responds to puts, write and flush. |
-| [`RACK-ENV-LOGGER`](#rack-env-logger) | MUST | When the environment has rack.logger, it responds to info, debug, warn, error and fatal. |
-| [`RACK-PROTOCOL`](#rack-protocol) | MUST | rack.protocol, when present, is an Array of the protocols the Upgrade field lists, in order. |
-| [`RACK-CALLABLES`](#rack-callables) | MUST | rack.hijack and rack.early_hints, when present, respond to call; rack.response_finished, when present, is an Array of... |
-
 ## RACK-ENV-HASH
 
 *MUST · Rack SPEC §The Request Environment*

@@ -2,23 +2,6 @@
 
 Rules for parsing and validating HTTP header and trailer fields: colon syntax, whitespace, line folding (`obs-fold`), `Host` validation, control octets, list values, cookies, trailers, and conditional request headers.
 
-| Requirement | Level | Summary |
-| --- | --- | --- |
-| [`HTTP-FIELD-WS-BEFORE-COLON`](#http-field-ws-before-colon) | MUST | A request with whitespace between a field name and its colon is not delivered to the application, and the response st... |
-| [`HTTP-WHITESPACE-BEFORE-FIELDS`](#http-whitespace-before-fields) | MUST | Lines that start with whitespace between the request line and the first field are dropped, or the request is rejected. |
-| [`HTTP-OBS-FOLD`](#http-obs-fold) | MUST | A folded field line is rejected with status 400, or delivered with each fold replaced by one or more SP. |
-| [`HTTP-FIELD-VALUE-NUL`](#http-field-value-nul) | MUST | A request with a NUL octet in a field value is rejected, or delivered with each NUL replaced by SP. |
-| [`HTTP-FIELD-VALUE-CONTROL`](#http-field-value-control) | SHOULD | A request with another control octet in a field value is rejected, or delivered with the octet retained. |
-| [`HTTP-FIELD-WHITESPACE-NORMALIZED`](#http-field-whitespace-normalized) | SHOULD | For a field whose grammar uses OWS or RWS (Accept, Accept-Encoding, Accept-Language, Cache-Control, Connection, Conte... |
-| [`HTTP-FIELDS-TOO-LARGE`](#http-fields-too-large) | MUST | A server that refuses a request because its fields are too large answers with a 4xx status. It never drops the fields... |
-| [`HTTP-HOST-MISSING`](#http-host-missing) | MUST | An HTTP/1.1 request without a Host field is not delivered to the application, and the response status is 400. |
-| [`HTTP-HOST-DUPLICATE`](#http-host-duplicate) | MUST | A request with more than one Host field line is not delivered to the application, and the response status is 400. |
-| [`HTTP-HOST-INVALID`](#http-host-invalid) | MUST | A request whose Host value is not uri-host with an optional port (RFC 9110 section 7.2, RFC 3986 section 3.2.2) is no... |
-| [`HTTP-LIST-EMPTY-ELEMENTS`](#http-list-empty-elements) | MUST | Empty elements in a list-valued field the server interprets (Transfer-Encoding, Connection, Expect), such as a leadin... |
-| [`HTTP-TRAILER-NOT-MERGED`](#http-trailer-not-merged) | MUST | Fields received in the trailer section of a chunked body do not appear in the Rack environment as request header fiel... |
-| [`HTTP-SET-COOKIE-NOT-FOLDED`](#http-set-cookie-not-folded) | SHOULD | When the application returns several Set-Cookie values, the response carries one Set-Cookie field line for each: the ... |
-| [`HTTP-PRECONDITION-FIELDS-DELIVERED`](#http-precondition-fields-delivered) | MUST | A delivered request that carries If-Match, If-None-Match, If-Unmodified-Since or If-Range has HTTP_IF_MATCH, HTTP_IF_... |
-
 ## HTTP-FIELD-WS-BEFORE-COLON
 
 *MUST · RFC 9112 §5.1*

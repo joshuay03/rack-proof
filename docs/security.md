@@ -2,15 +2,6 @@
 
 **Status: provisional.** Where the HTTP RFCs leave dangerous inputs to a server's discretion, Rack Proof defines project-specific security requirements (`SEC-*`). They are reported separately from HTTP and Rack conformance, never override an explicit RFC permission, and are mandatory for an overall pass.
 
-| Requirement | Level | Summary |
-| --- | --- | --- |
-| [`SEC-REQUEST-LINE-SYNTAX`](#sec-request-line-syntax) | MUST | A message whose first line is not a request line, even under the lenient whitespace parsing RFC 9112 permits, must no... |
-| [`SEC-TARGET-CONTROL-OCTET`](#sec-target-control-octet) | MUST | A request whose request-target contains a control octet (0x00-0x1F or 0x7F) must not be delivered to the application. |
-| [`SEC-FIELD-LINE-SYNTAX`](#sec-field-line-syntax) | MUST | A request containing a line in the field section that has no colon, or whose field name is empty or not a token, must... |
-| [`SEC-INCOMPLETE-HEAD`](#sec-incomplete-head) | MUST | The application must not be invoked before the complete request head, including its terminating empty line, has been ... |
-| [`SEC-FIELD-NAME-UNDERSCORE`](#sec-field-name-underscore) | MUST | A field whose name contains an underscore must not share an environment key with another field. A server rejects the ... |
-| [`SEC-SIZE-LIMITS`](#sec-size-limits) | MUST | Requests within these limits are processed, not refused for their size: a request line of at most 8000 octets, field ... |
-
 ## SEC-REQUEST-LINE-SYNTAX
 
 *MUST · RFC 9112 §2.2, RFC 9112 §3, RFC 9112 §3.2*

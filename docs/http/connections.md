@@ -2,29 +2,6 @@
 
 Rules for connection lifecycle and protocol transitions: persistent connections, pipelining order, `Connection: close`, lingering close, `Expect: 100-continue`, `Upgrade`, and WebSocket handshakes.
 
-| Requirement | Level | Summary |
-| --- | --- | --- |
-| [`HTTP-PERSISTENT-CONNECTIONS`](#http-persistent-connections) | SHOULD | The server keeps a connection open after a response when nothing asks it to close: when the client has sent a further... |
-| [`HTTP-PIPELINE-ORDER`](#http-pipeline-order) | MUST | Requests sent on one connection without waiting for responses are answered in the order they were sent. A server may ... |
-| [`HTTP-CONNECTION-CLOSE`](#http-connection-close) | MUST | After the response to a request carrying the close connection option, the server closes the connection and delivers n... |
-| [`HTTP-CONNECTION-CLOSE-ANNOUNCED`](#http-connection-close-announced) | SHOULD | The response to a request carrying the close connection option carries the close connection option too. |
-| [`HTTP-1.0-CLOSE`](#http-1.0-close) | MUST | An HTTP/1.0 request without the keep-alive connection option ends the connection: the server closes it after the resp... |
-| [`HTTP-CLOSE-ANNOUNCED`](#http-close-announced) | SHOULD | When the server closes the connection after a response, leaving a further request the client sent unanswered, that re... |
-| [`HTTP-CLOSE-AFTER-CLOSE-SENT`](#http-close-after-close-sent) | MUST | After a response that carries the close connection option, the server closes the connection and sends nothing more on... |
-| [`HTTP-CLIENT-CLOSE-HONORED`](#http-client-close-honored) | SHOULD | When the client closes its side of the connection after its last request, the server closes the connection once it ha... |
-| [`HTTP-LINGERING-CLOSE`](#http-lingering-close) | SHOULD | When the server closes a connection on which the client sent octets it did not read, it closes in stages so that the ... |
-| [`HTTP-MALFORMED-CLOSE`](#http-malformed-close) | SHOULD | A message that does not match the HTTP grammar is answered with 400, and the server then closes the connection rather... |
-| [`HTTP-CONNECTION-NO-CARRYOVER`](#http-connection-no-carryover) | MUST | A later request on a connection is delivered without the HTTP_ variables of an earlier request's fields that it does ... |
-| [`HTTP-EXPECT-CONTINUE`](#http-expect-continue) | MUST | When an HTTP/1.1 request with Expect: 100-continue announces content and the client holds the content back after the ... |
-| [`HTTP-EXPECT-UNKNOWN`](#http-expect-unknown) | MUST | A request with an expectation other than 100-continue is delivered, or refused with 417. |
-| [`HTTP-UPGRADE-IGNORED-IN-1.0`](#http-upgrade-ignored-in-1.0) | MUST | The Upgrade field of an HTTP/1.0 request is ignored: rack.protocol is absent or empty, and the server does not switch... |
-| [`HTTP-UPGRADE-426`](#http-upgrade-426) | MUST | A 426 response the server writes itself carries an Upgrade field. |
-| [`HTTP-UPGRADE-101-HEADER`](#http-upgrade-101-header) | MUST | Every 101 (Switching Protocols) response carries an Upgrade field naming the protocol switched to. |
-| [`HTTP-UPGRADE-ONLY-OFFERED`](#http-upgrade-only-offered) | MUST | The server sends 101 only to switch to a protocol the request's Upgrade field offered. |
-| [`HTTP-UPGRADE-EXPECT-CONTINUE`](#http-upgrade-expect-continue) | MUST | When a request carries both Upgrade and Expect: 100-continue and the server answers 101, a 100 (Continue) response co... |
-| [`HTTP-WEBSOCKET-EXTENSIONS-REQUESTED`](#http-websocket-extensions-requested) | MUST | A Sec-WebSocket-Extensions field the server adds names only extensions the request offered. |
-| [`HTTP-WEBSOCKET-SUBPROTOCOL-NOT-ADDED`](#http-websocket-subprotocol-not-added) | MUST | The server adds no Sec-WebSocket-Protocol field the application did not return: choosing a subprotocol is the applica... |
-
 ## HTTP-PERSISTENT-CONNECTIONS
 
 *SHOULD · RFC 9112 §9.3, RFC 9112 §9.5*

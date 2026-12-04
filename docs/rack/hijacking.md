@@ -2,12 +2,6 @@
 
 Rules for optional Rack socket takeover capabilities: full hijacking via `rack.hijack`, partial hijacking via a callable response body, and protocol switching via `rack.protocol`.
 
-| Requirement | Level | Summary |
-| --- | --- | --- |
-| [`RACK-FULL-HIJACK`](#rack-full-hijack) | MUST | When the environment offers rack.hijack and the application calls it, the call returns an IO on the client's connecti... |
-| [`RACK-PARTIAL-HIJACK`](#rack-partial-hijack) | MUST | When the environment offers hijacking and the application returns a rack.hijack response header with a body, the serv... |
-| [`RACK-RESPONSE-PROTOCOL-UPGRADE`](#rack-response-protocol-upgrade) | SHOULD | When the environment offers a protocol in rack.protocol and the application returns a rack.protocol header naming it,... |
-
 ## RACK-FULL-HIJACK
 
 *MUST · Rack SPEC §Full Hijack*
