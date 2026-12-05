@@ -17,6 +17,16 @@ class ReportTest < Minitest::Test
         "passed" => 90,
         "failed" => 8,
         "unsupported" => 2,
+        "requirements" => {
+          "total" => 100,
+          "passed" => 98,
+          "violated" => 2,
+          "categories" => {
+            "http" => { "total" => 60, "passed" => 59, "violated" => 1 },
+            "rack" => { "total" => 30, "passed" => 30, "violated" => 0 },
+            "security" => { "total" => 10, "passed" => 9, "violated" => 1 }
+          }
+        },
         "category_failures" => { "http" => 5, "rack" => 0, "security" => 3 },
         "violated" => {
           "HTTP-HOST-DUPLICATE" => { "count" => 5, "category" => "http" },
@@ -30,6 +40,16 @@ class ReportTest < Minitest::Test
         "passed" => 96,
         "failed" => 2,
         "unsupported" => 2,
+        "requirements" => {
+          "total" => 100,
+          "passed" => 99,
+          "violated" => 1,
+          "categories" => {
+            "http" => { "total" => 60, "passed" => 60, "violated" => 0 },
+            "rack" => { "total" => 30, "passed" => 29, "violated" => 1 },
+            "security" => { "total" => 10, "passed" => 10, "violated" => 0 }
+          }
+        },
         "category_failures" => { "http" => 0, "rack" => 2, "security" => 0 },
         "violated" => {
           "RACK-ENV-PATH-INFO" => { "count" => 2, "category" => "rack" }
@@ -102,10 +122,48 @@ class ReportTest < Minitest::Test
       commit: "abc1234"
     )
 
+    assert_includes md, "| Server | Version | Requirements | HTTP | Rack | Security policy | Scenarios | Unsupported |"
+    assert_includes md, "| puma | 8.1.4 | 98 / 100 (98%) | **fail** (59/60) | pass (30/30) | **fail** (9/10) | 100 | 2 |"
+    assert_includes md, "| falcon | 0.52.0 | 99 / 100 (99%) | pass (60/60) | **fail** (29/30) | pass (10/10) | 100 | 2 |"
     assert_includes md, "| [`HTTP-HOST-DUPLICATE`](https://github.com/nateberkopec/rack-proof/blob/abc1234/docs/http/headers.md#http-host-duplicate) | HTTP | 5 | 0 |"
     assert_includes md, "| Recommendation | puma | falcon |"
     assert_includes md, "| [`HTTP-DATE-ORIGIN`](https://github.com/nateberkopec/rack-proof/blob/abc1234/docs/http/responses.md#http-date-origin) | 2 | 0 |"
     refute_includes md, "- puma:"
+  end
+
+  def test_comparison_falls_back_when_requirements_totals_absent
+    legacy = sample_summaries.map { |s| s.reject { |k, _| k == "requirements" } }
+    md = RackProof::Report.comparison(legacy, versions: sample_versions, seed: 20_261_202)
+    assert_includes md, "| puma | 8.1.4 | 2 violated | **fail** (1) | pass | **fail** (1) | 100 | 2 |"
+
+    html = RackProof::Report.comparison_html(legacy, versions: sample_versions, seed: 20_261_202)
+    assert_includes html, "2 violated"
+    assert_includes html, '<span class="badge fail">fail (1)</span>'
+    assert_includes html, '<span class="badge pass">pass</span>'
+  end
+
+  def test_report_summary_and_text_count_distinct_violated_requirements
+    scenarios = Array.new(5) do |i|
+      RackProof::Scenario.new(id: "s-#{i}", input: "GET / HTTP/1.1\r\nHost: h\r\n\r\n")
+    end
+    verdict = RackProof::Oracle::Verdict.from("verdict" => "accept")
+    finding = RackProof::Finding.new(requirement: "RACK-ENV-OWN-KEYS-DOTTED", message: "undotted", expected: "dotted", observed: "X")
+    results = scenarios.map do |s|
+      RackProof::Result.new(scenario: s, verdict: verdict, status: :fail, failures: [finding], recommendations: [])
+    end
+    report = RackProof::Report.new(results: results, requirements: oracle.requirements, server: "puma")
+    reqs = report.summary.fetch("requirements")
+
+    assert_equal 1, reqs["violated"]
+    assert_equal reqs["total"] - 1, reqs["passed"]
+    assert_equal 1, reqs.dig("categories", "rack", "violated")
+    assert_equal 0, reqs.dig("categories", "http", "violated")
+    assert_equal 5, report.summary.dig("category_failures", "rack")
+
+    text = report.to_text
+    rack_total = reqs.dig("categories", "rack", "total")
+    assert_includes text, "FAIL  #{rack_total - 1}/#{rack_total}  (1 violated across 5 failing scenarios)"
+    assert_includes text, "Overall            FAIL  #{reqs["passed"]}/#{reqs["total"]}"
   end
 
   def test_requirement_url_covers_every_oracle_requirement_and_strips_dots_in_anchors
@@ -135,6 +193,10 @@ class ReportTest < Minitest::Test
     assert_includes html, '<a href="results.json">results.json</a>'
     assert_includes html, '<a href="reports/puma.json">puma.json</a>'
     assert_includes html, '<a href="reports/falcon.json">falcon.json</a>'
+    assert_includes html, '<th class="num">Requirements</th>'
+    assert_includes html, "<strong>98 / 100</strong>"
+    assert_includes html, '<span class="badge fail" title="1 of 60 HTTP requirements violated">59 / 60</span>'
+    assert_includes html, '<span class="badge pass">30 / 30</span>'
     assert_includes html, "<code>HTTP-HOST-DUPLICATE</code>"
     assert_includes html, "docs/http/headers.md#http-host-duplicate"
     assert_includes html, "<code>RACK-ENV-PATH-INFO</code>"
