@@ -10,26 +10,33 @@ module RackProof
   # returns (nil means its default body), and +reads_body+ says whether it
   # reads the request body before answering.
   # +body_kind+ is "array" (the default), "enumerable", "each_and_call",
-  # "streaming", "hijack_full" or "hijack_partial"; +response_finished+ makes
-  # the application append a callable to rack.response_finished; +protocol+
-  # makes it ask to switch to that protocol when the environment offers it.
+  # "streaming", "to_path", "hijack_full" or "hijack_partial";
+  # +response_finished+ makes the application append callables to
+  # rack.response_finished; +raise_error+ makes it raise RuntimeError;
+  # +write_errors+ exercises puts/write/flush on rack.errors; +input_mode+
+  # selects how it exercises rack.input ("read", "read_length", "gets",
+  # "each", "close"); +protocol+ makes it ask to switch to that protocol
+  # when the environment offers it.
   Response = Data.define(:status, :headers, :body, :reads_body, :body_kind, :response_finished, :protocol,
-                         :early_hints) do
+                         :early_hints, :input_mode, :raise_error, :write_errors) do
     # +early_hints+, when given, is a list of field lists the application
     # passes to rack.early_hints, one call each, before it responds.
     def initialize(status: 200, headers: [], body: nil, reads_body: true, body_kind: "array",
-                   response_finished: false, protocol: nil, early_hints: nil)
+                   response_finished: false, protocol: nil, early_hints: nil,
+                   input_mode: "read", raise_error: false, write_errors: false)
       super(status: Integer(status), headers: headers.map { |n, v| [n.to_s.downcase.b, v.to_s.b] },
             body: body&.b, reads_body: reads_body, body_kind: body_kind, response_finished: response_finished,
             protocol: protocol&.b,
-            early_hints: early_hints&.map { |fields| fields.map { |n, v| [n.to_s.downcase.b, v.to_s.b] } })
+            early_hints: early_hints&.map { |fields| fields.map { |n, v| [n.to_s.downcase.b, v.to_s.b] } },
+            input_mode: input_mode.to_s, raise_error: raise_error, write_errors: write_errors)
     end
 
     def to_h_for_app
       { "status" => status, "headers" => headers.map { |n, v| [Bytes.hex(n), Bytes.hex(v)] },
         "body" => body && Bytes.hex(body), "reads_body" => reads_body, "body_kind" => body_kind,
         "response_finished" => response_finished, "protocol" => protocol && Bytes.hex(protocol),
-        "early_hints" => early_hints&.map { |fields| fields.map { |n, v| [Bytes.hex(n), Bytes.hex(v)] } } }
+        "early_hints" => early_hints&.map { |fields| fields.map { |n, v| [Bytes.hex(n), Bytes.hex(v)] } },
+        "input_mode" => input_mode, "raise_error" => raise_error, "write_errors" => write_errors }
     end
   end
 
@@ -119,7 +126,8 @@ module RackProof
                    body: r.key?("body_hex") ? Bytes.unhex(r["body_hex"]) : r["body"],
                    reads_body: r.fetch("reads_body", true), body_kind: r.fetch("body_kind", "array"),
                    response_finished: r.fetch("response_finished", false), protocol: r["protocol"],
-                   early_hints: r["early_hints"])
+                   early_hints: r["early_hints"], input_mode: r.fetch("input_mode", "read"),
+                   raise_error: r.fetch("raise_error", false), write_errors: r.fetch("write_errors", false))
     end
 
     def self.load_dir(dir)

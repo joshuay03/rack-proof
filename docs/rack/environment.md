@@ -448,11 +448,49 @@ Rules for the Rack 3 `env` hash passed to the application: CGI variables, `HTTP_
 
 > When EOF is reached, this method returns nil if length is given and not nil, or +""+ if length is not given or is nil.
 
+## RACK-INPUT-READ
+
+*MUST · Rack SPEC §The Input Stream*
+
+> read behaves like IO#read. Its signature is read([length, [buffer]]).
+
+> If length is given and not nil, then this method reads at most length bytes from the input stream.
+
+> If buffer is given, then the read data will be placed into buffer instead of a newly created String.
+
+## RACK-INPUT-GETS
+
+*MUST · Rack SPEC §The Input Stream*
+
+> gets must be called without arguments and return a String, or nil on EOF (end-of-file).
+
+## RACK-INPUT-EACH
+
+*MUST · Rack SPEC §The Input Stream*
+
+> each must be called without arguments and only yield String values.
+
+## RACK-INPUT-CLOSE
+
+*MUST · Rack SPEC §The Input Stream*
+
+> close can be called on the input stream to indicate that any remaining input is not needed.
+
 ## RACK-ERRORS-INTERFACE
 
 *MUST · Rack SPEC §The Error Stream*
 
 > The error stream must respond to puts, write and flush:
+
+## RACK-ERRORS-WRITABLE
+
+*MUST · Rack SPEC §The Error Stream*
+
+> puts must be called with a single argument that responds to to_s.
+
+> write must be called with a single argument that is a String.
+
+> flush must be called without arguments and must be called in order to make the error appear for sure.
 
 ## RACK-ENV-LOGGER
 

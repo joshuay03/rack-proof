@@ -2604,70 +2604,24 @@ theorem respond_connect_no_continuation (spec : ResponseSpec) (r : Request) (n :
     nextOffsets (respond spec (.accept r n a)) = [] := by
   have hall : (respond spec (.accept r n a)).AllAfter (fun af => ∀ k, af ≠ .next k) := by
     unfold respond
-    dsimp +zetaHave only
-    have hproto : ∀ (p : Bytes),
-        (if r.line.minor = 49 ∧ (((fieldValues r.fields (ascii "upgrade")).flatMap members).map (·.map lower)).contains (p.map lower) = true then
-          Outcome.choice Req.protocolUpgrade "the application asks to switch protocols"
-            [.accept r n { a with
-               response := { responseFor spec r (if r.line.method = ascii "CONNECT" ∧ 200 ≤ spec.status ∧ spec.status < 300 then .stop Req.connectResponse else if r.line.method = ascii "CONNECT" then .close Req.connectRejectClose else a.after) with
-                 status := 101, content := .tunnel, headers := [(ascii "upgrade", p)], contentRequirement := Req.protocolUpgrade,
-                 expectContinue := if r.line.minor = 49 ∧ (((fieldValues r.fields (ascii "expect")).flatMap members).map (·.map lower)).contains (ascii "100-continue") ∧ a.bodyWire > 0 then some Req.expectContinue else none },
-               body := if spec.readsBody then a.body else [],
-               after := .stop Req.protocolUpgrade,
-               facts := a.facts ++ bodyFacts spec ++ [⟨"protocol", [[ascii "offered"]], Req.protocolUpgrade, .required, none⟩] },
-             .discouraged Req.protocolUpgrade "answering with the application's status instead of switching"
-               (.accept r n { a with
-                 response := { responseFor spec r (if r.line.method = ascii "CONNECT" ∧ 200 ≤ spec.status ∧ spec.status < 300 then .stop Req.connectResponse else if r.line.method = ascii "CONNECT" then .close Req.connectRejectClose else a.after) with
-                   expectContinue := if r.line.minor = 49 ∧ (((fieldValues r.fields (ascii "expect")).flatMap members).map (·.map lower)).contains (ascii "100-continue") ∧ a.bodyWire > 0 then some Req.expectContinue else none,
-                   contentRequirement := if spec.bodyKind = .streaming then Req.streamingBodyWrite else (responseFor spec r (if r.line.method = ascii "CONNECT" ∧ 200 ≤ spec.status ∧ spec.status < 300 then .stop Req.connectResponse else if r.line.method = ascii "CONNECT" then .close Req.connectRejectClose else a.after)).contentRequirement },
-                 body := if spec.readsBody then a.body else [],
-                 after := if r.line.method = ascii "CONNECT" ∧ 200 ≤ spec.status ∧ spec.status < 300 then .stop Req.connectResponse else if r.line.method = ascii "CONNECT" then .close Req.connectRejectClose else a.after,
-                 facts := a.facts ++ bodyFacts spec ++ [⟨"protocol", [[ascii "offered"]], Req.protocolUpgrade, .required, none⟩] }),
-             .accept r n { a with
-               response := { responseFor spec r (if r.line.method = ascii "CONNECT" ∧ 200 ≤ spec.status ∧ spec.status < 300 then .stop Req.connectResponse else if r.line.method = ascii "CONNECT" then .close Req.connectRejectClose else a.after) with
-                 expectContinue := if r.line.minor = 49 ∧ (((fieldValues r.fields (ascii "expect")).flatMap members).map (·.map lower)).contains (ascii "100-continue") ∧ a.bodyWire > 0 then some Req.expectContinue else none,
-                 contentRequirement := if spec.bodyKind = .streaming then Req.streamingBodyWrite else (responseFor spec r (if r.line.method = ascii "CONNECT" ∧ 200 ≤ spec.status ∧ spec.status < 300 then .stop Req.connectResponse else if r.line.method = ascii "CONNECT" then .close Req.connectRejectClose else a.after)).contentRequirement },
-               body := if spec.readsBody then a.body else [],
-               after := if r.line.method = ascii "CONNECT" ∧ 200 ≤ spec.status ∧ spec.status < 300 then .stop Req.connectResponse else if r.line.method = ascii "CONNECT" then .close Req.connectRejectClose else a.after,
-               facts := a.facts ++ bodyFacts spec ++ [⟨"protocol", [[ascii "not-offered"]], Req.protocolUpgrade, .required, none⟩] }]
-         else .accept r n { a with
-           response := { responseFor spec r (if r.line.method = ascii "CONNECT" ∧ 200 ≤ spec.status ∧ spec.status < 300 then .stop Req.connectResponse else if r.line.method = ascii "CONNECT" then .close Req.connectRejectClose else a.after) with
-             expectContinue := if r.line.minor = 49 ∧ (((fieldValues r.fields (ascii "expect")).flatMap members).map (·.map lower)).contains (ascii "100-continue") ∧ a.bodyWire > 0 then some Req.expectContinue else none,
-             contentRequirement := if spec.bodyKind = .streaming then Req.streamingBodyWrite else (responseFor spec r (if r.line.method = ascii "CONNECT" ∧ 200 ≤ spec.status ∧ spec.status < 300 then .stop Req.connectResponse else if r.line.method = ascii "CONNECT" then .close Req.connectRejectClose else a.after)).contentRequirement },
-           body := if spec.readsBody then a.body else [],
-           after := if r.line.method = ascii "CONNECT" ∧ 200 ≤ spec.status ∧ spec.status < 300 then .stop Req.connectResponse else if r.line.method = ascii "CONNECT" then .close Req.connectRejectClose else a.after,
-           facts := a.facts ++ bodyFacts spec }).AllAfter (fun af => ∀ k, af ≠ .next k) := by
-      intro p
-      by_cases hup : r.line.minor = 49 ∧ (((fieldValues r.fields (ascii "upgrade")).flatMap members).map (·.map lower)).contains (p.map lower) = true
-      · rw [ite_eq_left_of_eq_true _ _ (eq_true hup)]
-        simp only [Outcome.AllAfter]; intro o ho; simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+    dsimp only
+    split
+    · simp only [Outcome.AllAfter]; intro o ho; simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+      rcases ho with rfl | rfl
+      · simp only [Outcome.AllAfter]; intro k; simp
+      · simp only [Outcome.AllAfter]; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
+    · simp only [Outcome.AllAfter]; intro o ho; simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+      rcases ho with rfl | rfl
+      · simp only [Outcome.AllAfter]; intro k; simp
+      · simp only [Outcome.AllAfter]; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
+    · split
+      · simp only [Outcome.AllAfter]; intro o ho; simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
         rcases ho with rfl | rfl | rfl
         · simp only [Outcome.AllAfter]; intro k; simp
         · simp only [Outcome.AllAfter]; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
         · simp only [Outcome.AllAfter]; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
-      · rw [ite_eq_right_of_eq_false _ _ (eq_false hup)]
-        simp only [Outcome.AllAfter]; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
-    cases hbk : spec.bodyKind
-    · cases spec.protocol
       · simp only [Outcome.AllAfter]; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
-      · rename_i p; simpa [hbk] using hproto p
-    · cases spec.protocol
-      · simp only [Outcome.AllAfter]; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
-      · rename_i p; simpa [hbk] using hproto p
-    · cases spec.protocol
-      · simp only [Outcome.AllAfter]; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
-      · rename_i p; simpa [hbk] using hproto p
-    · cases spec.protocol
-      · simp only [Outcome.AllAfter]; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
-      · rename_i p; simpa [hbk] using hproto p
-    · simp only [Outcome.AllAfter]; intro o ho; simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
-      rcases ho with rfl | rfl
-      · simp only [Outcome.AllAfter]; intro k; simp
-      · simp only [Outcome.AllAfter]; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
-    · simp only [Outcome.AllAfter]; intro o ho; simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
-      rcases ho with rfl | rfl
-      · simp only [Outcome.AllAfter]; intro k; simp
-      · simp only [Outcome.AllAfter]; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
+    · simp only [Outcome.AllAfter]; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
   exact ⟨hall, nextOffsets_eq_nil_of_terminal hall⟩
 
 /-- **2xx CONNECT tunnel:** A `2xx` response to a `CONNECT` request always ends
@@ -2677,60 +2631,8 @@ theorem respond_connect_2xx_tunnel (spec : ResponseSpec) (r : Request) (n : Nat)
     (h2xx : 200 ≤ spec.status ∧ spec.status < 300) :
     (respond spec (.accept r n a)).AllAfter (fun af => ∃ req, af = .stop req) := by
   unfold respond
-  dsimp +zetaHave only
-  cases spec.bodyKind
-  · cases spec.protocol with
-    | none => simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
-    | some p =>
-      dsimp only
-      by_cases hup : r.line.minor = 49 ∧ (((fieldValues r.fields (ascii "upgrade")).flatMap members).map (·.map lower)).contains (p.map lower) = true
-      · rw [ite_eq_left_of_eq_true _ _ (eq_true hup)]
-        simp only [Outcome.AllAfter]; intro o ho; simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
-        rcases ho with rfl | rfl | rfl
-        · simp only [Outcome.AllAfter]; exact ⟨_, rfl⟩
-        · simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
-        · simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
-      · rw [ite_eq_right_of_eq_false _ _ (eq_false hup)]
-        simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
-  · cases spec.protocol with
-    | none => simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
-    | some p =>
-      dsimp only
-      by_cases hup : r.line.minor = 49 ∧ (((fieldValues r.fields (ascii "upgrade")).flatMap members).map (·.map lower)).contains (p.map lower) = true
-      · rw [ite_eq_left_of_eq_true _ _ (eq_true hup)]
-        simp only [Outcome.AllAfter]; intro o ho; simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
-        rcases ho with rfl | rfl | rfl
-        · simp only [Outcome.AllAfter]; exact ⟨_, rfl⟩
-        · simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
-        · simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
-      · rw [ite_eq_right_of_eq_false _ _ (eq_false hup)]
-        simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
-  · cases spec.protocol with
-    | none => simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
-    | some p =>
-      dsimp only
-      by_cases hup : r.line.minor = 49 ∧ (((fieldValues r.fields (ascii "upgrade")).flatMap members).map (·.map lower)).contains (p.map lower) = true
-      · rw [ite_eq_left_of_eq_true _ _ (eq_true hup)]
-        simp only [Outcome.AllAfter]; intro o ho; simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
-        rcases ho with rfl | rfl | rfl
-        · simp only [Outcome.AllAfter]; exact ⟨_, rfl⟩
-        · simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
-        · simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
-      · rw [ite_eq_right_of_eq_false _ _ (eq_false hup)]
-        simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
-  · cases spec.protocol with
-    | none => simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
-    | some p =>
-      dsimp only
-      by_cases hup : r.line.minor = 49 ∧ (((fieldValues r.fields (ascii "upgrade")).flatMap members).map (·.map lower)).contains (p.map lower) = true
-      · rw [ite_eq_left_of_eq_true _ _ (eq_true hup)]
-        simp only [Outcome.AllAfter]; intro o ho; simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
-        rcases ho with rfl | rfl | rfl
-        · simp only [Outcome.AllAfter]; exact ⟨_, rfl⟩
-        · simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
-        · simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
-      · rw [ite_eq_right_of_eq_false _ _ (eq_false hup)]
-        simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
+  dsimp only
+  split
   · simp only [Outcome.AllAfter]; intro o ho; simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
     rcases ho with rfl | rfl
     · simp only [Outcome.AllAfter]; exact ⟨_, rfl⟩
@@ -2739,6 +2641,14 @@ theorem respond_connect_2xx_tunnel (spec : ResponseSpec) (r : Request) (n : Nat)
     rcases ho with rfl | rfl
     · simp only [Outcome.AllAfter]; exact ⟨_, rfl⟩
     · simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
+  · split
+    · simp only [Outcome.AllAfter]; intro o ho; simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+      rcases ho with rfl | rfl | rfl
+      · simp only [Outcome.AllAfter]; exact ⟨_, rfl⟩
+      · simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
+      · simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
+    · simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
+  · simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
 
 /-- Every continuation edge `(k, child)` in a connection tree satisfies `P k`
 (strict forward progress and slice bounds). -/

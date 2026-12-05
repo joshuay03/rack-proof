@@ -1769,7 +1769,7 @@
       "examples": []
     },
     "docs/rack/body.md": {
-      "sourceHash": "fnv1a:8baab5d3",
+      "sourceHash": "fnv1a:5a15e531",
       "examples": [
         {
           "name": "A Rack application is a Ruby object that responds to call. It takes exactly one argument, the environment (representing an HTTP request) and returns a non-frozen Array of exactly three elements: the status, the headers, and the body (representing an HTTP response)",
@@ -1972,61 +1972,93 @@
           "line": 115
         },
         {
-          "name": "If it fails to do so, the server SHOULD NOT attempt to determine the correct content type",
+          "name": "Header values must be either a String, or an Array of String values, such that each String must not contain NUL (\\0), CR (\\r), or LF (\\n)",
           "line": 121
         },
         {
-          "name": "The Body must either be consumed or returned",
-          "line": 127
+          "name": "A recipient MAY combine multiple field lines within a field section that have the same field name into one field line, without changing the semantics of the message, by appending each subsequent field line value to the initial field line value in order, separated by a comma (\",\") and optional whitespace (OWS, defined in Section 5.6.3)",
+          "line": 123
         },
         {
-          "name": "Then, if the Body responds to close, it must be called to release any resources associated with the generation of the body",
+          "name": "The application or any middleware may call the rack.early_hints with an object which would be valid as the headers of a Rack response",
           "line": 129
         },
         {
-          "name": "In other words, close must always be called at least once; typically after the web server has sent the response to the client, but also in cases where the Rack application makes internal/virtual requests and discards the response",
+          "name": "If present, an object responding to call that is used to send early hints",
           "line": 131
         },
         {
-          "name": "The Enumerable Body must respond to each, which must only be called once, must not be called after being closed, and must only yield String values",
-          "line": 137
+          "name": "The 103 (Early Hints) informational status code indicates to the client that the server is likely to send a final response with the header fields included in the informational response",
+          "line": 133
         },
         {
-          "name": "A Body that responds to both each and call must be treated as an Enumerable Body, not a Streaming Body",
-          "line": 143
+          "name": "If it fails to do so, the server SHOULD NOT attempt to determine the correct content type",
+          "line": 139
         },
         {
-          "name": "If it responds to each, you must call each and not call",
+          "name": "The Body must either be consumed or returned",
           "line": 145
         },
         {
-          "name": "After calling close, the Body is considered closed and should not be consumed again",
-          "line": 151
+          "name": "Then, if the Body responds to close, it must be called to release any resources associated with the generation of the body",
+          "line": 147
         },
         {
-          "name": "The Streaming Body must respond to call, which must only be called once, must not be called after being closed, and accept a stream argument",
-          "line": 157
+          "name": "In other words, close must always be called at least once; typically after the web server has sent the response to the client, but also in cases where the Rack application makes internal/virtual requests and discards the response",
+          "line": 149
         },
         {
-          "name": "The stream argument must respond to: read, write, <<, flush, close, close_read, close_write, and +closed?+",
+          "name": "The Enumerable Body must respond to each, which must only be called once, must not be called after being closed, and must only yield String values",
+          "line": 155
+        },
+        {
+          "name": "A Body that responds to both each and call must be treated as an Enumerable Body, not a Streaming Body",
+          "line": 161
+        },
+        {
+          "name": "If it responds to each, you must call each and not call",
           "line": 163
         },
         {
+          "name": "After calling close, the Body is considered closed and should not be consumed again",
+          "line": 169
+        },
+        {
+          "name": "The Streaming Body must respond to call, which must only be called once, must not be called after being closed, and accept a stream argument",
+          "line": 175
+        },
+        {
+          "name": "The stream argument must respond to: read, write, <<, flush, close, close_read, close_write, and +closed?+",
+          "line": 181
+        },
+        {
           "name": "Servers may simply pass on real IO objects to the Streaming Body",
-          "line": 165
+          "line": 183
         },
         {
           "name": "The semantics of these IO methods must be a best effort match to those of a normal Ruby IO or Socket object, using standard arguments and raising standard exceptions",
-          "line": 171
+          "line": 189
+        },
+        {
+          "name": "If the Body responds to to_path, it must return either nil or a String. If a String is returned, it must be a path for the local file system whose contents are identical to that produced by calling each; this may be used by the server as an alternative, possibly more efficient way to transport the response. The to_path method does not consume the body",
+          "line": 195
         },
         {
           "name": "The callables are called with environment, status, headers, error arguments and should not raise any exceptions",
-          "line": 177
+          "line": 201
+        },
+        {
+          "name": "The callables will be called in reverse order",
+          "line": 207
+        },
+        {
+          "name": "The callables would typically be called after sending the response to the client, but it could also be called if an error occurs while generating the response or sending the response (in that case, the error argument will be a kind of Exception)",
+          "line": 213
         }
       ]
     },
     "docs/rack/environment.md": {
-      "sourceHash": "fnv1a:31dd0a1d",
+      "sourceHash": "fnv1a:a1572ddf",
       "examples": [
         {
           "name": "The environment must be an unfrozen Hash",
@@ -2713,32 +2745,68 @@
           "line": 449
         },
         {
-          "name": "The error stream must respond to puts, write and flush:",
+          "name": "read behaves like IO#read. Its signature is read([length, [buffer]])",
           "line": 455
         },
         {
-          "name": "The logger must implement: info(message, &block), debug(message, &block), warn(message, &block), error(message, &block), fatal(message, &block)",
-          "line": 461
+          "name": "If length is given and not nil, then this method reads at most length bytes from the input stream",
+          "line": 457
         },
         {
-          "name": "An optional Array of String values, containing the protocols advertised by the client in the upgrade header (HTTP/1) or the :protocol pseudo-header (HTTP/2+)",
-          "line": 467
+          "name": "If buffer is given, then the read data will be placed into buffer instead of a newly created String",
+          "line": 459
         },
         {
-          "name": "If present, an object responding to call that is used to perform a full hijack",
-          "line": 473
+          "name": "gets must be called without arguments and return a String, or nil on EOF (end-of-file)",
+          "line": 465
         },
         {
-          "name": "If present, an object responding to call that is used to send early hints",
-          "line": 475
+          "name": "each must be called without arguments and only yield String values",
+          "line": 471
         },
         {
-          "name": "If present, an array of callables that will be run by the server after the response has been processed",
+          "name": "close can be called on the input stream to indicate that any remaining input is not needed",
           "line": 477
         },
         {
+          "name": "The error stream must respond to puts, write and flush:",
+          "line": 483
+        },
+        {
+          "name": "puts must be called with a single argument that responds to to_s",
+          "line": 489
+        },
+        {
+          "name": "write must be called with a single argument that is a String",
+          "line": 491
+        },
+        {
+          "name": "flush must be called without arguments and must be called in order to make the error appear for sure",
+          "line": 493
+        },
+        {
+          "name": "The logger must implement: info(message, &block), debug(message, &block), warn(message, &block), error(message, &block), fatal(message, &block)",
+          "line": 499
+        },
+        {
+          "name": "An optional Array of String values, containing the protocols advertised by the client in the upgrade header (HTTP/1) or the :protocol pseudo-header (HTTP/2+)",
+          "line": 505
+        },
+        {
+          "name": "If present, an object responding to call that is used to perform a full hijack",
+          "line": 511
+        },
+        {
+          "name": "If present, an object responding to call that is used to send early hints",
+          "line": 513
+        },
+        {
+          "name": "If present, an array of callables that will be run by the server after the response has been processed",
+          "line": 515
+        },
+        {
           "name": "If rack.early_hints is present, it must respond to call",
-          "line": 479
+          "line": 517
         }
       ]
     },

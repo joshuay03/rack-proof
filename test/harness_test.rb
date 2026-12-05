@@ -47,11 +47,11 @@ class HarnessTest < Minitest::Test
   end
 
   # Findings with every response also judged as written.
-  def check_written(input, raw, records, closed: true)
+  def check_written(input, raw, records, closed: true, respond: nil)
     input = crlf(input) unless input.include?("\r")
-    verdict = oracle.judge(input)
+    verdict = oracle.judge(input, respond: respond)
     checker = RackProof::Checker.new(->(id) { oracle.requirements.fetch(id).level == :must }, input: input,
-                                     judge_response: oracle.method(:check_response))
+                                     respond: respond, judge_response: oracle.method(:check_response))
     checker.check(verdict, exchange(raw, closed: closed), records).first.map(&:requirement)
   end
 
@@ -673,5 +673,286 @@ class HarnessTest < Minitest::Test
     refute File.exist?(lock_path), "expected port lockfile to be cleaned up on stop"
   ensure
     server&.stop
+  end
+
+  def invoke_probe(env, respond:)
+    Dir.mktmpdir do |dir|
+      log_path = File.join(dir, "log.jsonl")
+      respond_path = File.join(dir, "respond.json")
+      File.write(log_path, "")
+      File.write(respond_path, JSON.generate(respond.to_h_for_app))
+      app = RackProof::ProbeApp.new(log_path, respond_path)
+      tuple = app.call(env)
+      lines = File.read(log_path).lines(chomp: true).map { |l| JSON.parse(l) }
+      primary = lines.reject { |r| r.key?("late") }.first
+      facts = primary.fetch("facts").transform_values { |v| RackProof::Bytes.unhex(v) }
+      [tuple, primary, facts, log_path]
+    end
+  end
+
+  def base_probe_env(overrides = {})
+    {
+      "REQUEST_METHOD" => "GET",
+      "SCRIPT_NAME" => "",
+      "PATH_INFO" => "/",
+      "QUERY_STRING" => "",
+      "SERVER_PROTOCOL" => "HTTP/1.1",
+      "HTTP_HOST" => "example.com",
+      "rack.url_scheme" => "http",
+      "rack.input" => StringIO.new("".b),
+      "rack.errors" => StringIO.new
+    }.merge(overrides)
+  end
+
+  def test_probe_app_checks_full_and_partial_hijack_independently
+    # Full hijack only: rack.hijack is callable, rack.hijack? is absent.
+    hijacked_io = StringIO.new("".b)
+    full_only_env = base_probe_env("rack.hijack" => -> { hijacked_io })
+    _, _, full_facts = invoke_probe(full_only_env, respond: RackProof::Response.new(
+      status: 200, headers: [%w[content-type text/plain]], body: "hijacked", body_kind: "hijack_full"
+    ))
+    assert_equal "full", full_facts["hijack"]
+    assert_includes hijacked_io.string, "HTTP/1.1 200 Hijacked\r\n"
+    assert_includes hijacked_io.string, "\r\n\r\nhijacked"
+
+    tuple, _, partial_on_full_facts = invoke_probe(base_probe_env("rack.hijack" => -> { StringIO.new("".b) }),
+                                                   respond: RackProof::Response.new(
+                                                     status: 200, headers: [%w[content-type text/plain]],
+                                                     body: "fallback", body_kind: "hijack_partial"
+                                                   ))
+    assert_equal "unsupported", partial_on_full_facts["hijack"]
+    refute tuple[1].key?("rack.hijack"), "must not set rack.hijack response header when rack.hijack? is not truthy"
+    assert_equal ["fallback"], tuple[2]
+
+    # Partial hijack only: rack.hijack? is true, rack.hijack is absent.
+    tuple, _, partial_facts = invoke_probe(base_probe_env("rack.hijack?" => true),
+                                           respond: RackProof::Response.new(
+                                             status: 200, headers: [%w[content-type text/plain]],
+                                             body: "streamed", body_kind: "hijack_partial"
+                                           ))
+    assert_equal "partial", partial_facts["hijack"]
+    assert_respond_to tuple[1]["rack.hijack"], :call
+    out = StringIO.new("".b)
+    tuple[1]["rack.hijack"].call(out)
+    assert_equal "streamed", out.string
+
+    tuple, _, full_on_partial_facts = invoke_probe(base_probe_env("rack.hijack?" => true),
+                                                   respond: RackProof::Response.new(
+                                                     status: 200, headers: [%w[content-type text/plain]],
+                                                     body: "fallback", body_kind: "hijack_full"
+                                                   ))
+    assert_equal "unsupported", full_on_partial_facts["hijack"]
+    assert_equal ["fallback"], tuple[2]
+  end
+
+  def test_full_only_and_partial_only_hijack_servers_conform_end_to_end
+    hijack_scenarios = AUTHORED.select { |s| %w[rack/hijack-full rack/hijack-partial].include?(s.id) }
+    assert_equal 2, hijack_scenarios.length
+
+    {
+      "full-only" => 'class FullOnly < RackProof::ToyServer; def handle(c, h); @only = :full; super; end; end',
+      "partial-only" => 'class PartialOnly < RackProof::ToyServer; def handle(c, h); @only = :partial; super; end; end'
+    }.each do |mode, _unused|
+      script = <<~RUBY
+        require "rack_proof/toy_server"
+        class FilteredToy < RackProof::ToyServer
+          def handle(client, head)
+            orig_app = @app
+            @app = lambda do |env|
+              env.delete(#{mode == "full-only" ? '"rack.hijack?"' : '"rack.hijack"'})
+              orig_app.call(env)
+            end
+            super
+          ensure
+            @app = orig_app
+          end
+        end
+        FilteredToy.new(port: ARGV[0].to_i).run
+      RUBY
+
+      adapter = Object.new
+      adapter.define_singleton_method(:name) { "toy-#{mode}" }
+      adapter.define_singleton_method(:env) { {} }
+      adapter.define_singleton_method(:dynamic_port?) { true }
+      adapter.define_singleton_method(:command) do |port:, rackup:|
+        _ = rackup
+        [RbConfig.ruby, "-I#{File.expand_path("../lib", __dir__)}", "-e", script, port.to_s]
+      end
+
+      server = RackProof::Server.new(adapter).start
+      begin
+        harness = RackProof::Harness.new(oracle: oracle, server: server)
+        results = harness.run(hijack_scenarios)
+        assert_empty results.select(&:fail?), "#{mode}: #{describe_failures(results)}"
+        assert_equal 2, results.count(&:pass?)
+      ensure
+        server.stop
+      end
+    end
+  end
+
+  def test_early_hints_payload_verification
+    respond = RackProof::Response.new(
+      status: 200,
+      headers: [%w[content-type text/html], ["link", "</style.css>; rel=preload; as=style"]],
+      body: "ok",
+      early_hints: [[["link", "</style.css>; rel=preload; as=style"]]]
+    )
+    rec = record(GOOD_ENV)
+    final = response(200, "ok", "content-type" => "text/html", "link" => "</style.css>; rel=preload; as=style")
+
+    # 103 carrying the hinted Link passes.
+    good_103 = "HTTP/1.1 103 Early Hints\r\nlink: </style.css>; rel=preload; as=style\r\n\r\n#{final}"
+    assert_empty check(REQUEST, good_103, [rec], respond: respond)
+
+    # No 103 at all (server omits rack.early_hints or skips 103) also passes.
+    assert_empty check(REQUEST, final, [rec], respond: respond)
+
+    # 103 dropping the hinted Link fails under RACK-EARLY-HINTS-PAYLOAD.
+    empty_103 = "HTTP/1.1 103 Early Hints\r\n\r\n#{final}"
+    assert_equal ["RACK-EARLY-HINTS-PAYLOAD"], check(REQUEST, empty_103, [rec], respond: respond).map(&:requirement)
+
+    # 103 with corrupted value fails under RACK-EARLY-HINTS-PAYLOAD.
+    wrong_103 = "HTTP/1.1 103 Early Hints\r\nlink: </wrong.css>; rel=preload\r\n\r\n#{final}"
+    assert_equal ["RACK-EARLY-HINTS-PAYLOAD"], check(REQUEST, wrong_103, [rec], respond: respond).map(&:requirement)
+
+    # Two early_hints calls: both 103s verified.
+    twice = RackProof::Response.new(
+      status: 200,
+      headers: [%w[content-type text/html]],
+      body: "ok",
+      early_hints: [[["link", "</a.css>; rel=preload"]], [["link", "</b.js>; rel=preload"]]]
+    )
+    final_plain = response(200, "ok", "content-type" => "text/html")
+    two_good = "HTTP/1.1 103 Early Hints\r\nlink: </a.css>; rel=preload\r\n\r\n" \
+               "HTTP/1.1 103 Early Hints\r\nlink: </b.js>; rel=preload\r\n\r\n#{final_plain}"
+    assert_empty check(REQUEST, two_good, [rec], respond: twice)
+    second_missing = "HTTP/1.1 103 Early Hints\r\nlink: </a.css>; rel=preload\r\n\r\n" \
+                     "HTTP/1.1 103 Early Hints\r\n\r\n#{final_plain}"
+    assert_equal ["RACK-EARLY-HINTS-PAYLOAD"], check(REQUEST, second_missing, [rec], respond: twice).map(&:requirement)
+  end
+
+  def test_multi_value_array_response_headers_accept_separate_lines_or_comma_joined
+    respond = RackProof::Response.new(
+      status: 200,
+      headers: [%w[content-type text/plain], %w[x-multi one], %w[x-multi two], %w[cache-control no-cache], %w[cache-control no-store]],
+      body: "ok"
+    )
+    rec = record(GOOD_ENV)
+    date = Time.now.httpdate
+
+    # Separate field lines pass (including judge_response).
+    separate = "HTTP/1.1 200 OK\r\ndate: #{date}\r\ncontent-type: text/plain\r\n" \
+               "x-multi: one\r\nx-multi: two\r\ncache-control: no-cache\r\ncache-control: no-store\r\n" \
+               "content-length: 2\r\n\r\nok"
+    assert_empty check_written(REQUEST, separate, [rec], respond: respond)
+
+    # Comma-joined values (RFC 9110 §5.3) also pass (including judge_response).
+    joined = "HTTP/1.1 200 OK\r\ndate: #{date}\r\ncontent-type: text/plain\r\n" \
+             "x-multi: one, two\r\ncache-control: no-cache,no-store\r\n" \
+             "content-length: 2\r\n\r\nok"
+    assert_empty check_written(REQUEST, joined, [rec], respond: respond)
+
+    # Dropping one element fails under RACK-RESPONSE-ARRAY-HEADERS.
+    dropped = "HTTP/1.1 200 OK\r\ndate: #{date}\r\ncontent-type: text/plain\r\n" \
+              "x-multi: two\r\ncache-control: no-cache, no-store\r\n" \
+              "content-length: 2\r\n\r\nok"
+    assert_equal ["RACK-RESPONSE-ARRAY-HEADERS"], check(REQUEST, dropped, [rec], respond: respond).map(&:requirement)
+
+    # Ruby Array#to_s serialization bug fails under RACK-RESPONSE-ARRAY-HEADERS.
+    array_to_s = "HTTP/1.1 200 OK\r\ndate: #{date}\r\ncontent-type: text/plain\r\n" \
+                 "x-multi: [\"one\", \"two\"]\r\ncache-control: no-cache, no-store\r\n" \
+                 "content-length: 2\r\n\r\nok"
+    assert_includes check(REQUEST, array_to_s, [rec], respond: respond).map(&:requirement), "RACK-RESPONSE-ARRAY-HEADERS"
+
+    # Set-Cookie remains non-joinable.
+    cookie_respond = RackProof::Response.new(
+      status: 200,
+      headers: [%w[content-type text/plain], %w[set-cookie a=1], %w[set-cookie b=2]],
+      body: "ok"
+    )
+    folded_cookie = "HTTP/1.1 200 OK\r\ndate: #{date}\r\ncontent-type: text/plain\r\n" \
+                    "set-cookie: a=1, b=2\r\ncontent-length: 2\r\n\r\nok"
+    refute_empty check(REQUEST, folded_cookie, [rec], respond: cookie_respond)
+  end
+
+  def test_response_finished_lifo_and_exception_path
+    respond = RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "ok", response_finished: true)
+    ok_resp = response(200, "ok", "content-type" => "text/plain")
+
+    lifo = record(GOOD_ENV, facts: GOOD_FACTS.merge(
+      "response_finished.calls" => "2", "response_finished.args" => "4,4",
+      "response_finished.error" => "nil,nil", "response_finished.order" => "second,first"
+    ))
+    assert_empty check(REQUEST, ok_resp, [lifo], respond: respond)
+
+    fifo = record(GOOD_ENV, facts: GOOD_FACTS.merge(
+      "response_finished.calls" => "2", "response_finished.args" => "4,4",
+      "response_finished.error" => "nil,nil", "response_finished.order" => "first,second"
+    ))
+    assert_equal ["RACK-RESPONSE-FINISHED-ORDER"], check(REQUEST, ok_resp, [fifo], respond: respond).map(&:requirement)
+
+    # Server that does not offer rack.response_finished at all still passes.
+    assert_empty check(REQUEST, ok_resp, [record(GOOD_ENV)], respond: respond)
+
+    # Exception path: expects 5xx and Exception argument in LIFO order.
+    err_respond = RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "ok",
+                                          response_finished: true, raise_error: true)
+    err_resp = "HTTP/1.1 500 Internal Server Error\r\ndate: #{Time.now.httpdate}\r\n" \
+               "content-type: text/plain\r\ncontent-length: 5\r\nconnection: close\r\n\r\nerror"
+    err_ok = record(GOOD_ENV, facts: GOOD_FACTS.merge(
+      "response_finished.calls" => "2", "response_finished.args" => "4,4",
+      "response_finished.error" => "exception,exception", "response_finished.order" => "second,first"
+    ))
+    assert_empty check_written(REQUEST, err_resp, [err_ok], respond: err_respond)
+
+    err_missing = record(GOOD_ENV, facts: GOOD_FACTS.merge("response_finished.calls" => "0"))
+    assert_equal ["RACK-RESPONSE-FINISHED-ERROR"], check(REQUEST, err_resp, [err_missing], respond: err_respond).map(&:requirement)
+
+    err_nil_arg = record(GOOD_ENV, facts: GOOD_FACTS.merge(
+      "response_finished.calls" => "2", "response_finished.args" => "4,4",
+      "response_finished.error" => "nil,nil", "response_finished.order" => "second,first"
+    ))
+    assert_equal ["RACK-RESPONSE-FINISHED-ERROR"], check(REQUEST, err_resp, [err_nil_arg], respond: err_respond).map(&:requirement)
+  end
+
+  def test_to_path_and_errors_write_and_input_modes
+    to_path_respond = RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "file data", body_kind: "to_path")
+    ok_file = response(200, "file data", "content-type" => "text/plain")
+    assert_empty check(REQUEST, ok_file, [record(GOOD_ENV, facts: GOOD_FACTS.merge("body.calls" => "to_path,close"))], respond: to_path_respond)
+    assert_empty check(REQUEST, ok_file, [record(GOOD_ENV, facts: GOOD_FACTS.merge("body.calls" => "each,close"))], respond: to_path_respond)
+    assert_includes check(REQUEST, ok_file, [record(GOOD_ENV, facts: GOOD_FACTS.merge("body.calls" => "to_path"))], respond: to_path_respond).map(&:requirement),
+                    "RACK-BODY-TO-PATH"
+    assert_includes check(REQUEST, response(200, "/tmp/path", "content-type" => "text/plain"),
+                          [record(GOOD_ENV, facts: GOOD_FACTS.merge("body.calls" => "to_path,close"))], respond: to_path_respond).map(&:requirement),
+                    "RACK-BODY-TO-PATH"
+
+    errors_respond = RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "ok", write_errors: true)
+    _, _, err_facts = invoke_probe(base_probe_env, respond: errors_respond)
+    assert_equal "ok", err_facts["rack.errors.write"]
+    _, _, bad_err_facts = invoke_probe(base_probe_env("rack.errors" => RackProof::ToyServer::BrokenErrorStream.new),
+                                       respond: errors_respond)
+    assert_equal "raised IOError", bad_err_facts["rack.errors.write"]
+
+    # rack.input modes
+    _, primary, len_facts = invoke_probe(base_probe_env("rack.input" => StringIO.new("hello world!".b)),
+                                         respond: RackProof::Response.new(input_mode: "read_length"))
+    assert_equal "hello world!", RackProof::Bytes.unhex(primary["body"])
+    assert_equal "ok", len_facts["rack.input.read_length"]
+    assert_equal "ok", len_facts["rack.input.read_buffer"]
+
+    _, primary, gets_facts = invoke_probe(base_probe_env("rack.input" => StringIO.new("a\nb\r\nc".b)),
+                                          respond: RackProof::Response.new(input_mode: "gets"))
+    assert_equal "a\nb\r\nc", RackProof::Bytes.unhex(primary["body"])
+    assert_equal "ok:3", gets_facts["rack.input.gets"]
+
+    _, primary, each_facts = invoke_probe(base_probe_env("rack.input" => StringIO.new("xy".b)),
+                                          respond: RackProof::Response.new(input_mode: "each"))
+    assert_equal "xy", RackProof::Bytes.unhex(primary["body"])
+    assert_equal "ok", each_facts["rack.input.each"]
+
+    _, _, close_facts = invoke_probe(base_probe_env("rack.input" => StringIO.new("xy".b)),
+                                     respond: RackProof::Response.new(input_mode: "close", reads_body: false))
+    assert_equal "ok", close_facts["rack.input.close"]
   end
 end

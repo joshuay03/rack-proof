@@ -2,6 +2,7 @@
 
 require "json"
 require "securerandom"
+require "tempfile"
 
 module RackProof
   # The controlled Rack application the server under test is asked to run.
@@ -84,6 +85,31 @@ module RackProof
       end
     end
 
+    # A body responding to each, close, and to_path (pointing to a real file
+    # with the response content). The server may read via to_path or each,
+    # and must still call close.
+    class ToPathBody < EnumerableBody
+      def initialize(content, late)
+        super
+        @file = Tempfile.new("rack-proof-body", binmode: true)
+        @file.write(content)
+        @file.flush
+        @path = @file.path
+      end
+
+      def to_path
+        record("to_path")
+        @path
+      end
+
+      def close
+        super
+      ensure
+        @file&.close!
+        @file = nil
+      end
+    end
+
     # The octets a hijacking application writes itself: a whole response.
     def self.hijack_octets(status, headers, content)
       lines = headers.map { |name, value| "#{name}: #{value}\r\n" }.join
@@ -103,20 +129,44 @@ module RackProof
       late = ->(more) { append("late" => id, "facts" => more.transform_values { |v| v.b.unpack1("H*") }) }
       facts = facts_before(env)
       kind = directive&.fetch("body_kind", "array") || "array"
-      hijack = kind.start_with?("hijack") && env["rack.hijack?"] && env["rack.hijack"].respond_to?(:call)
+      hijack = case kind
+               when "hijack_full" then env["rack.hijack"].respond_to?(:call)
+               when "hijack_partial" then !!env["rack.hijack?"]
+               else false
+               end
       facts["hijack"] = hijack ? kind.delete_prefix("hijack_") : "unsupported" if kind.start_with?("hijack")
       protocol = directive && directive["protocol"] && [directive["protocol"]].pack("H*")
       offered = protocol && Array(env["rack.protocol"]).any? { |p| p.to_s.casecmp?(protocol) }
       facts["protocol"] = offered ? "offered" : "not-offered" if protocol
       if directive&.fetch("response_finished", false) && (finished = env["rack.response_finished"]).is_a?(Array)
-        calls = 0
+        calls = []
         # Offered: the fact says no call yet until the server calls back.
-        facts["response_finished"] = "0:0"
-        finished << ->(*args) { calls += 1; late.call("response_finished" => "#{calls}:#{args.length}") }
+        facts["response_finished.calls"] = "0"
+        %w[first second].each do |label|
+          finished << lambda do |*args|
+            err = args.length >= 4 ? args[3] : :missing
+            err_kind = case err
+                       when nil then "nil"
+                       when Exception then "exception"
+                       else err.class.name
+                       end
+            calls << { label: label, arity: args.length, err: err_kind }
+            update = {
+              "response_finished.calls" => calls.length.to_s,
+              "response_finished.args" => calls.map { |c| c[:arity] }.join(","),
+              "response_finished.error" => calls.map { |c| c[:err] }.join(",")
+            }
+            update["response_finished.order"] = calls.map { |c| c[:label] }.join(",") if calls.length >= 2
+            late.call(update)
+          end
+        end
+      end
+      if directive&.fetch("write_errors", false) && (errors = env["rack.errors"])
+        facts["rack.errors.write"] = probe_errors_write(errors)
       end
       reads = !(directive && !directive["reads_body"])
-      body = reads ? env["rack.input"]&.read.to_s : ""
-      facts.merge!(facts_at_eof(env["rack.input"])) if reads && env.key?("rack.input")
+      input_mode = directive&.fetch("input_mode", "read") || "read"
+      body = read_body(env["rack.input"], input_mode, reads, facts)
       # The environment as it stands once the body has been read: a server
       # that adds trailer fields to it while the body is read is caught.
       observed = env.each_with_object({}) do |(key, value), out|
@@ -127,11 +177,19 @@ module RackProof
       File.open(@log_path, File::WRONLY | File::APPEND | File::CREAT) { |f| f.syswrite("#{record}\n") }
       return [200, { "content-type" => "application/json", "content-length" => record.bytesize.to_s }, [record]] unless directive
 
+      raise RuntimeError, "rack-proof probe error" if directive["raise_error"]
+
       # Early hints go through the server, one call per field list, before
       # the response (Rack SPEC, rack.early_hints).
       if (hints = directive["early_hints"]) && env["rack.early_hints"].respond_to?(:call)
         hints.each do |fields|
-          env["rack.early_hints"].call(fields.to_h { |name, value| [[name].pack("H*"), [value].pack("H*")] })
+          hint_headers = {}
+          fields.each do |name, value|
+            name = [name].pack("H*")
+            value = [value].pack("H*")
+            hint_headers[name] = hint_headers.key?(name) ? Array(hint_headers[name]) + [value] : value
+          end
+          env["rack.early_hints"].call(hint_headers)
         end
       end
       headers = {}
@@ -165,6 +223,7 @@ module RackProof
              when "enumerable" then EnumerableBody.new(content, late)
              when "each_and_call" then EachAndCallBody.new(content, late)
              when "streaming" then StreamingBody.new(content, late)
+             when "to_path" then ToPathBody.new(content, late)
              else content.empty? ? [] : [content]
              end
       [status, headers, body]
@@ -217,6 +276,153 @@ module RackProof
         "rack.input.read_length_at_eof" => probe { input.read(1) },
         "rack.input.read_at_eof" => probe { input.read }
       }
+    end
+
+    def probe_errors_write(errors)
+      errors.puts("rack-proof error probe")
+      errors.write("rack-proof error write\n")
+      errors.flush
+      "ok"
+    rescue StandardError => e
+      "raised #{e.class}"
+    end
+
+    def read_body(input, input_mode, reads, facts)
+      return "".b unless input
+
+      case input_mode
+      when "read_length"
+        body = read_input_length(input, facts)
+        facts.merge!(facts_at_eof(input))
+        body
+      when "gets"
+        read_input_gets(input, facts)
+      when "each"
+        body = read_input_each(input, facts)
+        facts.merge!(facts_at_eof(input))
+        body
+      when "close"
+        body = reads ? input.read.to_s : "".b
+        facts["rack.input.close"] = begin
+          input.close
+          "ok"
+        rescue StandardError => e
+          "raised #{e.class}"
+        end
+        body
+      else
+        body = reads ? input.read.to_s : "".b
+        facts.merge!(facts_at_eof(input)) if reads
+        body
+      end
+    end
+
+    def read_input_length(input, facts)
+      out = String.new(encoding: Encoding::BINARY)
+      read_len_ok = "ok"
+      read_buf_ok = "ok"
+      begin
+        first = input.read(3)
+        if first.nil?
+          read_len_ok = "nil"
+        elsif !first.is_a?(String)
+          read_len_ok = "not-string:#{first.class}"
+        else
+          out << first.b
+          if first.bytesize > 3
+            read_len_ok = "too-long:#{first.bytesize}"
+          elsif first.encoding != Encoding::BINARY
+            read_len_ok = "encoding:#{first.encoding.name}"
+          end
+        end
+      rescue StandardError => e
+        read_len_ok = "raised #{e.class}"
+      end
+      begin
+        buf = String.new("preexisting", encoding: Encoding::BINARY)
+        second = input.read(4, buf)
+        if second.nil?
+          read_buf_ok = "nil"
+        elsif !second.is_a?(String)
+          read_buf_ok = "not-string:#{second.class}"
+        else
+          out << second.b
+          if !second.equal?(buf)
+            read_buf_ok = "different-object"
+          elsif second.bytesize > 4
+            read_buf_ok = "too-long:#{second.bytesize}"
+          elsif second.encoding != Encoding::BINARY
+            read_buf_ok = "encoding:#{second.encoding.name}"
+          end
+          1000.times do
+            chunk = input.read(4, buf)
+            break if chunk.nil?
+
+            unless chunk.is_a?(String)
+              read_buf_ok = "not-string:#{chunk.class}"
+              break
+            end
+            if chunk.empty?
+              read_buf_ok = "empty-string" if read_buf_ok == "ok"
+              break
+            end
+            out << chunk.b
+            if read_buf_ok == "ok" && (!chunk.equal?(buf) || chunk.bytesize > 4 || chunk.encoding != Encoding::BINARY)
+              read_buf_ok = "loop-mismatch"
+            end
+          end
+        end
+      rescue StandardError => e
+        read_buf_ok = "raised #{e.class}"
+      end
+      facts["rack.input.read_length"] = read_len_ok
+      facts["rack.input.read_buffer"] = read_buf_ok
+      out
+    end
+
+    def read_input_gets(input, facts)
+      out = String.new(encoding: Encoding::BINARY)
+      lines = 0
+      status = nil
+      begin
+        1000.times do
+          line = input.gets
+          break if line.nil?
+
+          unless line.is_a?(String)
+            status = "not-string:#{line.class}"
+            break
+          end
+          lines += 1
+          out << line.b
+        end
+        if status.nil?
+          eof = input.gets
+          status = eof.nil? ? "ok:#{lines}" : "eof-not-nil:#{eof.inspect}"
+        end
+      rescue StandardError => e
+        status = "raised #{e.class}"
+      end
+      facts["rack.input.gets"] = status
+      out
+    end
+
+    def read_input_each(input, facts)
+      out = String.new(encoding: Encoding::BINARY)
+      status = "ok"
+      begin
+        input.each do |chunk|
+          if chunk.is_a?(String)
+            out << chunk.b
+          else
+            status = "not-string:#{chunk.class}"
+          end
+        end
+      rescue StandardError => e
+        status = "raised #{e.class}"
+      end
+      facts["rack.input.each"] = status
+      out
     end
 
     def probe

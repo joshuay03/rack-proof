@@ -134,7 +134,8 @@ module RackProof
       findings.concat(response_findings(verdict, response, raw_record, pos))
       # What a hijacking application writes is its own, not the server's.
       if response && verdict.expected_response.content != :verbatim
-        findings.concat(written(offset, state.pos, response.complete ? pos : @exchange.raw.bytesize, own: false))
+        findings.concat(written(offset, state.pos, response.complete ? pos : @exchange.raw.bytesize,
+                                own: verdict.expected_response.content == :server_error))
       end
       after(verdict, verdict.after, offset, State.new(records: state.records.drop(1), pos: pos), findings)
     end
@@ -381,7 +382,12 @@ module RackProof
       end
 
       findings = []
-      if response.status != expect.status
+      if expect.content == :server_error
+        unless response.status.between?(500, 599)
+          findings << Finding.new(requirement: requirement, message: "the response status is not a 5xx server error",
+                                  expected: "5xx", observed: response.status.to_s)
+        end
+      elsif response.status != expect.status
         findings << Finding.new(requirement: requirement, message: "the response status is not the application's",
                                 expected: expect.status.to_s, observed: response.status.to_s)
       end
@@ -403,13 +409,45 @@ module RackProof
         findings << Finding.new(requirement: expect.content_requirement, message: "the response carries content",
                                 expected: "no content", observed: quote(@exchange.raw.byteslice(pos, 40)))
       end
+      joinable = expect.joinable_headers
       expect.headers.each do |name, value|
-        next if response.header(name).include?(value)
+        is_joinable = joinable.include?(name)
+        next if header_delivered?(response, name, value, joinable: is_joinable)
 
-        findings << Finding.new(requirement: expect.headers_requirement,
+        req = is_joinable ? (expect.multi_header_requirement || expect.headers_requirement) : expect.headers_requirement
+        findings << Finding.new(requirement: req,
                                 message: "the response lacks the application's #{name} field",
                                 expected: "#{name}: #{Bytes.show(value)}",
                                 observed: response.header(name).map { |v| Bytes.show(v) }.join(", ").then { |v| v.empty? ? "(absent)" : v })
+      end
+      if expect.early_hints_requirement && !expect.early_hints.empty?
+        early = response.interim.select { |i| i.status == 103 }
+        unless early.empty?
+          missing_global = false
+          expect.early_hints.flatten(1).each do |name, value|
+            next if early.any? { |i| header_delivered?(i, name, value, joinable: true) }
+
+            missing_global = true
+            got = early.flat_map { |i| i.header(name) }.map { |v| Bytes.show(v) }.join(", ")
+            findings << Finding.new(requirement: expect.early_hints_requirement,
+                                    message: "the 103 (Early Hints) response lacks the hinted #{name} field",
+                                    expected: "#{name}: #{Bytes.show(value)}",
+                                    observed: got.empty? ? "(absent)" : got)
+          end
+          if !missing_global && early.length == expect.early_hints.length
+            early.zip(expect.early_hints).each do |interim_resp, fields|
+              fields.each do |name, value|
+                next if header_delivered?(interim_resp, name, value, joinable: true)
+
+                got = interim_resp.header(name).map { |v| Bytes.show(v) }.join(", ")
+                findings << Finding.new(requirement: expect.early_hints_requirement,
+                                        message: "a 103 (Early Hints) response lacks its hinted #{name} field",
+                                        expected: "#{name}: #{Bytes.show(value)}",
+                                        observed: got.empty? ? "(absent)" : got)
+              end
+            end
+          end
+        end
       end
       expect.forbidden.each do |name, req|
         next unless response.header?(name)
@@ -466,6 +504,19 @@ module RackProof
                                 expected: "HTTP/1.1", observed: response.version)
       end
       findings
+    end
+
+    # Whether +resp+ carries header +name+ with +value+, either on its own
+    # field line or (when +joinable+ is permitted by the oracle) as a member
+    # of a comma-separated field line.
+    def header_delivered?(resp, name, value, joinable:)
+      values = resp.header(name)
+      return true if values.include?(value)
+      return false unless joinable
+
+      values.any? do |line|
+        line.split(",").map { |part| part.sub(/\A[ \t]+/n, "").sub(/[ \t]+\z/n, "") }.include?(value)
+      end
     end
 
     # Octets after a response that cannot carry content, other than the start
