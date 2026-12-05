@@ -264,4 +264,276 @@ class OracleTest < Minitest::Test
     assert_includes half_close_kinds, :accept
     assert_includes half_close_kinds, :incomplete
   end
+
+  def check_response(request:, message:, own: false, closed: true, from: 0, to: 0, respond: nil)
+    oracle.send(:check_response, request: request, message: message, own: own, closed: closed,
+                                 from: from, to: to, respond: respond)
+  end
+
+  def test_transfer_encoding_quoted_string_commas
+    quoted_unknown = oracle.judge(crlf("POST / HTTP/1.1\nHost: a\nTransfer-Encoding: foo;a=\"x,y\", chunked\n\n0\n\n"))
+    assert_predicate quoted_unknown, :choice?
+    assert_equal "RACK-INPUT-BODY", quoted_unknown.requirement
+    assert_includes quoted_unknown.leaves.map(&:statuses), [501]
+
+    escaped_quote = oracle.judge(crlf("POST / HTTP/1.1\nHost: a\nTransfer-Encoding: foo;a=\"x\\\",y\", chunked\n\n0\n\n"))
+    assert_predicate escaped_quote, :choice?
+    assert_includes escaped_quote.leaves.map(&:statuses), [501]
+
+    chunked_quoted_param = oracle.judge(crlf("POST / HTTP/1.1\nHost: a\nTransfer-Encoding: chunked;a=\"x,y\"\n\n0\n\n"))
+    assert_predicate chunked_quoted_param, :choice?
+    assert_equal "HTTP-CHUNKED-PARAMETERS", chunked_quoted_param.requirement
+    assert chunked_quoted_param.leaves.any?(&:accept?)
+  end
+
+  def test_transfer_encoding_invalid_syntax_rejected_400_and_close
+    [
+      "chunked garbage",
+      "chunked[bad]",
+      "chunked;",
+      "chunked;foo",
+      "chunked;foo=",
+      "chunked;foo=\"unterminated",
+      "foo;bad, chunked"
+    ].each do |value|
+      verdict = oracle.judge(crlf("POST / HTTP/1.1\nHost: a\nTransfer-Encoding: #{value}\n\n0\n\n"))
+
+      assert_predicate verdict, :reject?, "expected reject for Transfer-Encoding: #{value}"
+      assert_equal "HTTP-TRANSFER-ENCODING-NOT-CHUNKED", verdict.requirement, value
+      assert_equal "status-400", verdict.response, value
+      assert_equal [:close, "HTTP-FRAMING-ERROR-CLOSE"], [verdict.after.kind, verdict.after.requirement], value
+    end
+  end
+
+  def test_transfer_encoding_duplicate_chunked_and_order_of_checks
+    [
+      crlf("POST / HTTP/1.1\nHost: a\nTransfer-Encoding: chunked, chunked\n\n"),
+      crlf("POST / HTTP/1.1\nHost: a\nTransfer-Encoding: chunked, chunked\n\n5\nhel"),
+      crlf("POST / HTTP/1.1\nHost: a\nTransfer-Encoding: chunked, chunked\n\n0\n\n"),
+      crlf("POST / HTTP/1.1\nHost: a\nTransfer-Encoding: chunked\nTransfer-Encoding: chunked\n\n0\n\n")
+    ].each do |input|
+      verdict = oracle.judge(input)
+
+      assert_predicate verdict, :reject?, input.inspect
+      assert_equal "HTTP-TRANSFER-ENCODING-NOT-CHUNKED", verdict.requirement
+      assert_equal "status-400", verdict.response
+      assert_equal [:close, "HTTP-FRAMING-ERROR-CLOSE"], [verdict.after.kind, verdict.after.requirement]
+    end
+
+    bogus_no_body = oracle.judge(crlf("POST / HTTP/1.1\nHost: a\nTransfer-Encoding: bogus, chunked\n\n"))
+    assert_predicate bogus_no_body, :choice?
+    assert bogus_no_body.leaves.all?(&:reject?)
+    assert_includes bogus_no_body.leaves.map(&:statuses), [501]
+
+    bogus_partial = oracle.judge(crlf("POST / HTTP/1.1\nHost: a\nTransfer-Encoding: bogus, chunked\n\n5\nhel"))
+    assert_predicate bogus_partial, :choice?
+    assert bogus_partial.leaves.all?(&:reject?)
+    assert_includes bogus_partial.leaves.map(&:statuses), [501]
+
+    gzip_no_body = oracle.judge(crlf("POST / HTTP/1.1\nHost: a\nTransfer-Encoding: gzip, chunked\n\n"))
+    assert_predicate gzip_no_body, :choice?
+    assert_includes gzip_no_body.leaves.select(&:reject?).map(&:statuses), [501]
+    assert gzip_no_body.leaves.any?(&:unsupported?)
+  end
+
+  def test_connect_authority_form_supports_ipv6_and_validates_port_range
+    [
+      ["[::1]:443", "[::1]:443"],
+      ["[::ffff:192.0.2.1]:443", "[::ffff:192.0.2.1]:443"],
+      ["[v1.fe80::a+en1]:443", "[v1.fe80::a+en1]:443"],
+      ["127.0.0.1:443", "127.0.0.1:443"],
+      ["example.com:1", "example.com:1"],
+      ["example.com:65535", "example.com:65535"]
+    ].each do |target, host|
+      verdict = oracle.judge(crlf("CONNECT #{target} HTTP/1.1\nHost: #{host}\n\n"))
+      accepted = verdict.leaves.find(&:accept?)
+
+      refute_nil accepted, "expected CONNECT #{target} to be deliverable"
+      assert_equal [target], accepted.env.find { |e| e.key == "PATH_INFO" }.values
+    end
+
+    [
+      ["example.com:0", "example.com"],
+      ["example.com:65536", "example.com"],
+      ["example.com:99999", "example.com"],
+      ["[::1]:", "[::1]"],
+      ["[::1]:abc", "[::1]"],
+      ["[::1]:0", "[::1]"],
+      ["[::1]:65536", "[::1]"]
+    ].each do |target, host|
+      verdict = oracle.judge(crlf("CONNECT #{target} HTTP/1.1\nHost: #{host}\n\n"))
+
+      assert verdict.leaves.none?(&:accept?), "expected CONNECT #{target} not to be deliverable"
+      assert_equal "HTTP-CONNECT-PORT", verdict.requirement, target
+    end
+  end
+
+  def test_absolute_form_userinfo_validation_and_default_port_comparison
+    [
+      "http://a@b@example.com/",
+      "http://user%zz@example.com/",
+      "http://user%2@example.com/"
+    ].each do |target|
+      verdict = oracle.judge(crlf("GET #{target} HTTP/1.1\nHost: example.com\n\n"))
+
+      assert verdict.leaves.none?(&:accept?), "expected #{target} to be rejected"
+      assert_equal "RACK-PATH-INFO-FORM", verdict.requirement, target
+    end
+
+    valid_userinfo = oracle.judge(crlf("GET http://user%20name:pass@example.com/ HTTP/1.1\nHost: example.com\n\n"))
+    assert_equal "HTTP-TARGET-USERINFO", valid_userinfo.requirement
+
+    ipv6_abs = oracle.judge(crlf("GET http://[::1]:8080/x HTTP/1.1\nHost: [::1]:8080\n\n"))
+    assert_predicate ipv6_abs, :accept?
+
+    [
+      ["http://example.com:80/", "example.com"],
+      ["http://example.com/", "example.com:80"],
+      ["http://example.com:/", "example.com"],
+      ["http://example.com/", "example.com:"],
+      ["https://example.com:443/", "example.com"],
+      ["https://example.com/", "example.com:443"],
+      ["http://[::1]:80/", "[::1]"],
+      ["https://[::1]:443/", "[::1]"]
+    ].each do |target, host|
+      verdict = oracle.judge(crlf("GET #{target} HTTP/1.1\nHost: #{host}\n\n"))
+
+      assert_predicate verdict, :accept?, "expected #{target} with Host: #{host} to accept without mismatch"
+    end
+
+    [
+      ["https://example.com:80/", "example.com"],
+      ["http://example.com:443/", "example.com"],
+      ["http://example.com:8080/", "example.com"],
+      ["http://[::1]:8080/", "[::1]"]
+    ].each do |target, host|
+      verdict = oracle.judge(crlf("GET #{target} HTTP/1.1\nHost: #{host}\n\n"))
+
+      assert_predicate verdict, :choice?, "expected mismatch for #{target} with Host: #{host}"
+      assert_equal "SEC-ABSOLUTE-URI-HOST-MISMATCH", verdict.requirement
+    end
+  end
+
+  def test_response_interim_syntax_checks
+    req = crlf("GET / HTTP/1.1\nHost: example.com\n\n")
+    now = Time.now.to_i
+    good_final = "HTTP/1.1 200 OK\r\ndate: #{Time.at(now).httpdate}\r\ncontent-type: application/json\r\ncontent-length: 2\r\n\r\n{}"
+
+    assert_empty check_response(request: req, message: "HTTP/1.1 103 Early Hints\r\nlink: </a.css>; rel=preload\r\n\r\n#{good_final}",
+                                from: now, to: now)
+
+    [
+      "HTTP/1.1 103\r\n\r\n#{good_final}",
+      "HTTP/1.1 103 Early Hints\nlink: </a.css>; rel=preload\r\n\r\n#{good_final}",
+      "HTTP/1.1 103 Early Hints\r\nnot a field\r\n\r\n#{good_final}",
+      "HTTP/1.1 103 Early Hints\r\n folded: value\r\n\r\n#{good_final}"
+    ].each do |msg|
+      violations = check_response(request: req, message: msg, from: now, to: now).map(&:requirement)
+
+      assert_includes violations, "HTTP-RESPONSE-SYNTAX", msg.inspect
+    end
+  end
+
+  def test_response_chunked_trailing_octets_and_content_length_validation
+    req = crlf("GET / HTTP/1.1\nHost: example.com\n\n")
+    head_req = crlf("HEAD / HTTP/1.1\nHost: example.com\n\n")
+    now = Time.now.to_i
+    date = Time.at(now).httpdate
+    respond_stream = RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "hello",
+                                             body_kind: "enumerable")
+
+    good_chunked = "HTTP/1.1 200 OK\r\ndate: #{date}\r\ncontent-type: text/plain\r\ntransfer-encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n"
+    assert_empty check_response(request: req, message: good_chunked, from: now, to: now, respond: respond_stream)
+
+    trailing_chunked = "#{good_chunked}GARBAGE"
+    assert_includes check_response(request: req, message: trailing_chunked, from: now, to: now, respond: respond_stream).map(&:requirement),
+                    "HTTP-RESPONSE-SYNTAX"
+
+    # Invalid Content-Length syntax
+    bad_cl = "HTTP/1.1 200 OK\r\ndate: #{date}\r\ncontent-type: application/json\r\ncontent-length: abc\r\n\r\n{}"
+    assert_includes check_response(request: req, message: bad_cl, from: now, to: now).map(&:requirement),
+                    "HTTP-RESPONSE-SYNTAX"
+    bad_cl_head = "HTTP/1.1 200 OK\r\ndate: #{date}\r\ncontent-type: application/json\r\ncontent-length: abc\r\n\r\n"
+    assert_includes check_response(request: head_req, message: bad_cl_head, from: now, to: now).map(&:requirement),
+                    "HTTP-RESPONSE-SYNTAX"
+
+    # Truncated and overlong Content-Length bodies (both application and own error responses)
+    short_200 = "HTTP/1.1 200 OK\r\ndate: #{date}\r\ncontent-type: application/json\r\ncontent-length: 5\r\n\r\nhel"
+    assert_includes check_response(request: req, message: short_200, from: now, to: now).map(&:requirement),
+                    "HTTP-RESPONSE-SYNTAX"
+    long_200 = "HTTP/1.1 200 OK\r\ndate: #{date}\r\ncontent-type: application/json\r\ncontent-length: 2\r\n\r\n{}EXTRA"
+    assert_includes check_response(request: req, message: long_200, from: now, to: now).map(&:requirement),
+                    "HTTP-RESPONSE-SYNTAX"
+    short_400 = "HTTP/1.1 400 Bad Request\r\ndate: #{date}\r\ncontent-type: text/plain\r\ncontent-length: 10\r\n\r\nbad"
+    assert_includes check_response(request: req, message: short_400, own: true, from: now, to: now).map(&:requirement),
+                    "HTTP-RESPONSE-SYNTAX"
+    long_400 = "HTTP/1.1 400 Bad Request\r\ndate: #{date}\r\ncontent-type: text/plain\r\ncontent-length: 3\r\n\r\nbadEXTRA"
+    assert_includes check_response(request: req, message: long_400, own: true, from: now, to: now).map(&:requirement),
+                    "HTTP-RESPONSE-SYNTAX"
+
+    # HEAD and 304 have no content, so Content-Length with empty body is valid
+    good_head = "HTTP/1.1 200 OK\r\ndate: #{date}\r\ncontent-type: application/json\r\ncontent-length: 5\r\n\r\n"
+    assert_empty check_response(request: head_req, message: good_head, from: now, to: now)
+    good_304 = "HTTP/1.1 304 Not Modified\r\ndate: #{date}\r\ncontent-length: 5\r\n\r\n"
+    respond_304 = RackProof::Response.new(status: 304, headers: [], body: "")
+    assert_empty check_response(request: req, message: good_304, from: now, to: now, respond: respond_304)
+  end
+
+  def test_imf_fixdate_validates_calendar_days_and_weekday
+    req = crlf("GET / HTTP/1.1\nHost: example.com\n\n")
+    msg_with_date = lambda do |date_str|
+      "HTTP/1.1 200 OK\r\ndate: #{date_str}\r\ncontent-type: application/json\r\ncontent-length: 2\r\n\r\n{}"
+    end
+
+    # Valid leap day and historical dates (matching weekday)
+    [
+      ["Thu, 29 Feb 2024 00:00:00 GMT", Time.utc(2024, 2, 29).to_i],
+      ["Tue, 29 Feb 2000 00:00:00 GMT", Time.utc(2000, 2, 29).to_i],
+      ["Sun, 06 Nov 1994 08:49:37 GMT", Time.utc(1994, 11, 6, 8, 49, 37).to_i]
+    ].each do |date_str, ts|
+      violations = check_response(request: req, message: msg_with_date.call(date_str), from: ts, to: ts).map(&:requirement)
+
+      refute_includes violations, "HTTP-RESPONSE-DATE-FORMAT", date_str
+    end
+
+    # Invalid calendar dates and mismatched weekdays
+    [
+      "Sat, 29 Feb 2025 00:00:00 GMT",  # 2025 is not a leap year
+      "Thu, 29 Feb 1900 00:00:00 GMT",  # 1900 is not a leap year
+      "Fri, 31 Apr 2026 00:00:00 GMT",  # April has 30 days
+      "Mon, 31 Jun 2026 00:00:00 GMT",  # June has 30 days
+      "Mon, 06 Nov 1994 08:49:37 GMT",  # 1994-11-06 was Sunday, not Monday
+      "Fri, 29 Feb 2024 00:00:00 GMT"   # 2024-02-29 was Thursday, not Friday
+    ].each do |date_str|
+      violations = check_response(request: req, message: msg_with_date.call(date_str), from: 0, to: 0).map(&:requirement)
+
+      assert_includes violations, "HTTP-RESPONSE-DATE-FORMAT", date_str
+    end
+  end
+
+  def test_bare_cr_in_request_line_does_not_trigger_field_value_control
+    in_req_line = oracle.judge("GET\r/\rHTTP/1.1\r\nHost: example.com\r\n\r\n")
+    assert_predicate in_req_line, :choice?
+    assert_equal "HTTP-LINE-TERMINATOR", in_req_line.requirement
+    refute_includes in_req_line.flatten.select(&:discouraged?).map(&:requirement), "SEC-FIELD-VALUE-CONTROL"
+    assert in_req_line.leaves.any?(&:accept?)
+
+    in_field_value = oracle.judge("GET / HTTP/1.1\r\nHost: example.com\r\nX-Odd: a\rb\r\n\r\n")
+    assert_predicate in_field_value, :choice?
+    assert_includes in_field_value.flatten.select(&:discouraged?).map(&:requirement), "SEC-FIELD-VALUE-CONTROL"
+  end
+
+  def test_chunked_trailer_nul_and_ctl_leniency_and_security_policy
+    trailer_nul = oracle.judge("POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\nX-Trailer: a\x00b\r\n\r\n".b)
+    assert_predicate trailer_nul, :choice?
+    assert_equal "HTTP-FIELD-VALUE-NUL", trailer_nul.requirement
+    assert trailer_nul.leaves.any?(&:accept?)
+    assert_includes trailer_nul.flatten.select(&:discouraged?).map(&:requirement), "SEC-FIELD-VALUE-CONTROL"
+
+    trailer_ctl = oracle.judge("POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\nX-Trailer: a\x01b\r\n\r\n".b)
+    assert_predicate trailer_ctl, :choice?
+    assert_equal "HTTP-FIELD-VALUE-CONTROL", trailer_ctl.requirement
+    assert trailer_ctl.leaves.any?(&:accept?)
+    assert_includes trailer_ctl.flatten.select(&:discouraged?).map(&:requirement), "SEC-FIELD-VALUE-CONTROL"
+  end
 end
