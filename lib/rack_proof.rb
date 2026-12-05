@@ -12,6 +12,7 @@ require_relative "rack_proof/checker"
 require_relative "rack_proof/harness"
 require_relative "rack_proof/shrinker"
 require_relative "rack_proof/baseline"
+require_relative "rack_proof/doc_sources"
 require_relative "rack_proof/report"
 
 # Rack Proof: conformance checking of Ruby web servers against a Lean

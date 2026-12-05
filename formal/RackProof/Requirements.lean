@@ -464,7 +464,7 @@ def optionsAsterisk : Requirement :=
     text := "An OPTIONS request for * is answered by the server itself, or delivered with PATH_INFO set to *." }
 
 def singletonRepeated : Requirement :=
-  { id := "RACK-FIELD-REPEATED-SINGLETON", category := .rack, level := .must,
+  { id := "RACK-RFC3875-FIELD-REPEATED-SINGLETON", category := .rack, level := .must,
     quotes :=
       [Quote.mk "RFC 3875" "4.1.18" "If multiple header fields with the same field-name are received then the server MUST rewrite them as a single value having the same semantics.",
        Quote.mk "RFC 9110" "5.3" "a sender MUST NOT generate multiple field lines with the same name in a message (whether in the headers or trailers) or append a field line when a field line of the same name already exists in the message, unless that field's definition allows multiple field line values to be recombined as a comma-separated list",
@@ -976,7 +976,7 @@ def tolerant10 : Requirement :=
     text := "An HTTP/1.0 request line that differs from the grammar only in its whitespace is accepted as the request it reads as. Rejecting it is permitted by RFC 9112 but goes against RFC 1945's recommendation." }
 
 def pathInfoRestricted : Requirement :=
-  { id := "RACK-PATH-INFO-RESTRICTED", category := .rack, level := .should,
+  { id := "RACK-RFC3875-PATH-INFO-RESTRICTED", category := .rack, level := .should,
     quotes :=
       [Quote.mk "RFC 3875" "4.1.5" "The server MAY impose restrictions and limitations on what values it permits for PATH_INFO, and MAY reject the request with an error if it encounters any values considered objectionable.",
        Quote.mk "RFC 3875" "4.1.5" "That MAY include any requests that would result in an encoded \"/\" being decoded into PATH_INFO, as this might represent a loss of information to the script.",
@@ -1242,7 +1242,7 @@ def rackHeadersHidden : Requirement :=
     text := "No response carries a field whose name starts with rack.: those headers are for the server." }
 
 def contentTypeNotAdded : Requirement :=
-  { id := "RACK-RESPONSE-CONTENT-TYPE-NOT-ADDED", category := .rack, level := .should,
+  { id := "RACK-RFC3875-RESPONSE-CONTENT-TYPE-NOT-ADDED", category := .rack, level := .should,
     quotes :=
       [Quote.mk "RFC 3875" "6.3.1" "If it fails to do so, the server SHOULD NOT attempt to determine the correct content type."],
     text := "When the application returns content and no content-type header, the response carries no Content-Type: the server does not guess one." }
