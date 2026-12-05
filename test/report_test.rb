@@ -92,7 +92,7 @@ class ReportTest < Minitest::Test
         },
         "RACK-ENV-PATH-INFO" => {
           "category" => "rack",
-          "doc_url" => "https://github.com/nateberkopec/rack-proof/blob/abc1234deadbeef/docs/rack/environment.md#rack-env-path-info",
+          "doc_url" => "https://github.com/nateberkopec/rack-proof/blob/abc1234deadbeef/docs/rack/SPEC.md#path_info",
           "counts" => { "puma" => 0, "falcon" => 2 }
         },
         "SEC-OBS-FOLD" => {
@@ -200,7 +200,7 @@ class ReportTest < Minitest::Test
     assert_includes html, "<code>HTTP-HOST-DUPLICATE</code>"
     assert_includes html, "docs/http/headers.md#http-host-duplicate"
     assert_includes html, "<code>RACK-ENV-PATH-INFO</code>"
-    assert_includes html, "docs/rack/environment.md#rack-env-path-info"
+    assert_includes html, "docs/rack/SPEC.md#path_info"
     assert_includes html, "<code>SEC-OBS-FOLD</code>"
     assert_includes html, "Recommendations not followed"
     assert_includes html, "<th>Recommendation</th>"

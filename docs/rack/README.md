@@ -1,9 +1,62 @@
 # Rack 3 Specification
 
-Rack Proof models the Rack 3.2 application-facing contract: what the server must place in the `env` hash, how it must invoke the application and consume its response tuple, and how optional capabilities like streaming and hijacking behave. Every requirement has a stable `RACK-*` identifier and an executable example.
+Rack Proof models the Rack 3.2 application-facing contract directly against the **unedited, verbatim** specification documents:
 
-| Page | Covers |
+| Document | Scope |
 | --- | --- |
-| [Environment](environment.md) | `REQUEST_METHOD`, `PATH_INFO`, `QUERY_STRING`, `HTTP_*`, `rack.*`, encodings, `rack.input` |
-| [Responses & body lifecycle](body.md) | App invocation, response delivery, `each`/`call`/`close`, streaming, `rack.response_finished` |
-| [Hijacking & upgrades](hijacking.md) | Full hijack, partial hijack, protocol upgrade |
+| [Rack 3.2.9 Specification](SPEC.md) | Verbatim copy of `SPEC.rdoc` from `rack 3.2.9` |
+| [RFC 3875 §4.1.5 — `PATH_INFO`](rfc3875/section-4.1.5.md) | Verbatim CGI 1.1 section adopted by Rack (`RACK-RFC3875-PATH-INFO-RESTRICTED`) |
+| [RFC 3875 §4.1.18 — Protocol-Specific Meta-Variables](rfc3875/section-4.1.18.md) | Verbatim CGI 1.1 section adopted by Rack (`RACK-RFC3875-FIELD-REPEATED-SINGLETON`) |
+| [RFC 3875 §6.3.1 — `Content-Type`](rfc3875/section-6.3.1.md) | Verbatim CGI 1.1 section adopted by Rack (`RACK-RFC3875-RESPONSE-CONTENT-TYPE-NOT-ADDED`) |
+
+Rather than pulling quotes out of context, individual sentences in those documents are bound directly to their stable requirement IDs and Lean formalizations in [test/varar/rack_spec.steps.rb](../../test/varar/rack_spec.steps.rb). Every time the test suite runs, Varar executes each bound sentence against the Lean oracle and checks that the listed Lean definitions and theorems exist and are machine-checked.
+
+## Requirement & Proof Index
+
+| Requirement ID | Spec section | Lean formalization & proofs |
+| --- | --- | --- |
+| `RACK-APP-INVOKED-ONCE` | [The Application](SPEC.md#the-application) | `RackProof.Rack.judge`, `RackProof.Rack.judge_accept_sound` |
+| `RACK-ENV-HASH` | [The Request Environment](SPEC.md#the-request-environment) | `RackProof.Rack.environmentFacts` |
+| `RACK-ENV-CGI-STRING-VALUES` | [CGI Variables](SPEC.md#cgi-variables) | `RackProof.Rack.environmentFacts` |
+| `RACK-CGI-BINARY` | [CGI Variables](SPEC.md#cgi-variables) | `RackProof.Rack.environmentFacts` |
+| `RACK-ENV-OWN-KEYS-DOTTED` | [CGI Variables](SPEC.md#cgi-variables) | `RackProof.Rack.cgiVariables`, `RackProof.Rack.environmentFacts` |
+| `RACK-ENV-REQUEST-METHOD` | [`REQUEST_METHOD`](SPEC.md#request_method) | `RackProof.Rack.expectations`, `RackProof.HTTP.parseRequestLine_some` |
+| `RACK-METHOD-FAITHFUL` | [`REQUEST_METHOD`](SPEC.md#request_method) | `RackProof.Rack.decide`, `RackProof.Rack.supportedMethods` |
+| `RACK-ENV-SCRIPT-NAME` | [`SCRIPT_NAME`](SPEC.md#script_name) | `RackProof.Rack.expectations` |
+| `RACK-ENV-PATH-INFO` | [`PATH_INFO`](SPEC.md#path_info) | `RackProof.Rack.originParts`, `RackProof.Rack.expectations` |
+| `RACK-OPTIONS-ASTERISK` | [`PATH_INFO`](SPEC.md#path_info) | `RackProof.Rack.decide` |
+| `RACK-PATH-INFO-FORM` | [`PATH_INFO`](SPEC.md#path_info) | `RackProof.Rack.decide`, `RackProof.Rack.decideCorrecting` |
+| `RACK-ENV-QUERY-STRING` | [`QUERY_STRING`](SPEC.md#query_string) | `RackProof.Rack.originParts`, `RackProof.Rack.expectations` |
+| `RACK-SERVER-NAME` | [`SERVER_NAME`](SPEC.md#server_name) | `RackProof.Rack.hostRegex`, `RackProof.Rack.expectations` |
+| `RACK-ENV-SERVER-PROTOCOL` | [`SERVER_PROTOCOL`](SPEC.md#server_protocol) | `RackProof.Rack.expectations` |
+| `RACK-SERVER-PORT` | [`SERVER_PORT`](SPEC.md#server_port) | `RackProof.Rack.expectations` |
+| `RACK-ENV-CONTENT-FIELDS` | [`CONTENT_TYPE`](SPEC.md#content_type) | `RackProof.Rack.envKey`, `RackProof.Rack.expectations` |
+| `RACK-ENV-CONTENT-LENGTH-PRESENCE` | [`CONTENT_LENGTH`](SPEC.md#content_length) | `RackProof.Rack.frame`, `RackProof.Rack.expectations` |
+| `RACK-ENV-HTTP-FIELDS` | [`HTTP_` Headers](SPEC.md#http_-headers) | `RackProof.Rack.expectations`, `RackProof.Rack.combined`, `RackProof.Rack.combinedFor`, `RackProof.Rack.envKey`, `RackProof.HTTP.parseFieldLine_complete` |
+| `RACK-ENV-HTTP-CORRESPONDENCE` | [`HTTP_` Headers](SPEC.md#http_-headers) | `RackProof.Rack.expectations` |
+| `RACK-ENV-NO-HTTP-CONTENT` | [`HTTP_` Headers](SPEC.md#http_-headers) | `RackProof.Rack.expectations` |
+| `RACK-URL-SCHEME` | [`rack.url_scheme`](SPEC.md#rackurl_scheme) | `RackProof.Rack.expectations` |
+| `RACK-URL-SCHEME-LAST-HOP` | [`rack.url_scheme`](SPEC.md#rackurl_scheme) | `RackProof.Rack.expectations` |
+| `RACK-PROTOCOL` | [`rack.protocol`](SPEC.md#rackprotocol) | `RackProof.Rack.environmentFacts` |
+| `RACK-ENV-LOGGER` | [`rack.logger`](SPEC.md#racklogger) | `RackProof.Rack.environmentFacts` |
+| `RACK-CALLABLES` | [`rack.hijack`](SPEC.md#rackhijack) | `RackProof.Rack.environmentFacts` |
+| `RACK-RESPONSE-FINISHED` | [`rack.response_finished`](SPEC.md#rackresponse_finished) | `RackProof.Rack.bodyFacts` |
+| `RACK-INPUT-BODY` | [The Input Stream](SPEC.md#the-input-stream) | `RackProof.Rack.frame`, `RackProof.HTTP.decodeChunked` |
+| `RACK-INPUT-INTERFACE` | [The Input Stream](SPEC.md#the-input-stream) | `RackProof.Rack.environmentFacts` |
+| `RACK-INPUT-EOF` | [The Input Stream](SPEC.md#the-input-stream) | `RackProof.Rack.environmentFacts` |
+| `RACK-ERRORS-INTERFACE` | [The Error Stream](SPEC.md#the-error-stream) | `RackProof.Rack.environmentFacts` |
+| `RACK-FULL-HIJACK` | [Full Hijack](SPEC.md#full-hijack) | `RackProof.Rack.respond` |
+| `RACK-PARTIAL-HIJACK` | [Partial Hijack](SPEC.md#partial-hijack) | `RackProof.Rack.respond` |
+| `RACK-RESPONSE-DELIVERED` | [The Response](SPEC.md#the-response) | `RackProof.Rack.judge` |
+| `RACK-RESPONSE-RACK-HEADERS-HIDDEN` | [The Headers](SPEC.md#the-headers) | `RackProof.Rack.judgeWritten` |
+| `RACK-RESPONSE-PROTOCOL-UPGRADE` | [The `rack.protocol` Header](SPEC.md#the-rackprotocol-header) | `RackProof.Rack.respond` |
+| `RACK-BODY-EACH-PREFERRED` | [The Body](SPEC.md#the-body) | `RackProof.Rack.bodyFacts` |
+| `RACK-BODY-CLOSED` | [The Body](SPEC.md#the-body) | `RackProof.Rack.bodyFacts` |
+| `RACK-BODY-NOT-CONSUMED-AFTER-CLOSE` | [The Body](SPEC.md#the-body) | `RackProof.Rack.bodyFacts` |
+| `RACK-BODY-EACH-ONCE` | [Enumerable Body](SPEC.md#enumerable-body) | `RackProof.Rack.bodyFacts` |
+| `RACK-STREAMING-BODY-CALL` | [Streaming Body](SPEC.md#streaming-body) | `RackProof.Rack.bodyFacts` |
+| `RACK-STREAMING-BODY-STREAM` | [Streaming Body](SPEC.md#streaming-body) | `RackProof.Rack.bodyFacts` |
+| `RACK-STREAMING-BODY-WRITE` | [Streaming Body](SPEC.md#streaming-body) | `RackProof.Rack.respond` |
+| `RACK-RFC3875-PATH-INFO-RESTRICTED` | [RFC 3875 §4.1.5](rfc3875/section-4.1.5.md) | `RackProof.Rack.objectionablePath`, `RackProof.Rack.decide` |
+| `RACK-RFC3875-FIELD-REPEATED-SINGLETON` | [RFC 3875 §4.1.18](rfc3875/section-4.1.18.md) | `RackProof.Rack.decide`, `RackProof.Rack.singletonFields` |
+| `RACK-RFC3875-RESPONSE-CONTENT-TYPE-NOT-ADDED` | [RFC 3875 §6.3.1](rfc3875/section-6.3.1.md) | `RackProof.Rack.judgeWritten` |

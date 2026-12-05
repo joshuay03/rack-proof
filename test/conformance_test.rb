@@ -135,7 +135,7 @@ class ConformanceTest < Minitest::Test
     "no-space-after-colon" => "HTTP-RESPONSE-COMMON-FORM",
     "own-511" => "HTTP-RESPONSE-511-NOT-GENERATED",
     "431-unnamed" => "HTTP-RESPONSE-431-FIELD-NAMED",
-    "guess-content-type" => "RACK-RESPONSE-CONTENT-TYPE-NOT-ADDED",
+    "guess-content-type" => "RACK-RFC3875-RESPONSE-CONTENT-TYPE-NOT-ADDED",
     "undeclared-trailer" => "HTTP-RESPONSE-TRAILER-DECLARED",
     "304-content-type" => "HTTP-RESPONSE-304-NO-ADDED-METADATA",
     "get-only-field" => "HTTP-HEAD-SAME-FIELDS",

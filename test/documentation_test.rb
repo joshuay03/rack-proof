@@ -3,8 +3,9 @@
 require_relative "test_helper"
 
 # Checks that every requirement and every headline theorem in the Lean
-# specification has a section under docs/. The Varar suite (test/varar_test.rb)
-# executes the quotes and examples themselves against Lean and the oracle.
+# specification is documented under docs/, and that verbatim spec files match
+# their upstream sources. The Varar suite (test/varar_test.rb) executes the
+# spec sentences and examples themselves against Lean and the oracle.
 class DocumentationTest < Minitest::Test
   include RackProofTest
 
@@ -12,7 +13,6 @@ class DocumentationTest < Minitest::Test
 
   CATEGORY_GLOBS = {
     http: "http/*.md",
-    rack: "rack/*.md",
     security: "security.md"
   }.freeze
 
@@ -47,12 +47,41 @@ class DocumentationTest < Minitest::Test
   end
 
   def test_every_requirement_is_documented
-    %i[http rack security].each do |category|
+    %i[http security].each do |category|
       documented = documented_requirements(category)
       expected = oracle.requirements.values.select { |r| r.category == category }
 
       assert_equal expected.map(&:id).sort, documented.keys.sort, "docs/#{CATEGORY_GLOBS[category]}"
     end
+  end
+
+  def test_every_rack_requirement_is_wired_to_verbatim_spec
+    expected = oracle.requirements.values.select { |r| r.category == :rack }.map(&:id).sort
+
+    # Every Rack requirement is indexed in docs/rack/README.md.
+    readme = File.read(File.join(DOCS, "rack/README.md"), encoding: "UTF-8")
+    indexed = readme.scan(/^\| `(RACK-[A-Z0-9.-]+)` \|/).flatten.sort
+    assert_equal expected, indexed, "docs/rack/README.md index must match Lean rack requirements"
+
+    # Every Rack requirement is declared in test/varar/rack_spec.steps.rb and
+    # every bound sentence appears verbatim in its target spec document.
+    steps_source = File.read(File.join(RackProof::ROOT, "test/varar/rack_spec.steps.rb"), encoding: "UTF-8")
+    wired = steps_source.scan(/id:\s*"(RACK-[A-Z0-9.-]+)"/).flatten.sort
+    assert_equal expected, wired, "test/varar/rack_spec.steps.rb must wire every Lean rack requirement"
+  end
+
+  def test_rack_spec_is_verbatim_from_pinned_gem
+    spec = Gem::Specification.find_by_name("rack")
+    rdoc = File.read(File.join(spec.full_gem_path, "SPEC.rdoc"), encoding: "UTF-8")
+    expected_md = rdoc.lines.map do |line|
+      line = line.sub(/\A(=+)\s+/) { "#" * Regexp.last_match(1).length + " " }
+      line = line.gsub(%r{<tt>(.*?)</tt>}, "`\\1`")
+      line = line.gsub(/\{([^}]+)\}\[([^\]]+)\]/, "[\\1](\\2)")
+      line.gsub(/(?<=\A|[\s(])\+([A-Za-z_][A-Za-z0-9_?!:.\-\/]*|""|<<)\+(?=[\s.,;:)!?]|-|\z)/, "`\\1`")
+    end.join
+
+    actual_md = File.read(File.join(DOCS, "rack/SPEC.md"), encoding: "UTF-8")
+    assert_equal expected_md, actual_md, "docs/rack/SPEC.md must remain a verbatim conversion of rack's SPEC.rdoc"
   end
 
   def test_every_headline_theorem_is_explained

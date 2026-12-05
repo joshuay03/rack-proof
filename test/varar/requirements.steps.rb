@@ -155,51 +155,6 @@ module RequirementSteps
     "HTTP-SET-COOKIE-NOT-FOLDED" => Entry.new(id: "HTTP-SET-COOKIE-NOT-FOLDED", lean: [["definition", "RackProof.Rack.judgeWritten"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
     "HTTP-WEBSOCKET-SUBPROTOCOL-NOT-ADDED" => Entry.new(id: "HTTP-WEBSOCKET-SUBPROTOCOL-NOT-ADDED", lean: [["definition", "RackProof.Rack.judgeWritten"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
     "HTTP-PRECONDITION-FIELDS-DELIVERED" => Entry.new(id: "HTTP-PRECONDITION-FIELDS-DELIVERED", lean: [["definition", "RackProof.Rack.preconditionFields"], ["definition", "RackProof.Rack.expectations"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\nIf-None-Match: *\\r\\n\\r\\n", respond: nil),
-    "RACK-ENV-REQUEST-METHOD" => Entry.new(id: "RACK-ENV-REQUEST-METHOD", lean: [["definition", "RackProof.Rack.expectations"], ["theorem", "RackProof.HTTP.parseRequestLine_some"]], input: "GET /hello?name=world HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
-    "RACK-ENV-SCRIPT-NAME" => Entry.new(id: "RACK-ENV-SCRIPT-NAME", lean: [["definition", "RackProof.Rack.expectations"]], input: "GET /hello?name=world HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
-    "RACK-ENV-PATH-INFO" => Entry.new(id: "RACK-ENV-PATH-INFO", lean: [["definition", "RackProof.Rack.originParts"], ["definition", "RackProof.Rack.expectations"]], input: "GET /a%2Fb?c HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
-    "RACK-ENV-QUERY-STRING" => Entry.new(id: "RACK-ENV-QUERY-STRING", lean: [["definition", "RackProof.Rack.originParts"], ["definition", "RackProof.Rack.expectations"]], input: "GET /search?q=a?b HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
-    "RACK-ENV-SERVER-PROTOCOL" => Entry.new(id: "RACK-ENV-SERVER-PROTOCOL", lean: [["definition", "RackProof.Rack.expectations"]], input: "GET / HTTP/1.0\\r\\n\\r\\n", respond: nil),
-    "RACK-ENV-HTTP-FIELDS" => Entry.new(id: "RACK-ENV-HTTP-FIELDS", lean: [["definition", "RackProof.Rack.expectations"], ["definition", "RackProof.Rack.combined"], ["definition", "RackProof.Rack.combinedFor"], ["definition", "RackProof.Rack.envKey"], ["theorem", "RackProof.HTTP.parseFieldLine_complete"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\nAccept:  text/html \\r\\naccept: */*\\r\\n\\r\\n", respond: nil),
-    "RACK-ENV-CONTENT-FIELDS" => Entry.new(id: "RACK-ENV-CONTENT-FIELDS", lean: [["definition", "RackProof.Rack.envKey"], ["definition", "RackProof.Rack.expectations"]], input: "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nContent-Type: text/plain\\r\\nContent-Length: 2\\r\\n\\r\\nok", respond: nil),
-    "RACK-ENV-NO-HTTP-CONTENT" => Entry.new(id: "RACK-ENV-NO-HTTP-CONTENT", lean: [["definition", "RackProof.Rack.expectations"]], input: "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nContent-Type: text/plain\\r\\n\\r\\n", respond: nil),
-    "RACK-ENV-HTTP-CORRESPONDENCE" => Entry.new(id: "RACK-ENV-HTTP-CORRESPONDENCE", lean: [["definition", "RackProof.Rack.expectations"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\nX-Present: 1\\r\\n\\r\\n", respond: nil),
-    "RACK-APP-INVOKED-ONCE" => Entry.new(id: "RACK-APP-INVOKED-ONCE", lean: [["definition", "RackProof.Rack.judge"], ["theorem", "RackProof.Rack.judge_accept_sound"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
-    "RACK-RESPONSE-DELIVERED" => Entry.new(id: "RACK-RESPONSE-DELIVERED", lean: [["definition", "RackProof.Rack.judge"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
-    "RACK-METHOD-FAITHFUL" => Entry.new(id: "RACK-METHOD-FAITHFUL", lean: [["definition", "RackProof.Rack.decide"], ["definition", "RackProof.Rack.supportedMethods"]], input: "get / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
-    "RACK-OPTIONS-ASTERISK" => Entry.new(id: "RACK-OPTIONS-ASTERISK", lean: [["definition", "RackProof.Rack.decide"]], input: "OPTIONS * HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
-    "RACK-FIELD-REPEATED-SINGLETON" => Entry.new(id: "RACK-FIELD-REPEATED-SINGLETON", lean: [["definition", "RackProof.Rack.decide"], ["definition", "RackProof.Rack.singletonFields"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\nUser-Agent: a\\r\\nUser-Agent: b\\r\\n\\r\\n", respond: nil),
-    "RACK-INPUT-BODY" => Entry.new(id: "RACK-INPUT-BODY", lean: [["definition", "RackProof.Rack.frame"], ["definition", "RackProof.HTTP.decodeChunked"]], input: "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n5\\r\\nhello\\r\\n0\\r\\n\\r\\n", respond: nil),
-    "RACK-ENV-HASH" => Entry.new(id: "RACK-ENV-HASH", lean: [["definition", "RackProof.Rack.environmentFacts"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
-    "RACK-URL-SCHEME" => Entry.new(id: "RACK-URL-SCHEME", lean: [["definition", "RackProof.Rack.expectations"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
-    "RACK-URL-SCHEME-LAST-HOP" => Entry.new(id: "RACK-URL-SCHEME-LAST-HOP", lean: [["definition", "RackProof.Rack.expectations"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
-    "RACK-SERVER-NAME" => Entry.new(id: "RACK-SERVER-NAME", lean: [["definition", "RackProof.Rack.hostRegex"], ["definition", "RackProof.Rack.expectations"]], input: "GET / HTTP/1.1\\r\\nHost: [::1]:8080\\r\\n\\r\\n", respond: nil),
-    "RACK-SERVER-PORT" => Entry.new(id: "RACK-SERVER-PORT", lean: [["definition", "RackProof.Rack.expectations"]], input: "GET / HTTP/1.1\\r\\nHost: example.com:\\r\\n\\r\\n", respond: nil),
-    "RACK-CGI-BINARY" => Entry.new(id: "RACK-CGI-BINARY", lean: [["definition", "RackProof.Rack.environmentFacts"]], input: "GET /caf%C3%A9 HTTP/1.1\\r\\nHost: example.com\\r\\nX-Name: caf\\xc3\\xa9\\r\\n\\r\\n", respond: nil),
-    "RACK-INPUT-INTERFACE" => Entry.new(id: "RACK-INPUT-INTERFACE", lean: [["definition", "RackProof.Rack.environmentFacts"]], input: "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nContent-Length: 5\\r\\n\\r\\nhello", respond: nil),
-    "RACK-INPUT-EOF" => Entry.new(id: "RACK-INPUT-EOF", lean: [["definition", "RackProof.Rack.environmentFacts"]], input: "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nContent-Length: 5\\r\\n\\r\\nhello", respond: nil),
-    "RACK-ERRORS-INTERFACE" => Entry.new(id: "RACK-ERRORS-INTERFACE", lean: [["definition", "RackProof.Rack.environmentFacts"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
-    "RACK-PROTOCOL" => Entry.new(id: "RACK-PROTOCOL", lean: [["definition", "RackProof.Rack.environmentFacts"]], input: "GET /chat HTTP/1.1\\r\\nHost: example.com\\r\\nConnection: upgrade\\r\\nUpgrade: websocket\\r\\n\\r\\n", respond: nil),
-    "RACK-CALLABLES" => Entry.new(id: "RACK-CALLABLES", lean: [["definition", "RackProof.Rack.environmentFacts"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
-    "RACK-PATH-INFO-FORM" => Entry.new(id: "RACK-PATH-INFO-FORM", lean: [["definition", "RackProof.Rack.decide"], ["definition", "RackProof.Rack.decideCorrecting"]], input: "GET * HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
-    "RACK-PATH-INFO-RESTRICTED" => Entry.new(id: "RACK-PATH-INFO-RESTRICTED", lean: [["definition", "RackProof.Rack.objectionablePath"], ["definition", "RackProof.Rack.decide"]], input: "GET /a/../b HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
-    "RACK-ENV-CONTENT-LENGTH-PRESENCE" => Entry.new(id: "RACK-ENV-CONTENT-LENGTH-PRESENCE", lean: [["definition", "RackProof.Rack.frame"], ["definition", "RackProof.Rack.expectations"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
-    "RACK-ENV-CGI-STRING-VALUES" => Entry.new(id: "RACK-ENV-CGI-STRING-VALUES", lean: [["definition", "RackProof.Rack.environmentFacts"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
-    "RACK-ENV-OWN-KEYS-DOTTED" => Entry.new(id: "RACK-ENV-OWN-KEYS-DOTTED", lean: [["definition", "RackProof.Rack.cgiVariables"], ["definition", "RackProof.Rack.environmentFacts"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
-    "RACK-ENV-LOGGER" => Entry.new(id: "RACK-ENV-LOGGER", lean: [["definition", "RackProof.Rack.environmentFacts"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
-    "RACK-RESPONSE-RACK-HEADERS-HIDDEN" => Entry.new(id: "RACK-RESPONSE-RACK-HEADERS-HIDDEN", lean: [["definition", "RackProof.Rack.judgeWritten"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
-    "RACK-RESPONSE-CONTENT-TYPE-NOT-ADDED" => Entry.new(id: "RACK-RESPONSE-CONTENT-TYPE-NOT-ADDED", lean: [["definition", "RackProof.Rack.judgeWritten"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
-    "RACK-BODY-CLOSED" => Entry.new(id: "RACK-BODY-CLOSED", lean: [["definition", "RackProof.Rack.bodyFacts"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: "The application returns a \"enumerable\" body."),
-    "RACK-BODY-EACH-ONCE" => Entry.new(id: "RACK-BODY-EACH-ONCE", lean: [["definition", "RackProof.Rack.bodyFacts"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: "The application returns a \"enumerable\" body."),
-    "RACK-BODY-EACH-PREFERRED" => Entry.new(id: "RACK-BODY-EACH-PREFERRED", lean: [["definition", "RackProof.Rack.bodyFacts"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: "The application returns a \"each_and_call\" body."),
-    "RACK-BODY-NOT-CONSUMED-AFTER-CLOSE" => Entry.new(id: "RACK-BODY-NOT-CONSUMED-AFTER-CLOSE", lean: [["definition", "RackProof.Rack.bodyFacts"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: "The application returns a \"enumerable\" body."),
-    "RACK-STREAMING-BODY-CALL" => Entry.new(id: "RACK-STREAMING-BODY-CALL", lean: [["definition", "RackProof.Rack.bodyFacts"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: "The application returns a \"streaming\" body."),
-    "RACK-STREAMING-BODY-STREAM" => Entry.new(id: "RACK-STREAMING-BODY-STREAM", lean: [["definition", "RackProof.Rack.bodyFacts"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: "The application returns a \"streaming\" body."),
-    "RACK-STREAMING-BODY-WRITE" => Entry.new(id: "RACK-STREAMING-BODY-WRITE", lean: [["definition", "RackProof.Rack.respond"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: "The application returns a \"streaming\" body."),
-    "RACK-FULL-HIJACK" => Entry.new(id: "RACK-FULL-HIJACK", lean: [["definition", "RackProof.Rack.respond"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: "The application returns a \"hijack_full\" body."),
-    "RACK-PARTIAL-HIJACK" => Entry.new(id: "RACK-PARTIAL-HIJACK", lean: [["definition", "RackProof.Rack.respond"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: "The application returns a \"hijack_partial\" body."),
-    "RACK-RESPONSE-FINISHED" => Entry.new(id: "RACK-RESPONSE-FINISHED", lean: [["definition", "RackProof.Rack.bodyFacts"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: "The application appends a callable to rack.response_finished."),
-    "RACK-RESPONSE-PROTOCOL-UPGRADE" => Entry.new(id: "RACK-RESPONSE-PROTOCOL-UPGRADE", lean: [["definition", "RackProof.Rack.respond"]], input: "GET /chat HTTP/1.1\\r\\nHost: example.com\\r\\nConnection: upgrade\\r\\nUpgrade: websocket\\r\\n\\r\\n", respond: "The application asks to switch to \"websocket\"."),
     "SEC-REQUEST-LINE-SYNTAX" => Entry.new(id: "SEC-REQUEST-LINE-SYNTAX", lean: [["definition", "RackProof.HTTP.parseRequestLine"], ["theorem", "RackProof.HTTP.parseRequestLine_some"], ["definition", "RackProof.Rack.lenientRequestLine"]], input: "GET /\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
     "SEC-TARGET-CONTROL-OCTET" => Entry.new(id: "SEC-TARGET-CONTROL-OCTET", lean: [["definition", "RackProof.Rack.decide"], ["definition", "RackProof.Rack.isControl"]], input: "GET /a\\x01b HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
     "SEC-FIELD-LINE-SYNTAX" => Entry.new(id: "SEC-FIELD-LINE-SYNTAX", lean: [["definition", "RackProof.HTTP.parseFieldLine"], ["theorem", "RackProof.HTTP.parseFieldLine_some"], ["definition", "RackProof.Rack.lenientFields"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\nnot a field line\\r\\n\\r\\n", respond: nil),
@@ -308,30 +263,23 @@ steps(-> { {} }) do
   sensor("The authority component is preceded by a double slash \\(\"\\/\\/\"\\) and is terminated by the next slash \\(\"\\/\"\\), question mark \\(\"?\"\\), or number sign \\(\"#\"\\) character, or by the end of the URI.") do |_state|
     RequirementSteps.verify!("HTTP-REQUEST-TARGET-INVALID")
     RequirementSteps.verify!("HTTP-TARGET-ABSOLUTE-FORM")
-    RequirementSteps.verify!("RACK-ENV-PATH-INFO")
-    RequirementSteps.verify!("RACK-ENV-QUERY-STRING")
     nil
   end
   sensor("A recipient MUST parse an HTTP message as a sequence of octets in an encoding that is a superset of US-ASCII [USASCII].") do |_state|
     RequirementSteps.verify!("HTTP-REQUEST-TARGET-INVALID")
-    RequirementSteps.verify!("RACK-ENV-HTTP-FIELDS")
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
     nil
   end
   sensor("URI = scheme \":\" hier-part [ \"?\" query ] [ \"#\" fragment ] hier-part = \"\\/\\/\" authority path-abempty \\/ path-absolute \\/ path-rootless \\/ path-empty The scheme and path components are required, though the path may be empty \\(no characters\\).") do |_state|
     RequirementSteps.verify!("HTTP-REQUEST-TARGET-INVALID")
     RequirementSteps.verify!("HTTP-TARGET-ABSOLUTE-FORM")
-    RequirementSteps.verify!("RACK-ENV-PATH-INFO")
     nil
   end
   sensor("When authority is present, the path must either be empty or begin with a slash \\(\"\\/\"\\) character.") do |_state|
     RequirementSteps.verify!("HTTP-REQUEST-TARGET-INVALID")
-    RequirementSteps.verify!("RACK-ENV-PATH-INFO")
     nil
   end
   sensor("If a URI contains an authority component, then the path component must either be empty or begin with a slash \\(\"\\/\"\\) character.") do |_state|
     RequirementSteps.verify!("HTTP-REQUEST-TARGET-INVALID")
-    RequirementSteps.verify!("RACK-ENV-PATH-INFO")
     nil
   end
   sensor("Non-ASCII characters must first be encoded according to UTF-8 [STD63], and then each octet of the corresponding UTF-8 sequence must be percent-encoded to be represented as URI characters.") do |_state|
@@ -443,8 +391,6 @@ steps(-> { {} }) do
     RequirementSteps.verify!("HTTP-CHUNKED-MALFORMED")
     RequirementSteps.verify!("HTTP-CHUNK-SIZE-OVERFLOW")
     RequirementSteps.verify!("HTTP-CHUNK-EXT-IGNORED")
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    RequirementSteps.verify!("RACK-INPUT-BODY")
     nil
   end
   sensor("When a server listening only for HTTP request messages, or processing what appears from the start-line to be an HTTP request message, receives a sequence of octets that does not match the HTTP-message grammar aside from the robustness exceptions listed above, the server SHOULD respond with a 400 \\(Bad Request\\) response and close the connection.") do |_state|
@@ -459,8 +405,6 @@ steps(-> { {} }) do
   sensor("At a minimum, a recipient MUST be able to parse and process protocol element lengths that are at least as long as the values that it generates for those same protocol elements in other messages.") do |_state|
     RequirementSteps.verify!("HTTP-CHUNK-SIZE-OVERFLOW")
     RequirementSteps.verify!("HTTP-CONTENT-LENGTH-OVERFLOW")
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    RequirementSteps.verify!("RACK-INPUT-BODY")
     nil
   end
   sensor("A recipient MUST ignore unrecognized chunk extensions.") do |_state|
@@ -478,8 +422,6 @@ steps(-> { {} }) do
   sensor("An implementation which does not include a particular option MUST be prepared to interoperate with another implementation which does include the option, though perhaps with reduced functionality.") do |_state|
     RequirementSteps.verify!("HTTP-CHUNK-EXT-IGNORED")
     RequirementSteps.verify!("HTTP-PIPELINE-ORDER")
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    RequirementSteps.verify!("RACK-INPUT-BODY")
     nil
   end
   sensor("A recipient MUST NOT merge a trailer field into a header section unless the recipient understands the corresponding header field definition and that definition explicitly permits and defines how trailer field values can be safely merged.") do |_state|
@@ -500,14 +442,10 @@ steps(-> { {} }) do
   end
   sensor("The proper use and limitations of trailer fields are defined in Section 6.5 of [HTTP].") do |_state|
     RequirementSteps.verify!("HTTP-TRAILER-NOT-MERGED")
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    RequirementSteps.verify!("RACK-INPUT-BODY")
     nil
   end
   sensor("Since there is no predefined limit to the length of content, a recipient MUST anticipate potentially large decimal numerals and prevent parsing errors due to integer conversion overflows or precision loss due to integer conversion \\(Section 17.5\\).") do |_state|
     RequirementSteps.verify!("HTTP-CONTENT-LENGTH-OVERFLOW")
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    RequirementSteps.verify!("RACK-INPUT-BODY")
     nil
   end
   sensor("Optionally, the least-significant two pieces may instead be represented in IPv4 address textual format.") do |_state|
@@ -536,10 +474,6 @@ steps(-> { {} }) do
   end
   sensor("When a specific version of HTTP allows such whitespace to appear in a message, a field parsing implementation MUST exclude such whitespace prior to evaluating the field value.") do |_state|
     RequirementSteps.verify!("HTTP-CONNECTION-CLOSE")
-    RequirementSteps.verify!("RACK-ENV-HTTP-FIELDS")
-    RequirementSteps.verify!("RACK-ENV-CONTENT-FIELDS")
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    RequirementSteps.verify!("RACK-INPUT-BODY")
     nil
   end
   sensor("The server SHOULD send a \"close\" connection option in its final response on that connection.") do |_state|
@@ -554,7 +488,6 @@ steps(-> { {} }) do
     RequirementSteps.verify!("HTTP-1.0-CLOSE")
     RequirementSteps.verify!("HTTP-NO-1XX-TO-1.0")
     RequirementSteps.verify!("HTTP-NO-CHUNKED-TO-1.0")
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
     nil
   end
   sensor("Regardless, the server MUST close the connection after responding to such a request to avoid the potential attacks.") do |_state|
@@ -581,8 +514,6 @@ steps(-> { {} }) do
   end
   sensor("This specification defines a number of standardized methods that are commonly used in HTTP, as outlined by the following table.") do |_state|
     RequirementSteps.verify!("HTTP-HEAD-NO-CONTENT")
-    RequirementSteps.verify!("RACK-ENV-REQUEST-METHOD")
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
     nil
   end
   sensor("The HEAD method is identical to GET except that the server must not return any Entity-Body in the response.") do |_state|
@@ -606,12 +537,10 @@ steps(-> { {} }) do
     RequirementSteps.verify!("HTTP-NO-CONTENT-STATUS")
     RequirementSteps.verify!("HTTP-NO-1XX-TO-1.0")
     RequirementSteps.verify!("HTTP-NO-CHUNKED-TO-1.0")
-    RequirementSteps.verify!("RACK-RESPONSE-DELIVERED")
     nil
   end
   sensor("The message-body SHOULD be sent unmodified to the client, except for HEAD requests or any required transfer-codings, content-codings or charset conversions.") do |_state|
     RequirementSteps.verify!("HTTP-HEAD-NO-CONTENT")
-    RequirementSteps.verify!("RACK-RESPONSE-DELIVERED")
     nil
   end
   sensor("A server MAY send a Content-Length header field in a response to a HEAD request \\(Section 9.3.2\\); a server MUST NOT send Content-Length in such a response unless its field value equals the decimal number of octets that would have been sent in the content of a response if the same request had used the GET method.") do |_state|
@@ -666,12 +595,10 @@ steps(-> { {} }) do
   end
   sensor("Response = Simple-Response | Full-Response Simple-Response = [ Entity-Body ] Full-Response = Status-Line ; Section 6.1 *\\( General-Header ; Section 4.3 | Response-Header ; Section 6.2 | Entity-Header \\) ; Section 7.1 CRLF [ Entity-Body ] ; Section 7.2 A Simple-Response should only be sent in response to an HTTP\\/0.9 Simple-Request or if the server only supports the more limited HTTP\\/0.9 protocol.") do |_state|
     RequirementSteps.verify!("HTTP-RESPONSE-VERSION")
-    RequirementSteps.verify!("RACK-RESPONSE-DELIVERED")
     nil
   end
   sensor("This MAY differ from the protocol version used by the server in its communication with the client.") do |_state|
     RequirementSteps.verify!("HTTP-RESPONSE-VERSION")
-    RequirementSteps.verify!("RACK-ENV-SERVER-PROTOCOL")
     nil
   end
   sensor("A server that receives a request header field line, field value, or set of fields larger than it wishes to process MUST respond with an appropriate 4xx \\(Client Error\\) status code.") do |_state|
@@ -692,7 +619,6 @@ steps(-> { {} }) do
   end
   sensor("An origin server that receives a request method that is unrecognized or not implemented SHOULD respond with the 501 \\(Not Implemented\\) status code.") do |_state|
     RequirementSteps.verify!("HTTP-METHOD-NOT-IMPLEMENTED")
-    RequirementSteps.verify!("RACK-METHOD-FAITHFUL")
     nil
   end
   sensor("A server that receives a method longer than any that it implements SHOULD respond with a 501 \\(Not Implemented\\) status code.") do |_state|
@@ -1029,12 +955,10 @@ steps(-> { {} }) do
   end
   sensor("A server that sends a 426 \\(Upgrade Required\\) response MUST send an Upgrade header field to indicate the acceptable protocols, in order of descending preference.") do |_state|
     RequirementSteps.verify!("HTTP-UPGRADE-426")
-    RequirementSteps.verify!("RACK-RESPONSE-DELIVERED")
     nil
   end
   sensor("The server MUST send an Upgrade header field in a 426 response to indicate the required protocol\\(s\\) \\(Section 7.8\\).") do |_state|
     RequirementSteps.verify!("HTTP-UPGRADE-426")
-    RequirementSteps.verify!("RACK-RESPONSE-DELIVERED")
     nil
   end
   sensor("The 511 status SHOULD NOT be generated by origin servers; it is intended for use by intercepting proxies that are interposed as a means of controlling access to the network.") do |_state|
@@ -1147,7 +1071,6 @@ steps(-> { {} }) do
   end
   sensor("* A server that sends a 100 \\(Continue\\) response MUST ultimately send a final status code, once it receives and processes the request content, unless the connection is closed prematurely.") do |_state|
     RequirementSteps.verify!("HTTP-EXPECT-CONTINUE")
-    RequirementSteps.verify!("RACK-RESPONSE-DELIVERED")
     nil
   end
   sensor("Upon receiving an HTTP\\/1.1 \\(or later\\) request that has a method, target URI, and complete header section that contains a 100-continue expectation and an indication that request content will follow, an origin server MUST send either: * an immediate response with a final status code, if that status can be determined by examining just the method, target URI, and header fields, or * an immediate 100 \\(Continue\\) response to encourage the client to send the request content.") do |_state|
@@ -1220,628 +1143,6 @@ steps(-> { {} }) do
   end
   sensor("A server that receives an If-Range header field on a Range request MUST evaluate the condition per Section 13.2 prior to performing the method.") do |_state|
     RequirementSteps.verify!("HTTP-PRECONDITION-FIELDS-DELIVERED")
-    nil
-  end
-  sensor("The HTTP request method, such as \"GET\" or \"POST\".") do |_state|
-    RequirementSteps.verify!("RACK-ENV-REQUEST-METHOD")
-    RequirementSteps.verify!("RACK-METHOD-FAITHFUL")
-    nil
-  end
-  sensor("The request method is case-sensitive.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-REQUEST-METHOD")
-    RequirementSteps.verify!("RACK-METHOD-FAITHFUL")
-    nil
-  end
-  sensor("The environment is required to include these variables, adopted from The Common Gateway Interface \\(CGI\\), except when they'd be empty, but see below.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-REQUEST-METHOD")
-    RequirementSteps.verify!("RACK-ENV-SCRIPT-NAME")
-    RequirementSteps.verify!("RACK-SERVER-NAME")
-    RequirementSteps.verify!("RACK-SERVER-PORT")
-    RequirementSteps.verify!("RACK-ENV-CONTENT-LENGTH-PRESENCE")
-    nil
-  end
-  sensor("A recipient MUST interpret a received protocol element according to the semantics defined for it by this specification, including extensions to this specification, unless the recipient has determined \\(through experience or configuration\\) that the sender incorrectly implements what is implied by those semantics.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-REQUEST-METHOD")
-    RequirementSteps.verify!("RACK-ENV-PATH-INFO")
-    RequirementSteps.verify!("RACK-ENV-QUERY-STRING")
-    RequirementSteps.verify!("RACK-ENV-SERVER-PROTOCOL")
-    RequirementSteps.verify!("RACK-ENV-HTTP-FIELDS")
-    RequirementSteps.verify!("RACK-ENV-CONTENT-FIELDS")
-    RequirementSteps.verify!("RACK-INPUT-BODY")
-    nil
-  end
-  sensor("However, an origin server MUST NOT use such context information to alter the request semantics.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-REQUEST-METHOD")
-    RequirementSteps.verify!("RACK-ENV-PATH-INFO")
-    RequirementSteps.verify!("RACK-ENV-QUERY-STRING")
-    nil
-  end
-  sensor("The server MUST perform translations and protocol conversions on the client request data required by this specification.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-REQUEST-METHOD")
-    RequirementSteps.verify!("RACK-ENV-PATH-INFO")
-    RequirementSteps.verify!("RACK-ENV-QUERY-STRING")
-    RequirementSteps.verify!("RACK-ENV-SERVER-PROTOCOL")
-    RequirementSteps.verify!("RACK-ENV-HTTP-FIELDS")
-    RequirementSteps.verify!("RACK-ENV-CONTENT-FIELDS")
-    RequirementSteps.verify!("RACK-ENV-NO-HTTP-CONTENT")
-    RequirementSteps.verify!("RACK-INPUT-BODY")
-    nil
-  end
-  sensor("Meta-variable values MUST be considered case-sensitive except as noted otherwise.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-REQUEST-METHOD")
-    RequirementSteps.verify!("RACK-ENV-PATH-INFO")
-    RequirementSteps.verify!("RACK-ENV-QUERY-STRING")
-    RequirementSteps.verify!("RACK-ENV-SERVER-PROTOCOL")
-    RequirementSteps.verify!("RACK-ENV-HTTP-FIELDS")
-    RequirementSteps.verify!("RACK-ENV-CONTENT-FIELDS")
-    nil
-  end
-  sensor("The representation of the characters in the meta-variables is system-defined; the server MUST convert values to that representation.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-REQUEST-METHOD")
-    RequirementSteps.verify!("RACK-ENV-PATH-INFO")
-    RequirementSteps.verify!("RACK-ENV-QUERY-STRING")
-    RequirementSteps.verify!("RACK-ENV-SERVER-PROTOCOL")
-    RequirementSteps.verify!("RACK-ENV-HTTP-FIELDS")
-    RequirementSteps.verify!("RACK-ENV-CONTENT-FIELDS")
-    nil
-  end
-  sensor("The REQUEST_METHOD meta-variable MUST be set to the method which should be used by the script to process the request, as described in section 4.3.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-REQUEST-METHOD")
-    RequirementSteps.verify!("RACK-METHOD-FAITHFUL")
-    nil
-  end
-  sensor("The initial portion of the request URL's path that corresponds to the application object, so that the application knows its virtual location.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-SCRIPT-NAME")
-    nil
-  end
-  sensor("In addition, SCRIPT_NAME MUST not be \\/, but instead be empty, and one of SCRIPT_NAME or PATH_INFO must be set, e.g. PATH_INFO can be \\/ if SCRIPT_NAME is empty.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-SCRIPT-NAME")
-    nil
-  end
-  sensor("MAY preserve the URI in the particular client request; or 2.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-SCRIPT-NAME")
-    RequirementSteps.verify!("RACK-ENV-PATH-INFO")
-    nil
-  end
-  sensor("This MUST have the property that if the client had accessed this URI instead, then the script would have been executed with the same values for the SCRIPT_NAME, PATH_INFO and QUERY_STRING meta-variables.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-SCRIPT-NAME")
-    RequirementSteps.verify!("RACK-ENV-PATH-INFO")
-    RequirementSteps.verify!("RACK-ENV-QUERY-STRING")
-    nil
-  end
-  sensor("The SCRIPT_NAME variable MUST be set to a URI path \\(not URL-encoded\\) which could identify the CGI script \\(rather than the script's output\\).") do |_state|
-    RequirementSteps.verify!("RACK-ENV-SCRIPT-NAME")
-    nil
-  end
-  sensor("If non-empty, the string must start with \\/, but should not end with \\/.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-SCRIPT-NAME")
-    nil
-  end
-  sensor("The remainder of the request URL's \"path\", designating the virtual \"location\" of the request's target within the application.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-PATH-INFO")
-    nil
-  end
-  sensor("Otherwise, PATH_INFO must start with a \\/ and must not include a fragment part starting with # \\(origin-form\\).") do |_state|
-    RequirementSteps.verify!("RACK-ENV-PATH-INFO")
-    RequirementSteps.verify!("RACK-PATH-INFO-FORM")
-    nil
-  end
-  sensor("The Request-URI is transmitted as an encoded string, where some characters may be escaped using the \"% HEX HEX\" encoding defined by RFC 1738 [4].") do |_state|
-    RequirementSteps.verify!("RACK-ENV-PATH-INFO")
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    nil
-  end
-  sensor("In any particular context, a sub-set of these characters will be reserved; the other characters from this set MUST NOT be encoded when a string is URL-encoded in that context.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-PATH-INFO")
-    RequirementSteps.verify!("RACK-ENV-QUERY-STRING")
-    nil
-  end
-  sensor("PATH_INFO = \"\" | \\( \"\\/\" path \\) path = lsegment *\\( \"\\/\" lsegment \\) lsegment = *lchar lchar = <any TEXT or CTL except \"\\/\"> The value is considered case-sensitive and the server MUST preserve the case of the path as presented in the request URI.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-PATH-INFO")
-    nil
-  end
-  sensor("If a reserved character is found in a URI component and no delimiting role is known for that character, then it must be interpreted as representing the data octet corresponding to that character's encoding in US-ASCII.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-PATH-INFO")
-    RequirementSteps.verify!("RACK-ENV-QUERY-STRING")
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    nil
-  end
-  sensor("When a URI is dereferenced, the components and subcomponents significant to the scheme-specific dereferencing process \\(if any\\) must be parsed and separated before the percent-encoded octets within those components can be safely decoded, as otherwise the data may be mistaken for component delimiters.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-PATH-INFO")
-    RequirementSteps.verify!("RACK-ENV-QUERY-STRING")
-    nil
-  end
-  sensor("Implementations must not percent-encode or decode the same string more than once, as decoding an already decoded string might lead to misinterpreting a percent data octet as the beginning of a percent-encoding, or vice versa in the case of percent-encoding an already percent-encoded string.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-PATH-INFO")
-    RequirementSteps.verify!("RACK-ENV-QUERY-STRING")
-    nil
-  end
-  sensor("Applications must split the URI into its components and subcomponents prior to decoding the octets, as otherwise the decoded octets might be mistaken for delimiters.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-PATH-INFO")
-    RequirementSteps.verify!("RACK-ENV-QUERY-STRING")
-    nil
-  end
-  sensor("CONNECT and OPTIONS requests must not have PATH_INFO set to a URI \\(absolute-form\\).") do |_state|
-    RequirementSteps.verify!("RACK-ENV-PATH-INFO")
-    nil
-  end
-  sensor("The portion of the request URL that follows the ?") do |_state|
-    RequirementSteps.verify!("RACK-ENV-QUERY-STRING")
-    nil
-  end
-  sensor("The query component is indicated by the first question mark \\(\"?\"\\) character and terminated by a number sign \\(\"#\"\\) character or by the end of the URI.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-QUERY-STRING")
-    RequirementSteps.verify!("RACK-PATH-INFO-FORM")
-    nil
-  end
-  sensor("The server MUST set this variable; if the Script-URI does not include a query component, the QUERY_STRING MUST be defined as an empty string \\(\"\"\\).") do |_state|
-    RequirementSteps.verify!("RACK-ENV-QUERY-STRING")
-    nil
-  end
-  sensor("The HTTP version used for the request.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-SERVER-PROTOCOL")
-    nil
-  end
-  sensor("The SERVER_PROTOCOL variable MUST be set to the name and version of the application protocol used for this CGI request.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-SERVER-PROTOCOL")
-    nil
-  end
-  sensor("A well-known value for SERVER_PROTOCOL which the server MAY use is \"INCLUDED\", which signals that the current document is being included as part of a composite document, rather than being the direct target of the client request.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-SERVER-PROTOCOL")
-    nil
-  end
-  sensor("Unless specified above, the environment can contain any number of additional headers, each starting with HTTP_.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-HTTP-FIELDS")
-    nil
-  end
-  sensor("If multiple header fields with the same field-name are received then the server MUST rewrite them as a single value having the same semantics.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-HTTP-FIELDS")
-    RequirementSteps.verify!("RACK-FIELD-REPEATED-SINGLETON")
-    nil
-  end
-  sensor("The field line value does not include that leading or trailing whitespace: OWS occurring before the first non-whitespace octet of the field line value, or after the last non-whitespace octet of the field line value, is excluded by parsers when extracting the field line value from a field line.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-HTTP-FIELDS")
-    nil
-  end
-  sensor("A recipient MAY combine multiple field lines within a field section that have the same field name into one field line, without changing the semantics of the message, by appending each subsequent field line value to the initial field line value in order, separated by a comma \\(\",\"\\) and optional whitespace \\(OWS, defined in Section 5.6.3\\).") do |_state|
-    RequirementSteps.verify!("RACK-ENV-HTTP-FIELDS")
-    nil
-  end
-  sensor("A recipient SHOULD treat other allowed octets in field content \\(i.e., obs-text\\) as opaque data.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-HTTP-FIELDS")
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    nil
-  end
-  sensor("A recipient MAY ignore a Max-Forwards header field received with any other request methods.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-HTTP-FIELDS")
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    nil
-  end
-  sensor("A server MAY ignore a received Upgrade header field if it wishes to continue using the current protocol on that connection.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-HTTP-FIELDS")
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    RequirementSteps.verify!("RACK-RESPONSE-DELIVERED")
-    nil
-  end
-  sensor("Since there is no predefined limit to the length of content, recipients MUST anticipate potentially large decimal numerals and prevent parsing errors due to integer conversion overflows.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-HTTP-FIELDS")
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    RequirementSteps.verify!("RACK-RESPONSE-DELIVERED")
-    nil
-  end
-  sensor("Words of *TEXT may contain octets from character sets other than US-ASCII.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-HTTP-FIELDS")
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    nil
-  end
-  sensor("It must be possible to combine the multiple header fields into one \"field-name: field-value\" pair, without changing the semantics of the message, by appending each subsequent field-value to the first, each separated by a comma.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-HTTP-FIELDS")
-    nil
-  end
-  sensor("It is not possible to specify a pragma for a specific recipient; however, any pragma directive not relevant to a recipient should be ignored by that recipient.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-HTTP-FIELDS")
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    nil
-  end
-  sensor("The server MAY also function in a 'non-transparent' manner, modifying the request or response in order to provide some additional service, such as media type transformation or protocol reduction.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-HTTP-FIELDS")
-    RequirementSteps.verify!("RACK-RESPONSE-DELIVERED")
-    RequirementSteps.verify!("RACK-INPUT-BODY")
-    nil
-  end
-  sensor("The server SHOULD set meta-variables specific to the protocol and scheme for the request.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-HTTP-FIELDS")
-    RequirementSteps.verify!("RACK-ENV-HTTP-CORRESPONDENCE")
-    nil
-  end
-  sensor("Note that like other HTTP header fields, this header field MAY be split or combined across multiple lines.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-HTTP-FIELDS")
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    nil
-  end
-  sensor("The |Sec-WebSocket-Extensions| header field MAY appear multiple times in an HTTP request \\(which is logically the same as a single |Sec-WebSocket-Extensions| header field that contains all values.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-HTTP-FIELDS")
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    nil
-  end
-  sensor("The |Sec-WebSocket-Protocol| header field MAY appear multiple times in an HTTP request \\(which is logically the same as a single |Sec-WebSocket-Protocol| header field that contains all values\\).") do |_state|
-    RequirementSteps.verify!("RACK-ENV-HTTP-FIELDS")
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    nil
-  end
-  sensor("If there is an unprocessed cookie in the cookie-list, output the characters %x3B and %x20 \\(\"; \"\\).") do |_state|
-    RequirementSteps.verify!("RACK-ENV-HTTP-FIELDS")
-    nil
-  end
-  sensor("Instead, the keys CONTENT_TYPE and CONTENT_LENGTH must be used.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-CONTENT-FIELDS")
-    nil
-  end
-  sensor("The length of the request body, if any.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-CONTENT-FIELDS")
-    nil
-  end
-  sensor("The server MUST set this meta-variable if an HTTP Content-Type field is present in the client request header.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-CONTENT-FIELDS")
-    nil
-  end
-  sensor("If the server receives a request with an attached entity but no Content-Type header field, it MAY attempt to determine the correct content type, otherwise it should omit this meta-variable.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-CONTENT-FIELDS")
-    nil
-  end
-  sensor("Any recipient along the request\\/response chain MAY decode the received transfer coding\\(s\\) or apply additional transfer coding\\(s\\) to the message body, assuming that corresponding changes are made to the Transfer-Encoding field value.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-CONTENT-FIELDS")
-    RequirementSteps.verify!("RACK-INPUT-BODY")
-    nil
-  end
-  sensor("The type\\/subtype MAY be followed by semicolon-delimited parameters \\(Section 5.6.6\\) in the form of name\\/value pairs.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-CONTENT-FIELDS")
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    nil
-  end
-  sensor("HTTP uses Internet Media Types [13] in the Content-Type header field \\(Section 10.5\\) in order to provide open and extensible data typing.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-CONTENT-FIELDS")
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    nil
-  end
-  sensor("The server MUST make at least that many bytes available for the script to read.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-CONTENT-FIELDS")
-    RequirementSteps.verify!("RACK-INPUT-BODY")
-    nil
-  end
-  sensor("For compatibility with the CGI specifiction, the environment must not contain the keys HTTP_CONTENT_TYPE or HTTP_CONTENT_LENGTH.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-NO-HTTP-CONTENT")
-    nil
-  end
-  sensor("The presence or absence of these variables should correspond with the presence or absence of the appropriate HTTP header in the request, and those headers have no specific interpretation or validation by the Rack specification.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-HTTP-CORRESPONDENCE")
-    nil
-  end
-  sensor("Other recipients SHOULD ignore unrecognized header and trailer fields.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-HTTP-CORRESPONDENCE")
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    RequirementSteps.verify!("RACK-INPUT-BODY")
-    nil
-  end
-  sensor("Unrecognized header fields should be ignored by the recipient and forwarded by proxies.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-HTTP-CORRESPONDENCE")
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    nil
-  end
-  sensor("A Rack application is a Ruby object that responds to call.") do |_state|
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    nil
-  end
-  sensor("Requirements for servers: * A server that receives a 100-continue expectation in an HTTP\\/1.0 request MUST ignore that expectation.") do |_state|
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    RequirementSteps.verify!("RACK-INPUT-BODY")
-    nil
-  end
-  sensor("A recipient MUST be able to parse the chunked transfer coding \\(Section 7.1\\) because it plays a crucial role in framing messages when the content size is not known in advance.") do |_state|
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    RequirementSteps.verify!("RACK-INPUT-BODY")
-    nil
-  end
-  sensor("The chunked transfer coding wraps content in order to transfer it as a series of chunks, each with its own size indicator, followed by an OPTIONAL trailer section containing trailer fields.") do |_state|
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    RequirementSteps.verify!("RACK-INPUT-BODY")
-    nil
-  end
-  sensor("HTTP applications must accept CRLF, bare CR, and bare LF as being representative of a line break in text media received via HTTP.") do |_state|
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    RequirementSteps.verify!("RACK-INPUT-BODY")
-    nil
-  end
-  sensor("Closing the connection cannot be used to indicate the end of a request body, since it leaves no possibility for the server to send back a response.") do |_state|
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    RequirementSteps.verify!("RACK-INPUT-BODY")
-    nil
-  end
-  sensor("If an If-Modified-Since header field is included with a HEAD request, it should be ignored.") do |_state|
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    RequirementSteps.verify!("RACK-RESPONSE-DELIVERED")
-    nil
-  end
-  sensor("The Allow header field is not permitted in a request using the POST method, and thus should be ignored if it is received as part of a POST entity.") do |_state|
-    RequirementSteps.verify!("RACK-APP-INVOKED-ONCE")
-    RequirementSteps.verify!("RACK-INPUT-BODY")
-    nil
-  end
-  sensor("Outgoing HTTP responses are generated from the response tuple generated by the application.") do |_state|
-    RequirementSteps.verify!("RACK-RESPONSE-DELIVERED")
-    nil
-  end
-  sensor("Content-Encoding = #content-coding An example of its use is Content-Encoding: gzip If one or more encodings have been applied to a representation, the sender that applied the encodings MUST generate a Content-Encoding header field that lists the content codings in the order in which they were applied.") do |_state|
-    RequirementSteps.verify!("RACK-RESPONSE-DELIVERED")
-    nil
-  end
-  sensor("The server MAY remove any such header fields returned by the client.") do |_state|
-    RequirementSteps.verify!("RACK-RESPONSE-DELIVERED")
-    nil
-  end
-  sensor("The server MAY ignore \\(and delete\\) any unrecognised header fields with names beginning \"X-CGI-\" that are received from the script.") do |_state|
-    RequirementSteps.verify!("RACK-RESPONSE-DELIVERED")
-    nil
-  end
-  sensor("The server MUST translate the header data from the CGI header syntax to the HTTP header syntax if these differ.") do |_state|
-    RequirementSteps.verify!("RACK-RESPONSE-DELIVERED")
-    nil
-  end
-  sensor("The server MUST read all the data provided by the script, until the script signals the end of the message-body by way of an end-of-file condition.") do |_state|
-    RequirementSteps.verify!("RACK-RESPONSE-DELIVERED")
-    nil
-  end
-  sensor("The server MAY decide that some methods are not appropriate or permitted for a script, and may handle the methods itself or return an error to the client.") do |_state|
-    RequirementSteps.verify!("RACK-METHOD-FAITHFUL")
-    nil
-  end
-  sensor("All other methods are OPTIONAL.") do |_state|
-    RequirementSteps.verify!("RACK-METHOD-FAITHFUL")
-    nil
-  end
-  sensor("An origin server MAY accept a CONNECT request, but most origin servers do not implement CONNECT.") do |_state|
-    RequirementSteps.verify!("RACK-METHOD-FAITHFUL")
-    nil
-  end
-  sensor("The \"asterisk-form\" of request-target is only used for a server-wide OPTIONS request \\(Section 9.3.7 of [HTTP]\\).") do |_state|
-    RequirementSteps.verify!("RACK-OPTIONS-ASTERISK")
-    nil
-  end
-  sensor("Only OPTIONS requests may have PATH_INFO set to * \\(asterisk-form\\).") do |_state|
-    RequirementSteps.verify!("RACK-OPTIONS-ASTERISK")
-    nil
-  end
-  sensor("a sender MUST NOT generate multiple field lines with the same name in a message \\(whether in the headers or trailers\\) or append a field line when a field line of the same name already exists in the message, unless that field's definition allows multiple field line values to be recombined as a comma-separated list") do |_state|
-    RequirementSteps.verify!("RACK-FIELD-REPEATED-SINGLETON")
-    nil
-  end
-  sensor("The |Sec-WebSocket-Key| header field MUST NOT appear more than once in an HTTP request.") do |_state|
-    RequirementSteps.verify!("RACK-FIELD-REPEATED-SINGLETON")
-    nil
-  end
-  sensor("However, the |Sec-WebSocket-Version| header field MUST NOT appear more than once in an HTTP request.") do |_state|
-    RequirementSteps.verify!("RACK-FIELD-REPEATED-SINGLETON")
-    nil
-  end
-  sensor("The input stream is an IO-like object which contains the raw HTTP request data.") do |_state|
-    RequirementSteps.verify!("RACK-INPUT-BODY")
-    nil
-  end
-  sensor("If a valid Content-Length header field is present without Transfer-Encoding, its decimal value defines the expected message body length in octets.") do |_state|
-    RequirementSteps.verify!("RACK-INPUT-BODY")
-    nil
-  end
-  sensor("As transfer-codings are not supported on the request-body, the server MUST remove any such codings from the message-body, and recalculate the CONTENT_LENGTH.") do |_state|
-    RequirementSteps.verify!("RACK-INPUT-BODY")
-    nil
-  end
-  sensor("The multipart types registered by IANA [15] do not have any special meaning for HTTP\\/1.0, though user agents may need to understand each type in order to correctly interpret the purpose of each body-part.") do |_state|
-    RequirementSteps.verify!("RACK-INPUT-BODY")
-    nil
-  end
-  sensor("The server MAY signal an end-of-file condition after CONTENT_LENGTH bytes have been read or it MAY supply extension data.") do |_state|
-    RequirementSteps.verify!("RACK-INPUT-BODY")
-    nil
-  end
-  sensor("For non-parsed header \\(NPH\\) scripts \\(section 5\\), the server SHOULD attempt to ensure that the data supplied to the script is precisely as supplied by the client and is unaltered by the server.") do |_state|
-    RequirementSteps.verify!("RACK-INPUT-BODY")
-    nil
-  end
-  sensor("It MAY also remove content-codings from the message-body.") do |_state|
-    RequirementSteps.verify!("RACK-INPUT-BODY")
-    nil
-  end
-  sensor("The environment must be an unfrozen Hash.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-HASH")
-    nil
-  end
-  sensor("All environment keys must be strings.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-HASH")
-    nil
-  end
-  sensor("The URL scheme, which must be one of http, https, ws or wss.") do |_state|
-    RequirementSteps.verify!("RACK-URL-SCHEME")
-    nil
-  end
-  sensor("An implementation should accept uppercase letters as equivalent to lowercase in scheme names \\(e.g., allow \"HTTP\" as well as \"http\"\\) for the sake of robustness but should only produce lowercase scheme names for consistency.") do |_state|
-    RequirementSteps.verify!("RACK-URL-SCHEME")
-    nil
-  end
-  sensor("The scheme should be set according to the last hop.") do |_state|
-    RequirementSteps.verify!("RACK-URL-SCHEME-LAST-HOP")
-    nil
-  end
-  sensor("For example, if a client makes a request to a reverse proxy over HTTPS, but the connection between the reverse proxy and the server is over plain HTTP, the reverse proxy should set rack.url_scheme to http.") do |_state|
-    RequirementSteps.verify!("RACK-URL-SCHEME-LAST-HOP")
-    nil
-  end
-  sensor("Must be a valid host, as defined by RFC3986.") do |_state|
-    RequirementSteps.verify!("RACK-SERVER-NAME")
-    nil
-  end
-  sensor("The SERVER_NAME variable MUST be set to the name of the server host to which the client request is directed.") do |_state|
-    RequirementSteps.verify!("RACK-SERVER-NAME")
-    nil
-  end
-  sensor("It must consist of digits only.") do |_state|
-    RequirementSteps.verify!("RACK-SERVER-PORT")
-    RequirementSteps.verify!("RACK-ENV-CONTENT-LENGTH-PRESENCE")
-    nil
-  end
-  sensor("SERVER_PORT = server-port server-port = 1*digit Note that this variable MUST be set, even if the port is the default port for the scheme and could otherwise be omitted from a URI.") do |_state|
-    RequirementSteps.verify!("RACK-SERVER-PORT")
-    nil
-  end
-  sensor("If the values for CGI keys contain non-ASCII characters, they should use ASCII-8BIT encoding.") do |_state|
-    RequirementSteps.verify!("RACK-CGI-BINARY")
-    nil
-  end
-  sensor("When applicable, its external encoding must be ASCII-8BIT and it must be opened in binary mode.") do |_state|
-    RequirementSteps.verify!("RACK-INPUT-INTERFACE")
-    nil
-  end
-  sensor("The input stream must respond to gets, each, and read: gets must be called without arguments and return a String, or nil on EOF \\(end-of-file\\).") do |_state|
-    RequirementSteps.verify!("RACK-INPUT-INTERFACE")
-    nil
-  end
-  sensor("If buffer is given, then the read data will be placed into buffer instead of a newly created String.") do |_state|
-    RequirementSteps.verify!("RACK-INPUT-INTERFACE")
-    nil
-  end
-  sensor("gets must be called without arguments and return a String, or nil on EOF \\(end-of-file\\).") do |_state|
-    RequirementSteps.verify!("RACK-INPUT-EOF")
-    nil
-  end
-  sensor("When EOF is reached, this method returns nil if length is given and not nil, or +\"\"+ if length is not given or is nil.") do |_state|
-    RequirementSteps.verify!("RACK-INPUT-EOF")
-    nil
-  end
-  sensor("The error stream must respond to puts, write and flush:") do |_state|
-    RequirementSteps.verify!("RACK-ERRORS-INTERFACE")
-    nil
-  end
-  sensor("An optional Array of String values, containing the protocols advertised by the client in the upgrade header \\(HTTP\\/1\\) or the :protocol pseudo-header \\(HTTP\\/2+\\).") do |_state|
-    RequirementSteps.verify!("RACK-PROTOCOL")
-    nil
-  end
-  sensor("If present, an object responding to call that is used to perform a full hijack.") do |_state|
-    RequirementSteps.verify!("RACK-CALLABLES")
-    nil
-  end
-  sensor("If present, an object responding to call that is used to send early hints.") do |_state|
-    RequirementSteps.verify!("RACK-CALLABLES")
-    nil
-  end
-  sensor("If present, an array of callables that will be run by the server after the response has been processed.") do |_state|
-    RequirementSteps.verify!("RACK-CALLABLES")
-    nil
-  end
-  sensor("If rack.early_hints is present, it must respond to call.") do |_state|
-    RequirementSteps.verify!("RACK-CALLABLES")
-    nil
-  end
-  sensor("The PATH_INFO, if provided, must be a valid request target or an empty string, as defined by RFC9110.") do |_state|
-    RequirementSteps.verify!("RACK-PATH-INFO-FORM")
-    nil
-  end
-  sensor("The server MAY impose restrictions and limitations on what values it permits for PATH_INFO, and MAY reject the request with an error if it encounters any values considered objectionable.") do |_state|
-    RequirementSteps.verify!("RACK-PATH-INFO-RESTRICTED")
-    nil
-  end
-  sensor("That MAY include any requests that would result in an encoded \"\\/\" being decoded into PATH_INFO, as this might represent a loss of information to the script.") do |_state|
-    RequirementSteps.verify!("RACK-PATH-INFO-RESTRICTED")
-    nil
-  end
-  sensor("Note, however, that the \"%00\" percent-encoding \\(NUL\\) may require special handling and should be rejected if the application is not expecting to receive raw data within a component.") do |_state|
-    RequirementSteps.verify!("RACK-PATH-INFO-RESTRICTED")
-    nil
-  end
-  sensor("CONTENT_LENGTH = \"\" | 1*digit The server MUST set this meta-variable if and only if the request is accompanied by a message-body entity.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-CONTENT-LENGTH-PRESENCE")
-    nil
-  end
-  sensor("The server MUST, if necessary, change the representation of the data \\(for example, the character set\\) to be appropriate for a CGI meta-variable.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-CGI-STRING-VALUES")
-    nil
-  end
-  sensor("The CGI keys \\(named without a period\\) must have String values and are reserved for the Rack specification.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-CGI-STRING-VALUES")
-    nil
-  end
-  sensor("The keys must contain at least one dot, and should be prefixed uniquely.") do |_state|
-    RequirementSteps.verify!("RACK-ENV-OWN-KEYS-DOTTED")
-    nil
-  end
-  sensor("The logger must implement: info\\(message, &block\\), debug\\(message, &block\\), warn\\(message, &block\\), error\\(message, &block\\), fatal\\(message, &block\\).") do |_state|
-    RequirementSteps.verify!("RACK-ENV-LOGGER")
-    nil
-  end
-  sensor("Special headers starting rack.") do |_state|
-    RequirementSteps.verify!("RACK-RESPONSE-RACK-HEADERS-HIDDEN")
-    nil
-  end
-  sensor("If it fails to do so, the server SHOULD NOT attempt to determine the correct content type.") do |_state|
-    RequirementSteps.verify!("RACK-RESPONSE-CONTENT-TYPE-NOT-ADDED")
-    nil
-  end
-  sensor("The Body must either be consumed or returned.") do |_state|
-    RequirementSteps.verify!("RACK-BODY-CLOSED")
-    nil
-  end
-  sensor("Then, if the Body responds to close, it must be called to release any resources associated with the generation of the body.") do |_state|
-    RequirementSteps.verify!("RACK-BODY-CLOSED")
-    nil
-  end
-  sensor("In other words, close must always be called at least once; typically after the web server has sent the response to the client, but also in cases where the Rack application makes internal\\/virtual requests and discards the response.") do |_state|
-    RequirementSteps.verify!("RACK-BODY-CLOSED")
-    nil
-  end
-  sensor("The Enumerable Body must respond to each, which must only be called once, must not be called after being closed, and must only yield String values.") do |_state|
-    RequirementSteps.verify!("RACK-BODY-EACH-ONCE")
-    nil
-  end
-  sensor("A Body that responds to both each and call must be treated as an Enumerable Body, not a Streaming Body.") do |_state|
-    RequirementSteps.verify!("RACK-BODY-EACH-PREFERRED")
-    nil
-  end
-  sensor("If it responds to each, you must call each and not call.") do |_state|
-    RequirementSteps.verify!("RACK-BODY-EACH-PREFERRED")
-    nil
-  end
-  sensor("After calling close, the Body is considered closed and should not be consumed again.") do |_state|
-    RequirementSteps.verify!("RACK-BODY-NOT-CONSUMED-AFTER-CLOSE")
-    nil
-  end
-  sensor("The Streaming Body must respond to call, which must only be called once, must not be called after being closed, and accept a stream argument.") do |_state|
-    RequirementSteps.verify!("RACK-STREAMING-BODY-CALL")
-    nil
-  end
-  sensor("The stream argument must respond to: read, write, <<, flush, close, close_read, close_write, and +closed?") do |_state|
-    RequirementSteps.verify!("RACK-STREAMING-BODY-STREAM")
-    nil
-  end
-  sensor("Servers may simply pass on real IO objects to the Streaming Body.") do |_state|
-    RequirementSteps.verify!("RACK-STREAMING-BODY-STREAM")
-    nil
-  end
-  sensor("The semantics of these IO methods must be a best effort match to those of a normal Ruby IO or Socket object, using standard arguments and raising standard exceptions.") do |_state|
-    RequirementSteps.verify!("RACK-STREAMING-BODY-WRITE")
-    nil
-  end
-  sensor("If rack.hijack is present in env, it must respond to call and return an IO object which can be used to read and write to the underlying connection using HTTP\\/1 semantics and formatting.") do |_state|
-    RequirementSteps.verify!("RACK-FULL-HIJACK")
-    nil
-  end
-  sensor("Servers must ignore the body part of the response tuple when the rack.hijack response header is present.") do |_state|
-    RequirementSteps.verify!("RACK-PARTIAL-HIJACK")
-    nil
-  end
-  sensor("The callables are called with environment, status, headers, error arguments and should not raise any exceptions.") do |_state|
-    RequirementSteps.verify!("RACK-RESPONSE-FINISHED")
-    nil
-  end
-  sensor("Setting this value informs the server that it should perform a connection upgrade.") do |_state|
-    RequirementSteps.verify!("RACK-RESPONSE-PROTOCOL-UPGRADE")
     nil
   end
   sensor("A message whose first line is not a request line, even under the lenient whitespace parsing RFC 9112 permits, must not be delivered to the application.") do |_state|
