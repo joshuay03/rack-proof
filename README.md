@@ -4,6 +4,10 @@ An executable Lean 4 specification of a HTTP/1.x-to-Rack 3 contract, with a Ruby
 
 See [docs/](docs/README.md) for the executable specification.
 
+Latest conformance results for Puma, Falcon, and Pitchfork are published on every push to `main`:
+- Human-readable report: https://nateberkopec.github.io/rack-proof/
+- Machine-readable JSON: https://nateberkopec.github.io/rack-proof/results.json
+
 ## Commands
 
 Toolchains (Ruby and Lean 4) are pinned with `mise`.

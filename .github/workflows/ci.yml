@@ -35,23 +35,10 @@ jobs:
       - name: Install gems
         run: bundle install --jobs 4
 
-      - name: Reject manual baseline edits in pull requests
-        if: github.event_name == 'pull_request'
-        run: |
-          git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}"
-          rc=0
-          git diff --quiet FETCH_HEAD HEAD -- baselines/ || rc=$?
-          if [ "$rc" -eq 1 ]; then
-            echo "::error::Do not edit baselines/ in pull requests; CI records baselines on main."
-            exit 1
-          elif [ "$rc" -ne 0 ]; then
-            exit "$rc"
-          fi
-
       # Proofs and the axiom audit (which fails on sorry, on any axiom beyond
       # Lean's three standard ones, on native_decide and on build warnings),
       # the unit, mutation and audit tests, and the Varar documentation, side
-      # by side on the runner's cores. Baselines and results are recorded on
-      # main by the "Baselines and results" workflow, not here.
+      # by side on the runner's cores. Comparative results are published on
+      # main by the "Conformance results" workflow, not here.
       - name: Check
         run: bundle exec rake ci

@@ -11,7 +11,7 @@ module RackProof
 
       Commands:
         run            run conformance scenarios against a server
-        compare        compare several servers on the same scenarios; print Markdown
+        compare        compare several servers on the same scenarios
         judge          print the oracle's verdict for one input
         requirements   list the requirements the oracle can cite
         servers        list the servers that can be tested
@@ -105,7 +105,8 @@ module RackProof
 
     def compare
       options = { servers: %w[puma falcon pitchfork], seed: 20_261_202, count: 600,
-                  scenarios: File.join(ROOT, "scenarios"), authored: true, generated: true }
+                  scenarios: File.join(ROOT, "scenarios"), authored: true, generated: true,
+                  format: "markdown", commit: nil }
       OptionParser.new do |o|
         o.banner = "Usage: rack-proof compare [options]"
         o.on("--servers A,B", Array, "servers to compare (default: puma,falcon,pitchfork)") { |v| options[:servers] = v }
@@ -113,11 +114,19 @@ module RackProof
         o.on("--count N", Integer, "number of generated scenarios (default: 600)") { |v| options[:count] = v }
         o.on("--jobs N", Integer, "instances of each server to run side by side (default: 1)") { |v| options[:jobs] = v }
         o.on("--reports A,B", Array, "compare the JSON reports of earlier runs (`run --format json`) instead") { |v| options[:reports] = v }
+        o.on("--format FORMAT", %w[markdown json html], "output format: markdown, json, or html (default: markdown)") { |v| options[:format] = v }
+        o.on("--commit SHA", "git commit SHA to record in json and html outputs") { |v| options[:commit] = v }
       end.parse!(@argv)
       summaries = options[:reports] ? summaries_from(options[:reports]) : summaries_of(options)
       versions = summaries.to_h { |s| [s["server"], Adapters.fetch(s["server"]).version] }
       seed = options[:reports] ? JSON.parse(File.read(options[:reports].first, encoding: "UTF-8"))["seed"] : options[:seed]
-      @out.puts Report.comparison(summaries, versions: versions, seed: seed)
+      output =
+        case options[:format]
+        when "json" then Report.comparison_json(summaries, versions: versions, seed: seed, commit: options[:commit])
+        when "html" then Report.comparison_html(summaries, versions: versions, seed: seed, commit: options[:commit])
+        else Report.comparison(summaries, versions: versions, seed: seed)
+        end
+      @out.puts output
       0
     end
 

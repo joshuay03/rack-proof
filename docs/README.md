@@ -2,7 +2,7 @@
 
 Every document in this directory is executable: the request/response examples are run against the Lean oracle and real servers via Varar (`test/varar_test.rb`), so the docs cannot drift from the specification.
 
-Every requirement carries a stable identifier (such as `HTTP-HOST-MISSING` or `RACK-ENV-SCRIPT-NAME`) used by the oracle, conformance reports, and baselines.
+Every requirement carries a stable identifier (such as `HTTP-HOST-MISSING` or `RACK-ENV-SCRIPT-NAME`) used by the oracle and conformance reports.
 
 | Area | What you'll find |
 | --- | --- |
