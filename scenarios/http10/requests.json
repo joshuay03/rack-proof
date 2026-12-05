@@ -7,6 +7,7 @@
     {"id":"http10/keep-alive","expect":"choice","input":"GET / HTTP/1.0\r\nConnection: keep-alive\r\n\r\n"},
     {"id":"http10/duplicate-host","expect":"reject","description":"more than one Host field line is an error in any request","input":"GET / HTTP/1.0\r\nHost: example.com\r\nHost: example.org\r\n\r\n"},
     {"id":"http10/request-line-extra-whitespace","expect":"choice","description":"an HTTP/1.0 server should be tolerant of whitespace in the request line","input":"GET  /path\tHTTP/1.0\r\n\r\n"},
+    {"id":"http10/request-line-extra-whitespace-with-host","expect":"choice","description":"an HTTP/1.0 request with Host and extra whitespace in the request line should be delivered, not rejected for its whitespace","input":"GET  /path\tHTTP/1.0\r\nHost: example.com\r\n\r\n"},
     {"id":"http10/upgrade-ignored","expect":"choice","description":"an HTTP/1.0 server ignores Upgrade","input":"GET /chat HTTP/1.0\r\nConnection: upgrade\r\nUpgrade: websocket\r\n\r\n"}
   ]
 }

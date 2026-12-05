@@ -33,7 +33,7 @@ module RackProof
       return nil if @attempts >= @max_attempts
       # A candidate the oracle judges differently cannot violate the same
       # requirement in the same way; skip it without bothering the server.
-      return nil unless @harness.oracle.judge(scenario.input).kind == @kind
+      return nil unless @harness.oracle.judge(scenario.input, respond: scenario.respond).kind == @kind
 
       @attempts += 1
       result = @harness.run_one(scenario)
@@ -43,6 +43,7 @@ module RackProof
     def candidates(scenario)
       input = scenario.input
       Enumerator.new do |out|
+        out << scenario.with(steps: nil, input: input) if scenario.steps
         out << scenario.with(splits: []) unless scenario.splits.empty?
         scenario.splits.each { |s| out << scenario.with(splits: scenario.splits - [s]) } if scenario.splits.length > 1
         without_lines(input).each { |smaller| out << rebuild(scenario, smaller) }
@@ -67,7 +68,7 @@ module RackProof
 
     def rebuild(scenario, input)
       scale = input.bytesize.to_f / [scenario.input.bytesize, 1].max
-      scenario.with(input: input, splits: scenario.splits.map { |s| (s * scale).floor })
+      scenario.with(input: input, steps: nil, splits: scenario.splits.map { |s| (s * scale).floor })
     end
   end
 end

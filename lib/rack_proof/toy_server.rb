@@ -20,6 +20,7 @@ module RackProof
       "no-host-check" => "accepts an HTTP/1.1 request without Host",
       "duplicate-host" => "accepts more than one Host field line",
       "last-field-wins" => "keeps only the last of several field lines with the same name",
+      "comma-join-cookie" => "joins repeated Cookie field lines with a comma rather than '; '",
       "keep-trailing-ows" => "leaves trailing whitespace on field values",
       "drop-query" => "always reports an empty QUERY_STRING",
       "path-includes-query" => "leaves the query in PATH_INFO",
@@ -846,7 +847,7 @@ module RackProof
         env["HTTP_CONTENT_LENGTH"] = value if key == "CONTENT_LENGTH" && mutant?("http-content-length")
         key = "HTTP_#{key}" unless %w[CONTENT_TYPE CONTENT_LENGTH].include?(key)
         # Cookie lines combine as one cookie-string (RFC 6265 §5.4).
-        separator = key == "HTTP_COOKIE" ? "; " : ","
+        separator = key == "HTTP_COOKIE" && !mutant?("comma-join-cookie") ? "; " : ","
         env[key] = env.key?(key) && !mutant?("last-field-wins") ? "#{env[key]}#{separator}#{value}" : value
       end
       # A Content-Length list of equal values is delivered as the one value.

@@ -40,6 +40,7 @@ class ConformanceTest < Minitest::Test
     "no-host-check" => "HTTP-HOST-MISSING",
     "duplicate-host" => "HTTP-HOST-DUPLICATE",
     "last-field-wins" => "RACK-ENV-HTTP-FIELDS",
+    "comma-join-cookie" => "RACK-ENV-HTTP-FIELDS",
     "keep-trailing-ows" => "RACK-ENV-HTTP-FIELDS",
     "drop-query" => "RACK-ENV-QUERY-STRING",
     "path-includes-query" => "RACK-ENV-PATH-INFO",

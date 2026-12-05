@@ -404,6 +404,25 @@ class HarnessTest < Minitest::Test
     server&.stop
   end
 
+  def test_shrinker_preserves_respond_and_drops_steps
+    server = RackProof::Server.new(RackProof::Adapters.fetch("toy:length-in-204")).start
+    harness = RackProof::Harness.new(oracle: oracle, server: server)
+    respond = RackProof::Response.new(status: 204, headers: [], body: "")
+    steps = [RackProof::Step.new(parts: [["DELETE /item HTTP/1.1\r\nHost: example.com\r\nX-One: 1\r\n\r\n".b, 0]],
+                                 wait_for_response: false)]
+    failing = harness.run_one(RackProof::Scenario.new(id: "stepped-204", steps: steps, respond: respond))
+    shrunk = RackProof::Shrinker.new(harness).shrink(failing)
+
+    assert_predicate failing, :fail?
+    assert_predicate shrunk, :fail?
+    assert_includes shrunk.failures.map(&:requirement), "HTTP-NO-CONTENT-STATUS"
+    assert_equal respond, shrunk.scenario.respond
+    assert_nil shrunk.scenario.steps
+    assert_operator shrunk.scenario.input.bytesize, :<, failing.scenario.input.bytesize
+  ensure
+    server&.stop
+  end
+
   def cli(*argv)
     out = StringIO.new
     err = StringIO.new
