@@ -270,14 +270,9 @@ module RackProof
     def self.comparison_html(summaries, versions:, seed:, commit: nil, generated_at: nil)
       h = ->(value) { ERB::Util.html_escape(value.to_s) }
       timestamp = generated_at || Time.now.utc.iso8601
-      doc_paths = requirement_doc_paths
       html_req = lambda do |id|
-        url = requirement_url(id, commit: commit, doc_paths: doc_paths)
-        if url
-          "<a href=\"#{h.call(url)}\"><code>#{h.call(id)}</code></a>"
-        else
-          "<code>#{h.call(id)}</code>"
-        end
+        href = "spec.html##{ERB::Util.url_encode(id)}"
+        "<a href=\"#{h.call(href)}\"><code>#{h.call(id)}</code></a>"
       end
 
       req_cell = lambda do |summary|
