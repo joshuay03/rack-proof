@@ -12,6 +12,9 @@ module RackProof
   # Unsupported scenarios are counted on their own and never as passes.
   class Report
     CATEGORIES = { http: "HTTP", rack: "Rack", security: "Security policy" }.freeze
+    REPO_URL = "https://github.com/nateberkopec/rack-proof"
+    DOCS_ROOT = File.expand_path("../../docs", __dir__)
+    DOC_GLOBS = %w[http/*.md rack/*.md security.md].freeze
 
     attr_reader :results, :server, :seed
 
@@ -94,9 +97,42 @@ module RackProof
         "recommended" => @results.flat_map { |x| x.recommendations.map(&:requirement).uniq }.tally.sort.to_h }
     end
 
+    # Map each documented requirement identifier to its repository-relative path
+    # under docs/.
+    def self.requirement_doc_paths(docs_root = DOCS_ROOT)
+      paths = {}
+      DOC_GLOBS.each do |glob|
+        Dir.glob(File.join(docs_root, glob)).sort.each do |file|
+          next if File.basename(file) == "README.md"
+
+          rel = "docs/#{file.delete_prefix("#{docs_root}/")}"
+          File.read(file, encoding: "UTF-8").scan(/^## ([A-Z][A-Z0-9.-]*)(?:\s|\z)/) do |match|
+            paths[match.first] = rel
+          end
+        end
+      end
+      paths
+    end
+
+    # GitHub permalink to a requirement's section in docs/, or nil if unknown.
+    def self.requirement_url(id, commit: nil, doc_paths: requirement_doc_paths)
+      rel = doc_paths[id]
+      return nil unless rel
+
+      ref = commit && !commit.empty? ? ERB::Util.url_encode(commit) : "main"
+      anchor = id.downcase.gsub(/[^a-z0-9_-]/, "")
+      "#{REPO_URL}/blob/#{ref}/#{rel}##{anchor}"
+    end
+
     # Comparative results for several servers as a Markdown document, from
     # their summaries.
-    def self.comparison(summaries, versions:, seed:)
+    def self.comparison(summaries, versions:, seed:, commit: nil)
+      doc_paths = requirement_doc_paths
+      md_req = lambda do |id|
+        url = requirement_url(id, commit: commit, doc_paths: doc_paths)
+        url ? "[`#{id}`](#{url})" : "`#{id}`"
+      end
+
       status = ->(s, category) { (hit = s.fetch("category_failures").fetch(category)).zero? ? "pass" : "**fail** (#{hit})" }
       lines = ["| Server | Version | Scenarios | Passed | Failed | Unsupported | HTTP | Rack | Security policy |",
                "| --- | --- | ---: | ---: | ---: | ---: | --- | --- | --- |"]
@@ -112,7 +148,7 @@ module RackProof
       violated = summaries.map { |s| s.fetch("violated") }
       violated.flat_map(&:keys).uniq.sort.each do |id|
         category = violated.find { |v| v.key?(id) }.fetch(id).fetch("category").to_sym
-        lines << "| `#{id}` | #{CATEGORIES.fetch(category)} | " \
+        lines << "| #{md_req.call(id)} | #{CATEGORIES.fetch(category)} | " \
                  "#{violated.map { |v| v.dig(id, "count") || 0 }.join(" | ")} |"
       end
       lines << "" << "Numbers are failing scenarios. Each requirement's text and citation is printed by `rack-proof requirements`."
@@ -120,8 +156,11 @@ module RackProof
         lines << "" << "## Recommendations not followed" << ""
         lines << "These are \"should\"-level requirements. They do not affect a server's result."
         lines << ""
-        summaries.each do |s|
-          s.fetch("recommended").sort.each { |id, count| lines << "- #{s["server"]}: `#{id}` in #{count} scenarios" }
+        lines << "| Recommendation | #{summaries.map { |s| s["server"] }.join(" | ")} |"
+        lines << "| --- | #{summaries.map { "---:" }.join(" | ")} |"
+        recommended = summaries.map { |s| s.fetch("recommended") }
+        recommended.flat_map(&:keys).uniq.sort.each do |id|
+          lines << "| #{md_req.call(id)} | #{recommended.map { |r| r[id] || 0 }.join(" | ")} |"
         end
       end
       lines.join("\n")
@@ -129,11 +168,18 @@ module RackProof
 
     # Comparative results for several servers as pretty-printed JSON.
     def self.comparison_json(summaries, versions:, seed:, commit: nil, generated_at: nil)
+      doc_paths = requirement_doc_paths
       violated_ids = summaries.flat_map { |s| s.fetch("violated").keys }.uniq.sort
       requirements = violated_ids.to_h do |id|
         category = summaries.find { |s| s.fetch("violated").key?(id) }.fetch("violated").fetch(id).fetch("category")
         counts = summaries.to_h { |s| [s["server"], s.fetch("violated").dig(id, "count") || 0] }
-        [id, { "category" => category, "counts" => counts }]
+        [id, { "category" => category, "doc_url" => requirement_url(id, commit: commit, doc_paths: doc_paths), "counts" => counts }]
+      end
+
+      recommended_ids = summaries.flat_map { |s| s.fetch("recommended").keys }.uniq.sort
+      recommendations = recommended_ids.to_h do |id|
+        counts = summaries.to_h { |s| [s["server"], s.fetch("recommended")[id] || 0] }
+        [id, { "doc_url" => requirement_url(id, commit: commit, doc_paths: doc_paths), "counts" => counts }]
       end
 
       JSON.pretty_generate(
@@ -144,7 +190,8 @@ module RackProof
         "servers" => summaries.map do |s|
           { "server" => s["server"], "version" => versions.fetch(s["server"]) }.merge(s)
         end,
-        "requirements" => requirements
+        "requirements" => requirements,
+        "recommendations" => recommendations
       )
     end
 
@@ -152,6 +199,15 @@ module RackProof
     def self.comparison_html(summaries, versions:, seed:, commit: nil, generated_at: nil)
       h = ->(value) { ERB::Util.html_escape(value.to_s) }
       timestamp = generated_at || Time.now.utc.iso8601
+      doc_paths = requirement_doc_paths
+      html_req = lambda do |id|
+        url = requirement_url(id, commit: commit, doc_paths: doc_paths)
+        if url
+          "<a href=\"#{h.call(url)}\"><code>#{h.call(id)}</code></a>"
+        else
+          "<code>#{h.call(id)}</code>"
+        end
+      end
 
       status_cell = lambda do |summary, category|
         hit = summary.fetch("category_failures").fetch(category)
@@ -202,25 +258,40 @@ module RackProof
           cls = count.positive? ? "num nonzero" : "num zero"
           "<td class=\"#{cls}\">#{h.call(count)}</td>"
         end.join
-        "<tr><td><code>#{h.call(id)}</code></td><td>#{h.call(CATEGORIES.fetch(category))}</td>#{cells}</tr>"
+        "<tr><td>#{html_req.call(id)}</td><td>#{h.call(CATEGORIES.fetch(category))}</td>#{cells}</tr>"
       end.join("\n")
 
       recommendations_html =
         if summaries.all? { |s| s.fetch("recommended").empty? }
           ""
         else
-          items = summaries.flat_map do |s|
-            s.fetch("recommended").sort.map do |id, count|
-              "<li><strong>#{h.call(s["server"])}</strong>: <code>#{h.call(id)}</code> in #{h.call(count)} scenarios</li>"
-            end
+          recommended_maps = summaries.map { |s| s.fetch("recommended") }
+          recommended_ids = recommended_maps.flat_map(&:keys).uniq.sort
+          rec_rows = recommended_ids.map do |id|
+            cells = recommended_maps.map do |r|
+              count = r[id] || 0
+              cls = count.positive? ? "num nonzero" : "num zero"
+              "<td class=\"#{cls}\">#{h.call(count)}</td>"
+            end.join
+            "<tr><td>#{html_req.call(id)}</td>#{cells}</tr>"
           end.join("\n")
           <<~HTML
             <section>
               <h2>Recommendations not followed</h2>
               <p class="note">These are "should"-level requirements. They do not affect a server's result.</p>
-              <ul>
-                #{items}
-              </ul>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Recommendation</th>
+                      #{requirement_headers}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    #{rec_rows}
+                  </tbody>
+                </table>
+              </div>
             </section>
           HTML
         end
