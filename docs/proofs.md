@@ -2,7 +2,7 @@
 
 The Lean specification in `formal/` defines which octet strings are wire forms of an HTTP/1 request head (`Encodes`) and an executable parser (`parseHead`). Every theorem below is machine-checked without `sorry` using only Lean's three standard axioms (`formal/Audit.lean` enforces this).
 
-These proofs cover the strict syntactic layer, strict chunked body framing, byte classifiers, URI/host/decimal sub-parsers, response head and chunked-body readers, response expectation rules, and whole-oracle safety, anti-smuggling, Rack 3 consistency, input bounds, and connection progress invariants across all reachable outcomes (including `choice`, `discouraged`, lenient parsing, and autocorrection paths).
+These proofs cover the strict syntactic layer, strict/lenient parser agreement, strict chunked body framing, byte classifiers, URI/host/normalization/decimal sub-parsers, response head, chunked-body, date, and media-type readers, `responseFor` and `judgeWritten`/`judgeResponse` response rules, and whole-oracle safety, anti-smuggling, Rack 3 consistency, input bounds, and connection progress invariants across all reachable outcomes (including `choice`, `discouraged`, lenient parsing, and autocorrection paths).
 
 ## Line framing
 
@@ -186,6 +186,34 @@ The Lean theorem "RackProof.Rack.originParts_complete_noQuery" is machine-checke
 
 The Lean theorem "RackProof.Rack.originParts_complete_query" is machine-checked.
 
+- **IPv6 address** (`IPv6address`, RFC 3986 §3.2.2): exact soundness and completeness (8 `h16` pieces or 6 `h16` + `IPv4address` without `::`, or at most 7 pieces across a single `::` with optional trailing `IPv4address`), plus rejection of multiple `::` elisions and more than 8 pieces:
+
+The Lean theorem "RackProof.Rack.isIPv6_iff" is machine-checked.
+
+The Lean theorem "RackProof.Rack.isIPv6_rejects_double_elision" is machine-checked.
+
+The Lean theorem "RackProof.Rack.isIPv6_rejects_gt8_pieces" is machine-checked.
+
+- **IPvFuture and IP-literal** (`IPvFuture = "v" 1*HEXDIG "." 1*( unreserved / sub-delims / ":" )`, `IP-literal = "[" ( IPv6address / IPvFuture ) "]"`, RFC 3986 §3.2.2):
+
+The Lean theorem "RackProof.Rack.isIPvFuture_iff" is machine-checked.
+
+The Lean theorem "RackProof.Rack.isIPLiteral_iff" is machine-checked.
+
+- **Host header value** (`Host = uri-host [ ":" port ]`, RFC 9110 §7.2): exact equivalence to either a bracketed `IP-literal` or a `reg-name` with an optional `":" *DIGIT` port:
+
+The Lean theorem "RackProof.Rack.isHostValue_iff" is machine-checked.
+
+- **Dot-segment removal** (`remove_dot_segments`, RFC 3986 §5.2.4): output always starts with `/`, contains no `.` or `..` segments, and is idempotent:
+
+The Lean theorem "RackProof.Rack.removeDotSegments_sound" is machine-checked.
+
+The Lean theorem "RackProof.Rack.removeDotSegments_idempotent" is machine-checked.
+
+- **Target autocorrection** (RFC 9112 §3.2): `autocorrect` always strips `#`, produces valid percent-encoding (`validPct`), and emits only valid origin-form target octets:
+
+The Lean theorem "RackProof.Rack.autocorrect_sound" is machine-checked.
+
 ## Response parsing and response rules
 
 ### Status line, response head, and chunked content
@@ -233,6 +261,50 @@ The Lean theorem "RackProof.Rack.responseFor_noContentStatus_forbids_framing" is
 - **Header filtering**: removable hop-by-hop headers, `Connection`-nominated headers, `x-cgi-*` headers, and `rack.*` headers are never present in `responseFor.headers`:
 
 The Lean theorem "RackProof.Rack.responseFor_headers_no_removable" is machine-checked.
+
+### Written response parsers and rules (`judgeWritten` and `judgeResponse`)
+
+- **Date and media-type parsers** (`imfFixdate`, RFC 9110 §5.6.7; `strictMediaType`, RFC 9110 §8.3.1): every accepted `IMF-fixdate` is 29 octets long, ends in `" GMT"`, and has bounded day (`1..31`), hour (`≤ 23`), minute (`≤ 59`), and second (`≤ 60`); every accepted `strictMediaType` starts with non-empty `tchar` `type "/" subtype`:
+
+The Lean theorem "RackProof.Rack.imfFixdate_sound" is machine-checked.
+
+The Lean theorem "RackProof.Rack.strictMediaType_sound" is machine-checked.
+
+- **Core `judgeWritten` violations**: across all contexts, interim responses, written heads, content, and chunked metadata, `judgeWritten` always emits the corresponding mandatory violation for missing `Date` on `200..499`, `Content-Length` with `Transfer-Encoding`, duplicate `chunked` coding, leaked `rack.*` headers, repeated singleton response fields, `1xx` interim framing headers, `101` responses to HTTP/1.0 or lacking `Upgrade`, and server-generated `1xx` interim responses to HTTP/1.0:
+
+The Lean theorem "RackProof.Rack.judgeWritten_missing_date_origin" is machine-checked.
+
+The Lean theorem "RackProof.Rack.judgeWritten_cl_and_te" is machine-checked.
+
+The Lean theorem "RackProof.Rack.judgeWritten_chunked_twice" is machine-checked.
+
+The Lean theorem "RackProof.Rack.judgeWritten_rack_header_hidden" is machine-checked.
+
+The Lean theorem "RackProof.Rack.judgeWritten_repeated_singleton" is machine-checked.
+
+The Lean theorem "RackProof.Rack.judgeWritten_interim_framing" is machine-checked.
+
+The Lean theorem "RackProof.Rack.judgeWritten_101_http10" is machine-checked.
+
+The Lean theorem "RackProof.Rack.judgeWritten_101_missing_upgrade" is machine-checked.
+
+The Lean theorem "RackProof.Rack.judgeWritten_own_interim_to_http10" is machine-checked.
+
+- **Incomplete response heads (`judgeResponse`)**: whenever `readHead bs = none`, `judgeResponse` always reports `Req.respSyntax`:
+
+The Lean theorem "RackProof.Rack.judgeResponse_incomplete_head" is machine-checked.
+
+## Strict and lenient parser agreement
+
+Every strictly valid HTTP/1.x request head or chunked body is accepted identically by the lenient parsers with zero recorded deviations:
+
+The Lean theorem "RackProof.Rack.lenientScan_strict_agree" is machine-checked.
+
+The Lean theorem "RackProof.Rack.lenientRequestLine_strict_agree" is machine-checked.
+
+The Lean theorem "RackProof.Rack.lenient_strict_agree" is machine-checked.
+
+The Lean theorem "RackProof.HTTP.decodeChunked_lenient_agree" is machine-checked.
 
 ## Oracle safety, anti-smuggling, and Host invariants
 

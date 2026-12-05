@@ -1,6 +1,7 @@
 import RackProof.Rack.Response
 import RackProof.Proofs.Grammar
 import RackProof.Proofs.Head
+import RackProof.Proofs.Subparsers
 
 /-!
 # Response parsing and response rules
@@ -13,6 +14,10 @@ Machine-checked properties of:
 * `responseFor` — content rules (`1xx`/`204`/`304`/`HEAD` → `.none`, `2xx CONNECT` → `.tunnel`),
   `HTTP/1.0` rules (forbids `transfer-encoding`, sets `noInterim`), `1xx`/`204` framing prohibitions,
   and removal of hop-by-hop, `x-cgi-*`, and `rack.*` headers.
+* `imfFixdate` & `strictMediaType` — soundness of date and media-type parsers.
+* `judgeWritten` & `judgeResponse` — mandatory violation emission for missing `Date`, `Content-Length`+`Transfer-Encoding`,
+  duplicate `chunked`, `rack.*` header leakage, repeated singleton fields, `1xx` interim framing,
+  `101` on HTTP/1.0 or without `Upgrade`, own `1xx` interim responses to HTTP/1.0, and incomplete response heads.
 -/
 
 namespace RackProof.Rack
@@ -686,5 +691,262 @@ theorem responseFor_headers_no_removable (spec : ResponseSpec) (req : Request) (
     contradiction
   exact ⟨by unfold removable; simp [hcgi, hrack, hnotmem],
     by simp [hrack], by simp [hcgi], hnotmem⟩
+
+/-! ## `imfFixdate` and `strictMediaType` -/
+
+private theorem ascii_gmt : ascii " GMT" = [32, 71, 77, 84] := by
+  have h : " GMT" = String.ofList [' ', 'G', 'M', 'T'] := by decide
+  unfold ascii
+  rw [h, ofList_toUTF8_ascii (by decide)]
+  rfl
+
+private theorem daysInMonth_le_31 (y m : Nat) : daysInMonth y m ≤ 31 := by
+  unfold daysInMonth
+  split <;> first | omega | (split <;> omega)
+
+/-- **`imfFixdate` soundness (RFC 9110 §5.6.7):** every accepted `IMF-fixdate`
+is 29 octets long, ends with `" GMT"`, and carries a day in `1..31`, hour
+`≤ 23`, minute `≤ 59`, and second `≤ 60`. -/
+theorem imfFixdate_sound {v : Bytes} {t : Int} (h : imfFixdate v = some t) :
+    v.length = 29 ∧
+    (ascii " GMT").isSuffixOf v = true ∧
+    1 ≤ digitsValue ((v.drop 5).take 2) ∧ digitsValue ((v.drop 5).take 2) ≤ 31 ∧
+    digitsValue ((v.drop 17).take 2) ≤ 23 ∧
+    digitsValue ((v.drop 20).take 2) ≤ 59 ∧
+    digitsValue ((v.drop 23).take 2) ≤ 60 := by
+  unfold imfFixdate at h
+  split at h
+  · rename_i d1 d2 d3 a b m1 m2 m3 y1 y2 y3 y4 h1 h2 n1 n2 s1 s2
+    dsimp only at h
+    split at h
+    · rename_i mi di _ _
+      split at h
+      · split at h
+        · rename_i hbounds
+          rcases hbounds with ⟨hd1, hdm, hh, hmin, hs⟩
+          have hd31 : digitsValue [a, b] ≤ 31 := Nat.le_trans hdm (daysInMonth_le_31 _ _)
+          refine ⟨rfl, ?_, hd1, hd31, hh, hmin, hs⟩
+          rw [ascii_gmt]
+          simp [List.isSuffixOf, List.isPrefixOf]
+        · cases h
+      · cases h
+    · cases h
+  · cases h
+
+/-- **`strictMediaType` soundness (RFC 9110 §8.3.1):** every accepted media type
+starts with `type "/" subtype` where both `type` and `subtype` are non-empty
+`tchar` tokens. -/
+theorem strictMediaType_sound {v : Bytes} (h : strictMediaType v = true) :
+    ∃ type subtype rest,
+      type ≠ [] ∧ (∀ b ∈ type, isTchar b = true) ∧
+      subtype ≠ [] ∧ (∀ b ∈ subtype, isTchar b = true) ∧
+      v = type ++ [47] ++ subtype ++ rest := by
+  unfold strictMediaType at h
+  dsimp only at h
+  have hsplit1 := take_append_drop_while (p := isTchar) v
+  cases hd : v.dropWhile isTchar with
+  | nil => rw [hd] at h; simp at h
+  | cons c r =>
+    rw [hd] at h hsplit1
+    by_cases hc : c = 47
+    · subst hc
+      simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at h
+      rcases h with ⟨⟨ht_ne, hs_ne⟩, _⟩
+      have hsplit2 := take_append_drop_while (p := isTchar) r
+      refine ⟨v.takeWhile isTchar, r.takeWhile isTchar, r.dropWhile isTchar,
+        ht_ne, fun _ hb => mem_takeWhile hb,
+        hs_ne, fun _ hb => mem_takeWhile hb, ?_⟩
+      calc v = v.takeWhile isTchar ++ 47 :: r := hsplit1.symm
+        _ = v.takeWhile isTchar ++ 47 :: (r.takeWhile isTchar ++ r.dropWhile isTchar) := by rw [hsplit2]
+        _ = v.takeWhile isTchar ++ [47] ++ r.takeWhile isTchar ++ r.dropWhile isTchar := by
+              simp [List.append_assoc]
+    · split at h
+      · rename_i r' heq; injection heq with h47 _; exact absurd h47 hc
+      · cases h
+
+/-! ## `judgeWritten` and `judgeResponse` invariants -/
+
+private theorem ascii_rack : ascii "rack." = [114, 97, 99, 107, 46] := by
+  have h : "rack." = String.ofList ['r', 'a', 'c', 'k', '.'] := by decide
+  unfold ascii
+  rw [h, ofList_toUTF8_ascii (by decide)]
+  rfl
+
+private theorem isPrefixOf_rack_imp_take5 {name : Bytes}
+    (h : (ascii "rack.").isPrefixOf name = true) : name.take 5 = ascii "rack." := by
+  rw [ascii_rack] at h ⊢
+  cases name with
+  | nil => simp at h
+  | cons a1 r1 =>
+    cases r1 with
+    | nil => simp at h
+    | cons a2 r2 =>
+      cases r2 with
+      | nil => simp at h
+      | cons a3 r3 =>
+        cases r3 with
+        | nil => simp at h
+        | cons a4 r4 =>
+          cases r4 with
+          | nil => simp at h
+          | cons a5 r5 =>
+            simp only [List.isPrefixOf, Bool.and_eq_true, beq_iff_eq] at h
+            rcases h with ⟨rfl, rfl, rfl, rfl, rfl, _⟩
+            rfl
+
+/-- **Origin server `Date` (RFC 9110 §6.6.1):** any response with status in
+`200..499` and no `Date` header emits a `Req.dateOrigin` violation. -/
+theorem judgeWritten_missing_date_origin (ctx : ResponseContext) (interim : List Written)
+    (w : Written) (content : Bytes) (chunked : Option ChunkedContent)
+    (hlo : 200 ≤ w.status) (hhi : w.status < 500) (hnodate : w.has "date" = false) :
+    ∃ v ∈ judgeWritten ctx interim w content chunked, v.requirement = Req.dateOrigin := by
+  unfold judgeWritten
+  refine ⟨violation Req.dateOrigin "the response carries no Date field" "a Date field" "(absent)", ?_, rfl⟩
+  simp only [List.mem_append]
+  have hcond : 200 ≤ w.status ∧ w.status < 500 ∧ ¬ (w.has "date" = true) :=
+    ⟨hlo, hhi, by simp [hnodate]⟩
+  left; left; left; left; left; left; left; left; left; left; left; left; left; left; left; right
+  left
+  simp [hcond]
+
+/-- **No `Content-Length` with `Transfer-Encoding` (RFC 9112 §6.1):** any
+response carrying both `Content-Length` and `Transfer-Encoding` emits a
+`Req.respNoClWithTe` violation. -/
+theorem judgeWritten_cl_and_te (ctx : ResponseContext) (interim : List Written)
+    (w : Written) (content : Bytes) (chunked : Option ChunkedContent)
+    (hcl : w.has "content-length" = true) (hte : w.has "transfer-encoding" = true) :
+    ∃ v ∈ judgeWritten ctx interim w content chunked, v.requirement = Req.respNoClWithTe := by
+  unfold judgeWritten
+  refine ⟨violation Req.respNoClWithTe "the response carries both Content-Length and Transfer-Encoding"
+    "one of them" "both", ?_, rfl⟩
+  simp only [List.mem_append]
+  left; left; left; left; left; left; left; left; left; left; left; left; left; right
+  left; left; left; left; left
+  simp [hcl, hte]
+
+/-- **`chunked` applied at most once (RFC 9112 §6.1):** any response in which
+`chunked` appears more than once in `Transfer-Encoding` emits a
+`Req.respChunkedOnce` violation. -/
+theorem judgeWritten_chunked_twice (ctx : ResponseContext) (interim : List Written)
+    (w : Written) (content : Bytes) (chunked : Option ChunkedContent)
+    (h : ((w.listMembers "transfer-encoding").filter (· = ascii "chunked")).length > 1) :
+    ∃ v ∈ judgeWritten ctx interim w content chunked, v.requirement = Req.respChunkedOnce := by
+  unfold judgeWritten
+  refine ⟨violation Req.respChunkedOnce "the chunked coding is applied more than once" "chunked at most once"
+    (showBytes (joinWith (ascii ", ") (w.listMembers "transfer-encoding"))), ?_, rfl⟩
+  simp only [List.mem_append]
+  left; left; left; left; left; left; left; left; left; left; left; left; left; right
+  left; left; left; left; right
+  simp [h]
+
+/-- **`rack.*` headers must not leak on the wire (Rack SPEC):** any `rack.*`
+field in `w.fields` emits a `Req.rackHeadersHidden` violation. -/
+theorem judgeWritten_rack_header_hidden (ctx : ResponseContext) (interim : List Written)
+    (w : Written) (content : Bytes) (chunked : Option ChunkedContent)
+    {f : RField} (hf : f ∈ w.fields) (hrack : (ascii "rack.").isPrefixOf f.name = true) :
+    ∃ v ∈ judgeWritten ctx interim w content chunked, v.requirement = Req.rackHeadersHidden := by
+  have htake : f.name.take 5 = ascii "rack." := isPrefixOf_rack_imp_take5 hrack
+  unfold judgeWritten
+  refine ⟨violation Req.rackHeadersHidden s!"the response carries {showBytes f.name}, a header for the server"
+    "no rack. field" (showBytes f.name), ?_, rfl⟩
+  simp only [List.mem_append]
+  left; left; left; left; right
+  left
+  simp only [List.mem_map, List.mem_filter, decide_eq_true_eq]
+  exact ⟨f, ⟨hf, htake⟩, rfl⟩
+
+/-- **Singleton response fields may not be repeated (RFC 9110 §5.3):** any
+field in `singletonResponseFields` appearing more than once in `w.fields` emits
+a `Req.respFieldNotRepeated` violation. -/
+theorem judgeWritten_repeated_singleton (ctx : ResponseContext) (interim : List Written)
+    (w : Written) (content : Bytes) (chunked : Option ChunkedContent)
+    {n : Bytes} (hn : n ∈ singletonResponseFields)
+    (hrep : (w.fields.filter (·.name = n)).length > 1) :
+    ∃ v ∈ judgeWritten ctx interim w content chunked, v.requirement = Req.respFieldNotRepeated := by
+  unfold judgeWritten
+  let k := (w.fields.filter (·.name = n)).length
+  refine ⟨violation Req.respFieldNotRepeated s!"{showBytes n} appears on {k} field lines"
+    "one field line" s!"{k}", ?_, rfl⟩
+  simp only [List.mem_append]
+  left; left; left; left; left; left; left; left; left; left; left; left; left; left; right
+  simp only [List.mem_filterMap]
+  exact ⟨n, hn, by simp [k, hrep]⟩
+
+/-- **No framing headers on `1xx` interim responses (RFC 9112 §6.3):** any
+`1xx` interim response carrying `Content-Length` or `Transfer-Encoding` emits a
+`Req.noContentStatus` violation. -/
+theorem judgeWritten_interim_framing (ctx : ResponseContext) (interim : List Written)
+    (w : Written) (content : Bytes) (chunked : Option ChunkedContent)
+    {i : Written} (hi : i ∈ interim)
+    (hframe : i.has "content-length" = true ∨ i.has "transfer-encoding" = true) :
+    ∃ v ∈ judgeWritten ctx interim w content chunked, v.requirement = Req.noContentStatus := by
+  unfold judgeWritten
+  rcases hframe with hcl | hte
+  · let n := "content-length"
+    refine ⟨violation Req.noContentStatus s!"a {i.status} response carries {n}"
+      s!"no {n}" "present", ?_, rfl⟩
+    simp only [List.mem_append]
+    left; right
+    simp only [List.mem_flatMap]
+    refine ⟨i, hi, List.mem_append.mpr (Or.inr (List.mem_filterMap.mpr ⟨n, by simp [n], by simp [n, hcl]⟩))⟩
+  · let n := "transfer-encoding"
+    refine ⟨violation Req.noContentStatus s!"a {i.status} response carries {n}"
+      s!"no {n}" "present", ?_, rfl⟩
+    simp only [List.mem_append]
+    left; right
+    simp only [List.mem_flatMap]
+    refine ⟨i, hi, List.mem_append.mpr (Or.inr (List.mem_filterMap.mpr ⟨n, by simp [n], by simp [n, hte]⟩))⟩
+
+/-- **No `101 Switching Protocols` for HTTP/1.0 (RFC 9110 §7.8):** a `101`
+response to an HTTP/1.0 request always emits `Req.upgradeIgnored10`. -/
+theorem judgeWritten_101_http10 (ctx : ResponseContext) (interim : List Written)
+    (w : Written) (content : Bytes) (chunked : Option ChunkedContent)
+    (h101 : w.status = 101) {q : Request} (hreq : ctx.request = some q) (hmin : q.line.minor = 48) :
+    ∃ v ∈ judgeWritten ctx interim w content chunked, v.requirement = Req.upgradeIgnored10 := by
+  unfold judgeWritten
+  refine ⟨violation Req.upgradeIgnored10 "the server switched protocols for an HTTP/1.0 request"
+    "no 101" "101", ?_, rfl⟩
+  simp only [List.mem_append]
+  left; left; left; left; left; left; left; right
+  simp [h101, hreq, hmin]
+
+/-- **`101` requires an `Upgrade` header (RFC 9110 §15.2.2):** a `101` response
+without an `Upgrade` field always emits `Req.upgrade101Header`. -/
+theorem judgeWritten_101_missing_upgrade (ctx : ResponseContext) (interim : List Written)
+    (w : Written) (content : Bytes) (chunked : Option ChunkedContent)
+    (h101 : w.status = 101) (hnoupg : w.has "upgrade" = false) :
+    ∃ v ∈ judgeWritten ctx interim w content chunked, v.requirement = Req.upgrade101Header := by
+  unfold judgeWritten
+  refine ⟨violation Req.upgrade101Header "the 101 response carries no Upgrade field"
+    "an Upgrade field" "(absent)", ?_, rfl⟩
+  simp only [List.mem_append]
+  left; left; left; left; left; left; left; right
+  simp [h101, hnoupg]
+
+/-- **No `1xx` interim response to HTTP/1.0 on a server-generated response
+(RFC 9110 §15.2):** any `1xx` interim response preceding a server's own
+response (`ctx.own = true`) to an HTTP/1.0 request emits `Req.noInterimTo10`. -/
+theorem judgeWritten_own_interim_to_http10 (ctx : ResponseContext) (interim : List Written)
+    (w : Written) (content : Bytes) (chunked : Option ChunkedContent)
+    (hown : ctx.own = true) (hinter : interim ≠ [])
+    {q : Request} (hreq : ctx.request = some q) (hmaj : q.line.major = 49) (hmin : q.line.minor = 48) :
+    ∃ v ∈ judgeWritten ctx interim w content chunked, v.requirement = Req.noInterimTo10 := by
+  unfold judgeWritten
+  refine ⟨violation Req.noInterimTo10 "a 1xx response was sent to an HTTP/1.0 request" "no 1xx response"
+    (", ".intercalate (interim.map fun i => toString i.status)), ?_, rfl⟩
+  simp only [List.mem_append]
+  right
+  simp [hown, hinter, hreq, hmaj, hmin]
+
+/-- **Response head completeness (`judgeResponse`):** whenever `readHead bs`
+returns `none` (an incomplete response head), `judgeResponse` reports a
+`Req.respSyntax` violation. -/
+theorem judgeResponse_incomplete_head (ctx : ResponseContext) (bs : Bytes)
+    (h : readHead bs = none) :
+    ∃ v ∈ judgeResponse ctx bs, v.requirement = Req.respSyntax := by
+  unfold judgeResponse judgeResponse.go
+  rw [h]
+  exact ⟨violation Req.respSyntax "the response head is incomplete" "a complete head"
+    (showBytes (bs.take 60)), by simp, rfl⟩
 
 end RackProof.Rack

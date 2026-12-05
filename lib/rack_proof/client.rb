@@ -133,6 +133,12 @@ module RackProof
   # Parses HTTP/1 responses from the octets a server sent, framing each as RFC
   # 9112 §6.3 says a client must.
   module ResponseParser
+    TOKEN_RE = /\A[!#$%&'*+\-.^_`|~0-9A-Za-z]+\z/n
+    CHUNK_SIZE_LINE_RE = /\A(\h+)(?:[ \t]*;[^\r\n]*)?\z/n
+    CONTENT_LENGTH_RE = /\A[0-9]+\z/n
+    BARE_LF_RE = /(?:\A|[^\r])\n/n
+    BARE_CR_RE = /\r[^\n]/n
+
     # A final response and the interim (1xx) responses before it. +complete+
     # is false when the stream ended before the response did; +malformed+
     # names what made it unparseable.
@@ -141,11 +147,23 @@ module RackProof
       def header?(name) = headers.any? { |n, _| n.casecmp?(name) }
 
       def connection_options
-        header("connection").flat_map { |v| v.split(",") }.map { |o| o.strip.downcase }
+        header("connection").flat_map { |v| v.split(",") }.map { |o| ResponseParser.trim_ows(o).downcase }
       end
     end
 
     module_function
+
+    # Strip leading and trailing HTTP OWS (SP and HTAB only, RFC 9110 §5.6.3).
+    def trim_ows(value)
+      value.gsub(/\A[ \t]+|[ \t]+\z/n, "")
+    end
+
+    # Whether +bytes+ contains a bare LF (not preceded by CR) or bare CR (not
+    # followed by LF; a trailing CR at the end of an incomplete buffer is not
+    # yet known to be bare).
+    def bare_line_break?(bytes)
+      bytes.match?(BARE_LF_RE) || bytes.match?(BARE_CR_RE)
+    end
 
     # Whether a 1xx response has arrived after offset +from+.
     def interim_after?(raw, from)
@@ -177,27 +195,36 @@ module RackProof
     # before it. Returns [response, position after it], or [nil, pos] when
     # nothing follows.
     def parse(raw, pos, head:, closed:)
+      raw = raw.b unless raw.encoding == Encoding::BINARY
       return [nil, pos] if pos >= raw.bytesize
 
       interim = []
       loop do
         head_end = raw.index("\r\n\r\n", pos)
         unless head_end
+          rest = raw.byteslice(pos..) || "".b
+          return [malformed("bare CR or LF in response head", interim), raw.bytesize] if bare_line_break?(rest)
           return [incomplete(interim), raw.bytesize] if closed || raw.bytesize - pos > 65_536
 
           return [incomplete(interim), pos]
         end
 
         lines = raw.byteslice(pos, head_end - pos).split("\r\n", -1)
+        if lines.any? { |l| l.include?("\r") || l.include?("\n") }
+          return [malformed("bare CR or LF in response head", interim), raw.bytesize]
+        end
+
         status_line = lines.shift
         match = status_line.match(%r{\AHTTP/(\d)\.(\d) (\d{3})(?: [^\r\n]*)?\z}n)
         return [malformed("status line #{status_line.inspect}", interim), raw.bytesize] unless match
 
         headers = lines.map do |line|
           name, value = line.split(":", 2)
-          return [malformed("field line #{line.inspect}", interim), raw.bytesize] if value.nil? || name.empty?
+          if value.nil? || !name.match?(TOKEN_RE)
+            return [malformed("field line #{line.inspect}", interim), raw.bytesize]
+          end
 
-          [name, value.strip]
+          [name, trim_ows(value)]
         end
         status = match[3].to_i
         version = "HTTP/#{match[1]}.#{match[2]}"
@@ -217,7 +244,7 @@ module RackProof
         [Response.new(version: version, status: status, headers: headers, body: body, interim: interim,
                       complete: complete, malformed: nil), at]
       }
-      te = headers.select { |n, _| n.casecmp?("transfer-encoding") }.map(&:last).join(",")
+      te_values = headers.select { |n, _| n.casecmp?("transfer-encoding") }.map(&:last)
       lengths = headers.select { |n, _| n.casecmp?("content-length") }.map(&:last)
       if head == :connect && status.between?(200, 299)
         # The connection is now a tunnel: what follows is not a response.
@@ -225,17 +252,26 @@ module RackProof
                       complete: true, malformed: nil), raw.bytesize]
       elsif head == true || status == 204 || status == 304 || status == 101
         response.call("".b, true, start)
-      elsif !te.empty?
-        if te.split(",").last.to_s.strip.casecmp?("chunked")
-          body, after = dechunk(raw, start)
-          after ? response.call(body, true, after) : response.call(body, closed, raw.bytesize)
+      elsif !te_values.empty?
+        te_members = te_values.flat_map { |v| v.split(",") }.map { |m| trim_ows(m).downcase }.reject(&:empty?)
+        if te_members.count("chunked") > 1
+          return [malformed("Transfer-Encoding #{te_values.inspect}", interim), raw.bytesize]
+        end
+
+        if te_members.last == "chunked"
+          body, after, error = dechunk(raw, start)
+          return [malformed("chunked body: #{error}", interim), raw.bytesize] if error
+
+          after ? response.call(body, true, after) : response.call(body, false, raw.bytesize)
         else
           response.call(raw.byteslice(start..) || "".b, closed, raw.bytesize)
         end
       elsif !lengths.empty?
-        n = lengths.first.to_i
-        return [malformed("Content-Length #{lengths.inspect}", interim), raw.bytesize] unless lengths.uniq.length == 1 && lengths.first.match?(/\A\d+\z/)
+        unless lengths.uniq.length == 1 && lengths.first.match?(CONTENT_LENGTH_RE)
+          return [malformed("Content-Length #{lengths.inspect}", interim), raw.bytesize]
+        end
 
+        n = lengths.first.to_i
         available = raw.bytesize - start
         available >= n ? response.call(raw.byteslice(start, n), true, start + n) : response.call(raw.byteslice(start..), false, raw.bytesize)
       else
@@ -243,21 +279,54 @@ module RackProof
       end
     end
 
-    # Decode a chunked body; returns [content, position after it] or
-    # [content so far, nil] if incomplete.
+    # Decode a chunked body; returns [content, position after it, error].
+    # Returns [content so far, nil, nil] if incomplete, or
+    # [content so far, nil, reason] if malformed.
     def dechunk(raw, pos)
+      raw = raw.b unless raw.encoding == Encoding::BINARY
       out = String.new(encoding: Encoding::BINARY)
       loop do
-        line_end = raw.index("\r\n", pos) or return [out, nil]
-        size = raw.byteslice(pos, line_end - pos)[/\A\h+/]&.to_i(16)
-        return [out, nil] unless size
+        line_end = raw.index("\r\n", pos)
+        unless line_end
+          rest = raw.byteslice(pos..) || "".b
+          return [out, nil, "bare CR or LF in chunk-size line"] if bare_line_break?(rest)
 
+          return [out, nil, nil]
+        end
+
+        size_line = raw.byteslice(pos, line_end - pos)
+        match = size_line.match(CHUNK_SIZE_LINE_RE)
+        return [out, nil, "invalid chunk-size line #{size_line.inspect}"] unless match
+
+        size = match[1].to_i(16)
         pos = line_end + 2
         if size.zero?
-          trailer_end = raw.index("\r\n\r\n", pos - 2) or return [out, nil]
-          return [out, trailer_end + 4]
+          trailer_end = raw.index("\r\n\r\n", pos - 2)
+          unless trailer_end
+            rest = raw.byteslice(pos..) || "".b
+            return [out, nil, "bare CR or LF in trailer section"] if bare_line_break?(rest)
+
+            return [out, nil, nil]
+          end
+
+          if trailer_end > pos
+            trailer_lines = raw.byteslice(pos, trailer_end - pos).split("\r\n", -1)
+            if trailer_lines.any? { |l| l.include?("\r") || l.include?("\n") }
+              return [out, nil, "bare CR or LF in trailer section"]
+            end
+          end
+          return [out, trailer_end + 4, nil]
         end
-        return [out, nil] if raw.bytesize < pos + size + 2
+
+        return [out, nil, nil] if raw.bytesize <= pos + size
+
+        if raw.bytesize == pos + size + 1
+          return [out, nil, nil] if raw.getbyte(pos + size) == 13
+
+          return [out, nil, "chunk data not followed by CRLF"]
+        elsif raw.byteslice(pos + size, 2) != "\r\n"
+          return [out, nil, "chunk data not followed by CRLF"]
+        end
 
         out << raw.byteslice(pos, size)
         pos += size + 2
