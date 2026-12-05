@@ -166,6 +166,13 @@ module RequirementSteps
     "HTTP-SET-COOKIE-NOT-FOLDED" => Entry.new(id: "HTTP-SET-COOKIE-NOT-FOLDED", lean: [["definition", "RackProof.Rack.judgeWritten"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
     "HTTP-WEBSOCKET-SUBPROTOCOL-NOT-ADDED" => Entry.new(id: "HTTP-WEBSOCKET-SUBPROTOCOL-NOT-ADDED", lean: [["definition", "RackProof.Rack.judgeWritten"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
     "HTTP-PRECONDITION-FIELDS-DELIVERED" => Entry.new(id: "HTTP-PRECONDITION-FIELDS-DELIVERED", lean: [["definition", "RackProof.Rack.preconditionFields"], ["definition", "RackProof.Rack.expectations"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\nIf-None-Match: *\\r\\n\\r\\n", respond: nil),
+    "HTTP-RESPONSE-TE-NEGOTIATED" => Entry.new(id: "HTTP-RESPONSE-TE-NEGOTIATED", lean: [["definition", "RackProof.Rack.teAccepts"], ["definition", "RackProof.Rack.judgeWritten"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\nConnection: TE\\r\\nTE: trailers\\r\\n\\r\\n", respond: nil),
+    "HTTP-RESPONSE-206-CONTENT-RANGE" => Entry.new(id: "HTTP-RESPONSE-206-CONTENT-RANGE", lean: [["definition", "RackProof.Rack.judgeWritten"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\nRange: bytes=0-4\\r\\n\\r\\n", respond: nil),
+    "HTTP-RESPONSE-206-FIELDS" => Entry.new(id: "HTTP-RESPONSE-206-FIELDS", lean: [["definition", "RackProof.Rack.partialContent"], ["definition", "RackProof.Rack.responseFor"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\nGET / HTTP/1.1\\r\\nHost: example.com\\r\\nRange: bytes=0-1\\r\\n\\r\\n", respond: "The application answers with status 200 and then with status 206."),
+    "HTTP-RESPONSE-416-CONTENT-RANGE" => Entry.new(id: "HTTP-RESPONSE-416-CONTENT-RANGE", lean: [["definition", "RackProof.Rack.isUnsatisfiedByteRange"], ["definition", "RackProof.Rack.judgeWritten"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\nRange: bytes=500-999\\r\\n\\r\\n", respond: nil),
+    "HTTP-RESPONSE-301-LOCATION" => Entry.new(id: "HTTP-RESPONSE-301-LOCATION", lean: [["definition", "RackProof.Rack.judgeWritten"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
+    "HTTP-TRACE-LOOPBACK" => Entry.new(id: "HTTP-TRACE-LOOPBACK", lean: [["definition", "RackProof.Rack.decide"], ["definition", "RackProof.Rack.judgeWritten"]], input: "TRACE / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
+    "HTTP-RESPONSE-408-CLOSE" => Entry.new(id: "HTTP-RESPONSE-408-CLOSE", lean: [["definition", "RackProof.Rack.judgeWritten"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
     "RACK-ENV-REQUEST-METHOD" => Entry.new(id: "RACK-ENV-REQUEST-METHOD", lean: [["definition", "RackProof.Rack.expectations"], ["theorem", "RackProof.HTTP.parseRequestLine_some"]], input: "GET /hello?name=world HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
     "RACK-ENV-SCRIPT-NAME" => Entry.new(id: "RACK-ENV-SCRIPT-NAME", lean: [["definition", "RackProof.Rack.expectations"]], input: "GET /hello?name=world HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
     "RACK-ENV-PATH-INFO" => Entry.new(id: "RACK-ENV-PATH-INFO", lean: [["definition", "RackProof.Rack.originParts"], ["definition", "RackProof.Rack.expectations"]], input: "GET /a%2Fb?c HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
@@ -448,6 +455,7 @@ steps(-> { {} }) do
   end
   sensor("A server that receives an incomplete request message, usually due to a canceled request or a triggered timeout exception, MAY send an error response prior to closing the connection.") do |_state|
     RequirementSteps.verify!("HTTP-BODY-INCOMPLETE")
+    RequirementSteps.verify!("HTTP-RESPONSE-408-CLOSE")
     nil
   end
   sensor("Both clients and servers should be aware that either party may close the connection prematurely, due to user action, automated time-out, or program failure, and should handle such closing in a predictable fashion.") do |_state|
@@ -870,6 +878,7 @@ steps(-> { {} }) do
   end
   sensor("A server that generates a 206 response MUST generate the following header fields, in addition to those required in the subsections below, if the field would have been sent in a 200 \\(OK\\) response to the same request: Date, Cache-Control, ETag, Expires, Content-Location, and Vary.") do |_state|
     RequirementSteps.verify!("HTTP-DATE-ORIGIN")
+    RequirementSteps.verify!("HTTP-RESPONSE-206-FIELDS")
     nil
   end
   sensor("However, since the date--as it is believed by the origin--is important for evaluating cached responses, origin servers should always include a Date header.") do |_state|
@@ -1148,6 +1157,7 @@ steps(-> { {} }) do
   end
   sensor("A sender SHOULD send a Connection header field \\(Section 7.6.1 of [HTTP]\\) containing the \"close\" connection option when it intends to close a connection.") do |_state|
     RequirementSteps.verify!("HTTP-CLOSE-ANNOUNCED")
+    RequirementSteps.verify!("HTTP-RESPONSE-408-CLOSE")
     nil
   end
   sensor("A server that sends a \"close\" connection option MUST initiate closure of the connection \\(see below\\) after it sends the response containing the \"close\" connection option.") do |_state|
@@ -1983,6 +1993,82 @@ steps(-> { {} }) do
   end
   sensor("A request exceeding the security policy's size limits \\(request line over 8000 octets, method over 64 octets, field name over 256 octets, field line over 8000 octets, more than 100 field lines, field section over 16000 octets, or chunk extensions over 4096 octets\\) must be rejected rather than delivered to the application.") do |_state|
     RequirementSteps.verify!("SEC-OVERSIZED-REQUEST")
+    nil
+  end
+  sensor("TE is also used within HTTP\\/1.1 to advise servers about which transfer codings the client is able to accept in a response.") do |_state|
+    RequirementSteps.verify!("HTTP-RESPONSE-TE-NEGOTIATED")
+    nil
+  end
+  sensor("As of publication, only HTTP\\/1.1 uses transfer codings \\(see Section 7 of [HTTP\\/1.1]\\).") do |_state|
+    RequirementSteps.verify!("HTTP-RESPONSE-TE-NEGOTIATED")
+    nil
+  end
+  sensor("The TE field \\(Section 10.1.4 of [HTTP]\\) is used in HTTP\\/1.1 to indicate what transfer codings, besides chunked, the client is willing to accept in the response and whether the client is willing to preserve trailer fields in a chunked transfer coding.") do |_state|
+    RequirementSteps.verify!("HTTP-RESPONSE-TE-NEGOTIATED")
+    nil
+  end
+  sensor("If the TE field value is empty or if no TE field is present, the only acceptable transfer coding is chunked.") do |_state|
+    RequirementSteps.verify!("HTTP-RESPONSE-TE-NEGOTIATED")
+    nil
+  end
+  sensor("A message with no transfer coding is always acceptable.") do |_state|
+    RequirementSteps.verify!("HTTP-RESPONSE-TE-NEGOTIATED")
+    nil
+  end
+  sensor("When multiple transfer codings are acceptable, the client MAY rank the codings by preference using a case-insensitive \"q\" parameter \\(similar to the qvalues used in content negotiation fields; see Section 12.4.2 of [HTTP]\\).") do |_state|
+    RequirementSteps.verify!("HTTP-RESPONSE-TE-NEGOTIATED")
+    nil
+  end
+  sensor("The rank value is a real number in the range 0 through 1, where 0.001 is the least preferred and 1 is the most preferred; a value of 0 means \"not acceptable\".") do |_state|
+    RequirementSteps.verify!("HTTP-RESPONSE-TE-NEGOTIATED")
+    nil
+  end
+  sensor("If a single part is being transferred, the server generating the 206 response MUST generate a Content-Range header field, describing what range of the selected representation is enclosed, and a content consisting of the range.") do |_state|
+    RequirementSteps.verify!("HTTP-RESPONSE-206-CONTENT-RANGE")
+    nil
+  end
+  sensor("If multiple parts are being transferred, the server generating the 206 response MUST generate \"multipart\\/byteranges\" content, as defined in Section 14.6, and a Content-Type header field containing the \"multipart\\/byteranges\" media type and its required boundary parameter.") do |_state|
+    RequirementSteps.verify!("HTTP-RESPONSE-206-CONTENT-RANGE")
+    nil
+  end
+  sensor("To avoid confusion with single-part responses, a server MUST NOT generate a Content-Range header field in the HTTP header section of a multiple part response \\(this field will be sent in each part instead\\).") do |_state|
+    RequirementSteps.verify!("HTTP-RESPONSE-206-CONTENT-RANGE")
+    nil
+  end
+  sensor("A server that generates a 416 response to a byte-range request SHOULD generate a Content-Range header field specifying the current length of the selected representation \\(Section 14.4\\).") do |_state|
+    RequirementSteps.verify!("HTTP-RESPONSE-416-CONTENT-RANGE")
+    nil
+  end
+  sensor("A server generating a 416 \\(Range Not Satisfiable\\) response to a byte-range request SHOULD send a Content-Range header field with an unsatisfied-range value, as in the following example: Content-Range: bytes *\\/1234") do |_state|
+    RequirementSteps.verify!("HTTP-RESPONSE-416-CONTENT-RANGE")
+    nil
+  end
+  sensor("The server SHOULD generate a Location header field in the response containing a preferred URI reference for the new permanent URI.") do |_state|
+    RequirementSteps.verify!("HTTP-RESPONSE-301-LOCATION")
+    nil
+  end
+  sensor("The final recipient of the request SHOULD reflect the message received, excluding some fields described below, back to the client as the content of a 200 \\(OK\\) response.") do |_state|
+    RequirementSteps.verify!("HTTP-TRACE-LOOPBACK")
+    nil
+  end
+  sensor("The \"message\\/http\" format \\(Section 10.1 of [HTTP\\/1.1]\\) is one way to do so.") do |_state|
+    RequirementSteps.verify!("HTTP-TRACE-LOOPBACK")
+    nil
+  end
+  sensor("The final recipient of the request SHOULD exclude any request fields that are likely to contain sensitive data when that recipient generates the response content.") do |_state|
+    RequirementSteps.verify!("HTTP-TRACE-LOOPBACK")
+    nil
+  end
+  sensor("The 408 \\(Request Timeout\\) status code indicates that the server did not receive a complete request message within the time that it was prepared to wait.") do |_state|
+    RequirementSteps.verify!("HTTP-RESPONSE-408-CLOSE")
+    nil
+  end
+  sensor("If the client has an outstanding request in transit, it MAY repeat that request.") do |_state|
+    RequirementSteps.verify!("HTTP-RESPONSE-408-CLOSE")
+    nil
+  end
+  sensor("If the current connection is not usable \\(e.g., as it would be in HTTP\\/1.1 because request delimitation is lost\\), a new connection will be used.") do |_state|
+    RequirementSteps.verify!("HTTP-RESPONSE-408-CLOSE")
     nil
   end
 end

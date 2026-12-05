@@ -355,3 +355,55 @@ Rules for outgoing HTTP responses written by the server: status-line syntax and 
 *MUST · RFC 9110 §15.4.5*
 
 > The server generating a 304 response MUST generate any of the following header fields that would have been sent in a 200 (OK) response to the same request: * Content-Location, Date, ETag, and Vary * Cache-Control and Expires (see [CACHING]) Since the goal of a 304 response is to minimize information transfer when the recipient already has one or more cached representations, a sender SHOULD NOT generate representation metadata other than the above listed fields unless said metadata exists for the purpose of guiding cache updates (e.g., Last-Modified might be useful if the response does not have an ETag field).
+
+## HTTP-RESPONSE-TE-NEGOTIATED
+
+*MUST · RFC 9110 §10.1.4, RFC 9112 §7.4*
+
+> TE is also used within HTTP/1.1 to advise servers about which transfer codings the client is able to accept in a response. As of publication, only HTTP/1.1 uses transfer codings (see Section 7 of [HTTP/1.1]).
+
+> The TE field (Section 10.1.4 of [HTTP]) is used in HTTP/1.1 to indicate what transfer codings, besides chunked, the client is willing to accept in the response and whether the client is willing to preserve trailer fields in a chunked transfer coding.
+
+> If the TE field value is empty or if no TE field is present, the only acceptable transfer coding is chunked. A message with no transfer coding is always acceptable.
+
+> When multiple transfer codings are acceptable, the client MAY rank the codings by preference using a case-insensitive "q" parameter (similar to the qvalues used in content negotiation fields; see Section 12.4.2 of [HTTP]). The rank value is a real number in the range 0 through 1, where 0.001 is the least preferred and 1 is the most preferred; a value of 0 means "not acceptable".
+
+## HTTP-RESPONSE-206-CONTENT-RANGE
+
+*MUST · RFC 9110 §15.3.7.1, RFC 9110 §15.3.7.2*
+
+> If a single part is being transferred, the server generating the 206 response MUST generate a Content-Range header field, describing what range of the selected representation is enclosed, and a content consisting of the range.
+
+> If multiple parts are being transferred, the server generating the 206 response MUST generate "multipart/byteranges" content, as defined in Section 14.6, and a Content-Type header field containing the "multipart/byteranges" media type and its required boundary parameter. To avoid confusion with single-part responses, a server MUST NOT generate a Content-Range header field in the HTTP header section of a multiple part response (this field will be sent in each part instead).
+
+## HTTP-RESPONSE-206-FIELDS
+
+*MUST · RFC 9110 §15.3.7*
+
+> A server that generates a 206 response MUST generate the following header fields, in addition to those required in the subsections below, if the field would have been sent in a 200 (OK) response to the same request: Date, Cache-Control, ETag, Expires, Content-Location, and Vary.
+
+## HTTP-RESPONSE-416-CONTENT-RANGE
+
+*SHOULD · RFC 9110 §15.5.17, RFC 9110 §14.4*
+
+> A server that generates a 416 response to a byte-range request SHOULD generate a Content-Range header field specifying the current length of the selected representation (Section 14.4).
+
+> A server generating a 416 (Range Not Satisfiable) response to a byte-range request SHOULD send a Content-Range header field with an unsatisfied-range value, as in the following example: Content-Range: bytes */1234
+
+## HTTP-RESPONSE-301-LOCATION
+
+*SHOULD · RFC 9110 §15.4.2*
+
+> The server SHOULD generate a Location header field in the response containing a preferred URI reference for the new permanent URI.
+
+## HTTP-RESPONSE-408-CLOSE
+
+*SHOULD · RFC 9110 §15.5.9, RFC 9112 §8, RFC 9112 §9.6*
+
+> The 408 (Request Timeout) status code indicates that the server did not receive a complete request message within the time that it was prepared to wait.
+
+> If the client has an outstanding request in transit, it MAY repeat that request. If the current connection is not usable (e.g., as it would be in HTTP/1.1 because request delimitation is lost), a new connection will be used.
+
+> A server that receives an incomplete request message, usually due to a canceled request or a triggered timeout exception, MAY send an error response prior to closing the connection.
+
+> A sender SHOULD send a Connection header field (Section 7.6.1 of [HTTP]) containing the "close" connection option when it intends to close a connection.

@@ -111,7 +111,10 @@ def responseFor (spec : ResponseSpec) (req : Request) (after : After) : Response
          [(ascii "content-length", Req.noContentStatus), (ascii "transfer-encoding", Req.noContentStatus)]
        else [])
     lengthOfApplicationBody := if isHead then some Req.headContentLength else none
-    headersRequirement := if spec.status = 304 then Req.resp304Fields else Req.responseDelivered
+    headersRequirement :=
+      if spec.status = 304 then Req.resp304Fields
+      else if spec.status = 206 then Req.resp206Fields
+      else Req.responseDelivered
     noInterim := if is10 then some Req.noInterimTo10 else none
     announceClose :=
       match after with
@@ -192,6 +195,7 @@ def respond (spec : ResponseSpec) : Outcome → Outcome
     let after := if tunnel then .stop Req.connectResponse
       else if isConnect then .close Req.connectRejectClose else a.after
     let expects := ((fieldValues r.fields (ascii "expect")).flatMap members).map (·.map lower)
+    let wantContinue := r.line.minor ≥ 49 ∧ expects.contains (ascii "100-continue") ∧ a.bodyWire > 0
     let resp :=
       if spec.raiseError then
         { responseFor spec r after with
@@ -205,10 +209,8 @@ def respond (spec : ResponseSpec) : Outcome → Outcome
           earlyHintsRequirement := none }
       else
         { responseFor spec r after with
-          expectContinue :=
-            if r.line.minor = 49 ∧ expects.contains (ascii "100-continue") ∧ a.bodyWire > 0 then
-              some Req.expectContinue
-            else none
+          expectContinue := if wantContinue then some Req.expectContinue else none
+          expectContinueCloseAnnounced := if wantContinue then some Req.closeAnnounced else none
           contentRequirement :=
             if spec.bodyKind = .streaming then Req.streamingBodyWrite
             else if spec.bodyKind = .toPath then Req.bodyToPath
@@ -376,6 +378,21 @@ def notModified (spec : ResponseSpec) (oks : List (Bytes × Nat × Option Nat)) 
   | .discouraged q d o => .discouraged q d (notModified spec oks o)
   | o => o
 
+/-- A 206 to a GET for a target an earlier 200 on the connection answered
+repeats the 200's validator fields (RFC 9110 §15.3.7). -/
+def partialContent (spec : ResponseSpec) (oks : List (Bytes × Nat × Option Nat)) : Outcome → Outcome
+  | .accept q n a =>
+    if spec.status = 206 ∧ q.line.method = ascii "GET" then
+      match oks.find? (·.1 = q.line.target) with
+      | some (_, at_, _) =>
+        .accept q n { a with response := { a.response with
+          sameValidatorsAs := some (at_, Req.resp206Fields, validatorFields) } }
+      | none => .accept q n a
+    else .accept q n a
+  | .choice q d alts => .choice q d (alts.attach.map fun ⟨o, _⟩ => partialContent spec oks o)
+  | .discouraged q d o => .discouraged q d (partialContent spec oks o)
+  | o => o
+
 /-- What a connection may carry: the outcome of its first request, and for
 each offset at which a next request may start, what follows from there. -/
 inductive Conn where
@@ -393,12 +410,12 @@ def judgeConnectionFuel (specs : List ResponseSpec) (index : Nat) (label : Optio
     Nat → Bytes → Conn
   | 0, bs =>
     let spec := specs.headD {}
-    .node (indexed index (notModified spec oks (sameFields gets (noCarryover earlier
-      (labelled label (respond spec (judgeHere bs))))))) []
+    .node (indexed index (partialContent spec oks (notModified spec oks (sameFields gets (noCarryover earlier
+      (labelled label (respond spec (judgeHere bs)))))))) []
   | fuel + 1, bs =>
     let spec := specs.headD {}
-    let first := indexed index (notModified spec oks (sameFields gets (noCarryover earlier
-      (ordered later (labelled label (respond spec (judgeHere bs)))))))
+    let first := indexed index (partialContent spec oks (notModified spec oks (sameFields gets (noCarryover earlier
+      (ordered later (labelled label (respond spec (judgeHere bs))))))))
     let offsets := (nextOffsets first).eraseDups.filter fun k => 0 < k ∧ k ≤ bs.length
     let unread := if spec.readsBody then [] else offsetsAfterBodies first
     let seen := (earlier ++ deliveredKeys first).eraseDups

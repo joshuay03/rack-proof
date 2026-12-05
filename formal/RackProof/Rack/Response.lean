@@ -324,6 +324,60 @@ returned (RFC 1945 §9.3). Content-Length has its own rule. -/
 def representationFields : List Bytes :=
   ["content-type", "content-encoding", "content-language", "last-modified"].map ascii
 
+/-- Sensitive request fields that a TRACE loop-back should exclude (RFC 9110 §9.3.8). -/
+def sensitiveTraceFields : List Bytes :=
+  ["authorization", "proxy-authorization", "cookie"].map ascii
+
+/-- Canonical lowercased transfer coding name (RFC 9110 §8.4.1.1, §8.4.1.3). -/
+def canonicalCoding (c : Bytes) : Bytes :=
+  let l := c.map lower
+  if l = ascii "x-gzip" then ascii "gzip"
+  else if l = ascii "x-compress" then ascii "compress"
+  else l
+
+/-- Whether a qvalue (RFC 9110 §12.4.2) denotes zero ("not acceptable"). -/
+def isZeroQvalue : Bytes → Bool
+  | [48] => true
+  | 48 :: 46 :: rest => rest.all (· == 48)
+  | _ => false
+
+/-- The canonical transfer coding advertised by one `TE` list member, if it is
+neither `"trailers"` nor ranked with `q=0` (RFC 9110 §10.1.4, RFC 9112 §7.4). -/
+def teMemberAcceptable (m : Bytes) : Option Bytes :=
+  let parts := splitAt 59 m
+  let name := trimOWS (parts.headD [])
+  let lname := name.map lower
+  if lname = [] ∨ lname = ascii "trailers" then none
+  else
+    let rejected := (parts.drop 1).any fun p =>
+      let k := (trimOWS (p.takeWhile (· != 61))).map lower
+      match p.dropWhile (· != 61) with
+      | 61 :: v => k = ascii "q" && isZeroQvalue (trimOWS v)
+      | _ => false
+    if rejected then none else some (canonicalCoding name)
+
+/-- Whether the request's `TE` header field advertises `coding` as acceptable. -/
+def teAccepts (req : Option Request) (coding : Bytes) : Bool :=
+  let target := canonicalCoding coding
+  match req with
+  | none => false
+  | some r =>
+    let advertised := ((fieldValues r.fields (ascii "te")).flatMap members).filterMap teMemberAcceptable
+    advertised.contains target
+
+/-- Lowercased media type without parameters (e.g. `multipart/byteranges`). -/
+def mediaTypeBase (v : Bytes) : Bytes :=
+  (trimOWS (v.takeWhile (· != 59))).map lower
+
+/-- Whether `v` is an unsatisfied byte-range `Content-Range` value:
+`bytes */<complete-length>` (RFC 9110 §14.4). -/
+def isUnsatisfiedByteRange (v : Bytes) : Bool :=
+  let l := (trimOWS v).map lower
+  if (ascii "bytes */").isPrefixOf l then
+    let len := l.drop 8
+    len ≠ [] && len.all isDigit
+  else false
+
 def showBytes (bs : Bytes) : String := asciiString bs
 
 /-- Whether `needle` occurs in `hay`. -/
@@ -392,6 +446,7 @@ def judgeWritten (ctx : ResponseContext) (interim : List Written) (w : Written) 
   let ownField (f : RField) : Bool := ¬ appField f
   let generated := w.fields.filter ownField
   let isConnect := req.any (·.line.method = ascii "CONNECT")
+  let isTrace := req.any (·.line.method = ascii "TRACE")
   let canHaveContent := ¬ (status < 200 ∨ status = 204 ∨ status = 304 ∨ isHead ∨
     (isConnect ∧ 200 ≤ status ∧ status < 300))
   let teMembers := w.listMembers "transfer-encoding"
@@ -485,7 +540,43 @@ def judgeWritten (ctx : ResponseContext) (interim : List Written) (w : Written) 
          "a Content-Length field" "(absent)"] else []) ++
     (if minor = some 48 ∧ canHaveContent ∧ content = [] ∧ w.get "content-length" ≠ [ascii "0"] then
        [violation Req.http10EmptyCl "an HTTP/1.0 response without content does not carry Content-Length: 0"
-         "Content-Length: 0" ((w.get "content-length").map showBytes |>.toString)] else [])
+         "Content-Length: 0" ((w.get "content-length").map showBytes |>.toString)] else []) ++
+    (teMembers.filterMap fun m =>
+       let name := trimOWS (m.takeWhile (· != 59))
+       if name ≠ [] ∧ name ≠ ascii "chunked" ∧ ¬ teAccepts req name then
+         some (violation Req.respTeNegotiated
+           s!"the response applies transfer coding {showBytes name}, which the request's TE field did not advertise"
+           "only chunked or transfer codings accepted in TE" (showBytes name))
+       else none)
+  let partialAndRange : List Violation :=
+    (if status = 206 then
+       let hasCR := w.has "content-range"
+       let isMultipart := (w.get "content-type").any (fun ct => mediaTypeBase ct = ascii "multipart/byteranges")
+       if ¬ hasCR ∧ ¬ isMultipart then
+         [violation Req.resp206ContentRange
+           "the 206 response carries neither Content-Range nor Content-Type: multipart/byteranges"
+           "Content-Range or Content-Type: multipart/byteranges" "(neither)"]
+       else if hasCR ∧ isMultipart then
+         [violation Req.resp206ContentRange
+           "the multipart/byteranges 206 response also carries Content-Range in its header section"
+           "Content-Range only inside each multipart body part"
+           (showBytes (joinWith (ascii ", ") (w.get "content-range")))]
+       else []
+     else []) ++
+    (let isByteRange := req.any fun r =>
+       (fieldValues r.fields (ascii "range")).any fun v => (ascii "bytes=").isPrefixOf ((trimOWS v).map lower)
+     if status = 416 ∧ isByteRange then
+       if ¬ w.has "content-range" then
+         [violation Req.resp416ContentRange
+           "the 416 response to a byte-range request carries no Content-Range field"
+           "Content-Range: bytes */<complete-length>" "(absent)"]
+       else if ¬ (w.get "content-range").any isUnsatisfiedByteRange then
+         [violation Req.resp416ContentRange
+           "the 416 response's Content-Range is not an unsatisfied-range value"
+           "bytes */<complete-length>"
+           (showBytes (joinWith (ascii ", ") (w.get "content-range")))]
+       else []
+     else [])
   let own : List Violation :=
     if ¬ ctx.own then [] else
     (if 400 ≤ status ∧ status < 600 ∧ ¬ isHead ∧ content = [] then
@@ -493,6 +584,40 @@ def judgeWritten (ctx : ResponseContext) (interim : List Written) (w : Written) 
          "content explaining the error" "no content"] else []) ++
     (if content ≠ [] ∧ ¬ w.has "content-type" then
        [violation Req.respContentType "the content the server wrote has no Content-Type" "a Content-Type field" "(absent)"] else []) ++
+    (if status = 301 ∧ ¬ w.has "location" then
+       [violation Req.resp301Location "the 301 response carries no Location field" "a Location field" "(absent)"] else []) ++
+    (if status = 408 ∧ (¬ connection.contains (ascii "close") ∨ ¬ ctx.closed) then
+       [violation Req.resp408Close
+         (if ¬ connection.contains (ascii "close") ∧ ¬ ctx.closed then
+            "the 408 response neither carries Connection: close nor closes the connection"
+          else if ¬ connection.contains (ascii "close") then
+            "the 408 response does not carry the close connection option"
+          else "the connection was not closed after the 408 response")
+         "Connection: close and a closed connection"
+         (if ¬ connection.contains (ascii "close") then
+            (if w.has "connection" then showBytes (joinWith (ascii ", ") (w.get "connection")) else "(absent)")
+          else "connection stayed open")] else []) ++
+    (if isTrace ∧ status = 200 then
+       (if ¬ (w.get "content-type").any (fun ct => mediaTypeBase ct = ascii "message/http") then
+          [violation Req.traceLoopback "the server's 200 response to TRACE does not use Content-Type: message/http"
+            "Content-Type: message/http"
+            (if w.has "content-type" then showBytes (joinWith (ascii ", ") (w.get "content-type")) else "(absent)")]
+        else []) ++
+       (if w.has "set-cookie" then
+          [violation Req.traceLoopback "the server's 200 response to TRACE carries Set-Cookie"
+            "no Set-Cookie field" (showBytes (joinWith (ascii ", ") (w.get "set-cookie")))]
+        else []) ++
+       (match req with
+        | some r =>
+          sensitiveTraceFields.flatMap fun sf =>
+            (fieldValues r.fields sf).filterMap fun v =>
+              if v ≠ [] ∧ containsBytes (content.map lower) (v.map lower) then
+                some (violation Req.traceLoopback
+                  s!"the server's 200 response to TRACE echoes the sensitive {showBytes sf} request field"
+                  s!"{showBytes sf} excluded from TRACE content" (showBytes v))
+              else none
+        | none => [])
+     else []) ++
     (if status = 405 ∧ ¬ w.has "allow" then
        [violation Req.resp405Allow "the 405 response carries no Allow field" "an Allow field" "(absent)"] else []) ++
     (if status = 401 ∧ ¬ w.has "www-authenticate" then
@@ -615,15 +740,17 @@ def judgeWritten (ctx : ResponseContext) (interim : List Written) (w : Written) 
       [violation Req.noInterimTo10 "a 1xx response was sent to an HTTP/1.0 request" "no 1xx response"
         (", ".intercalate (interim.map fun i => toString i.status))]
     else []
-  syntaxV ++ version ++ dates ++ repeated ++ framing ++ own ++ lists ++ commonForm ++ hop ++ roles ++
+  syntaxV ++ version ++ dates ++ repeated ++ framing ++ partialAndRange ++ own ++ lists ++ commonForm ++ hop ++ roles ++
     upgrade ++ websocket ++ cookies ++ rack ++ trailers ++ notModified ++ interims ++ interimTo10
 
 /-- Every requirement `judgeWritten` can report. -/
 def responseRules : List Requirement :=
   [Req.respSyntax, Req.respVersionConformant, Req.dateOrigin, Req.dateFormat, Req.dateAccurate,
    Req.respFieldNotRepeated, Req.respNoClWithTe, Req.respChunkedOnce, Req.respCodingFinal,
-   Req.respLengthDelimited, Req.respLengthKnown, Req.http10EmptyCl, Req.errorExplanation,
-   Req.respContentType, Req.resp405Allow, Req.resp401Challenge, Req.upgrade426, Req.resp511,
+   Req.respLengthDelimited, Req.respLengthKnown, Req.http10EmptyCl, Req.respTeNegotiated,
+   Req.resp206ContentRange, Req.resp416ContentRange, Req.errorExplanation,
+   Req.respContentType, Req.resp301Location, Req.resp408Close, Req.traceLoopback,
+   Req.resp405Allow, Req.resp401Challenge, Req.upgrade426, Req.resp511,
    Req.resp431Named, Req.respListNoEmpty, Req.respCommonForm, Req.respHopListed, Req.respHopOnly,
    Req.respRoleElements, Req.upgrade101Header, Req.upgradeIgnored10, Req.upgradeOnlyOffered,
    Req.upgradeExpectContinue, Req.websocketExtensions, Req.rackHeadersHidden, Req.contentTypeNotAdded,

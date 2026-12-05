@@ -37,6 +37,9 @@
     {"id":"http11/query-encoded-nul","expect":"choice","description":"a server may refuse an encoded NUL in the query","input":"GET /a?b=%00 HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/path-normalizable","expect":"choice","description":"a server may normalize the target: decode %7E, uppercase hex, remove dot-segments","input":"GET /a/./%7euser/%3a HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/connection-close-chunk-malformed","expect":"choice","description":"a request that asks for close is closed after even when its body is refused","input":"POST / HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\nzz\r\nhello\r\n0\r\n\r\nGET /after HTTP/1.1\r\nHost: example.com\r\n\r\n"},
-    {"id":"http11/one-leading-empty-line","expect":"choice","description":"a server should ignore one empty line before the request line","input":"\r\nGET / HTTP/1.1\r\nHost: example.com\r\n\r\n"}
+    {"id":"http11/one-leading-empty-line","expect":"choice","description":"a server should ignore one empty line before the request line","input":"\r\nGET / HTTP/1.1\r\nHost: example.com\r\n\r\n"},
+    {"id":"http11/te-trailers","expect":"accept","description":"TE: trailers with Connection: TE is accepted","input":"GET / HTTP/1.1\r\nHost: example.com\r\nConnection: TE\r\nTE: trailers\r\n\r\n"},
+    {"id":"http11/te-weighted-coding","expect":"accept","description":"TE with weighted transfer codings is accepted","input":"GET / HTTP/1.1\r\nHost: example.com\r\nConnection: TE\r\nTE: trailers, gzip;q=0.5\r\n\r\n"},
+    {"id":"http11/te-without-connection","expect":"accept","description":"an origin server handles TE gracefully even when the client omits Connection: TE","input":"GET / HTTP/1.1\r\nHost: example.com\r\nTE: trailers\r\n\r\n"}
   ]
 }

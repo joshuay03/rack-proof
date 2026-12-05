@@ -170,6 +170,16 @@ module RackProof
       "wrong-weekday-date" => "writes an IMF-fixdate Date with the wrong weekday name",
       "truncated-response-cl" => "writes an error response shorter than its Content-Length",
       "trailer-ctl" => "delivers a chunked request with a control octet in a trailer field value",
+      "unsolicited-gzip-te" => "sends Transfer-Encoding: gzip, chunked when the request did not advertise gzip in TE",
+      "adds-te-response" => "adds a TE header field to the response",
+      "wrong-continue-status" => "answers Expect: 100-continue with 102 instead of 100",
+      "206-drops-content-range" => "drops Content-Range from a 206 response",
+      "206-drops-etag" => "drops the application's ETag from a 206",
+      "416-drops-content-range" => "drops Content-Range from a 416 response",
+      "own-301-no-location" => "answers an invalid request-target with a 301 that has no Location field",
+      "own-trace-bad-type" => "handles TRACE itself with 200 and Content-Type: text/plain instead of message/http",
+      "own-trace-leaks-credentials" => "handles TRACE itself with 200 and echoes Cookie or Authorization or sends Set-Cookie",
+      "408-no-close" => "answers an incomplete head with a 408 that omits Connection: close",
     }.freeze
 
     # The stream a Streaming Body writes to.
@@ -255,6 +265,8 @@ module RackProof
     NotImplemented = Class.new(StandardError)
     Misdirected = Class.new(StandardError)
     UriTooLong = Class.new(StandardError)
+    MovedPermanently = Class.new(StandardError)
+    RequestTimeout = Class.new(StandardError)
     Closed = Class.new(StandardError)
 
     def initialize(port:, mutation: nil, app: ProbeApp.new)
@@ -331,6 +343,12 @@ module RackProof
       client.write(error_response(421, "Misdirected Request"))
     rescue UriTooLong
       client.write(error_response(414, "URI Too Long"))
+    rescue MovedPermanently
+      client.write(error_response(301, "Moved Permanently"))
+    rescue RequestTimeout
+      content = "Request Timeout\n"
+      client.write("HTTP/1.1 408 Request Timeout\r\n#{date_line}content-type: text/plain\r\n" \
+                   "content-length: #{content.bytesize}\r\n\r\n#{content}")
     rescue Closed
       sleep 2 if mutant?("linger-incomplete")
       nil
@@ -372,6 +390,15 @@ module RackProof
         error_response(511, "Network Authentication Required")
       elsif mutant?("431-unnamed") && @long_field
         error_response(431, "Request Header Fields Too Large")
+      elsif mutant?("own-trace-bad-type") && env["REQUEST_METHOD"] == "TRACE"
+        body = "TRACE #{env["PATH_INFO"]} HTTP/1.1\r\nHost: #{env["HTTP_HOST"]}\r\n\r\n"
+        "HTTP/1.1 200 OK\r\n#{date_line}content-type: text/plain\r\ncontent-length: #{body.bytesize}\r\nconnection: close\r\n\r\n#{body}"
+      elsif mutant?("own-trace-leaks-credentials") && env["REQUEST_METHOD"] == "TRACE" &&
+            (env.key?("HTTP_COOKIE") || env.key?("HTTP_AUTHORIZATION"))
+        body = "TRACE #{env["PATH_INFO"]} HTTP/1.1\r\nHost: #{env["HTTP_HOST"]}\r\n" \
+               "Cookie: #{env["HTTP_COOKIE"]}\r\nAuthorization: #{env["HTTP_AUTHORIZATION"]}\r\n\r\n"
+        "HTTP/1.1 200 OK\r\n#{date_line}content-type: message/http\r\nset-cookie: leaked=1\r\n" \
+          "content-length: #{body.bytesize}\r\nconnection: close\r\n\r\n#{body}"
       elsif env.key?("HTTP_UPGRADE") && env["SERVER_PROTOCOL"] == "HTTP/1.1" &&
             %w[switch-without-upgrade switch-to-h2c switch-skips-continue].any? { |m| mutant?(m) }
         upgrade = { "switch-without-upgrade" => "", "switch-to-h2c" => "upgrade: h2c\r\n" }
@@ -455,7 +482,8 @@ module RackProof
       return unless framing[:chunked] || framing[:length].to_i.positive?
       return unless @buffer.empty?
 
-      client.write("HTTP/1.1 100 Continue\r\n\r\n")
+      status_line = mutant?("wrong-continue-status") ? "HTTP/1.1 102 Processing\r\n\r\n" : "HTTP/1.1 100 Continue\r\n\r\n"
+      client.write(status_line)
     end
 
     # Partial hijack: send the head, then hand the connection to the callable
@@ -533,6 +561,9 @@ module RackProof
       # Headers starting rack. are for the server, not the client.
       headers = headers.reject { |name, _| name.downcase.start_with?("rack.") } unless mutant?("rack-headers-sent")
       headers = headers.reject { |name, _| name.casecmp?("etag") } if status == 304 && mutant?("304-drops-etag")
+      headers = headers.reject { |name, _| name.casecmp?("content-range") } if status == 206 && mutant?("206-drops-content-range")
+      headers = headers.reject { |name, _| name.casecmp?("etag") } if status == 206 && mutant?("206-drops-etag")
+      headers = headers.reject { |name, _| name.casecmp?("content-range") } if status == 416 && mutant?("416-drops-content-range")
       no_content ||= connect_ok
       lines = headers.flat_map do |name, value|
         if mutant?("fold-set-cookie") && name.casecmp?("set-cookie") && value.is_a?(Array)
@@ -547,6 +578,7 @@ module RackProof
       lines += headers.select { |name, _| name.casecmp?("content-type") }.map { |n, v| "#{n}: #{v}\r\n" }.join if mutant?("duplicate-content-type")
       lines = "#{date_line}#{lines}" unless headers.keys.any? { |k| k.casecmp?("date") }
       lines += "via: 1.1 toy\r\n" if mutant?("adds-via")
+      lines += "te: trailers\r\n" if mutant?("adds-te-response")
       lines += "x-get-only: 1\r\n" if mutant?("get-only-field") && env["REQUEST_METHOD"] == "GET"
       lines += "sec-websocket-extensions: permessage-deflate\r\n" if mutant?("adds-extensions") && env.key?("HTTP_UPGRADE")
       if mutant?("guess-content-type") && !headers.keys.any? { |k| k.casecmp?("content-type") } && !content.empty?
@@ -567,6 +599,10 @@ module RackProof
       elsif !no_content && !headers.keys.any? { |k| k.casecmp?("content-length") }
         if mutant?("gzip-te-keep-open") && !http10
           framing = "transfer-encoding: gzip\r\n"
+        elsif mutant?("unsolicited-gzip-te") && !http10
+          framing = "transfer-encoding: gzip, chunked\r\n"
+          content = "#{content.bytesize.to_s(16)}\r\n#{content}\r\n".b unless content.empty?
+          content = "#{content}0\r\n#{trailers}\r\n".b
         elsif mutant?("close-delimited") && !http10
           persist = false
         elsif chunked
@@ -595,7 +631,9 @@ module RackProof
     # client goes away or stalls first.
     def read_head(client)
       until (index = @buffer.index("\r\n\r\n"))
-        unless client.wait_readable(mutant?("eager-dispatch") ? 0.05 : 10)
+        unless client.wait_readable(mutant?("eager-dispatch") || mutant?("408-no-close") ? 0.05 : 10)
+          raise RequestTimeout if mutant?("408-no-close") && !@buffer.empty?
+
           return eager_head
         end
 
@@ -780,7 +818,7 @@ module RackProof
       @sent_version = "HTTP/1.#{minor}"
       minor = "1" if minor.to_i > 1
       raise BadRequest if target.match?(/[\x00-\x20\x7f]/n) && !mutant?("control-in-target")
-      raise BadRequest if target.include?("#")
+      raise(mutant?("own-301-no-location") ? MovedPermanently : BadRequest) if target.include?("#")
 
       if (absolute = target.match(%r{\A(https?)://(.*)\z}in))
         raise BadRequest if mutant?("reject-absolute-form")

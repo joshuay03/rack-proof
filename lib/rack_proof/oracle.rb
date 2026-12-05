@@ -73,7 +73,8 @@ module RackProof
                                       :early_hints, :early_hints_requirement,
                                       :forbidden, :length_of_application_body, :no_interim,
                                       :announce_close, :version_requirement, :same_fields_as,
-                                      :expect_continue, :content_length_must_be, :same_validators_as) do
+                                      :expect_continue, :expect_continue_close_announced,
+                                      :content_length_must_be, :same_validators_as) do
       def self.from(raw)
         new(status: raw.fetch("status"), content: raw.fetch("content").to_sym,
             content_requirement: raw.fetch("content_requirement"),
@@ -87,6 +88,7 @@ module RackProof
             length_of_application_body: raw["length_of_application_body"], no_interim: raw["no_interim"],
             announce_close: raw["announce_close"], version_requirement: raw.fetch("version_requirement"),
             same_fields_as: raw["same_fields_as"], expect_continue: raw["expect_continue"],
+            expect_continue_close_announced: raw["expect_continue_close_announced"],
             content_length_must_be: raw["content_length_must_be"], same_validators_as: raw["same_validators_as"])
       end
     end

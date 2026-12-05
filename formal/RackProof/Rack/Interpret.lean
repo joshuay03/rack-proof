@@ -223,6 +223,10 @@ structure ResponseExpect where
   /-- The request announced content and asked for 100 (Continue): a client
   that holds the content back must get an answer without sending it. -/
   expectContinue : Option Requirement := none
+  /-- When the server answers Expect: 100-continue with a final status code
+  before the content arrives and closes the connection, it should announce
+  the close (RFC 9110 §10.1.1). -/
+  expectContinueCloseAnnounced : Option Requirement := none
   /-- A Content-Length, if the response carries one, must have this value. -/
   contentLengthMustBe : Option (Nat × Requirement) := none
   /-- For a 304 after a 200 for the same target on the connection: the
@@ -1322,7 +1326,8 @@ def decide (req : Request) (rest : Bytes) : Decision :=
      Req.contentTooLarge].any (·.id = r.id)
   let listHas (n : String) : Bool := ((fieldValues fs (ascii n)).flatMap members).any (· = [])
   let teEmptyElements := listHas "transfer-encoding"
-  let emptyListElements := teEmptyElements ∨ listHas "connection" ∨ listHas "expect"
+  let teHeaderEmptyElements := (fieldValues fs (ascii "te")).any fun v => v.contains 44 && (members v).any (· = [])
+  let emptyListElements := teEmptyElements ∨ listHas "connection" ∨ listHas "expect" ∨ teHeaderEmptyElements
   let noBody := fieldValues fs (ascii "transfer-encoding") = [] ∧ fieldValues fs (ascii "content-length") = []
   let after : After := match closeAfter with
     | some c => .close c
@@ -1445,6 +1450,9 @@ def decide (req : Request) (rest : Bytes) : Decision :=
      else []) ++
     (if target matches .asterisk then
        [mayReject Req.optionsAsterisk .anyResponse "OPTIONS in asterisk-form" (afterRefusal Req.optionsAsterisk)]
+     else []) ++
+    (if line.method = ascii "TRACE" ∧ fieldValues fs (ascii "transfer-encoding") = [] ∧ content = [] then
+       [mayReject Req.traceLoopback (.exactly [200]) "TRACE handled by the server" (afterRefusal Req.traceLoopback)]
      else []) ++
     (declines.filter fun (q, _, _) => q.id ≠ Req.fieldNameUnderscore.id).map
       (fun (r, detail, alts) => ⟨r, detail, alts (afterRefusal r), false⟩)

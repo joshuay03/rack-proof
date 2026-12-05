@@ -183,3 +183,11 @@ Rules governing the start line of an HTTP/1.0 or HTTP/1.1 request: line terminat
 > As a mitigation, proxy servers MUST close the underlying connection when rejecting a CONNECT request without processing any further requests on that connection.
 
 > As a performance optimization, proxy servers MAY disable this mitigation if the client is known to wait for a 2xx (Successful) response before forwarding untrusted TCP payload data (i.e., complying with item 1 above).
+
+## HTTP-TRACE-LOOPBACK
+
+*SHOULD · RFC 9110 §9.3.8*
+
+> The final recipient of the request SHOULD reflect the message received, excluding some fields described below, back to the client as the content of a 200 (OK) response. The "message/http" format (Section 10.1 of [HTTP/1.1]) is one way to do so.
+
+> The final recipient of the request SHOULD exclude any request fields that are likely to contain sensitive data when that recipient generates the response content.

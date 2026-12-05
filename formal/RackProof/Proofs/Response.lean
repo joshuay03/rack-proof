@@ -805,7 +805,7 @@ theorem judgeWritten_missing_date_origin (ctx : ResponseContext) (interim : List
   simp only [List.mem_append]
   have hcond : 200 ≤ w.status ∧ w.status < 500 ∧ ¬ (w.has "date" = true) :=
     ⟨hlo, hhi, by simp [hnodate]⟩
-  left; left; left; left; left; left; left; left; left; left; left; left; left; left; left; right
+  left; left; left; left; left; left; left; left; left; left; left; left; left; left; left; left; right
   left
   simp [hcond]
 
@@ -820,8 +820,8 @@ theorem judgeWritten_cl_and_te (ctx : ResponseContext) (interim : List Written)
   refine ⟨violation Req.respNoClWithTe "the response carries both Content-Length and Transfer-Encoding"
     "one of them" "both", ?_, rfl⟩
   simp only [List.mem_append]
-  left; left; left; left; left; left; left; left; left; left; left; left; left; right
-  left; left; left; left; left
+  left; left; left; left; left; left; left; left; left; left; left; left; left; left; right
+  left; left; left; left; left; left
   simp [hcl, hte]
 
 /-- **`chunked` applied at most once (RFC 9112 §6.1):** any response in which
@@ -835,8 +835,8 @@ theorem judgeWritten_chunked_twice (ctx : ResponseContext) (interim : List Writt
   refine ⟨violation Req.respChunkedOnce "the chunked coding is applied more than once" "chunked at most once"
     (showBytes (joinWith (ascii ", ") (w.listMembers "transfer-encoding"))), ?_, rfl⟩
   simp only [List.mem_append]
-  left; left; left; left; left; left; left; left; left; left; left; left; left; right
-  left; left; left; left; right
+  left; left; left; left; left; left; left; left; left; left; left; left; left; left; right
+  left; left; left; left; left; right
   simp [h]
 
 /-- **`rack.*` headers must not leak on the wire (Rack SPEC):** any `rack.*`
@@ -868,7 +868,7 @@ theorem judgeWritten_repeated_singleton (ctx : ResponseContext) (interim : List 
   refine ⟨violation Req.respFieldNotRepeated s!"{showBytes n} appears on {k} field lines"
     "one field line" s!"{k}", ?_, rfl⟩
   simp only [List.mem_append]
-  left; left; left; left; left; left; left; left; left; left; left; left; left; left; right
+  left; left; left; left; left; left; left; left; left; left; left; left; left; left; left; right
   simp only [List.mem_filterMap]
   exact ⟨n, hn, by simp [k, hrep]⟩
 

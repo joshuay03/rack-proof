@@ -219,7 +219,7 @@
       ]
     },
     "docs/http/README.md": {
-      "sourceHash": "fnv1a:bc5d9a7d",
+      "sourceHash": "fnv1a:2b58c819",
       "examples": []
     },
     "docs/http/connections.md": {
@@ -706,7 +706,7 @@
       ]
     },
     "docs/http/request-line.md": {
-      "sourceHash": "fnv1a:fc73f3d0",
+      "sourceHash": "fnv1a:74d86cab",
       "examples": [
         {
           "name": "Although the line terminator for the start-line and fields is the sequence CRLF, a recipient MAY recognize a single LF as a line terminator and ignore any preceding CR",
@@ -927,11 +927,19 @@
         {
           "name": "As a performance optimization, proxy servers MAY disable this mitigation if the client is known to wait for a 2xx (Successful) response before forwarding untrusted TCP payload data (i.e., complying with item 1 above)",
           "line": 185
+        },
+        {
+          "name": "The final recipient of the request SHOULD reflect the message received, excluding some fields described below, back to the client as the content of a 200 (OK) response. The \"message/http\" format (Section 10.1 of [HTTP/1.1]) is one way to do so",
+          "line": 191
+        },
+        {
+          "name": "The final recipient of the request SHOULD exclude any request fields that are likely to contain sensitive data when that recipient generates the response content",
+          "line": 193
         }
       ]
     },
     "docs/http/responses.md": {
-      "sourceHash": "fnv1a:40a1cb9e",
+      "sourceHash": "fnv1a:16736380",
       "examples": [
         {
           "name": "A sender MUST NOT generate protocol elements that do not match the grammar defined by the corresponding ABNF rules",
@@ -1360,6 +1368,62 @@
         {
           "name": "The server generating a 304 response MUST generate any of the following header fields that would have been sent in a 200 (OK) response to the same request: * Content-Location, Date, ETag, and Vary * Cache-Control and Expires (see [CACHING]) Since the goal of a 304 response is to minimize information transfer when the recipient already has one or more cached representations, a sender SHOULD NOT generate representation metadata other than the above listed fields unless said metadata exists for the purpose of guiding cache updates (e.g., Last-Modified might be useful if the response does not have an ETag field)",
           "line": 357
+        },
+        {
+          "name": "TE is also used within HTTP/1.1 to advise servers about which transfer codings the client is able to accept in a response. As of publication, only HTTP/1.1 uses transfer codings (see Section 7 of [HTTP/1.1])",
+          "line": 363
+        },
+        {
+          "name": "The TE field (Section 10.1.4 of [HTTP]) is used in HTTP/1.1 to indicate what transfer codings, besides chunked, the client is willing to accept in the response and whether the client is willing to preserve trailer fields in a chunked transfer coding",
+          "line": 365
+        },
+        {
+          "name": "If the TE field value is empty or if no TE field is present, the only acceptable transfer coding is chunked. A message with no transfer coding is always acceptable",
+          "line": 367
+        },
+        {
+          "name": "When multiple transfer codings are acceptable, the client MAY rank the codings by preference using a case-insensitive \"q\" parameter (similar to the qvalues used in content negotiation fields; see Section 12.4.2 of [HTTP]). The rank value is a real number in the range 0 through 1, where 0.001 is the least preferred and 1 is the most preferred; a value of 0 means \"not acceptable\"",
+          "line": 369
+        },
+        {
+          "name": "If a single part is being transferred, the server generating the 206 response MUST generate a Content-Range header field, describing what range of the selected representation is enclosed, and a content consisting of the range",
+          "line": 375
+        },
+        {
+          "name": "If multiple parts are being transferred, the server generating the 206 response MUST generate \"multipart/byteranges\" content, as defined in Section 14.6, and a Content-Type header field containing the \"multipart/byteranges\" media type and its required boundary parameter. To avoid confusion with single-part responses, a server MUST NOT generate a Content-Range header field in the HTTP header section of a multiple part response (this field will be sent in each part instead)",
+          "line": 377
+        },
+        {
+          "name": "A server that generates a 206 response MUST generate the following header fields, in addition to those required in the subsections below, if the field would have been sent in a 200 (OK) response to the same request: Date, Cache-Control, ETag, Expires, Content-Location, and Vary",
+          "line": 383
+        },
+        {
+          "name": "A server that generates a 416 response to a byte-range request SHOULD generate a Content-Range header field specifying the current length of the selected representation (Section 14.4)",
+          "line": 389
+        },
+        {
+          "name": "A server generating a 416 (Range Not Satisfiable) response to a byte-range request SHOULD send a Content-Range header field with an unsatisfied-range value, as in the following example: Content-Range: bytes */1234",
+          "line": 391
+        },
+        {
+          "name": "The server SHOULD generate a Location header field in the response containing a preferred URI reference for the new permanent URI",
+          "line": 397
+        },
+        {
+          "name": "The 408 (Request Timeout) status code indicates that the server did not receive a complete request message within the time that it was prepared to wait",
+          "line": 403
+        },
+        {
+          "name": "If the client has an outstanding request in transit, it MAY repeat that request. If the current connection is not usable (e.g., as it would be in HTTP/1.1 because request delimitation is lost), a new connection will be used",
+          "line": 405
+        },
+        {
+          "name": "A server that receives an incomplete request message, usually due to a canceled request or a triggered timeout exception, MAY send an error response prior to closing the connection",
+          "line": 407
+        },
+        {
+          "name": "A sender SHOULD send a Connection header field (Section 7.6.1 of [HTTP]) containing the \"close\" connection option when it intends to close a connection",
+          "line": 409
         }
       ]
     },
