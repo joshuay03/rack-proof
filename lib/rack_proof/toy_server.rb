@@ -199,6 +199,8 @@ module RackProof
 
     def run
       server = TCPServer.new("127.0.0.1", @port)
+      @port = server.addr[1]
+      publish_port(@port)
       loop do
         client = server.accept
         Thread.new(client) do |c|
@@ -209,6 +211,15 @@ module RackProof
           close_gracefully(c)
         end
       end
+    end
+
+    def publish_port(port)
+      path = ENV["RACK_PROOF_PORT_FILE"]
+      return if path.nil? || path.empty?
+
+      tmp = "#{path}.tmp.#{Process.pid}"
+      File.write(tmp, port.to_s)
+      File.rename(tmp, path)
     end
 
     # Close in stages, so that octets the client sent and the server did not
