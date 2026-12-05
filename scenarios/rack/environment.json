@@ -4,6 +4,7 @@
     {"id": "rack/content-type-case", "expect": "accept", "input": "POST /upload HTTP/1.1\r\nHost: example.com\r\ncontent-TYPE: text/plain\r\n\r\n"},
     {"id": "rack/hyphen-becomes-underscore", "expect": "accept", "input": "GET / HTTP/1.1\r\nHost: example.com\r\nX-Forwarded-Proto: https\r\nIf-None-Match: \"abc\"\r\n\r\n"},
     {"id": "rack/cookie", "expect": "accept", "input": "GET / HTTP/1.1\r\nHost: example.com\r\nCookie: a=1; b=2\r\n\r\n"},
+    {"id": "rack/repeated-cookie", "expect": "choice", "description": "repeated Cookie field lines combine as one cookie-string separated by '; ' (RFC 6265 §5.4), not a comma", "input": "GET / HTTP/1.1\r\nHost: example.com\r\nCookie: a=1\r\nCookie: b=2\r\n\r\n"},
     {"id": "rack/authorization", "expect": "accept", "input": "GET / HTTP/1.1\r\nHost: example.com\r\nAuthorization: Basic dXNlcjpwYXNz\r\n\r\n"},
     {"id": "rack/path-and-query-kept-apart", "expect": "accept", "input": "GET /a/b/c?d=e&f=g HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id": "rack/host-with-port", "expect": "accept", "input": "GET / HTTP/1.1\r\nHost: example.com:8443\r\n\r\n"}

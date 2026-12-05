@@ -4,6 +4,10 @@
     {"id":"regressions/split-inside-terminator","expect":"accept","input":"GET /split HTTP/1.1\r\nHost: example.com\r\n\r\n","splits":[42,43]},
     {"id":"regressions/one-octet-at-a-time","expect":"accept","input":"GET /a?b HTTP/1.1\r\nHost: h\r\n\r\n","splits":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28]},
     {"id":"regressions/split-in-field-name","expect":"accept","input":"GET / HTTP/1.1\r\nHost: example.com\r\nX-Long-Field-Name: value\r\n\r\n","splits":[40,47]},
-    {"id":"regressions/puma-duplicate-host","expect":"choice","description":"two empty Host lines in an HTTP/1.0 request; Puma 8.1.4 accepts and combines them, but the server must reject (400, or a 4xx for the empty Host) and close","input":"GET / HTTP/1.0\r\nhost:\r\nHost:\r\n\r\n"}
+    {"id":"regressions/puma-duplicate-host","expect":"choice","description":"two empty Host lines in an HTTP/1.0 request; Puma 8.1.4 accepts and combines them, but the server must reject (400, or a 4xx for the empty Host) and close","input":"GET / HTTP/1.0\r\nhost:\r\nHost:\r\n\r\n"},
+    {"id":"regressions/split-in-chunk-size-and-crlf","expect":"choice","description":"writes split inside a two-digit chunk-size hex line and between its CR and LF","input":"POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n0a\r\n0123456789\r\n0\r\n\r\n","splits":[67,69]},
+    {"id":"regressions/split-in-chunk-data-crlf","expect":"choice","description":"writes split between the CR and LF terminating chunk data","input":"POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n","splits":[75]},
+    {"id":"regressions/split-in-chunk-final-terminator","expect":"choice","description":"writes split byte by byte across the final 0\\r\\n\\r\\n chunk terminator","input":"POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n","splits":[77,78,79,80]},
+    {"id":"regressions/split-across-pipelined-boundary","expect":"accept","description":"writes split between CR and LF of the first request terminator and right across the boundary into the second pipelined request","input":"GET /one HTTP/1.1\r\nHost: example.com\r\n\r\nGET /two HTTP/1.1\r\nHost: example.com\r\n\r\n","splits":[39,40,41]}
   ]
 }

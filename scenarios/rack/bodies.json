@@ -1,6 +1,7 @@
 {
   "scenarios": [
     {"id":"rack/body-enumerable","expect":"accept","description":"an Enumerable Body is iterated once with each, then closed","input":"GET / HTTP/1.1\r\nHost: example.com\r\n\r\n","respond":{"status":200,"headers":[["content-type","text/plain"]],"body":"hello","body_kind":"enumerable"}},
+    {"id":"rack/head-body-enumerable","expect":"accept","description":"a HEAD request with an Enumerable Body sends no content and still closes the body","input":"HEAD / HTTP/1.1\r\nHost: example.com\r\n\r\n","respond":{"status":200,"headers":[["content-type","text/plain"]],"body":"hello","body_kind":"enumerable"}},
     {"id":"rack/body-each-and-call","expect":"accept","description":"a body that responds to each and call is treated as Enumerable","input":"GET / HTTP/1.1\r\nHost: example.com\r\n\r\n","respond":{"status":200,"headers":[["content-type","text/plain"]],"body":"hello","body_kind":"each_and_call"}},
     {"id":"rack/body-streaming","expect":"accept","description":"a Streaming Body is called once with a stream, and what it writes is the content","input":"GET / HTTP/1.1\r\nHost: example.com\r\n\r\n","respond":{"status":200,"headers":[["content-type","text/plain"]],"body":"streamed","body_kind":"streaming"}},
     {"id":"rack/hijack-full","expect":"choice","description":"with a full hijack the client receives exactly what the application writes","input":"GET / HTTP/1.1\r\nHost: example.com\r\n\r\n","respond":{"status":200,"headers":[["content-type","text/plain"]],"body":"hijacked","body_kind":"hijack_full"}},

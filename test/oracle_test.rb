@@ -221,4 +221,47 @@ class OracleTest < Minitest::Test
     assert_equal GENERATED, again
     refute_equal GENERATED.first(20), RackProof::Generator.new(seed: SEED + 1).take(20)
   end
+
+  def test_generated_scenarios_cover_multi_request_connections
+    multi = GENERATED.select do |s|
+      verdict = oracle.judge(s.input, respond: s.respond)
+      verdict.continuations.any? { |offset, _| offset < s.input.bytesize }
+    end
+    three_request = multi.select do |s|
+      verdict = oracle.judge(s.input, respond: s.respond)
+      verdict.continuations.any? do |offset, next_verdict|
+        offset < s.input.bytesize && next_verdict.continuations.any? { |next_offset, _| offset + next_offset < s.input.bytesize }
+      end
+    end
+
+    refute_empty multi, "expected generated multi-request connections"
+    refute_empty three_request, "expected generated 3-request connections"
+  end
+
+  def test_generated_scenarios_cover_steps_respond_and_half_close
+    with_steps = GENERATED.select(&:steps)
+    with_wait = with_steps.select { |s| s.steps.any?(&:wait_for_response) }
+    with_respond = GENERATED.select(&:respond)
+    responses = with_respond.map(&:respond)
+    with_half_close = GENERATED.select(&:half_close)
+    half_close_kinds = with_half_close.map { |s| oracle.judge(s.input, respond: s.respond).kind }.uniq
+
+    refute_empty with_wait, "expected generated sequential steps with wait_for_response"
+    refute_empty with_respond, "expected generated scenarios with respond specs"
+    assert_includes responses.map(&:status), 204
+    assert_includes responses.map(&:status), 304
+    assert_includes responses.map(&:status), 404
+    assert responses.any? { |r| !r.reads_body }, "expected generated unread-body respond spec"
+    assert responses.any?(&:response_finished), "expected generated response_finished spec"
+    assert responses.any?(&:early_hints), "expected generated early_hints spec"
+    %w[array enumerable each_and_call streaming].each do |kind|
+      assert_includes responses.map(&:body_kind), kind
+    end
+    assert responses.any? { |r| r.headers.count { |n, _| n == "set-cookie" } > 1 }, "expected repeated Set-Cookie"
+    assert responses.any? { |r| r.headers.any? { |n, _| n.start_with?("rack.") } }, "expected hidden rack.* header"
+
+    refute_empty with_half_close, "expected generated half_close scenarios"
+    assert_includes half_close_kinds, :accept
+    assert_includes half_close_kinds, :incomplete
+  end
 end
