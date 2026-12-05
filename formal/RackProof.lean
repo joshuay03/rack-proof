@@ -8,5 +8,6 @@ import RackProof.Rack.Interpret
 import RackProof.Rack.Response
 import RackProof.Proofs.Oracle
 import RackProof.HTTP.Body
+import RackProof.Proofs.Body
 import RackProof.Rack.Connection
 import RackProof.Proofs.Grammar

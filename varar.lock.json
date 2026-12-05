@@ -1364,7 +1364,7 @@
       ]
     },
     "docs/proofs.md": {
-      "sourceHash": "fnv1a:e15c85e0",
+      "sourceHash": "fnv1a:9fce9084",
       "examples": [
         {
           "name": "The Lean theorem \"RackProof.HTTP.scan_sound\" is machine-checked",
@@ -1415,64 +1415,92 @@
           "line": 57
         },
         {
-          "name": "The Lean theorem \"RackProof.Rack.judge_accept_sound\" is machine-checked",
+          "name": "The Lean theorem \"RackProof.HTTP.decodeChunked_sound\" is machine-checked",
           "line": 65
         },
         {
-          "name": "The Lean theorem \"RackProof.Rack.judge_accept_within_input\" is machine-checked",
+          "name": "The Lean theorem \"RackProof.HTTP.decodeChunked_within_input\" is machine-checked",
           "line": 67
         },
         {
-          "name": "The Lean theorem \"RackProof.Rack.judge_prefix_incomplete\" is machine-checked",
+          "name": "The Lean theorem \"RackProof.HTTP.decodeChunked_complete\" is machine-checked",
           "line": 71
         },
         {
-          "name": "The Lean theorem \"RackProof.Rack.judge_head_stable\" is machine-checked",
+          "name": "The Lean theorem \"RackProof.HTTP.chunkedEncodes_unique\" is machine-checked",
           "line": 75
         },
         {
-          "name": "The Lean theorem \"RackProof.Rack.judgeChunks_eq_judge\" is machine-checked",
-          "line": 77
+          "name": "The Lean theorem \"RackProof.HTTP.decodeChunked_done_stable\" is machine-checked",
+          "line": 79
         },
         {
-          "name": "The Lean theorem \"RackProof.isDigit_abnf\" is machine-checked",
+          "name": "The Lean theorem \"RackProof.HTTP.decodeChunked_malformed_stable\" is machine-checked",
+          "line": 81
+        },
+        {
+          "name": "The Lean theorem \"RackProof.HTTP.decodeChunked_prefix_incomplete\" is machine-checked",
           "line": 85
         },
         {
-          "name": "The Lean theorem \"RackProof.isAlpha_abnf\" is machine-checked",
-          "line": 89
-        },
-        {
-          "name": "The Lean theorem \"RackProof.isHexDigit_abnf\" is machine-checked",
+          "name": "The Lean theorem \"RackProof.Rack.judge_accept_sound\" is machine-checked",
           "line": 93
         },
         {
-          "name": "The Lean theorem \"RackProof.isOWS_abnf\" is machine-checked",
-          "line": 97
+          "name": "The Lean theorem \"RackProof.Rack.judge_accept_within_input\" is machine-checked",
+          "line": 95
         },
         {
-          "name": "The Lean theorem \"RackProof.isTchar_abnf\" is machine-checked",
-          "line": 101
+          "name": "The Lean theorem \"RackProof.Rack.judge_prefix_incomplete\" is machine-checked",
+          "line": 99
         },
         {
-          "name": "The Lean theorem \"RackProof.isFieldByte_abnf\" is machine-checked",
+          "name": "The Lean theorem \"RackProof.Rack.judge_head_stable\" is machine-checked",
+          "line": 103
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.judgeChunks_eq_judge\" is machine-checked",
           "line": 105
         },
         {
-          "name": "The Lean theorem \"RackProof.isUnreserved_abnf\" is machine-checked",
-          "line": 109
-        },
-        {
-          "name": "The Lean theorem \"RackProof.isSubDelim_abnf\" is machine-checked",
-          "line": 111
-        },
-        {
-          "name": "The Lean theorem \"RackProof.isPcharByte_abnf\" is machine-checked",
+          "name": "The Lean theorem \"RackProof.isDigit_abnf\" is machine-checked",
           "line": 113
         },
         {
-          "name": "The Lean theorem \"RackProof.isControl_abnf\" is machine-checked",
+          "name": "The Lean theorem \"RackProof.isAlpha_abnf\" is machine-checked",
           "line": 117
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isHexDigit_abnf\" is machine-checked",
+          "line": 121
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isOWS_abnf\" is machine-checked",
+          "line": 125
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isTchar_abnf\" is machine-checked",
+          "line": 129
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isFieldByte_abnf\" is machine-checked",
+          "line": 133
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isUnreserved_abnf\" is machine-checked",
+          "line": 137
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isSubDelim_abnf\" is machine-checked",
+          "line": 139
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isPcharByte_abnf\" is machine-checked",
+          "line": 141
+        },
+        {
+          "name": "The Lean theorem \"RackProof.isControl_abnf\" is machine-checked",
+          "line": 145
         }
       ]
     },

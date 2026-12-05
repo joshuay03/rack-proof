@@ -22,9 +22,9 @@ Chunk sizes are natural numbers, so no size overflows. Only the start-line and
 field lines may be terminated by a bare LF (RFC 9112 §2.2); trailer fields are
 field lines, chunk-size lines are not.
 
-These definitions are executable but, unlike the request head, have no
-separate declarative specification and no proofs yet.
--/
+`RackProof.Proofs.Body` defines the declarative specification `ChunkedEncodes`
+for the strict CRLF form (`decodeChunked false`) and proves soundness,
+completeness, uniqueness, stability, and prefix incompleteness. -/
 
 namespace RackProof.HTTP
 
