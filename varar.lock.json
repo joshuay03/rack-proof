@@ -1364,7 +1364,7 @@
       ]
     },
     "docs/proofs.md": {
-      "sourceHash": "fnv1a:9fce9084",
+      "sourceHash": "fnv1a:4802785f",
       "examples": [
         {
           "name": "The Lean theorem \"RackProof.HTTP.scan_sound\" is machine-checked",
@@ -1501,6 +1501,106 @@
         {
           "name": "The Lean theorem \"RackProof.isControl_abnf\" is machine-checked",
           "line": 145
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.validPct_iff\" is machine-checked",
+          "line": 153
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.decimal_iff\" is machine-checked",
+          "line": 157
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.decimal_decimalText\" is machine-checked",
+          "line": 159
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.isH16_iff\" is machine-checked",
+          "line": 163
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.isDecOctet_iff\" is machine-checked",
+          "line": 167
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.isDecOctet_abnf\" is machine-checked",
+          "line": 169
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.isIPv4_iff\" is machine-checked",
+          "line": 173
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.isRegName_iff\" is machine-checked",
+          "line": 177
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.isIPv4_imp_isRegName\" is machine-checked",
+          "line": 179
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.originParts_sound\" is machine-checked",
+          "line": 183
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.originParts_complete_noQuery\" is machine-checked",
+          "line": 185
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.originParts_complete_query\" is machine-checked",
+          "line": 187
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.parseStatusLine_strict_sound\" is machine-checked",
+          "line": 195
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.parseStatusLine_strict_complete\" is machine-checked",
+          "line": 197
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.parseStatusLine_status_lt\" is machine-checked",
+          "line": 199
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.readHead_within_input\" is machine-checked",
+          "line": 203
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.readHead_stable\" is machine-checked",
+          "line": 205
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.readHead_complete\" is machine-checked",
+          "line": 207
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.readChunks_stable\" is machine-checked",
+          "line": 211
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.readChunks_complete\" is machine-checked",
+          "line": 213
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.responseFor_noContent\" is machine-checked",
+          "line": 219
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.responseFor_connect_tunnel\" is machine-checked",
+          "line": 223
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.responseFor_http10\" is machine-checked",
+          "line": 227
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.responseFor_noContentStatus_forbids_framing\" is machine-checked",
+          "line": 231
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.responseFor_headers_no_removable\" is machine-checked",
+          "line": 235
         }
       ]
     },

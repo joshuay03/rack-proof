@@ -53,7 +53,32 @@ def headlineTheorems : List Name := [
   ``RackProof.isUnreserved_abnf,
   ``RackProof.isSubDelim_abnf,
   ``RackProof.isPcharByte_abnf,
-  ``RackProof.isControl_abnf]
+  ``RackProof.isControl_abnf,
+  ``RackProof.Rack.validPct_iff,
+  ``RackProof.Rack.decimal_iff,
+  ``RackProof.Rack.decimal_decimalText,
+  ``RackProof.Rack.isH16_iff,
+  ``RackProof.Rack.isDecOctet_iff,
+  ``RackProof.Rack.isDecOctet_abnf,
+  ``RackProof.Rack.isIPv4_iff,
+  ``RackProof.Rack.isRegName_iff,
+  ``RackProof.Rack.isIPv4_imp_isRegName,
+  ``RackProof.Rack.originParts_sound,
+  ``RackProof.Rack.originParts_complete_noQuery,
+  ``RackProof.Rack.originParts_complete_query,
+  ``RackProof.Rack.parseStatusLine_strict_sound,
+  ``RackProof.Rack.parseStatusLine_strict_complete,
+  ``RackProof.Rack.parseStatusLine_status_lt,
+  ``RackProof.Rack.readHead_within_input,
+  ``RackProof.Rack.readHead_stable,
+  ``RackProof.Rack.readHead_complete,
+  ``RackProof.Rack.readChunks_stable,
+  ``RackProof.Rack.readChunks_complete,
+  ``RackProof.Rack.responseFor_noContent,
+  ``RackProof.Rack.responseFor_connect_tunnel,
+  ``RackProof.Rack.responseFor_http10,
+  ``RackProof.Rack.responseFor_noContentStatus_forbids_framing,
+  ``RackProof.Rack.responseFor_headers_no_removable]
 
 elab "#audit_axioms" : command => do
   let env ← getEnv
