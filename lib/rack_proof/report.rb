@@ -61,15 +61,22 @@ module RackProof
                     "  unsupported", unsupported.length)
       out << ""
       out << "Conformance (mandatory requirements)"
+      reqs = requirement_summary
       categories.each do |category, counts|
+        cat_reqs = reqs.fetch(:categories).fetch(category)
+        ratio = "#{cat_reqs[:passed]}/#{cat_reqs[:total]}"
         status =
-          if counts[:new].positive? then "FAIL  #{counts[:new]} failing scenario#{"s" unless counts[:new] == 1}"
-          elsif counts[:known].positive? then "pass  (#{counts[:known]} known failure#{"s" unless counts[:known] == 1} in baseline)"
-          else "pass"
+          if counts[:new].positive?
+            label = @baseline ? "new failing scenario" : "failing scenario"
+            "FAIL  #{ratio}  (#{cat_reqs[:violated]} violated across #{counts[:new]} #{label}#{"s" unless counts[:new] == 1})"
+          elsif counts[:known].positive?
+            "pass  #{ratio}  (#{cat_reqs[:violated]} violated in baseline; #{counts[:known]} known failure#{"s" unless counts[:known] == 1})"
+          else
+            "pass  #{ratio}"
           end
         out << format("  %-18s %s", CATEGORIES.fetch(category), status)
       end
-      out << format("  %-18s %s", "Overall", pass? ? "pass" : "FAIL")
+      out << format("  %-18s %s  %d/%d", "Overall", pass? ? "pass" : "FAIL", reqs[:passed], reqs[:total])
       out.concat(recommendation_lines)
       out.concat(unsupported_lines)
       failures_by_requirement.each do |requirement, group|
@@ -84,17 +91,52 @@ module RackProof
       failed.flat_map { |r| r.failures.map(&:requirement).uniq }.tally.sort.to_h
     end
 
+    # Mandatory requirements passed and violated, overall and per category.
+    def requirement_summary
+      violated_ids = violated
+      per_category = CATEGORIES.keys.to_h do |c|
+        total = @requirements.values.count { |r| r.level == :must && r.category == c }
+        vio = violated_ids.count { |id, _| @requirements.fetch(id).category == c }
+        [c, { total: total, passed: total - vio, violated: vio }]
+      end
+      total = per_category.values.sum { |v| v[:total] }
+      vio = per_category.values.sum { |v| v[:violated] }
+      { total: total, passed: total - vio, violated: vio, categories: per_category }
+    end
+
     # What a comparison of servers needs from this run, as JSON values: the
-    # counts, the failing scenarios per category, the scenarios violating
+    # counts, the mandatory requirements passed/violated overall and per
+    # category, the failing scenarios per category, the scenarios violating
     # each requirement (with its category), and the scenarios not following
     # each recommendation. Every failure counts, whatever the baseline.
     def summary
       in_category = ->(category) { failed.count { |r| r.failures.any? { |f| @requirements.fetch(f.requirement).category == category } } }
+      reqs = requirement_summary
       { "server" => @server, "scenarios" => @results.length, "passed" => passed.length, "failed" => failed.length,
         "unsupported" => unsupported.length,
+        "requirements" => {
+          "total" => reqs[:total], "passed" => reqs[:passed], "violated" => reqs[:violated],
+          "categories" => reqs[:categories].to_h do |c, v|
+            [c.to_s, { "total" => v[:total], "passed" => v[:passed], "violated" => v[:violated] }]
+          end
+        },
         "category_failures" => CATEGORIES.keys.to_h { |c| [c.to_s, in_category.call(c)] },
         "violated" => violated.to_h { |id, count| [id, { "count" => count, "category" => @requirements.fetch(id).category.to_s }] },
         "recommended" => @results.flat_map { |x| x.recommendations.map(&:requirement).uniq }.tally.sort.to_h }
+    end
+
+    # Requirement-level stats for a server summary, falling back to counting
+    # violated requirements from +violated+ if +requirements+ is absent.
+    def self.requirement_stats(summary)
+      return summary["requirements"] if summary["requirements"]
+
+      violated_map = summary.fetch("violated")
+      cats = CATEGORIES.keys.to_h do |c|
+        key = c.to_s
+        v = violated_map.count { |_, info| info.fetch("category") == key }
+        [key, { "total" => nil, "passed" => nil, "violated" => v }]
+      end
+      { "total" => nil, "passed" => nil, "violated" => violated_map.size, "categories" => cats }
     end
 
     # Map each documented requirement identifier to its repository-relative path
@@ -133,15 +175,33 @@ module RackProof
         url ? "[`#{id}`](#{url})" : "`#{id}`"
       end
 
-      status = ->(s, category) { (hit = s.fetch("category_failures").fetch(category)).zero? ? "pass" : "**fail** (#{hit})" }
-      lines = ["| Server | Version | Scenarios | Passed | Failed | Unsupported | HTTP | Rack | Security policy |",
-               "| --- | --- | ---: | ---: | ---: | ---: | --- | --- | --- |"]
-      summaries.each do |s|
-        lines << "| #{s["server"]} | #{versions.fetch(s["server"])} | #{s["scenarios"]} | #{s["passed"]} | " \
-                 "#{s["failed"]} | #{s["unsupported"]} | #{status.call(s, "http")} | " \
-                 "#{status.call(s, "rack")} | #{status.call(s, "security")} |"
+      req_cell = lambda do |s|
+        reqs = requirement_stats(s)
+        if reqs["total"]
+          pct = reqs["total"].positive? ? format(" (%.0f%%)", reqs["passed"] * 100.0 / reqs["total"]) : ""
+          "#{reqs["passed"]} / #{reqs["total"]}#{pct}"
+        else
+          "#{reqs["violated"]} violated"
+        end
       end
-      lines << "" << "Generated scenarios use seed #{seed}. Baselines are not applied here: every failure is counted."
+      status = lambda do |s, category|
+        cat = requirement_stats(s).fetch("categories").fetch(category)
+        if cat["violated"].zero?
+          cat["total"] ? "pass (#{cat["passed"]}/#{cat["total"]})" : "pass"
+        elsif cat["total"]
+          "**fail** (#{cat["passed"]}/#{cat["total"]})"
+        else
+          "**fail** (#{cat["violated"]})"
+        end
+      end
+      lines = ["| Server | Version | Requirements | HTTP | Rack | Security policy | Scenarios | Unsupported |",
+               "| --- | --- | ---: | --- | --- | --- | ---: | ---: |"]
+      summaries.each do |s|
+        lines << "| #{s["server"]} | #{versions.fetch(s["server"])} | #{req_cell.call(s)} | " \
+                 "#{status.call(s, "http")} | #{status.call(s, "rack")} | #{status.call(s, "security")} | " \
+                 "#{s["scenarios"]} | #{s["unsupported"]} |"
+      end
+      lines << "" << "Counts are mandatory requirements without violations across #{summaries.first&.dig("scenarios") || 0} scenarios (seed #{seed}). Baselines are not applied here: every violation is counted."
       lines << "" << "## Requirements violated" << ""
       lines << "| Requirement | Category | #{summaries.map { |s| s["server"] }.join(" | ")} |"
       lines << "| --- | --- | #{summaries.map { "---:" }.join(" | ")} |"
@@ -151,7 +211,7 @@ module RackProof
         lines << "| #{md_req.call(id)} | #{CATEGORIES.fetch(category)} | " \
                  "#{violated.map { |v| v.dig(id, "count") || 0 }.join(" | ")} |"
       end
-      lines << "" << "Numbers are failing scenarios. Each requirement's text and citation is printed by `rack-proof requirements`."
+      lines << "" << "Numbers are failing scenarios for each violated requirement; a single invariant can fail many scenarios. Each requirement's text and citation is printed by `rack-proof requirements`."
       unless summaries.all? { |s| s.fetch("recommended").empty? }
         lines << "" << "## Recommendations not followed" << ""
         lines << "These are \"should\"-level requirements. They do not affect a server's result."
@@ -209,12 +269,26 @@ module RackProof
         end
       end
 
-      status_cell = lambda do |summary, category|
-        hit = summary.fetch("category_failures").fetch(category)
-        if hit.zero?
-          '<span class="badge pass">pass</span>'
+      req_cell = lambda do |summary|
+        reqs = requirement_stats(summary)
+        if reqs["total"]
+          pct = reqs["total"].positive? ? format("%.0f%%", reqs["passed"] * 100.0 / reqs["total"]) : "0%"
+          "<strong>#{h.call(reqs["passed"])} / #{h.call(reqs["total"])}</strong> <span class=\"pct\">(#{h.call(pct)})</span>"
         else
-          "<span class=\"badge fail\">fail (#{h.call(hit)})</span>"
+          "#{h.call(reqs["violated"])} violated"
+        end
+      end
+
+      status_cell = lambda do |summary, category|
+        cat = requirement_stats(summary).fetch("categories").fetch(category)
+        if cat["violated"].zero?
+          label = cat["total"] ? "#{cat["passed"]} / #{cat["total"]}" : "pass"
+          "<span class=\"badge pass\">#{h.call(label)}</span>"
+        elsif cat["total"]
+          title = "#{cat["violated"]} of #{cat["total"]} #{CATEGORIES.fetch(category.to_sym)} requirements violated"
+          "<span class=\"badge fail\" title=\"#{h.call(title)}\">#{h.call(cat["passed"])} / #{h.call(cat["total"])}</span>"
+        else
+          "<span class=\"badge fail\">fail (#{h.call(cat["violated"])})</span>"
         end
       end
 
@@ -237,13 +311,12 @@ module RackProof
           <tr>
             <td><strong>#{h.call(s["server"])}</strong></td>
             <td><code>#{h.call(versions.fetch(s["server"]))}</code></td>
-            <td class="num">#{h.call(s["scenarios"])}</td>
-            <td class="num">#{h.call(s["passed"])}</td>
-            <td class="num">#{h.call(s["failed"])}</td>
-            <td class="num">#{h.call(s["unsupported"])}</td>
+            <td class="num">#{req_cell.call(s)}</td>
             <td>#{status_cell.call(s, "http")}</td>
             <td>#{status_cell.call(s, "rack")}</td>
             <td>#{status_cell.call(s, "security")}</td>
+            <td class="num">#{h.call(s["scenarios"])}</td>
+            <td class="num">#{h.call(s["unsupported"])}</td>
           </tr>
         HTML
       end.join("\n")
@@ -389,6 +462,7 @@ module RackProof
             .num { text-align: right; font-variant-numeric: tabular-nums; }
             .zero { color: var(--muted); }
             .nonzero { font-weight: 600; }
+            .pct { color: var(--muted); font-weight: 400; font-size: 0.85em; }
             .badge {
               display: inline-block;
               padding: 0.1rem 0.5rem;
@@ -427,13 +501,12 @@ module RackProof
                   <tr>
                     <th>Server</th>
                     <th>Version</th>
-                    <th class="num">Scenarios</th>
-                    <th class="num">Passed</th>
-                    <th class="num">Failed</th>
-                    <th class="num">Unsupported</th>
+                    <th class="num">Requirements</th>
                     <th>HTTP</th>
                     <th>Rack</th>
                     <th>Security policy</th>
+                    <th class="num">Scenarios</th>
+                    <th class="num">Unsupported</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -441,7 +514,7 @@ module RackProof
                 </tbody>
               </table>
             </div>
-            <p class="note">Baselines are not applied here: every failure is counted.</p>
+            <p class="note">Counts are mandatory requirements without violations across the run (out of all mandatory requirements in each category). Baselines are not applied here: every violation is counted.</p>
           </section>
 
           <section>
@@ -460,7 +533,7 @@ module RackProof
                 </tbody>
               </table>
             </div>
-            <p class="note">Numbers are failing scenarios. Each requirement's text and citation is printed by <code>rack-proof requirements</code>.</p>
+            <p class="note">Numbers are failing scenarios for each violated requirement; a single invariant can fail many scenarios. Each requirement's text and citation is printed by <code>rack-proof requirements</code>.</p>
           </section>
 
           #{recommendations_html}
