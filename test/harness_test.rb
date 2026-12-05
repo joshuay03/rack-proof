@@ -325,6 +325,151 @@ class HarnessTest < Minitest::Test
     refute parser.parse("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhel", 0, head: false, closed: false).first.complete
   end
 
+  def test_response_parser_validates_chunked_framing_strictly
+    parser = RackProof::ResponseParser
+    head = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+    second = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi"
+
+    # Valid extensions and trailers still parse cleanly.
+    ext, at = parser.parse("#{head}5;ext=1\r\nhello\r\n0 ; last=yes\r\nX-T: v\r\n\r\n#{second}", 0,
+                           head: false, closed: false)
+    assert ext.complete
+    assert_nil ext.malformed
+    assert_equal "hello", ext.body
+    nxt, = parser.parse("#{head}5;ext=1\r\nhello\r\n0 ; last=yes\r\nX-T: v\r\n\r\n#{second}", at,
+                        head: false, closed: false)
+    assert_equal "hi", nxt.body
+
+    # Trailing junk, leading space, signs, or bare LF on chunk-size lines are malformed,
+    # even when the connection is closed or another response follows.
+    [
+      "5 garbage\r\nhello\r\n0\r\n\r\n",
+      "5x\r\nhello\r\n0\r\n\r\n",
+      "5 \r\nhello\r\n0\r\n\r\n",
+      " 5\r\nhello\r\n0\r\n\r\n",
+      "+5\r\nhello\r\n0\r\n\r\n",
+      "5\nhello\r\n0\r\n\r\n",
+      "5\nhello\n0\n\n"
+    ].each do |bad_chunk|
+      raw = "#{head}#{bad_chunk}#{second}"
+      res, pos = parser.parse(raw, 0, head: false, closed: true)
+      refute res.complete, "expected #{bad_chunk.inspect} not to be complete"
+      assert res.malformed, "expected #{bad_chunk.inspect} to be malformed"
+      assert_equal raw.bytesize, pos
+      assert_equal 0, parser.count(raw, [false, false])
+    end
+
+    # Missing or invalid CRLF after chunk data is malformed.
+    [
+      "5\r\nhelloXX0\r\n\r\n",
+      "5\r\nhello\n0\r\n\r\n",
+      "5\r\nhello\r0\r\n\r\n",
+      "5\r\nhelloX"
+    ].each do |bad_term|
+      raw = "#{head}#{bad_term}"
+      res, pos = parser.parse(raw, 0, head: false, closed: true)
+      refute res.complete, "expected #{bad_term.inspect} not to be complete"
+      assert res.malformed, "expected #{bad_term.inspect} to be malformed"
+      assert_equal raw.bytesize, pos
+    end
+
+    # Bare LF in chunked trailers is malformed and never mis-splits pipelined responses.
+    [
+      "5\r\nhello\r\n0\r\nX-A: 1\n\n",
+      "5\r\nhello\r\n0\r\nX-A: 1\nX-B: 2\r\n\r\n",
+      "5\r\nhello\r\n0\r\n\n#{second}"
+    ].each do |bad_trailer|
+      raw = "#{head}#{bad_trailer}"
+      res, pos = parser.parse(raw, 0, head: false, closed: true)
+      refute res.complete, "expected #{bad_trailer.inspect} not to be complete"
+      assert res.malformed, "expected #{bad_trailer.inspect} to be malformed"
+      assert_equal raw.bytesize, pos
+    end
+
+    # Truncated chunked bodies are incomplete (not complete, not malformed), even when closed.
+    ["5\r\nhel", "5\r\nhello", "5\r\nhello\r", "5\r\nhello\r\n0\r\n\r"].each do |trunc|
+      res, = parser.parse("#{head}#{trunc}", 0, head: false, closed: true)
+      refute res.complete, "expected truncated #{trunc.inspect} not to be complete"
+      assert_nil res.malformed, "expected truncated #{trunc.inspect} not to be malformed"
+    end
+
+    # Duplicate chunked coding in Transfer-Encoding is malformed.
+    dup_te = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked, chunked\r\n\r\n0\r\n\r\n#{second}"
+    res, pos = parser.parse(dup_te, 0, head: false, closed: true)
+    refute res.complete
+    assert res.malformed
+    assert_equal dup_te.bytesize, pos
+  end
+
+  def test_response_parser_rejects_malformed_content_length_and_bare_line_breaks
+    parser = RackProof::ResponseParser
+    second = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi"
+
+    # Valid SP/HTAB OWS around Content-Length is accepted.
+    first_with_ows = "HTTP/1.1 200 OK\r\nContent-Length: \t 2 \t\r\n\r\nok"
+    ok, at = parser.parse("#{first_with_ows}#{second}", 0, head: false, closed: false)
+    assert ok.complete
+    assert_nil ok.malformed
+    assert_equal "ok", ok.body
+    assert_equal first_with_ows.bytesize, at
+    assert_equal 2, parser.count("#{first_with_ows}#{second}", [false, false])
+
+    # Malformed Content-Length values (signs, non-OWS whitespace, embedded spaces,
+    # empty, comma-separated, conflicting values) are malformed and never mis-split pipelines.
+    [
+      "HTTP/1.1 200 OK\r\nContent-Length: +2\r\n\r\nok#{second}",
+      "HTTP/1.1 200 OK\r\nContent-Length: -2\r\n\r\nok#{second}",
+      "HTTP/1.1 200 OK\r\nContent-Length: 2 0\r\n\r\nok#{second}",
+      "HTTP/1.1 200 OK\r\nContent-Length: \v2\r\n\r\nok#{second}",
+      "HTTP/1.1 200 OK\r\nContent-Length: 2\x00\r\n\r\nok#{second}",
+      "HTTP/1.1 200 OK\r\nContent-Length: \r\n\r\nok#{second}",
+      "HTTP/1.1 200 OK\r\nContent-Length: 2, 2\r\n\r\nok#{second}",
+      "HTTP/1.1 200 OK\r\nContent-Length: 2, 5\r\n\r\nok#{second}",
+      "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Length: 5\r\n\r\nok#{second}",
+      "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Length: 02\r\n\r\nok#{second}"
+    ].each do |raw|
+      res, pos = parser.parse(raw, 0, head: false, closed: true)
+      refute res.complete, "expected #{raw.inspect} not to be complete"
+      assert res.malformed, "expected #{raw.inspect} to be malformed"
+      assert_equal raw.bytesize, pos
+      assert_equal 0, parser.count(raw, [false, false])
+    end
+
+    # Bare LF / bare CR response heads and invalid field names are malformed and never mis-split.
+    [
+      "HTTP/1.1 200 OK\nContent-Length: 2\n\nok",
+      "HTTP/1.1 200 OK\nContent-Length: 2\n\nok#{second}",
+      "HTTP/1.1 200 OK\r\nX-A: 1\nContent-Length: 2\r\n\r\nok#{second}",
+      "HTTP/1.1 200 OK\r\nX-A: 1\rContent-Length: 2\r\n\r\nok#{second}",
+      "HTTP/1.1 200 OK\rX-A: 1",
+      "HTTP/1.1 200 OK\r\nContent-Length : 2\r\n\r\nok#{second}",
+      "HTTP/1.1 200 OK\r\nX-A: 1\r\n folded\r\n\r\n#{second}"
+    ].each do |raw|
+      res, pos = parser.parse(raw, 0, head: false, closed: false)
+      refute res.complete, "expected #{raw.inspect} not to be complete"
+      assert res.malformed, "expected #{raw.inspect} to be malformed"
+      assert_equal raw.bytesize, pos
+      assert_equal 0, parser.count(raw, [false, false])
+    end
+
+    # An incomplete head split mid-CRLF is incomplete, not malformed.
+    partial, = parser.parse("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r", 0, head: false, closed: false)
+    refute partial.complete
+    assert_nil partial.malformed
+
+    # Empty Transfer-Encoding header does not fall through to Content-Length framing.
+    empty_te = "HTTP/1.1 200 OK\r\nTransfer-Encoding: \r\nContent-Length: 2\r\n\r\nok#{second}"
+    res, pos = parser.parse(empty_te, 0, head: false, closed: false)
+    refute res.complete
+    assert_equal empty_te.bytesize, pos
+
+    # Malformed chunked / bare-LF responses are still passed to Lean judgeResponse.
+    good = record(GOOD_ENV)
+    bad_chunked = "HTTP/1.1 200 OK\r\ndate: #{Time.now.httpdate}\r\ncontent-type: application/json\r\n" \
+                  "transfer-encoding: chunked\r\n\r\n#{good.bytesize.to_s(16)} garbage\r\n#{good}\r\n0\r\n\r\n"
+    assert_includes check_written(REQUEST, bad_chunked, [good]), "HTTP-RESPONSE-SYNTAX"
+  end
+
   def test_steps_concatenate_into_the_input
     scenario = RackProof::Scenario.new(id: "s", steps: [{ parts: [["GET / HTTP/1.1\r\n", 0], ["\r\n", 0]],
                                                           wait_for_response: true },

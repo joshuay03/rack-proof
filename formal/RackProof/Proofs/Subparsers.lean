@@ -14,6 +14,10 @@ Machine-checked specifications for the sub-parsers in `RackProof.Rack.Interpret`
 * `isIPv4` — equivalence to four dot-separated `dec-octet`s (RFC 3986 §3.2.2).
 * `isRegName` — characterization against `*( unreserved / pct-encoded / sub-delims )` (RFC 3986 §3.2.2).
 * `originParts` — soundness and completeness for `origin-form = absolute-path [ "?" query ]` (RFC 9112 §3.2.1).
+* `isIPv6`, `isIPvFuture`, `isIPLiteral` — exact equivalence to RFC 3986 §3.2.2 ABNF, plus rejection of multiple `::` and `> 8` pieces.
+* `isHostValue` — exact equivalence to RFC 9110 §7.2 `Host = uri-host [ ":" port ]`.
+* `removeDotSegments` — leading `/`, absence of `.`/`..` segments, and idempotence (RFC 3986 §5.2.4).
+* `autocorrect` — soundness (no `#`, valid percent-encoding, only valid origin-form target octets).
 -/
 
 namespace RackProof.Rack
@@ -240,7 +244,7 @@ private theorem utf8EncodeChar_ascii {c : Char} (hc : c.toNat < 128) :
   simp only [hle, ↓reduceIte]
   rfl
 
-private theorem ofList_toUTF8_ascii {cs : List Char} (hcs : ∀ c ∈ cs, c.toNat < 128) :
+theorem ofList_toUTF8_ascii {cs : List Char} (hcs : ∀ c ∈ cs, c.toNat < 128) :
     (String.ofList cs).toUTF8.toList = cs.map (fun c => UInt8.ofNat c.toNat) := by
   unfold String.toUTF8
   rw [String.toByteArray_ofList]
@@ -822,5 +826,1202 @@ theorem originParts_complete_query {path query : Bytes}
     · exact Or.inr h3
   unfold originParts
   simp [htw, hdw, hhead', hvp, hall_p, hall_q]
+
+/-! ## `isIPv6` (RFC 3986 §3.2.2) -/
+
+private theorem dropLast_append_of_getLast? {α : Type} {xs : List α} {x : α}
+    (h : xs.getLast? = some x) : xs.dropLast ++ [x] = xs := by
+  induction xs with
+  | nil => simp at h
+  | cons a rest ih =>
+    cases rest with
+    | nil => simp at h; subst h; rfl
+    | cons b rest' =>
+      simp only [List.getLast?_cons_cons] at h
+      simp only [List.dropLast_cons_cons, List.cons_append, List.cons.injEq, true_and]
+      exact ih h
+
+private theorem getLast?_append_of_ne_nil {α : Type} (xs : List α) {ys : List α} (hne : ys ≠ []) :
+    (xs ++ ys).getLast? = ys.getLast? := by
+  induction xs with
+  | nil => simp
+  | cons a rest ih =>
+    cases h : rest ++ ys with
+    | nil =>
+      have : ys = [] := by cases rest <;> simp at h; exact h
+      exact absurd this hne
+    | cons b bs =>
+      rw [List.cons_append, h, List.getLast?_cons_cons, ← h, ih]
+
+theorem splitAt_joinWith {sep : Byte} {gs : List Bytes} (hne : gs ≠ [])
+    (hgs : ∀ g ∈ gs, sep ∉ g) :
+    splitAt sep (joinWith [sep] gs) = gs := by
+  induction gs with
+  | nil => exact absurd rfl hne
+  | cons g rest ih =>
+    cases rest with
+    | nil =>
+      simp only [joinWith]
+      exact splitAt_of_no_sep (hgs g (by simp))
+    | cons g2 rest' =>
+      have hg : sep ∉ g := hgs g (by simp)
+      have hrew : joinWith [sep] (g :: g2 :: rest') = g ++ sep :: joinWith [sep] (g2 :: rest') := by
+        simp [joinWith, List.append_assoc]
+      rw [hrew, splitAt_append_sep hg, ih (by simp) (fun x hx => hgs x (by simp [hx]))]
+
+private theorem isH16_ne_nil {g : Bytes} (h : isH16 g = true) : g ≠ [] := by
+  rw [isH16_iff] at h
+  intro heq; subst heq; simp at h
+
+private theorem isH16_no_colon {g : Bytes} (h : isH16 g = true) : (58 : Byte) ∉ g := by
+  rw [isH16_iff] at h
+  intro hmem
+  have := h.2.2 58 hmem
+  have : isHexDigit 58 = false := by decide
+  rw [this] at *; contradiction
+
+private theorem isH16_no_rbracket {g : Bytes} (h : isH16 g = true) : (93 : Byte) ∉ g := by
+  rw [isH16_iff] at h
+  intro hmem
+  have := h.2.2 93 hmem
+  have : isHexDigit 93 = false := by decide
+  rw [this] at *; contradiction
+
+private theorem isIPv4_ne_nil {g : Bytes} (h : isIPv4 g = true) : g ≠ [] := by
+  rw [isIPv4_iff] at h
+  obtain ⟨a, b, c, d, _, _, _, _, rfl⟩ := h
+  simp
+
+private theorem isIPv4_no_colon {g : Bytes} (h : isIPv4 g = true) : (58 : Byte) ∉ g := by
+  rw [isIPv4_iff] at h
+  obtain ⟨a, b, c, d, ha, hb, hc, hd, rfl⟩ := h
+  have hdec_no58 : ∀ x, isDecOctet x = true → (58 : Byte) ∉ x := by
+    intro x hx hmem
+    rw [isDecOctet_iff] at hx
+    obtain ⟨_, hdec, _, _⟩ := hx
+    have hdig := ((decimal_iff x _).mp hdec).2.1 58 hmem
+    have : isDigit 58 = false := by decide
+    rw [this] at hdig; contradiction
+  intro hmem
+  simp only [List.mem_append, List.mem_singleton] at hmem
+  rcases hmem with (((((hmem | hEq) | hmem) | hEq) | hmem) | hEq) | hmem
+  · exact hdec_no58 a ha hmem
+  · exact absurd hEq (by decide)
+  · exact hdec_no58 b hb hmem
+  · exact absurd hEq (by decide)
+  · exact hdec_no58 c hc hmem
+  · exact absurd hEq (by decide)
+  · exact hdec_no58 d hd hmem
+
+private theorem isIPv4_no_rbracket {g : Bytes} (h : isIPv4 g = true) : (93 : Byte) ∉ g := by
+  rw [isIPv4_iff] at h
+  obtain ⟨a, b, c, d, ha, hb, hc, hd, rfl⟩ := h
+  have hdec_no93 : ∀ x, isDecOctet x = true → (93 : Byte) ∉ x := by
+    intro x hx hmem
+    rw [isDecOctet_iff] at hx
+    obtain ⟨_, hdec, _, _⟩ := hx
+    have hdig := ((decimal_iff x _).mp hdec).2.1 93 hmem
+    have : isDigit 93 = false := by decide
+    rw [this] at hdig; contradiction
+  intro hmem
+  simp only [List.mem_append, List.mem_singleton] at hmem
+  rcases hmem with (((((hmem | hEq) | hmem) | hEq) | hmem) | hEq) | hmem
+  · exact hdec_no93 a ha hmem
+  · exact absurd hEq (by decide)
+  · exact hdec_no93 b hb hmem
+  · exact absurd hEq (by decide)
+  · exact hdec_no93 c hc hmem
+  · exact absurd hEq (by decide)
+  · exact hdec_no93 d hd hmem
+
+private theorem isIPv4_not_isH16 {g : Bytes} (h : isIPv4 g = true) : isH16 g = false := by
+  rw [isIPv4_iff] at h
+  obtain ⟨a, b, c, d, _, _, _, _, rfl⟩ := h
+  cases hh : isH16 (a ++ [46] ++ b ++ [46] ++ c ++ [46] ++ d) with
+  | false => rfl
+  | true =>
+    rw [isH16_iff] at hh
+    have h46 : (46 : Byte) ∈ a ++ [46] ++ b ++ [46] ++ c ++ [46] ++ d := by simp
+    have hhex := hh.2.2 46 h46
+    have : isHexDigit 46 = false := by decide
+    rw [this] at hhex; contradiction
+
+private theorem h16Pieces_iff (gs : List Bytes) (last : Bool) (n : Nat) :
+    h16Pieces gs last = some n ↔
+      ((∀ g ∈ gs, isH16 g = true) ∧ gs.length = n) ∨
+      (last = true ∧ ∃ hs v4, (∀ g ∈ hs, isH16 g = true) ∧ isIPv4 v4 = true ∧
+        gs = hs ++ [v4] ∧ hs.length + 2 = n) := by
+  unfold h16Pieces
+  cases hlast : gs.getLast? with
+  | none =>
+    have hnil : gs = [] := List.getLast?_eq_none_iff.mp hlast
+    subst hnil
+    constructor
+    · intro h
+      injection h with hn
+      exact Or.inl ⟨by simp, hn⟩
+    · rintro (⟨_, hn⟩ | ⟨_, hs, v4, _, _, heq, _⟩)
+      · simp at hn; subst hn; rfl
+      · simp at heq
+  | some g =>
+    have hgs_eq : gs.dropLast ++ [g] = gs := dropLast_append_of_getLast? hlast
+    have hlen : gs.length = gs.dropLast.length + 1 := by
+      conv => lhs; rw [← hgs_eq]
+      simp
+    dsimp only
+    constructor
+    · intro h
+      by_cases hdl : gs.dropLast.all isH16 = true
+      · simp only [hdl, ↓reduceIte] at h
+        have hdl' : ∀ x ∈ gs.dropLast, isH16 x = true := List.all_eq_true.mp hdl
+        by_cases hg : isH16 g = true
+        · simp only [hg, ↓reduceIte, Option.some.injEq] at h
+          left
+          refine ⟨?_, h⟩
+          intro x hx
+          rw [← hgs_eq, List.mem_append, List.mem_singleton] at hx
+          rcases hx with hx | rfl
+          · exact hdl' x hx
+          · exact hg
+        · have hg' : isH16 g = false := by cases h' : isH16 g with | false => rfl | true => exact absurd h' hg
+          simp only [hg', Bool.false_eq_true, ↓reduceIte] at h
+          by_cases hv4 : (last && isIPv4 g) = true
+          · simp only [hv4, ↓reduceIte, Option.some.injEq] at h
+            simp only [Bool.and_eq_true] at hv4
+            right
+            exact ⟨hv4.1, gs.dropLast, g, hdl', hv4.2, hgs_eq.symm, by omega⟩
+          · have hv4' : (last && isIPv4 g) = false := by
+              cases h' : (last && isIPv4 g) with | false => rfl | true => exact absurd h' hv4
+            simp only [hv4', Bool.false_eq_true, ↓reduceIte] at h
+            cases h
+      · have hdl' : gs.dropLast.all isH16 = false := by
+          cases h' : gs.dropLast.all isH16 with | false => rfl | true => exact absurd h' hdl
+        simp only [hdl', Bool.false_eq_true, ↓reduceIte] at h
+        cases h
+    · rintro (⟨hall, hn⟩ | ⟨rfl, hs, v4, hhs, hv4, rfl, hn⟩)
+      · have hdl : gs.dropLast.all isH16 = true := by
+          rw [List.all_eq_true]
+          intro x hx
+          apply hall x
+          rw [← hgs_eq]; simp [hx]
+        have hg : isH16 g = true := hall g (by rw [← hgs_eq]; simp)
+        simp [hdl, hg, hn]
+      · have hg_eq : g = v4 := by
+          have : (hs ++ [v4]).getLast? = some v4 := by simp
+          rw [this] at hlast
+          exact (Option.some.inj hlast).symm
+        subst hg_eq
+        have hdl_eq : (hs ++ [g]).dropLast = hs := by simp
+        rw [hdl_eq]
+        have hdl : hs.all isH16 = true := List.all_eq_true.mpr hhs
+        have hnot16 : isH16 g = false := isIPv4_not_isH16 hv4
+        simp [hdl, hnot16, hv4, ← hn]
+
+private theorem splitElision_cons_cons (b c : Byte) (rest : Bytes) :
+    splitElision (b :: c :: rest) =
+      if b = 58 ∧ c = 58 then some ([], rest)
+      else (splitElision (c :: rest)).map fun (l, r) => (b :: l, r) := by
+  by_cases hb : b = 58
+  · subst hb
+    by_cases hc : c = 58
+    · subst hc; rfl
+    · simp only [hc, and_false, ↓reduceIte]
+      conv => lhs; unfold splitElision
+      split
+      · rename_i r heq; injection heq with _ h2; injection h2 with h3 _; exact absurd h3 hc
+      · rename_i b' r' _ heq
+        injection heq with hb' hr'
+        subst hb' hr'
+        rfl
+      · rename_i heq; cases heq
+  · simp only [hb, false_and, ↓reduceIte]
+    conv => lhs; unfold splitElision
+    split
+    · rename_i r heq; injection heq with h1 _; exact absurd h1 hb
+    · rename_i b' r' _ heq
+      injection heq with hb' hr'
+      subst hb' hr'
+      rfl
+    · rename_i heq; cases heq
+
+private theorem splitElision_none_iff (bs : Bytes) :
+    splitElision bs = none ↔ ∀ p s, bs ≠ p ++ 58 :: 58 :: s := by
+  match bs with
+  | [] =>
+    simp only [splitElision, true_iff]
+    intro p s h
+    have := congrArg List.length h
+    simp at this
+  | [b] =>
+    simp only [splitElision, Option.map_none, true_iff]
+    intro p s h
+    have := congrArg List.length h
+    simp at this
+    omega
+  | b :: c :: rest =>
+    rw [splitElision_cons_cons]
+    by_cases hbc : b = 58 ∧ c = 58
+    · rcases hbc with ⟨rfl, rfl⟩
+      simp only [and_self, ↓reduceIte, reduceCtorEq, false_iff]
+      intro h
+      exact h [] rest rfl
+    · simp only [hbc, ↓reduceIte, Option.map_eq_none_iff, splitElision_none_iff (c :: rest)]
+      constructor
+      · intro h p s heq
+        cases p with
+        | nil =>
+          simp only [List.nil_append, List.cons.injEq] at heq
+          exact hbc ⟨heq.1, heq.2.1⟩
+        | cons x p' =>
+          simp only [List.cons_append, List.cons.injEq] at heq
+          exact h p' s heq.2
+      · intro h p s heq
+        exact h (b :: p) s (by simp [heq])
+
+private theorem splitElision_some_iff (bs l r : Bytes) :
+    splitElision bs = some (l, r) ↔
+      bs = l ++ [58, 58] ++ r ∧ (∀ p s, l ≠ p ++ 58 :: 58 :: s) ∧ l.getLast? ≠ some 58 := by
+  match bs with
+  | [] =>
+    simp only [splitElision, reduceCtorEq, false_iff]
+    rintro ⟨h, _, _⟩
+    have := congrArg List.length h
+    simp at this
+  | [b] =>
+    simp only [splitElision, Option.map_none, reduceCtorEq, false_iff]
+    rintro ⟨h, _, _⟩
+    have := congrArg List.length h
+    simp at this
+    omega
+  | b :: c :: rest =>
+    rw [splitElision_cons_cons]
+    by_cases hbc : b = 58 ∧ c = 58
+    · rcases hbc with ⟨rfl, rfl⟩
+      simp only [and_self, ↓reduceIte, Option.some.injEq, Prod.mk.injEq]
+      constructor
+      · rintro ⟨rfl, rfl⟩
+        refine ⟨rfl, ?_, by simp⟩
+        intro p s h; have := congrArg List.length h; simp at this
+      · rintro ⟨heq, hno, hlast⟩
+        cases l with
+        | nil =>
+          simp only [List.nil_append, List.cons_append, List.cons.injEq, true_and] at heq
+          exact ⟨rfl, heq⟩
+        | cons x l' =>
+          cases l' with
+          | nil =>
+            simp only [List.cons_append, List.nil_append, List.cons.injEq] at heq
+            exact absurd heq.1.symm (by simpa using hlast)
+          | cons y l'' =>
+            simp only [List.cons_append, List.cons.injEq] at heq
+            exact absurd (show x :: y :: l'' = [] ++ 58 :: 58 :: l'' by simp [heq.1.symm, heq.2.1.symm]) (hno [] l'')
+    · simp only [hbc, ↓reduceIte, Option.map_eq_some_iff]
+      constructor
+      · rintro ⟨⟨l', r'⟩, hrec, heq⟩
+        injection heq with hl hr
+        subst hl hr
+        rw [splitElision_some_iff] at hrec
+        rcases hrec with ⟨h1, h2, h3⟩
+        refine ⟨by simp [h1], ?_, ?_⟩
+        · intro p s hp
+          cases p with
+          | nil =>
+            simp only [List.nil_append, List.cons.injEq] at hp
+            cases l' with
+            | nil => simp at hp
+            | cons y l'' =>
+              simp only [List.cons.injEq] at hp
+              have : c = 58 := by
+                have := congrArg List.head? h1
+                simp [hp.2.1] at this
+                exact this
+              exact hbc ⟨hp.1, this⟩
+          | cons x p' =>
+            simp only [List.cons_append, List.cons.injEq] at hp
+            exact h2 p' s hp.2
+        · cases l' with
+          | nil =>
+            simp only [List.nil_append, List.cons_append, List.cons.injEq] at h1
+            simp only [List.getLast?_singleton, ne_eq, Option.some.injEq]
+            intro hb58
+            exact hbc ⟨hb58, h1.1⟩
+          | cons y l'' =>
+            simpa [List.getLast?_cons_cons] using h3
+      · rintro ⟨heq, hno, hlast⟩
+        cases l with
+        | nil =>
+          simp only [List.nil_append, List.cons_append, List.cons.injEq] at heq
+          exact absurd ⟨heq.1, heq.2.1⟩ hbc
+        | cons x l' =>
+          simp only [List.cons_append, List.cons.injEq] at heq
+          rcases heq with ⟨rfl, hrest⟩
+          refine ⟨(l', r), ?_, rfl⟩
+          rw [splitElision_some_iff]
+          refine ⟨hrest, fun p s hp => hno (b :: p) s (by simp [hp]), ?_⟩
+          cases l' with
+          | nil =>
+            simp only [List.getLast?_singleton, ne_eq, Option.some.injEq] at hlast
+            simp
+          | cons y l'' => simpa [List.getLast?_cons_cons] using hlast
+
+private theorem joinWith_colon_props {gs : List Bytes} (hgs : ∀ g ∈ gs, g ≠ [] ∧ (58 : Byte) ∉ g) :
+    (∀ p s, joinWith [58] gs ≠ p ++ 58 :: 58 :: s) ∧
+    (joinWith [58] gs).getLast? ≠ some 58 ∧
+    (gs ≠ [] → joinWith [58] gs ≠ [] ∧ (joinWith [58] gs).head? ≠ some 58) := by
+  induction gs with
+  | nil =>
+    refine ⟨fun p s h => by have := congrArg List.length h; simp [joinWith] at this,
+      by simp [joinWith], fun h => absurd rfl h⟩
+  | cons g rest ih =>
+    obtain ⟨hg_ne, hg_no58⟩ := hgs g (by simp)
+    have hg_head : g.head? ≠ some 58 := by
+      cases g with
+      | nil => exact absurd rfl hg_ne
+      | cons x xs =>
+        simp only [List.head?, ne_eq, Option.some.injEq]
+        intro hx; subst hx; exact hg_no58 (by simp)
+    cases rest with
+    | nil =>
+      simp only [joinWith]
+      refine ⟨fun p s h => ?_, ?_, fun _ => ⟨hg_ne, hg_head⟩⟩
+      · have h58 : (58 : Byte) ∈ g := by rw [h]; simp
+        exact hg_no58 h58
+      · intro hlast
+        have h58 : (58 : Byte) ∈ g := List.mem_of_getLast? hlast
+        exact hg_no58 h58
+    | cons g2 rest' =>
+      obtain ⟨ih_no, ih_last, ih_ne⟩ := ih (fun x hx => hgs x (by simp [hx]))
+      obtain ⟨htail_ne, htail_head⟩ := ih_ne (by simp)
+      have hrew : joinWith [58] (g :: g2 :: rest') = g ++ 58 :: joinWith [58] (g2 :: rest') := by
+        simp [joinWith, List.append_assoc]
+      rw [hrew]
+      refine ⟨?_, ?_, fun _ => ⟨by simp [hg_ne], ?_⟩⟩
+      · intro p s heq
+        by_cases hlt : p.length < g.length
+        · have hidx := congrArg (fun l => l[p.length]?) heq
+          have hl : (g ++ 58 :: joinWith [58] (g2 :: rest'))[p.length]? = some g[p.length] := by
+            rw [List.getElem?_append_left hlt, List.getElem?_eq_getElem hlt]
+          have hr : (p ++ 58 :: 58 :: s)[p.length]? = some 58 := by simp
+          rw [hl, hr] at hidx
+          injection hidx with h58
+          exact hg_no58 (h58 ▸ List.getElem_mem hlt)
+        · by_cases heql : p.length = g.length
+          · have hidx := congrArg (fun l => l[g.length + 1]?) heq
+            have hl : (g ++ 58 :: joinWith [58] (g2 :: rest'))[g.length + 1]? = (joinWith [58] (g2 :: rest')).head? := by
+              rw [List.getElem?_append_right (by omega)]
+              have : g.length + 1 - g.length = 1 := by omega
+              rw [this]
+              cases joinWith [58] (g2 :: rest') <;> simp
+            have hr : (p ++ 58 :: 58 :: s)[g.length + 1]? = some 58 := by
+              rw [← heql, List.getElem?_append_right (by omega)]
+              have : p.length + 1 - p.length = 1 := by omega
+              rw [this]; simp
+            rw [hl, hr] at hidx
+            exact htail_head hidx
+          · have hgt : g.length + 1 ≤ p.length := by omega
+            have hdrop := congrArg (fun l => l.drop (g.length + 1)) heq
+            have hl : (g ++ 58 :: joinWith [58] (g2 :: rest')).drop (g.length + 1) = joinWith [58] (g2 :: rest') := by
+              have : g ++ 58 :: joinWith [58] (g2 :: rest') = (g ++ [58]) ++ joinWith [58] (g2 :: rest') := by
+                simp [List.append_assoc]
+              rw [this]
+              have hlen : (g ++ [58]).length = g.length + 1 := by simp
+              rw [← hlen, List.drop_left]
+            have hr : (p ++ 58 :: 58 :: s).drop (g.length + 1) = p.drop (g.length + 1) ++ 58 :: 58 :: s := by
+              rw [List.drop_append_of_le_length hgt]
+            rw [hl, hr] at hdrop
+            exact ih_no (p.drop (g.length + 1)) s hdrop
+      · have hne58 : (58 :: joinWith [58] (g2 :: rest')) ≠ [] := by simp
+        rw [getLast?_append_of_ne_nil g hne58]
+        cases htl : joinWith [58] (g2 :: rest') with
+        | nil => exact absurd htl htail_ne
+        | cons y ys =>
+          rw [htl] at ih_last
+          simpa [List.getLast?_cons_cons] using ih_last
+      · cases g with
+        | nil => exact absurd rfl hg_ne
+        | cons x xs => simpa using hg_head
+
+private theorem splitAt_colon_if_joinWith {gs : List Bytes} (hgs : ∀ g ∈ gs, g ≠ [] ∧ (58 : Byte) ∉ g) :
+    (if joinWith [58] gs = [] then [] else splitAt 58 (joinWith [58] gs)) = gs := by
+  cases gs with
+  | nil => simp [joinWith]
+  | cons g rest =>
+    have hne : joinWith [58] (g :: rest) ≠ [] := (joinWith_colon_props hgs).2.2 (by simp) |>.1
+    simp only [hne, ↓reduceIte]
+    exact splitAt_joinWith (by simp) (fun x hx => (hgs x hx).2)
+
+/-- **RFC 3986 §3.2.2 `IPv6address`:** `isIPv6 bs = true` iff `bs` is either
+8 `h16` pieces (or 6 `h16` pieces followed by an `IPv4address`) with no `::`,
+or left and right runs joined by a single `::` totalling at most 7 pieces
+(with an optional trailing `IPv4address` counting as 2 pieces). -/
+theorem isIPv6_iff (bs : Bytes) :
+    isIPv6 bs = true ↔
+      (∃ hs, (∀ g ∈ hs, isH16 g = true) ∧
+        ((hs.length = 8 ∧ bs = joinWith [58] hs) ∨
+         (hs.length = 6 ∧ ∃ v4, isIPv4 v4 = true ∧ bs = joinWith [58] (hs ++ [v4])))) ∨
+      (∃ ls rs, (∀ g ∈ ls, isH16 g = true) ∧ (∀ g ∈ rs, isH16 g = true) ∧
+        ((ls.length + rs.length ≤ 7 ∧ bs = joinWith [58] ls ++ [58, 58] ++ joinWith [58] rs) ∨
+         (ls.length + rs.length + 2 ≤ 7 ∧ ∃ v4, isIPv4 v4 = true ∧
+           bs = joinWith [58] ls ++ [58, 58] ++ joinWith [58] (rs ++ [v4])))) := by
+  unfold isIPv6
+  constructor
+  · intro h
+    cases hse : splitElision bs with
+    | none =>
+      rw [hse] at h
+      simp only [decide_eq_true_eq] at h
+      rw [h16Pieces_iff] at h
+      left
+      have hj := joinWith_splitAt 58 bs
+      rcases h with ⟨hall, hlen⟩ | ⟨_, hs, v4, hhs, hv4, hsp, hlen⟩
+      · exact ⟨splitAt 58 bs, hall, Or.inl ⟨hlen, hj.symm⟩⟩
+      · rw [hsp] at hj
+        exact ⟨hs, hhs, Or.inr ⟨by omega, v4, hv4, hj.symm⟩⟩
+    | some p =>
+      rcases p with ⟨l, r⟩
+      rw [hse] at h
+      have hse' := (splitElision_some_iff bs l r).mp hse
+      dsimp only at h
+      cases hl : h16Pieces (if l = [] then [] else splitAt 58 l) false with
+      | none => simp [hl] at h
+      | some a =>
+        cases hr : h16Pieces (if r = [] then [] else splitAt 58 r) true with
+        | none => simp [hl, hr] at h
+        | some b =>
+          simp only [hl, hr, decide_eq_true_eq] at h
+          rw [h16Pieces_iff] at hl hr
+          have hl' : (∀ g ∈ (if l = [] then [] else splitAt 58 l), isH16 g = true) ∧
+              (if l = [] then [] else splitAt 58 l).length = a := by
+            rcases hl with h1 | ⟨hf, _⟩
+            · exact h1
+            · cases hf
+          have hjl : l = joinWith [58] (if l = [] then [] else splitAt 58 l) := by
+            by_cases hle : l = []
+            · subst hle; rfl
+            · simp only [hle, ↓reduceIte]; exact (joinWith_splitAt 58 l).symm
+          have hjr : r = joinWith [58] (if r = [] then [] else splitAt 58 r) := by
+            by_cases hre : r = []
+            · subst hre; rfl
+            · simp only [hre, ↓reduceIte]; exact (joinWith_splitAt 58 r).symm
+          right
+          rcases hr with ⟨hrall, hrlen⟩ | ⟨_, rs, v4, hrs, hv4, hrsp, hrlen⟩
+          · refine ⟨if l = [] then [] else splitAt 58 l, if r = [] then [] else splitAt 58 r,
+              hl'.1, hrall, Or.inl ⟨by omega, ?_⟩⟩
+            rw [hse'.1, ← hjl, ← hjr]
+          · refine ⟨if l = [] then [] else splitAt 58 l, rs, hl'.1, hrs, Or.inr ⟨by omega, v4, hv4, ?_⟩⟩
+            rw [hse'.1, ← hjl, hjr, hrsp]
+  · rintro (⟨hs, hhs, ⟨hlen, rfl⟩ | ⟨hlen, v4, hv4, rfl⟩⟩ |
+            ⟨ls, rs, hls, hrs, ⟨hlen, rfl⟩ | ⟨hlen, v4, hv4, rfl⟩⟩)
+    · have hprops := joinWith_colon_props (gs := hs) (fun g hg => ⟨isH16_ne_nil (hhs g hg), isH16_no_colon (hhs g hg)⟩)
+      have hse : splitElision (joinWith [58] hs) = none := (splitElision_none_iff _).mpr hprops.1
+      have hne : hs ≠ [] := by intro h0; subst h0; simp at hlen
+      rw [hse, splitAt_joinWith hne (fun g hg => isH16_no_colon (hhs g hg))]
+      simp only [decide_eq_true_eq, h16Pieces_iff]
+      exact Or.inl ⟨hhs, hlen⟩
+    · have hgs : ∀ g ∈ hs ++ [v4], g ≠ [] ∧ (58 : Byte) ∉ g := by
+        intro g hg
+        simp only [List.mem_append, List.mem_singleton] at hg
+        rcases hg with hg | rfl
+        · exact ⟨isH16_ne_nil (hhs g hg), isH16_no_colon (hhs g hg)⟩
+        · exact ⟨isIPv4_ne_nil hv4, isIPv4_no_colon hv4⟩
+      have hprops := joinWith_colon_props hgs
+      have hse : splitElision (joinWith [58] (hs ++ [v4])) = none := (splitElision_none_iff _).mpr hprops.1
+      rw [hse, splitAt_joinWith (by simp) (fun g hg => (hgs g hg).2)]
+      simp only [decide_eq_true_eq, h16Pieces_iff]
+      exact Or.inr ⟨trivial, hs, v4, hhs, hv4, rfl, by omega⟩
+    · have hls' : ∀ g ∈ ls, g ≠ [] ∧ (58 : Byte) ∉ g := fun g hg => ⟨isH16_ne_nil (hls g hg), isH16_no_colon (hls g hg)⟩
+      have hrs' : ∀ g ∈ rs, g ≠ [] ∧ (58 : Byte) ∉ g := fun g hg => ⟨isH16_ne_nil (hrs g hg), isH16_no_colon (hrs g hg)⟩
+      have hprops := joinWith_colon_props hls'
+      have hse : splitElision (joinWith [58] ls ++ [58, 58] ++ joinWith [58] rs) =
+          some (joinWith [58] ls, joinWith [58] rs) :=
+        (splitElision_some_iff _ _ _).mpr ⟨rfl, hprops.1, hprops.2.1⟩
+      rw [hse]
+      dsimp only
+      rw [splitAt_colon_if_joinWith hls', splitAt_colon_if_joinWith hrs']
+      have hl : h16Pieces ls false = some ls.length := (h16Pieces_iff ls false ls.length).mpr (Or.inl ⟨hls, rfl⟩)
+      have hr : h16Pieces rs true = some rs.length := (h16Pieces_iff rs true rs.length).mpr (Or.inl ⟨hrs, rfl⟩)
+      simp [hl, hr, hlen]
+    · have hls' : ∀ g ∈ ls, g ≠ [] ∧ (58 : Byte) ∉ g := fun g hg => ⟨isH16_ne_nil (hls g hg), isH16_no_colon (hls g hg)⟩
+      have hrs' : ∀ g ∈ rs ++ [v4], g ≠ [] ∧ (58 : Byte) ∉ g := by
+        intro g hg
+        simp only [List.mem_append, List.mem_singleton] at hg
+        rcases hg with hg | rfl
+        · exact ⟨isH16_ne_nil (hrs g hg), isH16_no_colon (hrs g hg)⟩
+        · exact ⟨isIPv4_ne_nil hv4, isIPv4_no_colon hv4⟩
+      have hprops := joinWith_colon_props hls'
+      have hse : splitElision (joinWith [58] ls ++ [58, 58] ++ joinWith [58] (rs ++ [v4])) =
+          some (joinWith [58] ls, joinWith [58] (rs ++ [v4])) :=
+        (splitElision_some_iff _ _ _).mpr ⟨rfl, hprops.1, hprops.2.1⟩
+      rw [hse]
+      dsimp only
+      rw [splitAt_colon_if_joinWith hls', splitAt_colon_if_joinWith hrs']
+      have hl : h16Pieces ls false = some ls.length := (h16Pieces_iff ls false ls.length).mpr (Or.inl ⟨hls, rfl⟩)
+      have hr : h16Pieces (rs ++ [v4]) true = some (rs.length + 2) :=
+        (h16Pieces_iff (rs ++ [v4]) true (rs.length + 2)).mpr (Or.inr ⟨rfl, rs, v4, hrs, hv4, rfl, rfl⟩)
+      rw [hl, hr]
+      simpa [Nat.add_assoc] using hlen
+
+private theorem splitElision_double_has_elision_in_right (a b c : Bytes) :
+    ∃ l r p s, splitElision (a ++ [58, 58] ++ b ++ [58, 58] ++ c) = some (l, r) ∧
+      r = p ++ 58 :: 58 :: s := by
+  induction a with
+  | nil =>
+    refine ⟨[], b ++ [58, 58] ++ c, b, c, ?_, by simp [List.append_assoc]⟩
+    simp [splitElision]
+  | cons x a ih =>
+    cases a with
+    | nil =>
+      by_cases hx : x = 58
+      · subst hx
+        refine ⟨[], 58 :: (b ++ [58, 58] ++ c), 58 :: b, c, ?_, by simp [List.append_assoc]⟩
+        simp [splitElision]
+      · obtain ⟨l, r, p, s, hse, hr⟩ := ih
+        refine ⟨x :: l, r, p, s, ?_, hr⟩
+        have hrew : [x] ++ [58, 58] ++ b ++ [58, 58] ++ c =
+            x :: 58 :: (58 :: (b ++ [58, 58] ++ c)) := by simp [List.append_assoc]
+        rw [hrew, splitElision_cons_cons]
+        simp only [hx, false_and, ↓reduceIte]
+        have hrew2 : 58 :: 58 :: (b ++ [58, 58] ++ c) = [] ++ [58, 58] ++ b ++ [58, 58] ++ c := by
+          simp [List.append_assoc]
+        rw [hrew2, hse]; rfl
+    | cons y a' =>
+      by_cases hxy : x = 58 ∧ y = 58
+      · rcases hxy with ⟨rfl, rfl⟩
+        refine ⟨[], a' ++ [58, 58] ++ b ++ [58, 58] ++ c, a', b ++ [58, 58] ++ c, ?_, by simp [List.append_assoc]⟩
+        have hrew : (58 :: 58 :: a') ++ [58, 58] ++ b ++ [58, 58] ++ c =
+            58 :: 58 :: (a' ++ [58, 58] ++ b ++ [58, 58] ++ c) := by simp [List.append_assoc]
+        rw [hrew, splitElision_cons_cons]; simp
+      · obtain ⟨l, r, p, s, hse, hr⟩ := ih
+        refine ⟨x :: l, r, p, s, ?_, hr⟩
+        have hrew : (x :: y :: a') ++ [58, 58] ++ b ++ [58, 58] ++ c =
+            x :: y :: (a' ++ [58, 58] ++ b ++ [58, 58] ++ c) := by simp [List.append_assoc]
+        rw [hrew, splitElision_cons_cons]
+        simp only [hxy, ↓reduceIte]
+        have hrew2 : y :: (a' ++ [58, 58] ++ b ++ [58, 58] ++ c) =
+            (y :: a') ++ [58, 58] ++ b ++ [58, 58] ++ c := by simp [List.append_assoc]
+        rw [hrew2, hse]; rfl
+
+private theorem nil_mem_tail_splitAt_double (sep : Byte) (p s : Bytes) :
+    [] ∈ (splitAt sep (p ++ sep :: sep :: s)).tail := by
+  induction p with
+  | nil =>
+    simp only [List.nil_append]
+    rw [splitAt_cons_sep, splitAt_cons_sep]
+    simp
+  | cons x p ih =>
+    simp only [List.cons_append]
+    by_cases hx : x = sep
+    · subst hx
+      rw [splitAt_cons_sep]
+      exact List.mem_of_mem_tail ih
+    · rw [splitAt_cons_ne sep x _ hx]
+      cases hsp : splitAt sep (p ++ sep :: sep :: s) with
+      | nil => exact absurd hsp (splitAt_ne_nil sep _)
+      | cons first rest =>
+        rw [hsp] at ih
+        simpa using ih
+
+/-- `isIPv6` rejects any input containing `::` more than once. -/
+theorem isIPv6_rejects_double_elision (a b c : Bytes) :
+    isIPv6 (a ++ [58, 58] ++ b ++ [58, 58] ++ c) = false := by
+  obtain ⟨l, r, p, s, hse, hr⟩ := splitElision_double_has_elision_in_right a b c
+  unfold isIPv6
+  rw [hse]
+  have hr_ne : r ≠ [] := by rw [hr]; intro h; have := congrArg List.length h; simp at this
+  dsimp only
+  simp only [hr_ne, ↓reduceIte]
+  have hnil_mem : [] ∈ splitAt 58 r := by
+    rw [hr]
+    exact List.mem_of_mem_tail (nil_mem_tail_splitAt_double 58 p s)
+  have hnone : h16Pieces (splitAt 58 r) true = none := by
+    cases h : h16Pieces (splitAt 58 r) true with
+    | none => rfl
+    | some n =>
+      rw [h16Pieces_iff] at h
+      rcases h with ⟨hall, _⟩ | ⟨_, hs, v4, hhs, hv4, hsp, _⟩
+      · have := isH16_ne_nil (hall [] hnil_mem)
+        exact absurd rfl this
+      · rw [hsp, List.mem_append, List.mem_singleton] at hnil_mem
+        rcases hnil_mem with h1 | h2
+        · exact absurd rfl (isH16_ne_nil (hhs [] h1))
+        · exact absurd h2.symm (isIPv4_ne_nil hv4)
+  rw [hnone]
+  cases h16Pieces (if l = [] then [] else splitAt 58 l) false <;> rfl
+
+/-- `isIPv6` rejects any colon-separated sequence of more than 8 non-empty
+colon-free pieces. -/
+theorem isIPv6_rejects_gt8_pieces {gs : List Bytes}
+    (hgt : gs.length > 8) (hgs : ∀ g ∈ gs, g ≠ [] ∧ (58 : Byte) ∉ g) :
+    isIPv6 (joinWith [58] gs) = false := by
+  have hprops := joinWith_colon_props hgs
+  have hse : splitElision (joinWith [58] gs) = none := (splitElision_none_iff _).mpr hprops.1
+  have hne : gs ≠ [] := by intro h0; subst h0; simp at hgt
+  unfold isIPv6
+  rw [hse, splitAt_joinWith hne (fun g hg => (hgs g hg).2)]
+  cases h : h16Pieces gs true with
+  | none => rfl
+  | some n =>
+    rw [h16Pieces_iff] at h
+    have hn : n ≠ 8 := by
+      rcases h with ⟨_, rfl⟩ | ⟨_, hs, v4, _, _, hsp, rfl⟩
+      · omega
+      · have : gs.length = hs.length + 1 := by rw [hsp]; simp
+        omega
+    simp [hn]
+
+/-! ## `isIPvFuture` and `isIPLiteral` (RFC 3986 §3.2.2) -/
+
+private theorem lower_eq_118_iff (v : Byte) : lower v = 118 ↔ v = 86 ∨ v = 118 := by
+  revert v; decide
+
+private theorem isHex_46 : isHex 46 = false := by decide
+
+/-- **RFC 3986 §3.2.2 `IPvFuture`:**
+`IPvFuture = "v" 1*HEXDIG "." 1*( unreserved / sub-delims / ":" )`,
+where `"v"` is case-insensitive per RFC 5234 §2.3. -/
+theorem isIPvFuture_iff (bs : Bytes) :
+    isIPvFuture bs = true ↔
+      ∃ (v : Byte) (ver body : Bytes),
+        (v = 86 ∨ v = 118) ∧
+        ver ≠ [] ∧ (∀ b ∈ ver, isHexDigit b = true) ∧
+        body ≠ [] ∧ (∀ b ∈ body, isUnreserved b = true ∨ isSubDelim b = true ∨ b = 58) ∧
+        bs = v :: (ver ++ [46] ++ body) := by
+  cases bs with
+  | nil =>
+    simp only [isIPvFuture, Bool.false_eq_true, false_iff]
+    rintro ⟨_, _, _, _, _, _, _, _, h⟩; cases h
+  | cons v rest =>
+    unfold isIPvFuture
+    constructor
+    · intro h
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+      rcases h with ⟨hv, hrest⟩
+      have hsplit := take_append_drop_while (p := isHex) rest
+      cases hd : rest.dropWhile isHex with
+      | nil => rw [hd] at hrest; simp at hrest
+      | cons c tail =>
+        rw [hd] at hrest hsplit
+        by_cases hc : c = 46
+        · subst hc
+          simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, Bool.or_eq_true,
+            beq_iff_eq] at hrest
+          rcases hrest with ⟨⟨hver_ne, htail_ne⟩, htail⟩
+          refine ⟨v, rest.takeWhile isHex, tail, (lower_eq_118_iff v).mp hv, hver_ne, ?_, htail_ne, ?_, ?_⟩
+          · intro b hb; rw [← isHex_eq_isHexDigit]; exact mem_takeWhile hb
+          · intro b hb
+            rcases htail b hb with (h1 | h2) | h3
+            · exact Or.inl h1
+            · exact Or.inr (Or.inl h2)
+            · exact Or.inr (Or.inr h3)
+          · simp only [List.cons.injEq, true_and]
+            simpa [List.append_assoc] using hsplit.symm
+        · split at hrest
+          · rename_i tail' heq; injection heq with h46 _; exact absurd h46 hc
+          · cases hrest
+    · rintro ⟨v', ver, body, hv, hver_ne, hver, hbody_ne, hbody, heq⟩
+      injection heq with hv' hrest
+      subst hv' hrest
+      have hrew : ver ++ [46] ++ body = ver ++ 46 :: body := by simp [List.append_assoc]
+      rw [hrew]
+      have hver' : ∀ b ∈ ver, isHex b = true := fun b hb => by rw [isHex_eq_isHexDigit]; exact hver b hb
+      have htw : (ver ++ 46 :: body).takeWhile isHex = ver := takeWhile_append_stop hver' isHex_46
+      have hdw : (ver ++ 46 :: body).dropWhile isHex = 46 :: body := dropWhile_append_stop hver' isHex_46
+      simp only [hdw, htw, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true,
+        Bool.or_eq_true, beq_iff_eq]
+      refine ⟨(lower_eq_118_iff v).mpr hv, ⟨hver_ne, hbody_ne⟩, fun b hb => ?_⟩
+      rcases hbody b hb with h1 | h2 | h3
+      · exact Or.inl (Or.inl h1)
+      · exact Or.inl (Or.inr h2)
+      · exact Or.inr h3
+
+/-- **RFC 3986 §3.2.2 `IP-literal` (inner content):** `isIPLiteral inner = true`
+iff `inner` is an `IPv6address` or an `IPvFuture`. -/
+theorem isIPLiteral_iff (inner : Bytes) :
+    isIPLiteral inner = true ↔ isIPv6 inner = true ∨ isIPvFuture inner = true := by
+  simp [isIPLiteral]
+
+/-! ## `isHostValue` (RFC 9110 §7.2) -/
+
+private theorem isIPLiteral_no_rbracket {inner : Bytes} (h : isIPLiteral inner = true) :
+    (93 : Byte) ∉ inner := by
+  rw [isIPLiteral_iff] at h
+  rcases h with hv6 | hvf
+  · rw [isIPv6_iff] at hv6
+    intro hmem
+    have hjoin_no93 : ∀ gs : List Bytes, (∀ g ∈ gs, (93 : Byte) ∉ g) → (93 : Byte) ∉ joinWith [58] gs := by
+      intro gs hgs
+      induction gs with
+      | nil => simp [joinWith]
+      | cons g rest ih =>
+        cases rest with
+        | nil => exact hgs g (by simp)
+        | cons g2 rest' =>
+          simp only [joinWith, List.mem_append, List.mem_singleton, not_or]
+          exact ⟨⟨hgs g (by simp), by decide⟩, ih (fun x hx => hgs x (by simp [hx]))⟩
+    rcases hv6 with ⟨hs, hhs, ⟨_, rfl⟩ | ⟨_, v4, hv4, rfl⟩⟩ |
+                    ⟨ls, rs, hls, hrs, ⟨_, rfl⟩ | ⟨_, v4, hv4, rfl⟩⟩
+    · exact hjoin_no93 hs (fun g hg => isH16_no_rbracket (hhs g hg)) hmem
+    · apply hjoin_no93 (hs ++ [v4]) _ hmem
+      intro g hg
+      simp only [List.mem_append, List.mem_singleton] at hg
+      rcases hg with hg | rfl
+      · exact isH16_no_rbracket (hhs g hg)
+      · exact isIPv4_no_rbracket hv4
+    · simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hmem
+      rcases hmem with (h1 | h2 | h3) | h4
+      · exact hjoin_no93 ls (fun g hg => isH16_no_rbracket (hls g hg)) h1
+      · exact absurd h2 (by decide)
+      · exact absurd h3 (by decide)
+      · exact hjoin_no93 rs (fun g hg => isH16_no_rbracket (hrs g hg)) h4
+    · simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hmem
+      rcases hmem with (h1 | h2 | h3) | h4
+      · exact hjoin_no93 ls (fun g hg => isH16_no_rbracket (hls g hg)) h1
+      · exact absurd h2 (by decide)
+      · exact absurd h3 (by decide)
+      · apply hjoin_no93 (rs ++ [v4]) _ h4
+        intro g hg
+        simp only [List.mem_append, List.mem_singleton] at hg
+        rcases hg with hg | rfl
+        · exact isH16_no_rbracket (hrs g hg)
+        · exact isIPv4_no_rbracket hv4
+  · rw [isIPvFuture_iff] at hvf
+    obtain ⟨v, ver, body, hv, _, hver, _, hbody, rfl⟩ := hvf
+    intro hmem
+    simp only [List.mem_cons, List.mem_append] at hmem
+    rcases hmem with h1 | (h2 | h3) | h4
+    · rcases hv with rfl | rfl <;> exact absurd h1 (by decide)
+    · exact absurd (hver 93 h2) (by decide)
+    · exact absurd h3 (by decide)
+    · rcases hbody 93 h4 with h5 | h6 | h7
+      · exact absurd h5 (by decide)
+      · exact absurd h6 (by decide)
+      · exact absurd h7 (by decide)
+
+private theorem isRegName_no_lbracket {host : Bytes} (h : isRegName host = true) :
+    (91 : Byte) ∉ host := by
+  rw [isRegName_iff] at h
+  intro hmem
+  rcases h.1 91 hmem with h1 | h2 | h3
+  · exact absurd h1 (by decide)
+  · exact absurd h2 (by decide)
+  · exact absurd h3 (by decide)
+
+private theorem isRegName_no_colon {host : Bytes} (h : isRegName host = true) :
+    (58 : Byte) ∉ host := by
+  rw [isRegName_iff] at h
+  intro hmem
+  rcases h.1 58 hmem with h1 | h2 | h3
+  · exact absurd h1 (by decide)
+  · exact absurd h2 (by decide)
+  · exact absurd h3 (by decide)
+
+private theorem isHostValue_not_lbracket {v : Bytes} (hv : v.head? ≠ some 91) :
+    isHostValue v =
+      (isRegName (v.takeWhile (· != 58)) &&
+       (v.dropWhile (· != 58) = [] || ((v.dropWhile (· != 58)).drop 1).all isDigit)) := by
+  cases v with
+  | nil => rfl
+  | cons b rest =>
+    have hb : b ≠ 91 := by intro h; subst h; exact hv rfl
+    unfold isHostValue
+    split
+    · rename_i rest' heq; injection heq with h1 _; exact absurd h1 hb
+    · rfl
+
+private theorem bne_of_not_mem {a : Byte} {xs : Bytes} (h : a ∉ xs) :
+    ∀ b ∈ xs, (b != a) = true := by
+  intro b hb
+  simp only [bne_iff_ne, ne_eq]
+  intro heq; subst heq; exact h hb
+
+/-- **RFC 9110 §7.2 `Host = uri-host [ ":" port ]`:** `isHostValue v = true` iff
+`v` is either a bracketed `IP-literal` (`[ IPv6address / IPvFuture ]`) with an
+optional `":" *DIGIT` port, or a `reg-name` with an optional `":" *DIGIT` port. -/
+theorem isHostValue_iff (v : Bytes) :
+    isHostValue v = true ↔
+      (∃ inner, isIPLiteral inner = true ∧
+        (v = [91] ++ inner ++ [93] ∨
+         ∃ port, (∀ b ∈ port, isDigit b = true) ∧ v = [91] ++ inner ++ [93, 58] ++ port)) ∨
+      (∃ host, isRegName host = true ∧
+        (v = host ∨
+         ∃ port, (∀ b ∈ port, isDigit b = true) ∧ v = host ++ [58] ++ port)) := by
+  constructor
+  · intro h
+    cases hv : v with
+    | nil =>
+      right
+      exact ⟨[], by decide, Or.inl rfl⟩
+    | cons b rest =>
+      rw [hv] at h
+      by_cases hb : b = 91
+      · subst hb
+        simp only [isHostValue] at h
+        have hsplit := take_append_drop_while (p := (· != 93)) rest
+        cases hd : rest.dropWhile (· != 93) with
+        | nil => rw [hd] at h; simp at h
+        | cons c after =>
+          rw [hd] at h hsplit
+          by_cases hc : c = 93
+          · subst hc
+            simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, List.all_eq_true] at h
+            rcases h with ⟨hlit, hafter⟩
+            left
+            refine ⟨rest.takeWhile (· != 93), hlit, ?_⟩
+            rcases hafter with rfl | ⟨hhead, hdig⟩
+            · left; simpa [List.append_assoc] using congrArg (91 :: ·) hsplit.symm
+            · cases after with
+              | nil => simp at hhead
+              | cons colon port =>
+                simp only [List.head?, Option.some.injEq] at hhead
+                subst hhead
+                right
+                refine ⟨port, by simpa using hdig, ?_⟩
+                simpa [List.append_assoc] using congrArg (91 :: ·) hsplit.symm
+          · split at h
+            · rename_i after' heq; injection heq with h93 _; exact absurd h93 hc
+            · cases h
+      · have hnot91 : (b :: rest).head? ≠ some 91 := by simp [hb]
+        rw [isHostValue_not_lbracket hnot91] at h
+        simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, List.all_eq_true] at h
+        rcases h with ⟨hreg, hport⟩
+        have hsplit := take_append_drop_while (p := (· != 58)) (b :: rest)
+        right
+        refine ⟨(b :: rest).takeWhile (· != 58), hreg, ?_⟩
+        cases hd : (b :: rest).dropWhile (· != 58) with
+        | nil =>
+          rw [hd, List.append_nil] at hsplit
+          exact Or.inl hsplit.symm
+        | cons c port =>
+          have hc : (c != 58) = false := head_dropWhile (p := (· != 58)) (by rw [hd]; rfl)
+          have hc58 : c = 58 := by simpa using hc
+          subst hc58
+          rw [hd] at hport hsplit
+          rcases hport with hnil | hdig
+          · cases hnil
+          · right
+            refine ⟨port, by simpa using hdig, ?_⟩
+            simpa [List.append_assoc] using hsplit.symm
+  · rintro (⟨inner, hlit, rfl | ⟨port, hdig, rfl⟩⟩ | ⟨host, hreg, rfl | ⟨port, hdig, rfl⟩⟩)
+    · have hno93 := isIPLiteral_no_rbracket hlit
+      have hrew : [91] ++ inner ++ [93] = 91 :: (inner ++ 93 :: []) := by simp
+      rw [hrew]
+      have htw : (inner ++ 93 :: []).takeWhile (· != 93) = inner :=
+        takeWhile_append_stop (bne_of_not_mem hno93) (by decide)
+      have hdw : (inner ++ 93 :: []).dropWhile (· != 93) = 93 :: [] :=
+        dropWhile_append_stop (bne_of_not_mem hno93) (by decide)
+      simp only [isHostValue, hdw, htw, hlit]
+      simp
+    · have hno93 := isIPLiteral_no_rbracket hlit
+      have hrew : [91] ++ inner ++ [93, 58] ++ port = 91 :: (inner ++ 93 :: 58 :: port) := by
+        simp [List.append_assoc]
+      rw [hrew]
+      have htw : (inner ++ 93 :: 58 :: port).takeWhile (· != 93) = inner :=
+        takeWhile_append_stop (bne_of_not_mem hno93) (by decide)
+      have hdw : (inner ++ 93 :: 58 :: port).dropWhile (· != 93) = 93 :: 58 :: port :=
+        dropWhile_append_stop (bne_of_not_mem hno93) (by decide)
+      have hdig' : port.all isDigit = true := List.all_eq_true.mpr hdig
+      simp only [isHostValue, hdw, htw, hlit]
+      simp [hdig']
+    · have hno91 := isRegName_no_lbracket hreg
+      have hno58 := isRegName_no_colon hreg
+      have hhead : v.head? ≠ some 91 := by
+        cases hv : v with
+        | nil => simp
+        | cons c cs =>
+          simp only [List.head?, ne_eq, Option.some.injEq]
+          intro hc; exact hno91 (by rw [hv, hc]; simp)
+      rw [isHostValue_not_lbracket hhead,
+          takeWhile_all (bne_of_not_mem hno58),
+          dropWhile_all (bne_of_not_mem hno58)]
+      simp [hreg]
+    · have hno91 := isRegName_no_lbracket hreg
+      have hno58 := isRegName_no_colon hreg
+      have hrew : host ++ [58] ++ port = host ++ 58 :: port := by simp [List.append_assoc]
+      rw [hrew]
+      have hhead : (host ++ 58 :: port).head? ≠ some 91 := by
+        cases host with
+        | nil => simp
+        | cons c cs => simp only [List.cons_append, List.head?, ne_eq, Option.some.injEq]; intro hc; exact hno91 (by rw [hc]; simp)
+      rw [isHostValue_not_lbracket hhead,
+          takeWhile_append_stop (bne_of_not_mem hno58) (by decide),
+          dropWhile_append_stop (bne_of_not_mem hno58) (by decide)]
+      have hdig' : port.all isDigit = true := List.all_eq_true.mpr hdig
+      simp [hreg, hdig']
+
+/-! ## `removeDotSegments` (RFC 3986 §5.2.4) -/
+
+private def dotStep (acc : List Bytes) (s : Bytes) : List Bytes :=
+  if s = [46] then acc else if s = [46, 46] then acc.drop 1 else s :: acc
+
+private theorem foldl_dotStep_inv (segs acc : List Bytes)
+    (hacc : ∀ s ∈ acc, (47 : Byte) ∉ s ∧ s ≠ [46] ∧ s ≠ [46, 46])
+    (hsegs : ∀ s ∈ segs, (47 : Byte) ∉ s) :
+    ∀ s ∈ segs.foldl dotStep acc, (47 : Byte) ∉ s ∧ s ≠ [46] ∧ s ≠ [46, 46] := by
+  induction segs generalizing acc with
+  | nil => exact hacc
+  | cons seg rest ih =>
+    simp only [List.foldl_cons]
+    apply ih (dotStep acc seg)
+    · intro s hs
+      unfold dotStep at hs
+      by_cases h1 : seg = [46]
+      · simp only [h1, ↓reduceIte] at hs; exact hacc s hs
+      · by_cases h2 : seg = [46, 46]
+        · simp only [h2, ↓reduceIte] at hs
+          exact hacc s (List.mem_of_mem_drop hs)
+        · simp only [h1, h2, ↓reduceIte, List.mem_cons] at hs
+          rcases hs with rfl | hs
+          · exact ⟨hsegs s (by simp), h1, h2⟩
+          · exact hacc s hs
+    · intro x hx; exact hsegs x (by simp [hx])
+
+private theorem foldl_dotStep_no_dots (segs acc : List Bytes)
+    (hsegs : ∀ s ∈ segs, s ≠ [46] ∧ s ≠ [46, 46]) :
+    segs.foldl dotStep acc = segs.reverse ++ acc := by
+  induction segs generalizing acc with
+  | nil => simp
+  | cons seg rest ih =>
+    obtain ⟨h1, h2⟩ := hsegs seg (by simp)
+    simp only [List.foldl_cons, dotStep, h1, h2, ↓reduceIte]
+    rw [ih (seg :: acc) (fun x hx => hsegs x (by simp [hx]))]
+    simp [List.reverse_cons, List.append_assoc]
+
+private theorem foldl_dotStep_last_nonDot (segs acc : List Bytes) (last : Bytes)
+    (hlast : segs.getLast? = some last) (h1 : last ≠ [46]) (h2 : last ≠ [46, 46]) :
+    segs.foldl dotStep acc ≠ [] := by
+  have hdeq : segs.dropLast ++ [last] = segs := dropLast_append_of_getLast? hlast
+  rw [← hdeq, List.foldl_append]
+  simp [dotStep, h1, h2]
+
+private theorem removeDotSegments_segments (p : Bytes) :
+    let segs := splitAt 47 (p.drop 1)
+    let out := (segs.foldl dotStep []).reverse
+    let trailing := segs.getLast?.any (fun s => s = [46] ∨ s = [46, 46])
+    let res := out ++ (if trailing then [[]] else [])
+    res ≠ [] ∧ (∀ s ∈ res, (47 : Byte) ∉ s ∧ s ≠ [46] ∧ s ≠ [46, 46]) ∧
+      removeDotSegments p = 47 :: joinWith [47] res := by
+  dsimp only
+  have hsegs_ne : splitAt 47 (p.drop 1) ≠ [] := splitAt_ne_nil 47 (p.drop 1)
+  have hsegs_no47 : ∀ s ∈ splitAt 47 (p.drop 1), (47 : Byte) ∉ s := splitAt_no_sep 47 (p.drop 1)
+  have hout_inv : ∀ s ∈ ((splitAt 47 (p.drop 1)).foldl dotStep []).reverse,
+      (47 : Byte) ∉ s ∧ s ≠ [46] ∧ s ≠ [46, 46] := by
+    intro s hs
+    rw [List.mem_reverse] at hs
+    exact foldl_dotStep_inv _ [] (by simp) hsegs_no47 s hs
+  refine ⟨?_, ?_, rfl⟩
+  · cases hgl : (splitAt 47 (p.drop 1)).getLast? with
+    | none => exact absurd (List.getLast?_eq_none_iff.mp hgl) hsegs_ne
+    | some last =>
+      by_cases hdot : last = [46] ∨ last = [46, 46]
+      · simp [hdot]
+      · have h1 : last ≠ [46] := fun h => hdot (Or.inl h)
+        have h2 : last ≠ [46, 46] := fun h => hdot (Or.inr h)
+        have hne_out := foldl_dotStep_last_nonDot (splitAt 47 (p.drop 1)) [] last hgl h1 h2
+        simp only [Option.any_some, decide_eq_true_eq, hdot, ↓reduceIte, List.append_nil, ne_eq,
+          List.reverse_eq_nil_iff]
+        exact hne_out
+  · intro s hs
+    simp only [List.mem_append] at hs
+    rcases hs with hs | hs
+    · exact hout_inv s hs
+    · split at hs
+      · simp only [List.mem_singleton] at hs; subst hs; exact ⟨by simp, by decide, by decide⟩
+      · simp at hs
+
+/-- **`removeDotSegments` soundness (RFC 3986 §5.2.4):** the output always
+starts with `/` (`0x2F`) and contains neither `.` nor `..` path segments. -/
+theorem removeDotSegments_sound (p : Bytes) :
+    (removeDotSegments p).head? = some 47 ∧
+    ∀ s ∈ splitAt 47 ((removeDotSegments p).drop 1), s ≠ [46] ∧ s ≠ [46, 46] := by
+  obtain ⟨hne, hinv, heq⟩ := removeDotSegments_segments p
+  rw [heq]
+  refine ⟨rfl, ?_⟩
+  simp only [List.drop_succ_cons, List.drop_zero]
+  rw [splitAt_joinWith hne (fun s hs => (hinv s hs).1)]
+  intro s hs
+  exact (hinv s hs).2
+
+/-- **`removeDotSegments` idempotence:** applying `removeDotSegments` twice
+yields the same path as applying it once. -/
+theorem removeDotSegments_idempotent (p : Bytes) :
+    removeDotSegments (removeDotSegments p) = removeDotSegments p := by
+  obtain ⟨hne, hinv, heq⟩ := removeDotSegments_segments p
+  let res := ((splitAt 47 (p.drop 1)).foldl dotStep []).reverse ++
+    (if (splitAt 47 (p.drop 1)).getLast?.any (fun s => s = [46] ∨ s = [46, 46]) then [[]] else [])
+  have hne' : res ≠ [] := hne
+  have hinv' : ∀ s ∈ res, (47 : Byte) ∉ s ∧ s ≠ [46] ∧ s ≠ [46, 46] := hinv
+  have heq' : removeDotSegments p = 47 :: joinWith [47] res := heq
+  rw [heq']
+  unfold removeDotSegments
+  simp only [List.drop_succ_cons, List.drop_zero]
+  rw [splitAt_joinWith hne' (fun s hs => (hinv' s hs).1)]
+  have hfold : res.foldl (fun acc s => if s = [46] then acc else if s = [46, 46] then acc.drop 1 else s :: acc) [] =
+      res.reverse := by
+    have h := foldl_dotStep_no_dots res [] (fun s hs => (hinv' s hs).2)
+    rw [List.append_nil] at h
+    exact h
+  have htrail : res.getLast?.any (fun s => s = [46] ∨ s = [46, 46]) = false := by
+    cases hgl : res.getLast? with
+    | none => rfl
+    | some last =>
+      have hmem : last ∈ res := List.mem_of_getLast? hgl
+      obtain ⟨_, h1, h2⟩ := hinv' last hmem
+      simp [h1, h2]
+  rw [hfold, htrail]
+  simp
+
+/-! ## `autocorrect` (RFC 9112 §3.2) -/
+
+private theorem hexUpper_isHex {n : Nat} (hn : n < 16) : isHex (autocorrect.hexUpper n) = true := by
+  have : ∀ k < 16, isHex (autocorrect.hexUpper k) = true := by decide
+  exact this n hn
+
+private theorem isHex_isPcharByte {b : Byte} (h : isHex b = true) : isPcharByte b = true := by
+  revert h; revert b; decide
+
+private theorem isPcharByte_target_ne35 {b : Byte}
+    (h : (isPcharByte b || b == 47 || b == 63) = true) : b ≠ 35 := by
+  revert h; revert b; decide
+
+private theorem isPcharByte_37 : isPcharByte 37 = true := by decide
+
+private theorem autocorrect_pass_ne37 {b : Byte}
+    (h : ((isPcharByte b && b != 37) || b == 47 || b == 63) = true) : b ≠ 37 := by
+  revert h; revert b; decide
+
+private theorem autocorrect_pass_ok {b : Byte}
+    (h : ((isPcharByte b && b != 37) || b == 47 || b == 63) = true) :
+    (isPcharByte b || b == 47 || b == 63) = true := by
+  revert h; revert b; decide
+
+private theorem encode_props (b : Byte) :
+    validPct (autocorrect.encode b) = true ∧
+    ∀ x ∈ autocorrect.encode b, (isPcharByte x || x == 47 || x == 63) = true := by
+  have hdiv : b.toNat / 16 < 16 := by have := UInt8.toNat_lt b; omega
+  have hmod : b.toNat % 16 < 16 := Nat.mod_lt _ (by omega)
+  have hh1 : isHex (autocorrect.hexUpper (b.toNat / 16)) = true := hexUpper_isHex hdiv
+  have hh2 : isHex (autocorrect.hexUpper (b.toNat % 16)) = true := hexUpper_isHex hmod
+  refine ⟨by simp [autocorrect.encode, validPct, hh1, hh2], ?_⟩
+  intro x hx
+  simp only [autocorrect.encode, List.mem_cons, List.not_mem_nil, or_false] at hx
+  rcases hx with rfl | rfl | rfl
+  · simp [isPcharByte_37]
+  · simp [isHex_isPcharByte hh1]
+  · simp [isHex_isPcharByte hh2]
+
+private theorem validPct_encode_append (b : Byte) (rest : Bytes) (hrest : validPct rest = true) :
+    validPct (autocorrect.encode b ++ rest) = true := by
+  have hdiv : b.toNat / 16 < 16 := by have := UInt8.toNat_lt b; omega
+  have hmod : b.toNat % 16 < 16 := Nat.mod_lt _ (by omega)
+  have hh1 : isHex (autocorrect.hexUpper (b.toNat / 16)) = true := hexUpper_isHex hdiv
+  have hh2 : isHex (autocorrect.hexUpper (b.toNat % 16)) = true := hexUpper_isHex hmod
+  simp [autocorrect.encode, validPct, hh1, hh2, hrest]
+
+private theorem autocorrect_go_step (b : Byte) (rest : Bytes)
+    (h : b ≠ 37 ∨ rest.length < 2) :
+    autocorrect.go (b :: rest) =
+      if ((isPcharByte b && b != 37) || b == 47 || b == 63) = true then b :: autocorrect.go rest
+      else autocorrect.encode b ++ autocorrect.go rest := by
+  cases rest with
+  | nil => simp [autocorrect.go]
+  | cons x r =>
+    cases r with
+    | nil => simp [autocorrect.go]
+    | cons y r' =>
+      have hb : b ≠ 37 := by
+        rcases h with hb | hlt
+        · exact hb
+        · simp at hlt; omega
+      conv => lhs; unfold autocorrect.go
+      split
+      · rename_i heq; cases heq
+      · rename_i _ _ _ heq; injection heq with h1 _; exact absurd h1 hb
+      · rename_i b' rest' _ heq
+        injection heq with hb' hr'
+        subst hb' hr'
+        rfl
+
+private theorem autocorrect_go_sound (n : Nat) : ∀ (xs : Bytes), xs.length ≤ n →
+    validPct (autocorrect.go xs) = true ∧
+    ∀ b ∈ autocorrect.go xs, (isPcharByte b || b == 47 || b == 63) = true := by
+  induction n with
+  | zero =>
+    intro xs hxs
+    have : xs = [] := List.eq_nil_of_length_eq_zero (Nat.le_zero.mp hxs)
+    subst this
+    simp [autocorrect.go, validPct]
+  | succ n ih =>
+    intro xs hxs
+    cases xs with
+    | nil => simp [autocorrect.go, validPct]
+    | cons b rest =>
+      by_cases htri : ∃ h1 h2 r, b = 37 ∧ rest = h1 :: h2 :: r
+      · rcases htri with ⟨h1, h2, r, rfl, rfl⟩
+        simp only [autocorrect.go]
+        by_cases hh : (isHex h1 && isHex h2) = true
+        · simp only [hh, ↓reduceIte]
+          simp only [Bool.and_eq_true] at hh
+          obtain ⟨hvp, hall⟩ := ih r (by simp at hxs; omega)
+          refine ⟨by simp [validPct, hh.1, hh.2, hvp], ?_⟩
+          intro x hx
+          simp only [List.mem_cons] at hx
+          rcases hx with rfl | rfl | rfl | hx
+          · simp [isPcharByte_37]
+          · simp [isHex_isPcharByte hh.1]
+          · simp [isHex_isPcharByte hh.2]
+          · exact hall x hx
+        · have hh' : (isHex h1 && isHex h2) = false := by cases h' : (isHex h1 && isHex h2) <;> simp_all
+          simp only [hh', Bool.false_eq_true, ↓reduceIte]
+          obtain ⟨hvp, hall⟩ := ih (h1 :: h2 :: r) (by simp at hxs; omega)
+          refine ⟨validPct_encode_append 37 _ hvp, ?_⟩
+          intro x hx
+          simp only [List.mem_append] at hx
+          rcases hx with hx | hx
+          · exact (encode_props 37).2 x hx
+          · exact hall x hx
+      · have hcond : b ≠ 37 ∨ rest.length < 2 := by
+          by_cases hb : b = 37
+          · right
+            cases rest with
+            | nil => simp
+            | cons x r =>
+              cases r with
+              | nil => simp
+              | cons y r' => exact absurd ⟨x, y, r', hb, rfl⟩ htri
+          · exact Or.inl hb
+        rw [autocorrect_go_step b rest hcond]
+        obtain ⟨hvp, hall⟩ := ih rest (by simp at hxs; omega)
+        by_cases hok : ((isPcharByte b && b != 37) || b == 47 || b == 63) = true
+        · simp only [hok, ↓reduceIte]
+          have hb_ne37 := autocorrect_pass_ne37 hok
+          have hb_ok := autocorrect_pass_ok hok
+          refine ⟨by rw [validPct_cons]; simp [hb_ne37, hvp], ?_⟩
+          intro x hx
+          simp only [List.mem_cons] at hx
+          rcases hx with rfl | hx
+          · exact hb_ok
+          · exact hall x hx
+        · have hok' : ((isPcharByte b && b != 37) || b == 47 || b == 63) = false := by
+            cases h' : ((isPcharByte b && b != 37) || b == 47 || b == 63) <;> simp_all
+          simp only [hok', Bool.false_eq_true, ↓reduceIte]
+          refine ⟨validPct_encode_append b _ hvp, ?_⟩
+          intro x hx
+          simp only [List.mem_append] at hx
+          rcases hx with hx | hx
+          · exact (encode_props b).2 x hx
+          · exact hall x hx
+
+/-- **Soundness of `autocorrect` (RFC 9112 §3.2):** `autocorrect t` contains no
+`#` (`0x23`), satisfies `validPct`, and every octet is a valid origin-form
+target octet (`isPcharByte b || b == 47 || b == 63`). -/
+theorem autocorrect_sound (t : Bytes) :
+    (35 : Byte) ∉ autocorrect t ∧
+    validPct (autocorrect t) = true ∧
+    ∀ b ∈ autocorrect t, (isPcharByte b || b == 47 || b == 63) = true := by
+  unfold autocorrect
+  obtain ⟨hvp, hall⟩ := autocorrect_go_sound (t.takeWhile (· != 35)).length _ (Nat.le_refl _)
+  refine ⟨?_, hvp, hall⟩
+  intro h35
+  exact isPcharByte_target_ne35 (hall 35 h35) rfl
 
 end RackProof.Rack
