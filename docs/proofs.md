@@ -2,7 +2,7 @@
 
 The Lean specification in `formal/` defines which octet strings are wire forms of an HTTP/1 request head (`Encodes`) and an executable parser (`parseHead`). Every theorem below is machine-checked without `sorry` using only Lean's three standard axioms (`formal/Audit.lean` enforces this).
 
-These proofs cover the strict syntactic layer, strict chunked body framing, and byte classifiers. The lenient parser, request-target interpretation, and Rack mapping are executable Lean definitions without proofs.
+These proofs cover the strict syntactic layer, strict chunked body framing, byte classifiers, URI/host/decimal sub-parsers, response head and chunked-body readers, and response expectation rules. The lenient request parser and full Rack environment mapping remain executable Lean definitions without proofs.
 
 ## Line framing
 
@@ -143,3 +143,93 @@ The Lean theorem "RackProof.isPcharByte_abnf" is machine-checked.
 - **Controls & SP** disallowed in request-targets (`CTL = %x00-1F / %x7F`, RFC 5234 §B.1 & RFC 9112 §3):
 
 The Lean theorem "RackProof.isControl_abnf" is machine-checked.
+
+## URI, host, and decimal sub-parsers
+
+The sub-parsers in `RackProof.Rack.Interpret` are proved equivalent to their RFC 3986 and RFC 9112 grammars:
+
+- **Percent-encoding** (`pct-encoded = "%" HEXDIG HEXDIG`, RFC 3986 §2.1): `validPct` holds if and only if every `%` octet is followed by two hexadecimal digits:
+
+The Lean theorem "RackProof.Rack.validPct_iff" is machine-checked.
+
+- **Decimal integers** (`1*DIGIT`, RFC 9110 §8.6): `decimal?` accepts exactly non-empty digit strings with their base-10 value, and round-trips with `decimalText`:
+
+The Lean theorem "RackProof.Rack.decimal_iff" is machine-checked.
+
+The Lean theorem "RackProof.Rack.decimal_decimalText" is machine-checked.
+
+- **IPv6 16-bit group** (`h16 = 1*4HEXDIG`, RFC 3986 §3.2.2):
+
+The Lean theorem "RackProof.Rack.isH16_iff" is machine-checked.
+
+- **Decimal octet** (`dec-octet`, RFC 3986 §3.2.2): `isDecOctet` holds if and only if the octets parse as a decimal number `0 ≤ n ≤ 255` with no leading zero, and matches the exact 5-alternative ABNF rule:
+
+The Lean theorem "RackProof.Rack.isDecOctet_iff" is machine-checked.
+
+The Lean theorem "RackProof.Rack.isDecOctet_abnf" is machine-checked.
+
+- **IPv4 address** (`IPv4address = dec-octet "." dec-octet "." dec-octet "." dec-octet`, RFC 3986 §3.2.2):
+
+The Lean theorem "RackProof.Rack.isIPv4_iff" is machine-checked.
+
+- **Registered name** (`reg-name = *( unreserved / pct-encoded / sub-delims )`, RFC 3986 §3.2.2), and every `IPv4address` is also a `reg-name`:
+
+The Lean theorem "RackProof.Rack.isRegName_iff" is machine-checked.
+
+The Lean theorem "RackProof.Rack.isIPv4_imp_isRegName" is machine-checked.
+
+- **Origin-form request-target** (`origin-form = absolute-path [ "?" query ]`, RFC 9112 §3.2.1): soundness and completeness (with and without a query component):
+
+The Lean theorem "RackProof.Rack.originParts_sound" is machine-checked.
+
+The Lean theorem "RackProof.Rack.originParts_complete_noQuery" is machine-checked.
+
+The Lean theorem "RackProof.Rack.originParts_complete_query" is machine-checked.
+
+## Response parsing and response rules
+
+### Status line, response head, and chunked content
+
+- **Status line** (`HTTP-version SP status-code SP reason-phrase`, RFC 9112 §4): strict soundness, strict completeness, and the bound `status < 1000` for every accepted status line:
+
+The Lean theorem "RackProof.Rack.parseStatusLine_strict_sound" is machine-checked.
+
+The Lean theorem "RackProof.Rack.parseStatusLine_strict_complete" is machine-checked.
+
+The Lean theorem "RackProof.Rack.parseStatusLine_status_lt" is machine-checked.
+
+- **Response head reader** (`readHead`): every recognized head has `0 < headLength ≤ bs.length`, is stable under appending trailing octets, and recognizes every well-formed CRLF-framed response head with exact fields and length:
+
+The Lean theorem "RackProof.Rack.readHead_within_input" is machine-checked.
+
+The Lean theorem "RackProof.Rack.readHead_stable" is machine-checked.
+
+The Lean theorem "RackProof.Rack.readHead_complete" is machine-checked.
+
+- **Chunked content reader** (`readChunks`): once a complete, well-formed chunked body is read, trailing octets never change the result, and every strictly encoded chunked body decodes to its exact payload:
+
+The Lean theorem "RackProof.Rack.readChunks_stable" is machine-checked.
+
+The Lean theorem "RackProof.Rack.readChunks_complete" is machine-checked.
+
+### Response expectation invariants (`responseFor`)
+
+- **No-content responses** (RFC 9112 §6.3): `1xx`, `204`, `304`, and `HEAD` responses always have `content = .none` (except `2xx` responses to `CONNECT`):
+
+The Lean theorem "RackProof.Rack.responseFor_noContent" is machine-checked.
+
+- **`2xx CONNECT` responses** (RFC 9112 §6.3): always establish a `.tunnel` and forbid both `Content-Length` and `Transfer-Encoding`:
+
+The Lean theorem "RackProof.Rack.responseFor_connect_tunnel" is machine-checked.
+
+- **`HTTP/1.0` responses** (RFC 9112 §6.1, RFC 9110 §15.2): always forbid `Transfer-Encoding` and set `noInterim = some Req.noInterimTo10`:
+
+The Lean theorem "RackProof.Rack.responseFor_http10" is machine-checked.
+
+- **`1xx` and `204` framing prohibitions** (RFC 9112 §6.3, RFC 9110 §8.6): always forbid both `Content-Length` and `Transfer-Encoding`:
+
+The Lean theorem "RackProof.Rack.responseFor_noContentStatus_forbids_framing" is machine-checked.
+
+- **Header filtering**: removable hop-by-hop headers, `Connection`-nominated headers, `x-cgi-*` headers, and `rack.*` headers are never present in `responseFor.headers`:
+
+The Lean theorem "RackProof.Rack.responseFor_headers_no_removable" is machine-checked.
