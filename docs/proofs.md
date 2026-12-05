@@ -2,7 +2,7 @@
 
 The Lean specification in `formal/` defines which octet strings are wire forms of an HTTP/1 request head (`Encodes`) and an executable parser (`parseHead`). Every theorem below is machine-checked without `sorry` using only Lean's three standard axioms (`formal/Audit.lean` enforces this).
 
-These proofs cover the strict syntactic layer and byte classifiers. The lenient parser, request-target interpretation, Rack mapping, and body framing are executable Lean definitions without proofs.
+These proofs cover the strict syntactic layer, strict chunked body framing, and byte classifiers. The lenient parser, request-target interpretation, and Rack mapping are executable Lean definitions without proofs.
 
 ## Line framing
 
@@ -55,6 +55,34 @@ A receiver fed arbitrary chunks reaches the same verdict as one given the whole 
 The Lean theorem "RackProof.HTTP.receive_eq_parseHead" is machine-checked.
 
 The Lean theorem "RackProof.HTTP.receive_fragmentation_independent" is machine-checked.
+
+## Chunked body framing
+
+`ChunkedEncodes` is the declarative specification of RFC 9112 §7.1 `chunked-body` in strict CRLF form; `decodeChunked false` is the executable decoder.
+
+**Soundness:** If `decodeChunked false` returns `.done`, the input starts with a valid `ChunkedEncodes` wire form of the reported length, within the input bounds:
+
+The Lean theorem "RackProof.HTTP.decodeChunked_sound" is machine-checked.
+
+The Lean theorem "RackProof.HTTP.decodeChunked_within_input" is machine-checked.
+
+**Completeness:** Every stream starting with a valid `ChunkedEncodes` wire form is decoded as `.done` with the exact content, trailers, extension length, and wire length, whatever follows:
+
+The Lean theorem "RackProof.HTTP.decodeChunked_complete" is machine-checked.
+
+**Uniqueness:** A byte stream starts with at most one chunked-body wire form and boundary, ruling out framing ambiguity:
+
+The Lean theorem "RackProof.HTTP.chunkedEncodes_unique" is machine-checked.
+
+**Stability:** Once `decodeChunked false` returns `.done` or `.malformed`, appending additional bytes preserves the verdict (and for `.done`, the exact decoded content, trailers, extension length, and wire length):
+
+The Lean theorem "RackProof.HTTP.decodeChunked_done_stable" is machine-checked.
+
+The Lean theorem "RackProof.HTTP.decodeChunked_malformed_stable" is machine-checked.
+
+**Prefix incompleteness:** Every proper prefix of a valid chunked-body wire form yields `.incomplete`:
+
+The Lean theorem "RackProof.HTTP.decodeChunked_prefix_incomplete" is machine-checked.
 
 ## The complete oracle
 
