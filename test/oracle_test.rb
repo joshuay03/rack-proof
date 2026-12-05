@@ -122,7 +122,9 @@ class OracleTest < Minitest::Test
     assert_equal "HTTP-OBS-FOLD", verdict.requirement
     reject, deliver = verdict.alternatives
     assert_equal "status-400", reject.response
-    folded = deliver.env.find { |e| e.key == "HTTP_X_FOLDED" }
+    assert_predicate deliver, :discouraged?
+    assert_equal "SEC-OBS-FOLD", deliver.requirement
+    folded = deliver.outcome.env.find { |e| e.key == "HTTP_X_FOLDED" }
     assert folded.permits?("one two")
     assert folded.permits?("one   two")
     refute folded.permits?("onetwo")

@@ -142,7 +142,7 @@ The permitted alternatives are:
 | alternative         |
 | ------------------- |
 | reject (status-400) |
-| accept              |
+| discouraged         |
 
 The server "toy" passes.
 
@@ -168,7 +168,7 @@ hello
 
 ```
 
-The oracle permits a choice, citing "HTTP-TRANSFER-ENCODING-AND-CONTENT-LENGTH".
+The oracle permits a choice, citing "SEC-TRANSFER-ENCODING-AND-CONTENT-LENGTH".
 
 The server "toy" passes.
 

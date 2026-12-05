@@ -9,6 +9,19 @@
     {"id":"security/head-without-terminator","expect":"incomplete","description":"the empty line has not arrived; the application must not run","input":"GET / HTTP/1.1\r\nHost: example.com\r\n"},
     {"id":"security/head-cut-in-field","expect":"incomplete","input":"GET / HTTP/1.1\r\nHost: exam"},
     {"id":"security/head-cut-before-final-lf","expect":"incomplete","input":"GET / HTTP/1.1\r\nHost: example.com\r\n\r"},
-    {"id":"security/request-line-only","expect":"incomplete","input":"GET / HTTP/1.1\r\n"}
+    {"id":"security/request-line-only","expect":"incomplete","input":"GET / HTTP/1.1\r\n"},
+    {"id":"security/version-major-2","expect":"choice","description":"HTTP major version other than 1 must be refused","input":"GET / HTTP/2.0\r\nHost: example.com\r\n\r\n"},
+    {"id":"security/obs-fold-rejected","expect":"choice","description":"obsolete line folding must be rejected rather than unfolded","input":"GET / HTTP/1.1\r\nHost: example.com\r\nX-Folded: one\r\n two\r\n\r\n"},
+    {"id":"security/field-value-ctl","expect":"choice","description":"control octets in field values must be rejected","input_hex":"474554202f20485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a582d43746c3a206101620d0a0d0a"},
+    {"id":"security/te-and-cl-rejected","expect":"choice","description":"both Transfer-Encoding and Content-Length must be rejected","input":"POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 3\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n"},
+    {"id":"security/cl-leading-zero","expect":"choice","description":"Content-Length with a leading zero must be rejected","input":"POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 05\r\n\r\nhello"},
+    {"id":"security/cl-double-zero","expect":"choice","description":"Content-Length 00 must be rejected","input":"POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 00\r\n\r\n"},
+    {"id":"security/absolute-uri-host-mismatch","expect":"choice","description":"absolute-form authority disagreeing with Host must be rejected","input":"GET http://example.org/a HTTP/1.1\r\nHost: example.com\r\n\r\n"},
+    {"id":"security/get-with-content-length","expect":"choice","description":"GET with non-zero Content-Length must be rejected","input":"GET / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhello"},
+    {"id":"security/head-with-content-length","expect":"choice","description":"HEAD with non-zero Content-Length must be rejected","input":"HEAD / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhello"},
+    {"id":"security/options-with-content-length","expect":"choice","description":"OPTIONS with non-zero Content-Length must be rejected","input":"OPTIONS / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhello"},
+    {"id":"security/trace-with-content-length","expect":"choice","description":"TRACE with non-zero Content-Length must be rejected","input":"TRACE / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhello"},
+    {"id":"security/trailer-forbidden-host","expect":"choice","description":"chunked trailer with forbidden Host field must be rejected","input":"POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\nHost: evil.example\r\n\r\n"},
+    {"id":"security/oversized-method","expect":"choice","description":"method longer than 64 octets must be rejected","input":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA / HTTP/1.1\r\nHost: example.com\r\n\r\n"}
   ]
 }

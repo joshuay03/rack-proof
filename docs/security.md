@@ -1,6 +1,6 @@
 # Rack Proof Security Policy
 
-**Status: provisional.** Where the HTTP RFCs leave dangerous inputs to a server's discretion, Rack Proof defines project-specific security requirements (`SEC-*`). They are reported separately from HTTP and Rack conformance, never override an explicit RFC permission, and are mandatory for an overall pass.
+**Status: provisional.** Where the HTTP RFCs leave dangerous or smuggling-prone inputs to a server's discretion (or permit lenient recovery), Rack Proof defines project-specific security requirements (`SEC-*`). They are reported separately from HTTP and Rack conformance and are mandatory for an overall pass.
 
 ## SEC-REQUEST-LINE-SYNTAX
 
@@ -25,3 +25,39 @@ A field whose name contains an underscore must not share an environment key with
 ## SEC-SIZE-LIMITS
 
 Requests within these limits are processed, not refused for their size: a request line of at most 8000 octets, field names of at most 256 octets, field lines of at most 8000 octets, at most 100 field lines totalling at most 16000 octets, and chunk extensions totalling at most 4096 octets per body. Beyond a limit a server may refuse the request with an error status. A request line longer than 1024 octets may also be refused, against the recommendation HTTP-REQUEST-LINE-8000 states.
+
+## SEC-VERSION-MAJOR
+
+A request whose HTTP major version is not 1 must be refused and never delivered to the application.
+
+## SEC-OBS-FOLD
+
+A request containing obsolete line folding (`obs-fold`) in its header or trailer section must be rejected rather than unfolded and delivered to the application.
+
+## SEC-FIELD-VALUE-CONTROL
+
+A request whose field value contains a NUL, bare CR, or other control octet (0x00-0x1F except HTAB, or 0x7F) must be rejected rather than sanitized or delivered to the application.
+
+## SEC-TRANSFER-ENCODING-AND-CONTENT-LENGTH
+
+A request carrying both `Transfer-Encoding` and `Content-Length` must be rejected and the connection closed, never delivered to the application.
+
+## SEC-CONTENT-LENGTH-LEADING-ZERO
+
+A request whose `Content-Length` value has a leading zero (more than one digit starting with 0, such as `00`, `05`, or `0200`) must be rejected rather than delivered to the application.
+
+## SEC-ABSOLUTE-URI-HOST-MISMATCH
+
+A request with an absolute-form request-target whose authority disagrees with its `Host` header field must be rejected rather than delivered to the application.
+
+## SEC-METHOD-CONTENT
+
+A `GET`, `HEAD`, `OPTIONS`, or `TRACE` request carrying a non-zero `Content-Length` or a `Transfer-Encoding` header must be rejected rather than delivered to the application.
+
+## SEC-TRAILER-FORBIDDEN
+
+A chunked request whose trailer section contains a forbidden framing, routing, authentication, or representation field (`Content-Length`, `Transfer-Encoding`, `Host`, `Authorization`, or `Content-Type`) must be rejected rather than delivered to the application.
+
+## SEC-OVERSIZED-REQUEST
+
+A request exceeding the security policy's size limits (request line over 8000 octets, method over 64 octets, field name over 256 octets, field line over 8000 octets, more than 100 field lines, field section over 16000 octets, or chunk extensions over 4096 octets) must be rejected rather than delivered to the application.

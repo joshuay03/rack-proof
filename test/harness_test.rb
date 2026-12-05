@@ -203,8 +203,8 @@ class HarnessTest < Minitest::Test
     joined = record(GOOD_ENV.merge("HTTP_X_F" => "ab"))
 
     assert_empty check(folded, response(400), [])
-    assert_empty check(folded, response(200, unfolded), [unfolded])
-    assert_equal ["HTTP-OBS-FOLD"], check(folded, response(200, joined), [joined]).map(&:requirement)
+    assert_equal ["SEC-OBS-FOLD"], check(folded, response(200, unfolded), [unfolded]).map(&:requirement)
+    assert_equal %w[HTTP-OBS-FOLD SEC-OBS-FOLD], check(folded, response(200, joined), [joined]).map(&:requirement).sort
     assert_equal ["HTTP-OBS-FOLD"], check(folded, response(404), []).map(&:requirement)
   end
 

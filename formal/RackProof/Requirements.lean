@@ -735,6 +735,61 @@ def sizeLimits : Requirement :=
        Quote.mk "RFC 9112" "7.1.1" "A server ought to limit the total length of chunk extensions received in a request to an amount reasonable for the services provided, in the same way that it applies length limitations and timeouts for other parts of a message, and generate an appropriate 4xx (Client Error) response if that amount is exceeded."],
     text := "Requests within these limits are processed, not refused for their size: a request line of at most 8000 octets, field names of at most 256 octets, field lines of at most 8000 octets, at most 100 field lines totalling at most 16000 octets, and chunk extensions totalling at most 4096 octets per body. Beyond a limit a server may refuse the request with an error status. A request line longer than 1024 octets may also be refused, against the recommendation HTTP-REQUEST-LINE-8000 states." }
 
+def secVersionMajor : Requirement :=
+  { id := "SEC-VERSION-MAJOR", category := .security, level := .must, policy := some "7",
+    quotes :=
+      [Quote.mk "RFC 9110" "6.2" "A server can send a 505 (HTTP Version Not Supported) response if it wishes, for any reason, to refuse service of the client's major protocol version."],
+    text := "A request whose HTTP major version is not 1 must be refused and never delivered to the application." }
+
+def secObsFold : Requirement :=
+  { id := "SEC-OBS-FOLD", category := .security, level := .must, policy := some "8",
+    quotes :=
+      [Quote.mk "RFC 9112" "5.2" "A server that receives an obs-fold in a request message that is not within a \"message/http\" container MUST either reject the message by sending a 400 (Bad Request), preferably with a representation explaining that obsolete line folding is unacceptable, or replace each received obs-fold with one or more SP octets prior to interpreting the field value or forwarding the message downstream."],
+    text := "A request containing obsolete line folding (obs-fold) in its header or trailer section must be rejected rather than unfolded and delivered to the application." }
+
+def secFieldValueControl : Requirement :=
+  { id := "SEC-FIELD-VALUE-CONTROL", category := .security, level := .must, policy := some "9",
+    quotes :=
+      [Quote.mk "RFC 9110" "5.5" "Field values containing CR, LF, or NUL characters are invalid and dangerous, due to the varying ways that implementations might parse and interpret those characters; a recipient of CR, LF, or NUL within a field value MUST either reject the message or replace each of those characters with SP before further processing or forwarding of that message."],
+    text := "A request whose field value contains a NUL, bare CR, or other control octet (0x00-0x1F except HTAB, or 0x7F) must be rejected rather than sanitized or delivered to the application." }
+
+def secTeAndCl : Requirement :=
+  { id := "SEC-TRANSFER-ENCODING-AND-CONTENT-LENGTH", category := .security, level := .must, policy := some "10",
+    quotes :=
+      [Quote.mk "RFC 9112" "6.1" "A server MAY reject a request that contains both Content-Length and Transfer-Encoding or process such a request in accordance with the Transfer-Encoding alone. Regardless, the server MUST close the connection after responding to such a request to avoid the potential attacks."],
+    text := "A request carrying both Transfer-Encoding and Content-Length must be rejected and the connection closed, never delivered to the application." }
+
+def secClLeadingZero : Requirement :=
+  { id := "SEC-CONTENT-LENGTH-LEADING-ZERO", category := .security, level := .must, policy := some "11",
+    quotes :=
+      [Quote.mk "RFC 9110" "8.6" "Any Content-Length field value greater than or equal to zero is valid."],
+    text := "A request whose Content-Length value has a leading zero (more than one digit starting with 0, such as 00, 05, or 0200) must be rejected rather than delivered to the application." }
+
+def secAbsoluteHostMismatch : Requirement :=
+  { id := "SEC-ABSOLUTE-URI-HOST-MISMATCH", category := .security, level := .must, policy := some "12",
+    quotes :=
+      [Quote.mk "RFC 9112" "3.2.2" "When an origin server receives a request with an absolute-form of request-target, the origin server MUST ignore the received Host header field (if any) and instead use the host information of the request-target."],
+    text := "A request with an absolute-form request-target whose authority disagrees with its Host header field must be rejected rather than delivered to the application." }
+
+def secMethodContent : Requirement :=
+  { id := "SEC-METHOD-CONTENT", category := .security, level := .must, policy := some "13",
+    quotes :=
+      [Quote.mk "RFC 9110" "9.3.1" "A client SHOULD NOT generate content in a GET request unless it is made directly to an origin server that has previously indicated, in or out of band, that such a request has a purpose and will be adequately supported.",
+       Quote.mk "RFC 9110" "9.3.8" "A client MUST NOT send content in a TRACE request."],
+    text := "A GET, HEAD, OPTIONS, or TRACE request carrying a non-zero Content-Length or a Transfer-Encoding header must be rejected rather than delivered to the application." }
+
+def secTrailerForbidden : Requirement :=
+  { id := "SEC-TRAILER-FORBIDDEN", category := .security, level := .must, policy := some "14",
+    quotes :=
+      [Quote.mk "RFC 9110" "6.5.1" "A sender MUST NOT generate a trailer field unless the sender knows the corresponding header field name's definition permits the field to be sent in trailers."],
+    text := "A chunked request whose trailer section contains a forbidden framing, routing, authentication, or representation field (Content-Length, Transfer-Encoding, Host, Authorization, or Content-Type) must be rejected rather than delivered to the application." }
+
+def secOversizedRequest : Requirement :=
+  { id := "SEC-OVERSIZED-REQUEST", category := .security, level := .must, policy := some "15",
+    quotes :=
+      [Quote.mk "RFC 9110" "5.4" "A server that receives a request header field line, field value, or set of fields larger than it wishes to process MUST respond with an appropriate 4xx (Client Error) status code."],
+    text := "A request exceeding the security policy's size limits (request line over 8000 octets, method over 64 octets, field name over 256 octets, field line over 8000 octets, more than 100 field lines, field section over 16000 octets, or chunk extensions over 4096 octets) must be rejected rather than delivered to the application." }
+
 def malformedClose : Requirement :=
   { id := "HTTP-MALFORMED-CLOSE", category := .http, level := .should,
     quotes :=
@@ -1539,7 +1594,16 @@ def all : List Requirement :=
    partialHijack,
    responseFinished,
    protocolUpgrade,
-   preconditionFields]
+   preconditionFields,
+   secVersionMajor,
+   secObsFold,
+   secFieldValueControl,
+   secTeAndCl,
+   secClLeadingZero,
+   secAbsoluteHostMismatch,
+   secMethodContent,
+   secTrailerForbidden,
+   secOversizedRequest]
 
 end Req
 

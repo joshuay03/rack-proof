@@ -594,6 +594,7 @@ def limitFieldLine : Nat := 8000
 def limitFieldCount : Nat := 100
 def limitFieldSection : Nat := 16000
 def limitChunkExt : Nat := 4096
+def limitMethod : Nat := 64
 
 /-- Reasons a server may refuse a request for its size: the requirement, the
 permitted responses, and a description. -/
@@ -606,6 +607,9 @@ def sizeRefusals (req : Request) : List (Requirement × RejectResponse × String
      if line.target.length ≥ line.method.length then
        [(Req.targetTooLong, .exactly [414], "a request line longer than 8000 octets")]
      else [(Req.sizeLimits, .errorOrClose, "a request line longer than 8000 octets")]
+   else []) ++
+  (if line.method.length > limitMethod then
+     [(Req.secOversizedRequest, .errorOrClose, "a method longer than 64 octets")]
    else []) ++
   (if req.fields.any (fun f => f.name.length > limitFieldName || fieldLine f > limitFieldLine) ||
       req.fields.length > limitFieldCount || total > limitFieldSection then
@@ -1028,6 +1032,28 @@ def targetParts : Target → Option (List Bytes × Presence × Bytes × Option B
     some (if emptyPath then [p, []] else [p], .required, q, some a)
   | _ => none
 
+/-- Whether a decimal Content-Length member has a leading zero (e.g. `00`, `05`, `0200`). -/
+def hasLeadingZero (bs : Bytes) : Bool :=
+  bs.length > 1 && bs.head? == some 48
+
+/-- Whether an absolute-form target's authority disagrees with the `Host` header field. -/
+def hasAbsoluteHostMismatch (authority : Option Bytes) (hosts : List Bytes) : Bool :=
+  match authority, hosts with
+  | some auth, [h] => auth.map lower ≠ h.map lower
+  | _, _ => false
+
+/-- Methods for which the security policy forbids request content framing. -/
+def methodDisallowsContent (m : Bytes) : Bool :=
+  m = ascii "GET" ∨ m = ascii "HEAD" ∨ m = ascii "OPTIONS" ∨ m = ascii "TRACE"
+
+/-- Trailer fields disallowed by the security policy (RFC 9110 §6.5.1). -/
+def forbiddenTrailers : List Bytes :=
+  ["content-length", "transfer-encoding", "host", "authorization", "content-type"].map ascii
+
+/-- Whether a chunked request's trailer section contains a forbidden field. -/
+def hasForbiddenTrailer (trailers : List Field) : Bool :=
+  trailers.any (fun f => forbiddenTrailers.contains (f.name.map lower))
+
 /-- Decide what a server must do with a request head and the octets after it.
 Checks that make a request undeliverable come first; then the body is framed;
 then every latitude the standards give the server is recorded as a choice
@@ -1107,7 +1133,9 @@ def decide (req : Request) (rest : Bytes) : Decision :=
       (advising r .errorOrClose recommended advice detail after ++ also ++
         declines.flatMap (fun (_, _, alts) => alts after)))
   if line.major ≠ 49 then
-    .refuse (.reject Req.versionMajor .errorOrClose "HTTP major version other than 1" (.stop Req.versionMajor))
+    .refuse (.choice Req.secVersionMajor "HTTP major version other than 1"
+      (advising Req.secVersionMajor .errorOrClose [505] Req.versionMajor "HTTP major version other than 1"
+        (.stop Req.secVersionMajor)))
   else if line.target.any isControl then
     refuseAdvising Req.targetControl [400, 301] Req.targetInvalid "the request-target contains a control octet"
       (afterRefusal Req.targetControl)
@@ -1217,7 +1245,11 @@ def decide (req : Request) (rest : Bytes) : Decision :=
     (match lenient with
      | some (r, detail) =>
        [⟨r, detail, advising r .errorOrClose [400] Req.malformedClose detail
-          (if closeAfter.isSome then afterRefusal r else .stop Req.chunkedMalformed), false⟩]
+          (if closeAfter.isSome then afterRefusal r else .stop Req.chunkedMalformed), false⟩] ++
+       (if r.id = Req.obsFold.id then
+          [⟨Req.secObsFold, detail, [.reject Req.secObsFold .status400 detail
+             (if closeAfter.isSome then afterRefusal Req.secObsFold else .stop Req.chunkedMalformed)], true⟩]
+        else [])
      | none => []) ++
     framingRejects.map (fun (r, response, detail) =>
       if r.id = Req.chunkedParams.id then
@@ -1225,6 +1257,36 @@ def decide (req : Request) (rest : Bytes) : Decision :=
       else if r.id = Req.teHttp10.id then
         ⟨r, detail, advising r response [400] r detail (framingAfter r), false⟩
       else mayReject r response detail (framingAfter r)) ++
+    (if framingRejects.any (·.1.id = Req.teAndCl.id) then
+       [⟨Req.secTeAndCl, "both Transfer-Encoding and Content-Length",
+         [.reject Req.secTeAndCl .errorOrClose "both Transfer-Encoding and Content-Length" (.close Req.teCloseAfter)], true⟩]
+     else []) ++
+    (if fieldValues fs (ascii "transfer-encoding") = [] ∧
+        ((fieldValues fs (ascii "content-length")).flatMap members).any hasLeadingZero then
+       [⟨Req.secClLeadingZero, "Content-Length has a leading zero",
+         [.reject Req.secClLeadingZero .errorOrClose "Content-Length has a leading zero"
+           (afterRefusal Req.secClLeadingZero)], true⟩]
+     else []) ++
+    (if hasAbsoluteHostMismatch authority hosts then
+       [⟨Req.secAbsoluteHostMismatch, "absolute-form authority disagrees with Host header",
+         [.reject Req.secAbsoluteHostMismatch .errorOrClose "absolute-form authority disagrees with Host header"
+           (afterRefusal Req.secAbsoluteHostMismatch)], true⟩]
+     else []) ++
+    (if methodDisallowsContent line.method ∧ (fieldValues fs (ascii "transfer-encoding") ≠ [] ∨ content ≠ []) then
+       [⟨Req.secMethodContent, "content framing on a method that disallows request content",
+         [.reject Req.secMethodContent .errorOrClose "content framing on a method that disallows request content"
+           (afterRefusal Req.secMethodContent)], true⟩]
+     else []) ++
+    (if hasForbiddenTrailer trailers then
+       [⟨Req.secTrailerForbidden, "a trailer section contains a forbidden field",
+         [.reject Req.secTrailerForbidden .errorOrClose "a trailer section contains a forbidden field"
+           (afterRefusal Req.secTrailerForbidden)], true⟩]
+     else []) ++
+    (if sizeRefusals req ≠ [] ∨ framingRejects.any (·.1.id = Req.sizeLimits.id) then
+       [⟨Req.secOversizedRequest, "a request exceeds the security policy's size limits",
+         [.reject Req.secOversizedRequest .errorOrClose "a request exceeds the security policy's size limits"
+           (afterRefusal Req.secOversizedRequest)], true⟩]
+     else []) ++
     (if hasUserinfo line.target then
        [⟨Req.targetUserinfo, "userinfo in the request-target",
          [.reject Req.targetUserinfo (.exactly [400]) "userinfo in the request-target"
@@ -1495,7 +1557,13 @@ def lenientOutcome (bs : Bytes) : Outcome :=
       if named "transfer-encoding" ∧ (named "content-length" ∨ req.line.minor = 48) then
         rejections.map (forceClose Req.teCloseAfter)
       else rejections
-    .choice primary.requirement primary.describe (rejections ++ [interpret req n rest] ++ asSpace)
+    let wrapSecDelivery (o : Outcome) : Outcome :=
+      let o := if devs.contains .obsFold then
+        .discouraged Req.secObsFold "delivering a request with obsolete line folding" o else o
+      if devs.contains .nul ∨ devs.contains .control ∨ devs.contains .bareCR then
+        .discouraged Req.secFieldValueControl "delivering a request with a NUL, bare CR, or control octet in a field value" o
+      else o
+    .choice primary.requirement primary.describe (rejections ++ ([interpret req n rest] ++ asSpace).map wrapSecDelivery)
 
 /-- Whether the first line of `bs` is complete and is not a request line even
 by the lenient reading RFC 9112 §3 permits. -/
