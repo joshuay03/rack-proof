@@ -2,9 +2,8 @@
 
 require_relative "test_helper"
 
-# The suite against servers: the unmutated toy server must pass, every mutant
-# must be caught, and unmodified Puma must have no failure outside its
-# recorded baseline.
+# The suite against servers: the unmutated toy server must pass, and every
+# mutant must be caught.
 class ConformanceTest < Minitest::Test
   include RackProofTest
 
@@ -184,27 +183,6 @@ class ConformanceTest < Minitest::Test
 
       assert_includes violated, requirement,
                       "the suite did not catch a server that #{RackProof::ToyServer::MUTATIONS.fetch(mutation)}"
-    end
-  end
-
-  # Unmodified servers. Each has a baseline of known failures, recorded on
-  # main by CI (.github/workflows/baselines.yml); anything outside it fails
-  # the test. A change is recorded only once it is merged, so these run only
-  # when asked for (rake servers), to see what a change does to the servers.
-  if ENV["RACK_PROOF_SERVERS"] == "1"
-    %w[puma falcon pitchfork].each do |server|
-      define_method("test_#{server}_has_no_failures_outside_its_baseline") do
-        results = run_against(server, SCENARIOS, quiet: 0.25, jobs: 4)
-        baseline = RackProof::Baseline.load(File.join(RackProof::ROOT, "baselines", "#{server}.json"))
-        report = RackProof::Report.new(results: results, requirements: oracle.requirements,
-                                       server: server, baseline: baseline)
-
-        assert report.pass?, report.to_text
-        # The harness reached the server: most scenarios were judged, whatever
-        # the server's failures (each one known to the baseline).
-        assert_operator results.count { |r| !r.unsupported? }, :>, SCENARIOS.length / 2
-        assert_operator results.count(&:pass?), :>, 10
-      end
     end
   end
 end

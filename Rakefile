@@ -82,38 +82,50 @@ task :latest do
   sh "bundle outdated #{SERVERS.join(" ")}"
 end
 
-desc "Check Puma, Falcon and Pitchfork against their recorded baselines"
-task servers: :oracle do
-  sh({ "RACK_PROOF_SERVERS" => "1" },
-     "bundle exec ruby -Ilib -Itest test/conformance_test.rb -n /has_no_failures_outside_its_baseline/")
-end
-
-# CI runs baseline:<server> for each server side by side, and then results,
-# on every push to main (.github/workflows/baselines.yml).
+# CI runs report:<server> for each server side by side, and then results,
+# on every push to main (.github/workflows/results.yml).
 SERVERS.each do |server|
-  desc "Record #{server}'s current failures as its baseline, with its report in tmp/reports/"
-  task "baseline:#{server}" => :oracle do
+  desc "Run conformance scenarios against #{server} and write tmp/reports/#{server}.json"
+  task "report:#{server}" => :oracle do
     FileUtils.mkdir_p("tmp/reports")
-    sh "bundle exec exe/rack-proof run --server #{server} --seed 20261202 --count 600 --jobs 4 " \
-       "--baseline baselines/#{server}.json --update-baseline --no-shrink --format json > tmp/reports/#{server}.json"
+    path = "tmp/reports/#{server}.json"
+    cmd = %W[bundle exec exe/rack-proof run --server #{server} --seed 20261202 --count 600 --jobs 4 --no-shrink --format json]
+    system(*cmd, out: path)
+    status = $?.exitstatus
+    unless [0, 1].include?(status) && File.exist?(path) && !File.empty?(path)
+      abort "report:#{server} failed (exit #{status})"
+    end
   end
 end
 
-desc "Record each server's current failures as its conformance baseline"
-task baseline: SERVERS.map { |server| "baseline:#{server}" }
+desc "Run conformance scenarios against every target server and write reports to tmp/reports/"
+task report: SERVERS.map { |server| "report:#{server}" }
 
-desc "Write RESULTS.md, the comparative results, from the reports `rake baseline` leaves in tmp/reports/"
+desc "Build tmp/site/ (RESULTS.md, results.json, index.html, reports/) from tmp/reports/"
 task :results do
   reports = SERVERS.map { |server| "tmp/reports/#{server}.json" }
   missing = reports.reject { |report| File.exist?(report) }
-  abort "rake results needs #{missing.join(", ")}: run rake baseline first" unless missing.empty?
-  sh "bundle exec exe/rack-proof compare --reports #{reports.join(",")} > tmp-results.md"
+  abort "rake results needs #{missing.join(", ")}: run rake report first" unless missing.empty?
+
+  FileUtils.rm_rf("tmp/site")
+  FileUtils.mkdir_p("tmp/site/reports")
+  reports.each { |report| FileUtils.cp(report, "tmp/site/reports/") }
+
+  commit = ENV["GITHUB_SHA"]
+  commit = `git rev-parse HEAD 2>/dev/null`.strip if commit.nil? || commit.empty?
+  commit_args = commit.empty? ? [] : ["--commit", commit]
+  base_cmd = ["bundle", "exec", "exe/rack-proof", "compare", "--reports", reports.join(","), *commit_args]
+
+  md_body = IO.popen([*base_cmd, "--format", "markdown"], &:read)
+  abort "rack-proof compare --format markdown failed" unless $?.success?
+
   header = <<~TEXT
     # Conformance results
 
     Results of Rack Proof #{File.read("lib/rack_proof/version.rb")[/"(.+)"/, 1]} for the servers it currently targets.
-    CI publishes this file for every push to main, as the `results` artifact
-    of the "Baselines and results" workflow; `rake baseline results` writes it locally.
+    CI publishes these results for every push to main, as the `results` artifact
+    and GitHub Pages site of the "Conformance results" workflow;
+    `rake report results` writes `tmp/site/` locally.
 
     Read these with the scope in mind. The specification covers HTTP/1.0
     and HTTP/1.1 connections: every request a connection carries, with its
@@ -125,8 +137,15 @@ task :results do
     requirements.
 
   TEXT
-  File.write("RESULTS.md", header + File.read("tmp-results.md"))
-  rm "tmp-results.md"
+  File.write("tmp/site/RESULTS.md", header + md_body)
+
+  json_out = IO.popen([*base_cmd, "--format", "json"], &:read)
+  abort "rack-proof compare --format json failed" unless $?.success?
+  File.write("tmp/site/results.json", json_out)
+
+  html_out = IO.popen([*base_cmd, "--format", "html"], &:read)
+  abort "rack-proof compare --format html failed" unless $?.success?
+  File.write("tmp/site/index.html", html_out)
 end
 
 task default: :check

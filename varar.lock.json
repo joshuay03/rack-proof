@@ -2,11 +2,11 @@
   "version": 2,
   "oaths": {
     "docs/README.md": {
-      "sourceHash": "fnv1a:25f7dcf3",
+      "sourceHash": "fnv1a:903e9fff",
       "examples": []
     },
     "docs/how-it-works.md": {
-      "sourceHash": "fnv1a:c986df1a",
+      "sourceHash": "fnv1a:41b6a969",
       "examples": [
         {
           "name": "A client sends this request head:",

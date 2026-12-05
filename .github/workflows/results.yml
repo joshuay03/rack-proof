@@ -1,9 +1,8 @@
-name: Baselines and results
+name: Conformance results
 
-# On main, record each server's known failures in baselines/ and commit them
-# when they change, and publish the comparative results as the "results"
-# artifact. Pull requests record nothing: what a change does to the servers
-# is recorded once it is merged.
+# On main, run the conformance suite against Puma, Falcon and Pitchfork,
+# write human-readable and machine-readable results, and publish them as a
+# CI artifact, job summary, and GitHub Pages site.
 on:
   push:
     branches: [main]
@@ -12,15 +11,14 @@ on:
 permissions:
   contents: read
 
-# Only the newest commit on main needs recording.
 concurrency:
-  group: baselines
-  cancel-in-progress: true
+  group: pages
+  cancel-in-progress: false
 
 jobs:
   # One runner per server, side by side; each runs four instances of its
   # server, which share the scenarios.
-  record:
+  report:
     strategy:
       fail-fast: false
       matrix:
@@ -49,22 +47,20 @@ jobs:
       - name: Install gems
         run: bundle install --jobs 4
 
-      - name: Record ${{ matrix.server }}
-        run: bundle exec rake baseline:${{ matrix.server }}
+      - name: Run conformance suite against ${{ matrix.server }}
+        run: bundle exec rake report:${{ matrix.server }}
 
       - uses: actions/upload-artifact@v4
         with:
-          name: record-${{ matrix.server }}
-          path: |
-            baselines/${{ matrix.server }}.json
-            tmp/reports/${{ matrix.server }}.json
+          name: report-${{ matrix.server }}
+          path: tmp/reports/${{ matrix.server }}.json
 
-  publish:
-    needs: record
+  build:
+    needs: report
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: read
     env:
       BUNDLE_PATH: vendor/bundle
     steps:
@@ -77,31 +73,39 @@ jobs:
       - name: Install gems
         run: bundle install --jobs 4
 
-      # Each server's baseline and report, at their paths in the repository.
       - uses: actions/download-artifact@v4
         with:
-          pattern: record-*
+          pattern: report-*
+          path: tmp/reports
           merge-multiple: true
 
-      - name: Generate results
+      - name: Build results site
         run: bundle exec rake results
 
-      - name: Publish results
+      - name: Write step summary
+        run: cat tmp/site/RESULTS.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload results artifact
         uses: actions/upload-artifact@v4
         with:
           name: results
-          path: RESULTS.md
+          path: tmp/site/
 
-      # A push made with GITHUB_TOKEN starts no further workflow runs. If main
-      # has moved on, the run for the newer commit records instead.
-      - name: Commit baselines
-        run: |
-          if git diff --quiet -- baselines; then
-            echo "The baselines are unchanged."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add baselines
-          git commit -m "Record baselines for ${GITHUB_SHA::7}" -m "[skip ci]"
-          git push origin HEAD:main || echo "main has moved on; the run for the newer commit records its baselines."
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: tmp/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

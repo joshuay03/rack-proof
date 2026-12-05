@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
+require "erb"
 require "json"
+require "time"
 require_relative "bytes"
 require_relative "version"
 
@@ -123,6 +125,277 @@ module RackProof
         end
       end
       lines.join("\n")
+    end
+
+    # Comparative results for several servers as pretty-printed JSON.
+    def self.comparison_json(summaries, versions:, seed:, commit: nil, generated_at: nil)
+      violated_ids = summaries.flat_map { |s| s.fetch("violated").keys }.uniq.sort
+      requirements = violated_ids.to_h do |id|
+        category = summaries.find { |s| s.fetch("violated").key?(id) }.fetch("violated").fetch(id).fetch("category")
+        counts = summaries.to_h { |s| [s["server"], s.fetch("violated").dig(id, "count") || 0] }
+        [id, { "category" => category, "counts" => counts }]
+      end
+
+      JSON.pretty_generate(
+        "rack_proof_version" => VERSION,
+        "commit" => commit,
+        "generated_at" => generated_at || Time.now.utc.iso8601,
+        "seed" => seed,
+        "servers" => summaries.map do |s|
+          { "server" => s["server"], "version" => versions.fetch(s["server"]) }.merge(s)
+        end,
+        "requirements" => requirements
+      )
+    end
+
+    # Comparative results for several servers as a self-contained HTML5 page.
+    def self.comparison_html(summaries, versions:, seed:, commit: nil, generated_at: nil)
+      h = ->(value) { ERB::Util.html_escape(value.to_s) }
+      timestamp = generated_at || Time.now.utc.iso8601
+
+      status_cell = lambda do |summary, category|
+        hit = summary.fetch("category_failures").fetch(category)
+        if hit.zero?
+          '<span class="badge pass">pass</span>'
+        else
+          "<span class=\"badge fail\">fail (#{h.call(hit)})</span>"
+        end
+      end
+
+      meta_parts = ["Rack Proof #{h.call(VERSION)}"]
+      meta_parts << "commit <code>#{h.call(commit[0, 12])}</code>" if commit && !commit.empty?
+      meta_parts << "seed <code>#{h.call(seed)}</code>" if seed
+      meta_parts << "generated #{h.call(timestamp)}"
+
+      report_links = [
+        '<a href="RESULTS.md">RESULTS.md</a>',
+        '<a href="results.json">results.json</a>'
+      ] + summaries.map do |s|
+        name = s["server"]
+        href = "reports/#{ERB::Util.url_encode(name)}.json"
+        "<a href=\"#{h.call(href)}\">#{h.call(name)}.json</a>"
+      end
+
+      server_rows = summaries.map do |s|
+        <<~HTML.chomp
+          <tr>
+            <td><strong>#{h.call(s["server"])}</strong></td>
+            <td><code>#{h.call(versions.fetch(s["server"]))}</code></td>
+            <td class="num">#{h.call(s["scenarios"])}</td>
+            <td class="num">#{h.call(s["passed"])}</td>
+            <td class="num">#{h.call(s["failed"])}</td>
+            <td class="num">#{h.call(s["unsupported"])}</td>
+            <td>#{status_cell.call(s, "http")}</td>
+            <td>#{status_cell.call(s, "rack")}</td>
+            <td>#{status_cell.call(s, "security")}</td>
+          </tr>
+        HTML
+      end.join("\n")
+
+      violated_maps = summaries.map { |s| s.fetch("violated") }
+      violated_ids = violated_maps.flat_map(&:keys).uniq.sort
+      requirement_headers = summaries.map { |s| "<th class=\"num\">#{h.call(s["server"])}</th>" }.join
+      requirement_rows = violated_ids.map do |id|
+        category = violated_maps.find { |v| v.key?(id) }.fetch(id).fetch("category").to_sym
+        cells = violated_maps.map do |v|
+          count = v.dig(id, "count") || 0
+          cls = count.positive? ? "num nonzero" : "num zero"
+          "<td class=\"#{cls}\">#{h.call(count)}</td>"
+        end.join
+        "<tr><td><code>#{h.call(id)}</code></td><td>#{h.call(CATEGORIES.fetch(category))}</td>#{cells}</tr>"
+      end.join("\n")
+
+      recommendations_html =
+        if summaries.all? { |s| s.fetch("recommended").empty? }
+          ""
+        else
+          items = summaries.flat_map do |s|
+            s.fetch("recommended").sort.map do |id, count|
+              "<li><strong>#{h.call(s["server"])}</strong>: <code>#{h.call(id)}</code> in #{h.call(count)} scenarios</li>"
+            end
+          end.join("\n")
+          <<~HTML
+            <section>
+              <h2>Recommendations not followed</h2>
+              <p class="note">These are "should"-level requirements. They do not affect a server's result.</p>
+              <ul>
+                #{items}
+              </ul>
+            </section>
+          HTML
+        end
+
+      <<~HTML
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>Rack Proof — Conformance results</title>
+          <style>
+            :root {
+              color-scheme: light dark;
+              --bg: #ffffff;
+              --fg: #1f2328;
+              --muted: #59636e;
+              --border: #d1d9e0;
+              --surface: #f6f8fa;
+              --pass-bg: #dafbe1;
+              --pass-fg: #116329;
+              --fail-bg: #ffebe9;
+              --fail-fg: #82071e;
+              --link: #0969da;
+            }
+            @media (prefers-color-scheme: dark) {
+              :root {
+                --bg: #0d1117;
+                --fg: #e6edf3;
+                --muted: #8b949e;
+                --border: #30363d;
+                --surface: #161b22;
+                --pass-bg: #12261e;
+                --pass-fg: #3fb950;
+                --fail-bg: #2c1619;
+                --fail-fg: #f85149;
+                --link: #58a6ff;
+              }
+            }
+            * { box-sizing: border-box; }
+            body {
+              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+              line-height: 1.5;
+              color: var(--fg);
+              background: var(--bg);
+              max-width: 1040px;
+              margin: 0 auto;
+              padding: 2rem 1.25rem 4rem;
+            }
+            h1, h2 { margin-top: 2rem; margin-bottom: 0.75rem; }
+            h1 { margin-top: 0; font-size: 1.75rem; }
+            h2 { font-size: 1.25rem; border-bottom: 1px solid var(--border); padding-bottom: 0.35rem; }
+            a { color: var(--link); }
+            code {
+              font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+              font-size: 0.9em;
+              background: var(--surface);
+              padding: 0.1em 0.35em;
+              border-radius: 4px;
+            }
+            .meta { color: var(--muted); font-size: 0.9rem; margin-bottom: 1rem; }
+            .links {
+              display: flex;
+              flex-wrap: wrap;
+              gap: 0.5rem 1rem;
+              padding: 0.75rem 1rem;
+              background: var(--surface);
+              border: 1px solid var(--border);
+              border-radius: 6px;
+              margin: 1rem 0 1.5rem;
+              font-size: 0.9rem;
+            }
+            .links span { color: var(--muted); font-weight: 600; }
+            .scope {
+              color: var(--muted);
+              font-size: 0.92rem;
+              border-left: 3px solid var(--border);
+              padding-left: 0.9rem;
+              margin: 1rem 0 1.5rem;
+            }
+            .table-wrap { overflow-x: auto; }
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              margin: 0.75rem 0 1rem;
+              font-size: 0.92rem;
+            }
+            th, td {
+              padding: 0.5rem 0.65rem;
+              border-bottom: 1px solid var(--border);
+              text-align: left;
+              white-space: nowrap;
+            }
+            th { background: var(--surface); font-weight: 600; }
+            .num { text-align: right; font-variant-numeric: tabular-nums; }
+            .zero { color: var(--muted); }
+            .nonzero { font-weight: 600; }
+            .badge {
+              display: inline-block;
+              padding: 0.1rem 0.5rem;
+              border-radius: 999px;
+              font-size: 0.82rem;
+              font-weight: 600;
+            }
+            .badge.pass { background: var(--pass-bg); color: var(--pass-fg); }
+            .badge.fail { background: var(--fail-bg); color: var(--fail-fg); }
+            .note { color: var(--muted); font-size: 0.9rem; }
+          </style>
+        </head>
+        <body>
+          <header>
+            <h1>Rack Proof — Conformance results</h1>
+            <p class="meta">#{meta_parts.join(" &middot; ")}</p>
+            <nav class="links" aria-label="Downloads">
+              <span>Artifacts:</span>
+              #{report_links.join("\n      ")}
+            </nav>
+            <p class="scope">
+              Read these with the scope in mind. The specification covers HTTP/1.0 and HTTP/1.1 connections:
+              every request a connection carries, with its body, what the application observes, and every
+              response the server writes; TLS, HTTP/2 and HTTP/3 are outside it. A pass is evidence of
+              conformance within that domain, not a proof of correctness, and "unsupported" scenarios say
+              nothing about a server either way. Security policy requirements are provisional project policy,
+              not RFC or Rack requirements.
+            </p>
+          </header>
+
+          <section>
+            <h2>Server overview</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Server</th>
+                    <th>Version</th>
+                    <th class="num">Scenarios</th>
+                    <th class="num">Passed</th>
+                    <th class="num">Failed</th>
+                    <th class="num">Unsupported</th>
+                    <th>HTTP</th>
+                    <th>Rack</th>
+                    <th>Security policy</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  #{server_rows}
+                </tbody>
+              </table>
+            </div>
+            <p class="note">Baselines are not applied here: every failure is counted.</p>
+          </section>
+
+          <section>
+            <h2>Requirements violated</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Requirement</th>
+                    <th>Category</th>
+                    #{requirement_headers}
+                  </tr>
+                </thead>
+                <tbody>
+                  #{requirement_rows}
+                </tbody>
+              </table>
+            </div>
+            <p class="note">Numbers are failing scenarios. Each requirement's text and citation is printed by <code>rack-proof requirements</code>.</p>
+          </section>
+
+          #{recommendations_html}
+        </body>
+        </html>
+      HTML
     end
 
     def to_json(*)
