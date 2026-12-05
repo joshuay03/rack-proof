@@ -2,7 +2,7 @@
 
 The Lean specification in `formal/` defines which octet strings are wire forms of an HTTP/1 request head (`Encodes`) and an executable parser (`parseHead`). Every theorem below is machine-checked without `sorry` using only Lean's three standard axioms (`formal/Audit.lean` enforces this).
 
-These proofs cover the strict syntactic layer, strict chunked body framing, byte classifiers, URI/host/decimal sub-parsers, response head and chunked-body readers, and response expectation rules. The lenient request parser and full Rack environment mapping remain executable Lean definitions without proofs.
+These proofs cover the strict syntactic layer, strict chunked body framing, byte classifiers, URI/host/decimal sub-parsers, response head and chunked-body readers, response expectation rules, and whole-oracle safety, anti-smuggling, Rack 3 consistency, input bounds, and connection progress invariants across all reachable outcomes (including `choice`, `discouraged`, lenient parsing, and autocorrection paths).
 
 ## Line framing
 
@@ -233,3 +233,55 @@ The Lean theorem "RackProof.Rack.responseFor_noContentStatus_forbids_framing" is
 - **Header filtering**: removable hop-by-hop headers, `Connection`-nominated headers, `x-cgi-*` headers, and `rack.*` headers are never present in `responseFor.headers`:
 
 The Lean theorem "RackProof.Rack.responseFor_headers_no_removable" is machine-checked.
+
+## Oracle safety, anti-smuggling, and Host invariants
+
+These theorems quantify over **every** `.accept` leaf reachable in an `Outcome` (including inside `choice`, `discouraged`, lenient parsing, and autocorrection paths).
+
+Conflicting `Content-Length` values (when `Transfer-Encoding` is absent) never yield an accepted leaf outcome, and every accepted leaf in `judge` has valid, non-conflicting `Content-Length` values:
+
+The Lean theorem "RackProof.Rack.interpret_conflicting_cl_no_accept" is machine-checked.
+
+The Lean theorem "RackProof.Rack.judge_no_conflicting_cl" is machine-checked.
+
+When both `Transfer-Encoding` and `Content-Length` are present, framing uses chunked decoding (never `Content-Length`) and forces connection close afterwards (`After.close Req.teCloseAfter`):
+
+The Lean theorem "RackProof.Rack.interpret_te_and_cl_chunked_and_close" is machine-checked.
+
+The Lean theorem "RackProof.Rack.judge_te_and_cl_closes" is machine-checked.
+
+An HTTP/1.1 request without `Host`, or any request with duplicate `Host` header lines, never yields an accepted leaf outcome; every accepted leaf in `judge` has at most one `Host` (exactly one for HTTP/1.1) and every `Host` value satisfies `isHostValue`:
+
+The Lean theorem "RackProof.Rack.interpret_http11_missing_host_no_accept" is machine-checked.
+
+The Lean theorem "RackProof.Rack.interpret_duplicate_host_no_accept" is machine-checked.
+
+The Lean theorem "RackProof.Rack.judge_host_invariants" is machine-checked.
+
+## Oracle self-consistency and Rack 3 invariants
+
+In every accepted leaf of `judge`, no required environment expectation has its key listed in `absent`:
+
+The Lean theorem "RackProof.Rack.judge_env_absent_disjoint" is machine-checked.
+
+Every accepted leaf of `judge` includes the core Rack 3 environment keys (`REQUEST_METHOD`, `SCRIPT_NAME`, `PATH_INFO`, `QUERY_STRING`, `SERVER_PROTOCOL`, `rack.url_scheme`), forbids `HTTP_CONTENT_TYPE` and `HTTP_CONTENT_LENGTH` in `absent`, and never places them in `env`:
+
+The Lean theorem "RackProof.Rack.judge_rack3_core_keys" is machine-checked.
+
+## Input bounds and connection progress
+
+Across all reachable leaves of `judge` (strict or lenient, inside `choice` or `discouraged`), every accepted head length `n` and body wire length satisfy `0 < n ∧ n ≤ bs.length ∧ n + bodyWire ≤ bs.length`, and every `After.next offset` satisfies `0 < offset ∧ offset ≤ bs.length`:
+
+The Lean theorem "RackProof.Rack.judge_accept_bounds" is machine-checked.
+
+The Lean theorem "RackProof.Rack.judge_after_bounds" is machine-checked.
+
+At the connection level (`Connection.lean`), `CONNECT` requests never emit a `.next` continuation (`2xx CONNECT` always ends in `.stop` as a tunnel), terminal outcomes (`.close` or `.stop`) emit no continuations in `judgeConnection`, and every continuation offset anywhere in a `judgeConnection` tree makes strict forward progress (`0 < k ∧ k ≤ remaining.length`):
+
+The Lean theorem "RackProof.Rack.respond_connect_no_continuation" is machine-checked.
+
+The Lean theorem "RackProof.Rack.respond_connect_2xx_tunnel" is machine-checked.
+
+The Lean theorem "RackProof.Rack.judgeConnection_no_continuation_after_terminal" is machine-checked.
+
+The Lean theorem "RackProof.Rack.judgeConnection_strict_progress" is machine-checked.

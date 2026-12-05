@@ -78,7 +78,22 @@ def headlineTheorems : List Name := [
   ``RackProof.Rack.responseFor_connect_tunnel,
   ``RackProof.Rack.responseFor_http10,
   ``RackProof.Rack.responseFor_noContentStatus_forbids_framing,
-  ``RackProof.Rack.responseFor_headers_no_removable]
+  ``RackProof.Rack.responseFor_headers_no_removable,
+  ``RackProof.Rack.interpret_conflicting_cl_no_accept,
+  ``RackProof.Rack.judge_no_conflicting_cl,
+  ``RackProof.Rack.interpret_te_and_cl_chunked_and_close,
+  ``RackProof.Rack.judge_te_and_cl_closes,
+  ``RackProof.Rack.interpret_http11_missing_host_no_accept,
+  ``RackProof.Rack.interpret_duplicate_host_no_accept,
+  ``RackProof.Rack.judge_host_invariants,
+  ``RackProof.Rack.judge_env_absent_disjoint,
+  ``RackProof.Rack.judge_rack3_core_keys,
+  ``RackProof.Rack.judge_accept_bounds,
+  ``RackProof.Rack.judge_after_bounds,
+  ``RackProof.Rack.respond_connect_no_continuation,
+  ``RackProof.Rack.respond_connect_2xx_tunnel,
+  ``RackProof.Rack.judgeConnection_no_continuation_after_terminal,
+  ``RackProof.Rack.judgeConnection_strict_progress]
 
 elab "#audit_axioms" : command => do
   let env ← getEnv

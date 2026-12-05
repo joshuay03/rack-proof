@@ -13,3 +13,4 @@ import RackProof.Rack.Connection
 import RackProof.Proofs.Grammar
 import RackProof.Proofs.Subparsers
 import RackProof.Proofs.Response
+import RackProof.Proofs.Invariants
