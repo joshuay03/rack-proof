@@ -424,4 +424,90 @@ class HarnessTest < Minitest::Test
     assert_equal 2, cli("bogus").first
     assert_equal 0, cli("requirements").first
   end
+
+  def test_toy_server_starts_dynamically_under_concurrent_parallel_starts
+    servers = Array.new(8) do
+      Thread.new { RackProof::Server.new(RackProof::Adapters.fetch("toy")).start }
+    end.map(&:value)
+
+    ports = servers.map(&:port)
+    assert(ports.all? { |p| p.is_a?(Integer) && p.positive? }, "expected positive integer ports, got #{ports.inspect}")
+    assert_equal ports.uniq.length, ports.length, "expected distinct ports, got #{ports.inspect}"
+
+    servers.each do |server|
+      raw = Socket.tcp(server.host, server.port, connect_timeout: 2) do |sock|
+        sock.write("GET / HTTP/1.1\r\nHost: h\r\nConnection: close\r\n\r\n")
+        sock.read
+      end
+      assert_match(/\AHTTP\/1\.1 200 /, raw)
+    end
+  ensure
+    servers&.each { |s| s&.stop }
+  end
+
+  def test_reserve_port_skips_ports_held_by_an_active_lockfile
+    adapter = RackProof::Adapters.fetch("toy")
+    server = RackProof::Server.new(adapter)
+    first_port = server.send(:free_port)
+    second_port = server.send(:free_port)
+    second_port = server.send(:free_port) while second_port == first_port
+
+    lock_path = server.send(:port_lock_path, first_port)
+    held = File.open(lock_path, File::RDWR | File::CREAT, 0o600)
+    assert held.flock(File::LOCK_EX | File::LOCK_NB), "expected test to lock #{lock_path}"
+
+    candidates = [first_port, second_port]
+    server.define_singleton_method(:free_port) { candidates.shift || super() }
+
+    reserved_port, reserved_lock = server.send(:reserve_port)
+    assert_equal second_port, reserved_port
+    refute_nil reserved_lock
+    refute File.open(server.send(:port_lock_path, second_port), File::RDWR | File::CREAT, 0o600)
+               .then { |f| f.flock(File::LOCK_EX | File::LOCK_NB).tap { f.close } },
+           "expected reserved port lockfile to be exclusively locked"
+  ensure
+    if reserved_lock
+      server.instance_variable_set(:@port_lock, reserved_lock)
+      server.send(:release_port_lock)
+    end
+    if held
+      FileUtils.rm_f(lock_path)
+      held.flock(File::LOCK_UN) rescue nil
+      held.close unless held.closed?
+    end
+  end
+
+  def test_non_dynamic_server_retries_on_address_already_in_use
+    attempts = 0
+    flaky_adapter = Object.new
+    flaky_adapter.define_singleton_method(:name) { "flaky-test-adapter" }
+    flaky_adapter.define_singleton_method(:env) { {} }
+    flaky_adapter.define_singleton_method(:command) do |port:, rackup:|
+      _ = rackup
+      attempts += 1
+      if attempts == 1
+        [RbConfig.ruby, "-e", 'warn "Errno::EADDRINUSE: Address already in use - bind(2)"; exit 1']
+      else
+        [RbConfig.ruby, File.expand_path("../lib/rack_proof/toy_server.rb", __dir__), "--port", port.to_s]
+      end
+    end
+
+    server = RackProof::Server.new(flaky_adapter).start
+    assert_equal 2, attempts
+    assert_operator server.port, :>, 0
+
+    lock_path = server.send(:port_lock_path, server.port)
+    assert File.exist?(lock_path), "expected port lockfile to exist while server is running"
+
+    raw = Socket.tcp(server.host, server.port, connect_timeout: 2) do |sock|
+      sock.write("GET / HTTP/1.1\r\nHost: h\r\nConnection: close\r\n\r\n")
+      sock.read
+    end
+    assert_match(/\AHTTP\/1\.1 200 /, raw)
+
+    server.stop
+    refute File.exist?(lock_path), "expected port lockfile to be cleaned up on stop"
+  ensure
+    server&.stop
+  end
 end

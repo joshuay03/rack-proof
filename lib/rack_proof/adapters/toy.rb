@@ -18,6 +18,7 @@ module RackProof
       def name = @mutation ? "toy:#{@mutation}" : "toy"
       def version = RackProof::VERSION
       def env = {}
+      def dynamic_port? = true
 
       def command(port:, rackup:)
         _ = rackup # the toy server always runs the probe application
