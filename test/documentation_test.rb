@@ -3,36 +3,13 @@
 require_relative "test_helper"
 
 # Checks that every requirement and every headline theorem in the Lean
-# specification has a section under docs/. The Varar suite (test/varar_test.rb)
-# executes the quotes and examples themselves against Lean and the oracle.
+# specification is documented under docs/, that every requirement is wired to
+# its verbatim spec sentence via Varar steps, and that checked-in verbatim spec
+# files match docs/sources.json and the pinned Rack gem.
 class DocumentationTest < Minitest::Test
   include RackProofTest
 
   DOCS = File.join(RackProof::ROOT, "docs")
-
-  CATEGORY_GLOBS = {
-    http: "http/*.md",
-    rack: "rack/*.md",
-    security: "security.md"
-  }.freeze
-
-  # Requirement identifier => section text across all pages for +category+.
-  def documented_requirements(category)
-    sections = {}
-    Dir.glob(File.join(DOCS, CATEGORY_GLOBS.fetch(category))).sort.each do |path|
-      next if File.basename(path) == "README.md"
-
-      page = File.read(path, encoding: "UTF-8")
-      page.split(/^## /).drop(1).each do |section|
-        id = section[/\A([A-Z][A-Z0-9.-]*)(?:\s|\z)/, 1]
-        next unless id
-
-        refute sections.key?(id), "duplicate documentation section for #{id}"
-        sections[id] = section
-      end
-    end
-    sections
-  end
 
   def test_every_standards_requirement_quotes_its_source
     oracle.requirements.each_value do |requirement|
@@ -46,13 +23,45 @@ class DocumentationTest < Minitest::Test
     end
   end
 
-  def test_every_requirement_is_documented
-    %i[http rack security].each do |category|
-      documented = documented_requirements(category)
-      expected = oracle.requirements.values.select { |r| r.category == category }
+  def test_every_http_requirement_is_wired_to_verbatim_spec
+    expected = oracle.requirements.values.select { |r| r.category == :http }.map(&:id).sort
 
-      assert_equal expected.map(&:id).sort, documented.keys.sort, "docs/#{CATEGORY_GLOBS[category]}"
-    end
+    readme = File.read(File.join(DOCS, "http/README.md"), encoding: "UTF-8")
+    indexed = readme.scan(/^\| `(HTTP-[A-Z0-9.-]+)` \|/).flatten.sort
+    assert_equal expected, indexed, "docs/http/README.md index must match Lean http requirements"
+
+    steps_source = File.read(File.join(RackProof::ROOT, "test/varar/http_spec.steps.rb"), encoding: "UTF-8")
+    wired = steps_source.scan(/id:\s*"(HTTP-[A-Z0-9.-]+)"/).flatten.sort
+    assert_equal expected, wired, "test/varar/http_spec.steps.rb must wire every Lean http requirement"
+  end
+
+  def test_every_rack_requirement_is_wired_to_verbatim_spec
+    expected = oracle.requirements.values.select { |r| r.category == :rack }.map(&:id).sort
+
+    readme = File.read(File.join(DOCS, "rack/README.md"), encoding: "UTF-8")
+    indexed = readme.scan(/^\| `(RACK-[A-Z0-9.-]+)` \|/).flatten.sort
+    assert_equal expected, indexed, "docs/rack/README.md index must match Lean rack requirements"
+
+    steps_source = File.read(File.join(RackProof::ROOT, "test/varar/rack_spec.steps.rb"), encoding: "UTF-8")
+    wired = steps_source.scan(/id:\s*"(RACK-[A-Z0-9.-]+)"/).flatten.sort
+    assert_equal expected, wired, "test/varar/rack_spec.steps.rb must wire every Lean rack requirement"
+  end
+
+  def test_every_security_requirement_is_documented_and_wired
+    expected = oracle.requirements.values.select { |r| r.category == :security }.map(&:id).sort
+
+    page = File.read(File.join(DOCS, "security.md"), encoding: "UTF-8")
+    documented = page.scan(/^## (SEC-[A-Z0-9.-]+)(?:\s|\z)/).flatten.sort
+    assert_equal expected, documented, "docs/security.md must document every Lean security requirement"
+
+    steps_source = File.read(File.join(RackProof::ROOT, "test/varar/security_policy.steps.rb"), encoding: "UTF-8")
+    wired = steps_source.scan(/id:\s*"(SEC-[A-Z0-9.-]+)"/).flatten.sort
+    assert_equal expected, wired, "test/varar/security_policy.steps.rb must wire every Lean security requirement"
+  end
+
+  def test_verbatim_sources_manifest_and_hashes
+    errors = RackProof::DocSources.verify_local(RackProof::ROOT)
+    assert_empty errors, "Verbatim spec drift detected:\n#{errors.join("\n")}"
   end
 
   def test_every_headline_theorem_is_explained

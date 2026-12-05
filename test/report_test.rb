@@ -87,12 +87,12 @@ class ReportTest < Minitest::Test
       {
         "HTTP-HOST-DUPLICATE" => {
           "category" => "http",
-          "doc_url" => "https://github.com/nateberkopec/rack-proof/blob/abc1234deadbeef/docs/http/headers.md#http-host-duplicate",
+          "doc_url" => "https://github.com/nateberkopec/rack-proof/blob/abc1234deadbeef/docs/http/rfc9112/section-3.2.md",
           "counts" => { "puma" => 5, "falcon" => 0 }
         },
         "RACK-ENV-PATH-INFO" => {
           "category" => "rack",
-          "doc_url" => "https://github.com/nateberkopec/rack-proof/blob/abc1234deadbeef/docs/rack/environment.md#rack-env-path-info",
+          "doc_url" => "https://github.com/nateberkopec/rack-proof/blob/abc1234deadbeef/docs/rack/SPEC.md#path_info",
           "counts" => { "puma" => 0, "falcon" => 2 }
         },
         "SEC-OBS-FOLD" => {
@@ -106,7 +106,7 @@ class ReportTest < Minitest::Test
     assert_equal(
       {
         "HTTP-DATE-ORIGIN" => {
-          "doc_url" => "https://github.com/nateberkopec/rack-proof/blob/abc1234deadbeef/docs/http/responses.md#http-date-origin",
+          "doc_url" => "https://github.com/nateberkopec/rack-proof/blob/abc1234deadbeef/docs/http/rfc9110/section-6.6.1.md",
           "counts" => { "puma" => 2, "falcon" => 0 }
         }
       },
@@ -125,9 +125,9 @@ class ReportTest < Minitest::Test
     assert_includes md, "| Server | Version | Requirements | HTTP | Rack | Security policy | Scenarios | Unsupported |"
     assert_includes md, "| puma | 8.1.4 | 98 / 100 (98%) | **fail** (59/60) | pass (30/30) | **fail** (9/10) | 100 | 2 |"
     assert_includes md, "| falcon | 0.52.0 | 99 / 100 (99%) | pass (60/60) | **fail** (29/30) | pass (10/10) | 100 | 2 |"
-    assert_includes md, "| [`HTTP-HOST-DUPLICATE`](https://github.com/nateberkopec/rack-proof/blob/abc1234/docs/http/headers.md#http-host-duplicate) | HTTP | 5 | 0 |"
+    assert_includes md, "| [`HTTP-HOST-DUPLICATE`](https://github.com/nateberkopec/rack-proof/blob/abc1234/docs/http/rfc9112/section-3.2.md) | HTTP | 5 | 0 |"
     assert_includes md, "| Recommendation | puma | falcon |"
-    assert_includes md, "| [`HTTP-DATE-ORIGIN`](https://github.com/nateberkopec/rack-proof/blob/abc1234/docs/http/responses.md#http-date-origin) | 2 | 0 |"
+    assert_includes md, "| [`HTTP-DATE-ORIGIN`](https://github.com/nateberkopec/rack-proof/blob/abc1234/docs/http/rfc9110/section-6.6.1.md) | 2 | 0 |"
     refute_includes md, "- puma:"
   end
 
@@ -174,7 +174,7 @@ class ReportTest < Minitest::Test
     end
 
     assert_equal(
-      "https://github.com/nateberkopec/rack-proof/blob/deadbeef/docs/http/framing.md#http-transfer-encoding-in-10",
+      "https://github.com/nateberkopec/rack-proof/blob/deadbeef/docs/http/rfc9112/section-6.1.md",
       RackProof::Report.requirement_url("HTTP-TRANSFER-ENCODING-IN-1.0", commit: "deadbeef")
     )
   end
@@ -198,14 +198,14 @@ class ReportTest < Minitest::Test
     assert_includes html, '<span class="badge fail" title="1 of 60 HTTP requirements violated">59 / 60</span>'
     assert_includes html, '<span class="badge pass">30 / 30</span>'
     assert_includes html, "<code>HTTP-HOST-DUPLICATE</code>"
-    assert_includes html, "docs/http/headers.md#http-host-duplicate"
+    assert_includes html, "docs/http/rfc9112/section-3.2.md"
     assert_includes html, "<code>RACK-ENV-PATH-INFO</code>"
-    assert_includes html, "docs/rack/environment.md#rack-env-path-info"
+    assert_includes html, "docs/rack/SPEC.md#path_info"
     assert_includes html, "<code>SEC-OBS-FOLD</code>"
     assert_includes html, "Recommendations not followed"
     assert_includes html, "<th>Recommendation</th>"
     assert_includes html, "<code>HTTP-DATE-ORIGIN</code>"
-    assert_includes html, "docs/http/responses.md#http-date-origin"
+    assert_includes html, "docs/http/rfc9110/section-6.6.1.md"
     refute_includes html, "<ul>"
     assert_includes html, "8.1.4 &lt;beta&amp;1&gt;"
     refute_includes html, "<script>"

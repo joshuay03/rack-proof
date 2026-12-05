@@ -82,6 +82,40 @@ task :latest do
   sh "bundle outdated #{SERVERS.join(" ")}"
 end
 
+namespace :docs do
+  desc "Verify checked-in verbatim specs match docs/sources.json hashes and the pinned Rack gem"
+  task :drift do
+    $LOAD_PATH.unshift(File.expand_path("lib", __dir__))
+    require "rack_proof"
+
+    errors = RackProof::DocSources.verify_local(RackProof::ROOT)
+    if errors.empty?
+      count = RackProof::DocSources.load_manifest(RackProof::ROOT).fetch("documents").size
+      puts "docs:drift ok (#{count} verbatim documents verified against docs/sources.json and pinned rack gem)"
+    else
+      warn "Verbatim spec drift detected:"
+      errors.each { |e| warn "  - #{e}" }
+      abort "docs:drift failed (#{errors.size} issue#{"s" unless errors.size == 1})"
+    end
+  end
+
+  desc "Verify checked-in verbatim specs against docs/sources.json, pinned Rack gem, and upstream rfc-editor.org"
+  task "drift:upstream" do
+    $LOAD_PATH.unshift(File.expand_path("lib", __dir__))
+    require "rack_proof"
+
+    errors = RackProof::DocSources.verify_upstream(RackProof::ROOT)
+    if errors.empty?
+      count = RackProof::DocSources.load_manifest(RackProof::ROOT).fetch("documents").size
+      puts "docs:drift:upstream ok (#{count} verbatim documents verified against upstream sources)"
+    else
+      warn "Upstream verbatim spec drift detected:"
+      errors.each { |e| warn "  - #{e}" }
+      abort "docs:drift:upstream failed (#{errors.size} issue#{"s" unless errors.size == 1})"
+    end
+  end
+end
+
 # CI runs report:<server> for each server side by side, and then results,
 # on every push to main (.github/workflows/results.yml).
 SERVERS.each do |server|

@@ -140,7 +140,7 @@ module RackProof
     end
 
     # Map each documented requirement identifier to its repository-relative path
-    # under docs/.
+    # (and optional #anchor) under docs/.
     def self.requirement_doc_paths(docs_root = DOCS_ROOT)
       paths = {}
       DOC_GLOBS.each do |glob|
@@ -149,10 +149,22 @@ module RackProof
 
           rel = "docs/#{file.delete_prefix("#{docs_root}/")}"
           File.read(file, encoding: "UTF-8").scan(/^## ([A-Z][A-Z0-9.-]*)(?:\s|\z)/) do |match|
-            paths[match.first] = rel
+            id = match.first
+            anchor = id.downcase.gsub(/[^a-z0-9_-]/, "")
+            paths[id] = "#{rel}##{anchor}"
           end
         end
       end
+
+      # Verbatim spec indices (docs/http/README.md, docs/rack/README.md) map
+      # requirement IDs directly to their section in the verbatim spec document.
+      Dir.glob(File.join(docs_root, "*/README.md")).sort.each do |file|
+        dir_rel = "docs/#{File.dirname(file).delete_prefix("#{docs_root}/")}"
+        File.read(file, encoding: "UTF-8").scan(/^\| `([A-Z][A-Z0-9.-]+)` \| \[[^\]]+\]\(([^)]+)\) \|/) do |id, target|
+          paths[id] = "#{dir_rel}/#{target}"
+        end
+      end
+
       paths
     end
 
@@ -162,8 +174,7 @@ module RackProof
       return nil unless rel
 
       ref = commit && !commit.empty? ? ERB::Util.url_encode(commit) : "main"
-      anchor = id.downcase.gsub(/[^a-z0-9_-]/, "")
-      "#{REPO_URL}/blob/#{ref}/#{rel}##{anchor}"
+      "#{REPO_URL}/blob/#{ref}/#{rel}"
     end
 
     # Comparative results for several servers as a Markdown document, from
