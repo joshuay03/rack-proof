@@ -198,15 +198,12 @@ class ReportTest < Minitest::Test
     assert_includes html, "<strong>98 / 100</strong>"
     assert_includes html, '<span class="badge fail" title="1 of 60 HTTP requirements violated">59 / 60</span>'
     assert_includes html, '<span class="badge pass">30 / 30</span>'
-    assert_includes html, "<code>HTTP-HOST-DUPLICATE</code>"
-    assert_includes html, "docs/http/rfc9112/section-3.2.md"
-    assert_includes html, "<code>RACK-ENV-PATH-INFO</code>"
-    assert_includes html, "docs/rack/SPEC.md#path_info"
-    assert_includes html, "<code>SEC-OBS-FOLD</code>"
+    assert_includes html, '<a href="spec.html#HTTP-HOST-DUPLICATE"><code>HTTP-HOST-DUPLICATE</code></a>'
+    assert_includes html, '<a href="spec.html#RACK-ENV-PATH-INFO"><code>RACK-ENV-PATH-INFO</code></a>'
+    assert_includes html, '<a href="spec.html#SEC-OBS-FOLD"><code>SEC-OBS-FOLD</code></a>'
     assert_includes html, "Recommendations not followed"
     assert_includes html, "<th>Recommendation</th>"
-    assert_includes html, "<code>HTTP-DATE-ORIGIN</code>"
-    assert_includes html, "docs/http/rfc9110/section-6.6.1.md"
+    assert_includes html, '<a href="spec.html#HTTP-DATE-ORIGIN"><code>HTTP-DATE-ORIGIN</code></a>'
     refute_includes html, "<ul>"
     assert_includes html, "8.1.4 &lt;beta&amp;1&gt;"
     refute_includes html, "<script>"
