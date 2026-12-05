@@ -17,7 +17,7 @@
     {"id":"http11/four-words","expect":"choice","input":"GET / extra HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/invalid-method-octet","expect":"choice","input":"G(T / HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/two-spaces","expect":"choice","description":"RFC 9112 §3 lets a recipient parse on whitespace-delimited word boundaries, or reject","input":"GET  / HTTP/1.1\r\nHost: example.com\r\n\r\n"},
-    {"id":"http11/version-2","expect":"reject","input":"GET / HTTP/2.0\r\nHost: example.com\r\n\r\n"},
+    {"id":"http11/version-2","expect":"choice","input":"GET / HTTP/2.0\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/absolute-form","expect":"accept","input":"GET http://example.com/ HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/asterisk-form","expect":"choice","input":"OPTIONS * HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/lowercase-method","expect":"choice","description":"methods are case-sensitive; a server delivers it unchanged or answers with an error","input":"get / HTTP/1.1\r\nHost: example.com\r\n\r\n"}

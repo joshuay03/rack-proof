@@ -160,7 +160,16 @@ class ConformanceTest < Minitest::Test
     "partial-sends-body" => "RACK-PARTIAL-HIJACK",
     "finished-not-called" => "RACK-RESPONSE-FINISHED",
     "ignore-rack-protocol" => "RACK-RESPONSE-PROTOCOL-UPGRADE",
-    "drop-if-none-match" => "HTTP-PRECONDITION-FIELDS-DELIVERED"
+    "drop-if-none-match" => "HTTP-PRECONDITION-FIELDS-DELIVERED",
+    "accept-version-major" => "SEC-VERSION-MAJOR",
+    "unfold-with-space" => "SEC-OBS-FOLD",
+    "keep-ctl" => "SEC-FIELD-VALUE-CONTROL",
+    "deliver-te-and-cl" => "SEC-TRANSFER-ENCODING-AND-CONTENT-LENGTH",
+    "leading-zero-cl" => "SEC-CONTENT-LENGTH-LEADING-ZERO",
+    "absolute-host-mismatch" => "SEC-ABSOLUTE-URI-HOST-MISMATCH",
+    "method-content" => "SEC-METHOD-CONTENT",
+    "forbidden-trailer" => "SEC-TRAILER-FORBIDDEN",
+    "oversized-request" => "SEC-OVERSIZED-REQUEST"
   }.freeze
 
   def test_every_mutation_has_an_expected_requirement

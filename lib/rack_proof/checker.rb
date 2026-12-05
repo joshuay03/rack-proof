@@ -91,10 +91,12 @@ module RackProof
       when :choice
         verdict.alternatives.flat_map { |alternative| node(with_continuations(alternative, verdict), offset, state) }
       when :discouraged
+        mandatory = @mandatory.call(verdict.requirement)
         node(with_continuations(verdict.outcome, verdict), offset, state).map do |path|
           note = Finding.new(requirement: verdict.requirement,
-                             message: "the server took a permitted course a recommendation advises against (#{verdict.detail})",
-                             expected: "the recommended behavior", observed: "the discouraged behavior")
+                             message: mandatory ? "the server took an RFC-permitted course forbidden by security policy (#{verdict.detail})" : "the server took a permitted course a recommendation advises against (#{verdict.detail})",
+                             expected: mandatory ? "refusal" : "the recommended behavior",
+                             observed: mandatory ? "delivery" : "the discouraged behavior")
           path.with(findings: path.findings + [note])
         end
       when :accept then accept(verdict, offset, state)
