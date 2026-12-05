@@ -7,6 +7,8 @@ require_relative "test_helper"
 require "rack_proof/cli"
 
 class ReportTest < Minitest::Test
+  include RackProofTest
+
   def sample_summaries
     [
       {
@@ -63,11 +65,59 @@ class ReportTest < Minitest::Test
 
     assert_equal(
       {
-        "HTTP-HOST-DUPLICATE" => { "category" => "http", "counts" => { "puma" => 5, "falcon" => 0 } },
-        "RACK-ENV-PATH-INFO" => { "category" => "rack", "counts" => { "puma" => 0, "falcon" => 2 } },
-        "SEC-OBS-FOLD" => { "category" => "security", "counts" => { "puma" => 3, "falcon" => 0 } }
+        "HTTP-HOST-DUPLICATE" => {
+          "category" => "http",
+          "doc_url" => "https://github.com/nateberkopec/rack-proof/blob/abc1234deadbeef/docs/http/headers.md#http-host-duplicate",
+          "counts" => { "puma" => 5, "falcon" => 0 }
+        },
+        "RACK-ENV-PATH-INFO" => {
+          "category" => "rack",
+          "doc_url" => "https://github.com/nateberkopec/rack-proof/blob/abc1234deadbeef/docs/rack/environment.md#rack-env-path-info",
+          "counts" => { "puma" => 0, "falcon" => 2 }
+        },
+        "SEC-OBS-FOLD" => {
+          "category" => "security",
+          "doc_url" => "https://github.com/nateberkopec/rack-proof/blob/abc1234deadbeef/docs/security.md#sec-obs-fold",
+          "counts" => { "puma" => 3, "falcon" => 0 }
+        }
       },
       data["requirements"]
+    )
+    assert_equal(
+      {
+        "HTTP-DATE-ORIGIN" => {
+          "doc_url" => "https://github.com/nateberkopec/rack-proof/blob/abc1234deadbeef/docs/http/responses.md#http-date-origin",
+          "counts" => { "puma" => 2, "falcon" => 0 }
+        }
+      },
+      data["recommendations"]
+    )
+  end
+
+  def test_comparison_markdown_renders_recommendation_table_and_permalinks
+    md = RackProof::Report.comparison(
+      sample_summaries,
+      versions: sample_versions,
+      seed: 20_261_202,
+      commit: "abc1234"
+    )
+
+    assert_includes md, "| [`HTTP-HOST-DUPLICATE`](https://github.com/nateberkopec/rack-proof/blob/abc1234/docs/http/headers.md#http-host-duplicate) | HTTP | 5 | 0 |"
+    assert_includes md, "| Recommendation | puma | falcon |"
+    assert_includes md, "| [`HTTP-DATE-ORIGIN`](https://github.com/nateberkopec/rack-proof/blob/abc1234/docs/http/responses.md#http-date-origin) | 2 | 0 |"
+    refute_includes md, "- puma:"
+  end
+
+  def test_requirement_url_covers_every_oracle_requirement_and_strips_dots_in_anchors
+    oracle.requirements.each_key do |id|
+      url = RackProof::Report.requirement_url(id, commit: "deadbeef")
+      refute_nil url, "no doc permalink found for #{id}"
+      assert url.start_with?("https://github.com/nateberkopec/rack-proof/blob/deadbeef/docs/"), url
+    end
+
+    assert_equal(
+      "https://github.com/nateberkopec/rack-proof/blob/deadbeef/docs/http/framing.md#http-transfer-encoding-in-10",
+      RackProof::Report.requirement_url("HTTP-TRANSFER-ENCODING-IN-1.0", commit: "deadbeef")
     )
   end
 
@@ -86,10 +136,15 @@ class ReportTest < Minitest::Test
     assert_includes html, '<a href="reports/puma.json">puma.json</a>'
     assert_includes html, '<a href="reports/falcon.json">falcon.json</a>'
     assert_includes html, "<code>HTTP-HOST-DUPLICATE</code>"
+    assert_includes html, "docs/http/headers.md#http-host-duplicate"
     assert_includes html, "<code>RACK-ENV-PATH-INFO</code>"
+    assert_includes html, "docs/rack/environment.md#rack-env-path-info"
     assert_includes html, "<code>SEC-OBS-FOLD</code>"
     assert_includes html, "Recommendations not followed"
+    assert_includes html, "<th>Recommendation</th>"
     assert_includes html, "<code>HTTP-DATE-ORIGIN</code>"
+    assert_includes html, "docs/http/responses.md#http-date-origin"
+    refute_includes html, "<ul>"
     assert_includes html, "8.1.4 &lt;beta&amp;1&gt;"
     refute_includes html, "<script>"
     refute_includes html, "<beta&1>"

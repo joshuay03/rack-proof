@@ -124,7 +124,7 @@ module RackProof
         case options[:format]
         when "json" then Report.comparison_json(summaries, versions: versions, seed: seed, commit: options[:commit])
         when "html" then Report.comparison_html(summaries, versions: versions, seed: seed, commit: options[:commit])
-        else Report.comparison(summaries, versions: versions, seed: seed)
+        else Report.comparison(summaries, versions: versions, seed: seed, commit: options[:commit])
         end
       @out.puts output
       0
