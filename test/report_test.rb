@@ -189,6 +189,7 @@ class ReportTest < Minitest::Test
     )
 
     assert_includes html, "<!DOCTYPE html>"
+    assert_includes html, '<a href="spec.html">Spec viewer</a>'
     assert_includes html, '<a href="RESULTS.md">RESULTS.md</a>'
     assert_includes html, '<a href="results.json">results.json</a>'
     assert_includes html, '<a href="reports/puma.json">puma.json</a>'

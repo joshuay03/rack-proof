@@ -309,6 +309,7 @@ module RackProof
       meta_parts << "generated #{h.call(timestamp)}"
 
       report_links = [
+        '<a href="spec.html">Spec viewer</a>',
         '<a href="RESULTS.md">RESULTS.md</a>',
         '<a href="results.json">results.json</a>'
       ] + summaries.map do |s|
