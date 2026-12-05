@@ -1,0 +1,148 @@
+# frozen_string_literal: true
+
+require "json"
+require "tmpdir"
+require_relative "test_helper"
+
+class SpecViewerTest < Minitest::Test
+  include RackProofTest
+
+  def viewer(reports_dir: nil)
+    RackProof::SpecViewer.new(oracle: oracle, reports_dir: reports_dir)
+  end
+
+  def test_covers_all_oracle_requirements_and_documents
+    data = viewer.build_data
+    stats = data[:stats]
+
+    expected_docs = RackProof::DocSources.load_manifest(RackProof::ROOT).fetch("documents").size + 1
+    assert_equal expected_docs, stats[:document_count], "must include all manifest docs plus docs/security.md"
+
+    expected_req_ids = oracle.requirements.keys.sort
+    assert_equal expected_req_ids, data[:rules].keys.sort, "must cover 100% of Lean oracle requirements"
+    assert_equal expected_req_ids.size, stats[:rule_count]
+
+    data[:rules].each do |id, rule|
+      refute_nil rule[:doc_id], "#{id} must resolve to a document"
+      refute_empty rule[:text], "#{id} must include plain-English oracle text"
+      refute_empty rule[:sentences], "#{id} must bind at least one verbatim sentence"
+      refute_empty rule[:lean], "#{id} must reference at least one Lean symbol"
+    end
+  end
+
+  def test_highlights_100_percent_of_bound_sentences
+    data = viewer.build_data
+    stats = data[:stats]
+
+    assert_operator stats[:bound_sentence_count], :>, 0
+    assert_empty stats[:unmatched_sentences],
+                 "every bound sentence must match and highlight in place: #{stats[:unmatched_sentences].inspect}"
+
+    # Verify every single rule ID appears in at least one rendered spec-sentence button.
+    highlighted_ids = {}
+    data[:documents].each do |doc|
+      doc[:html].scan(/data-rules="([^"]+)"/).flatten.each do |attr|
+        attr.split(",").each { |id| highlighted_ids[id] = true }
+      end
+    end
+
+    missing = data[:rules].keys - highlighted_ids.keys
+    assert_empty missing, "every requirement must have a highlighted sentence button in HTML"
+  end
+
+  def test_extracts_100_percent_of_referenced_lean_symbols
+    data = viewer.build_data
+    stats = data[:stats]
+
+    assert_operator stats[:lean_symbol_count], :>, 0
+    assert_empty stats[:missing_lean_symbols],
+                 "every referenced Lean symbol must be extracted from formal/RackProof/: #{stats[:missing_lean_symbols].inspect}"
+
+    data[:lean_declarations].each do |name, decl|
+      assert decl[:file].start_with?("formal/RackProof/"), "#{name} file must be under formal/RackProof/"
+      assert File.exist?(File.join(RackProof::ROOT, decl[:file])), "#{name} file must exist: #{decl[:file]}"
+      assert_operator decl[:start_line], :>=, 1
+      assert_operator decl[:end_line], :>=, decl[:start_line]
+      assert_includes decl[:url], "#L#{decl[:start_line]}-L#{decl[:end_line]}"
+      refute_empty decl[:code]
+    end
+  end
+
+  def test_groups_documents_across_rack_http_and_security
+    data = viewer.build_data
+    group_ids = data[:groups].map { |g| g[:id] }
+
+    assert_includes group_ids, "rack-spec"
+    assert_includes group_ids, "rfc-3875"
+    assert_includes group_ids, "rfc-9110"
+    assert_includes group_ids, "rfc-9112"
+    assert_includes group_ids, "rfc-1945"
+    assert_includes group_ids, "rfc-6265"
+    assert_includes group_ids, "rfc-6455"
+    assert_includes group_ids, "rfc-6585"
+    assert_includes group_ids, "rfc-9931"
+    assert_includes group_ids, "security"
+  end
+
+  def test_conformance_overlay_loads_reports_when_present
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "puma.json"), JSON.pretty_generate(
+        "summary" => {
+          "server" => "puma",
+          "violated" => {
+            "HTTP-HOST-DUPLICATE" => { "count" => 4, "category" => "http" }
+          },
+          "recommended" => {
+            "HTTP-LEADING-EMPTY-LINE" => 2
+          }
+        }
+      ))
+      File.write(File.join(dir, "falcon.json"), JSON.pretty_generate(
+        "summary" => {
+          "server" => "falcon",
+          "violated" => {
+            "RACK-ENV-PATH-INFO" => { "count" => 1, "category" => "rack" }
+          },
+          "recommended" => {}
+        }
+      ))
+
+      v = viewer(reports_dir: dir)
+      data = v.build_data
+      assert_equal %w[puma falcon], data[:conformance][:servers]
+      assert_equal 2, data[:stats][:server_count]
+
+      dup_conf = data[:rules].fetch("HTTP-HOST-DUPLICATE").fetch(:conformance)
+      assert_equal({ status: "fail", count: 4 }, dup_conf["puma"])
+      assert_equal({ status: "pass", count: 0 }, dup_conf["falcon"])
+
+      rec_conf = data[:rules].fetch("HTTP-LEADING-EMPTY-LINE").fetch(:conformance)
+      assert_equal({ status: "warn", count: 2 }, rec_conf["puma"])
+      assert_equal({ status: "pass", count: 0 }, rec_conf["falcon"])
+
+      html = v.render_html(data)
+      assert_includes html, '<a class="results-link" href="index.html">Conformance results</a>'
+      assert_includes html, '"servers":["puma","falcon"]'
+    end
+  end
+
+  def test_write_emits_self_contained_html
+    Dir.mktmpdir do |dir|
+      out_path = File.join(dir, "spec.html")
+      empty_reports = File.join(dir, "no-reports")
+
+      data = viewer(reports_dir: empty_reports).write(out_path)
+      assert File.exist?(out_path)
+
+      html = File.read(out_path, encoding: "UTF-8")
+      assert html.start_with?("<!DOCTYPE html>")
+      assert_includes html, "<title>Rack Proof — Verbatim Spec to Lean 4 Viewer</title>"
+      assert_includes html, "const RULES ="
+      assert_includes html, "HTTP-HOST-DUPLICATE"
+      assert_includes html, "RACK-ENV-PATH-INFO"
+      assert_includes html, "SEC-OBS-FOLD"
+      refute_includes html, 'class="results-link"'
+      assert_equal 0, data[:stats][:server_count]
+    end
+  end
+end

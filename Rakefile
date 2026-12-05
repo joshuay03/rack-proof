@@ -135,7 +135,24 @@ end
 desc "Run conformance scenarios against every target server and write reports to tmp/reports/"
 task report: SERVERS.map { |server| "report:#{server}" }
 
-desc "Build tmp/site/ (RESULTS.md, results.json, index.html, reports/) from tmp/reports/"
+namespace :site do
+  desc "Build tmp/site/spec.html (interactive verbatim spec to Lean 4 viewer)"
+  task spec: :oracle do
+    $LOAD_PATH.unshift(File.expand_path("lib", __dir__))
+    require "rack_proof"
+
+    ref = ENV["GITHUB_SHA"]
+    ref = "main" if ref.nil? || ref.empty?
+    out_path = File.join(RackProof::ROOT, RackProof::SpecViewer::DEFAULT_OUT_REL)
+    data = RackProof::SpecViewer.new(ref: ref).write(out_path)
+    stats = data[:stats]
+    puts "site:spec wrote #{out_path} (#{stats[:rule_count]} requirements, #{stats[:document_count]} documents, " \
+         "#{stats[:lean_symbol_count] - stats[:missing_lean_symbols].size}/#{stats[:lean_symbol_count]} Lean symbols" \
+         "#{", #{stats[:server_count]} servers" if stats[:server_count].positive?})"
+  end
+end
+
+desc "Build tmp/site/ (RESULTS.md, results.json, index.html, spec.html, reports/) from tmp/reports/"
 task :results do
   reports = SERVERS.map { |server| "tmp/reports/#{server}.json" }
   missing = reports.reject { |report| File.exist?(report) }
@@ -180,6 +197,8 @@ task :results do
   html_out = IO.popen([*base_cmd, "--format", "html"], &:read)
   abort "rack-proof compare --format html failed" unless $?.success?
   File.write("tmp/site/index.html", html_out)
+
+  Rake::Task["site:spec"].invoke
 end
 
 task default: :check
