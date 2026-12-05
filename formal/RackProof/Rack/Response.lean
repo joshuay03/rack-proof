@@ -384,7 +384,12 @@ def judgeWritten (ctx : ResponseContext) (interim : List Written) (w : Written) 
   let isHead := req.any (·.line.method = ascii "HEAD")
   let minor := req.map (·.line.minor)
   let appFields := if ctx.own then [] else ctx.spec.headers
-  let ownField (f : RField) : Bool := ¬ appFields.contains (f.name, f.value)
+  let appField (f : RField) : Bool :=
+    appFields.contains (f.name, f.value) ∨
+    (f.name ≠ ascii "set-cookie" ∧
+      let vs := (appFields.filter (·.1 = f.name)).map (·.2)
+      vs.length > 1 ∧ (f.value = joinWith (ascii ",") vs ∨ f.value = joinWith (ascii ", ") vs))
+  let ownField (f : RField) : Bool := ¬ appField f
   let generated := w.fields.filter ownField
   let isConnect := req.any (·.line.method = ascii "CONNECT")
   let canHaveContent := ¬ (status < 200 ∨ status = 204 ∨ status = 304 ∨ isHead ∨

@@ -177,6 +177,9 @@ inductive Content where
   /-- Exactly the octets the application wrote to the hijacked connection,
   and nothing else. -/
   | verbatim
+  /-- A 5xx server error written by the server after the application raised
+  an exception; its content is the server's own. -/
+  | serverError
 
 /-- What the response to a delivered request must look like. Filled in by
 `RackProof.Rack.respond` from the response the application returns. -/
@@ -188,6 +191,19 @@ structure ResponseExpect where
   /-- Field lines the application returned, which must appear in the
   response: lowercased name and exact value. -/
   headers : List (Bytes × Bytes) := []
+  /-- Non-Set-Cookie header names the application returned with multiple
+  values (an Array), which a server may deliver as separate field lines or
+  comma-joined (RFC 9110 §5.3). -/
+  joinableHeaders : List Bytes := []
+  /-- The requirement a missing value of a multi-value Array response header
+  is reported under. -/
+  multiHeaderRequirement : Option Requirement := none
+  /-- Early hints the application passed to `rack.early_hints`, one list of
+  `(lowercased name, value)` pairs per call. -/
+  earlyHints : List (List (Bytes × Bytes)) := []
+  /-- The requirement a `103 (Early Hints)` interim response that drops or
+  corrupts hinted header fields violates. -/
+  earlyHintsRequirement : Option Requirement := none
   /-- Field names that must not appear, with the requirement forbidding each. -/
   forbidden : List (Bytes × Requirement) := []
   /-- If the response carries Content-Length, it must equal the length of the

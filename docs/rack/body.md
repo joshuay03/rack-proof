@@ -114,6 +114,24 @@ Rules for invoking the Rack application and consuming its response: single invoc
 
 > Special headers starting rack. are for communicating with the server, and must not be sent back to the client.
 
+## RACK-RESPONSE-ARRAY-HEADERS
+
+*MUST · Rack SPEC §The Headers, RFC 9110 §5.3*
+
+> Header values must be either a String, or an Array of String values, such that each String must not contain NUL (\0), CR (\r), or LF (\n).
+
+> A recipient MAY combine multiple field lines within a field section that have the same field name into one field line, without changing the semantics of the message, by appending each subsequent field line value to the initial field line value in order, separated by a comma (",") and optional whitespace (OWS, defined in Section 5.6.3).
+
+## RACK-EARLY-HINTS-PAYLOAD
+
+*MUST · Rack SPEC §Early Hints, Rack SPEC §rack.early_hints, RFC 8297 §2*
+
+> The application or any middleware may call the rack.early_hints with an object which would be valid as the headers of a Rack response.
+
+> If present, an object responding to call that is used to send early hints.
+
+> The 103 (Early Hints) informational status code indicates to the client that the server is likely to send a final response with the header fields included in the informational response.
+
 ## RACK-RESPONSE-CONTENT-TYPE-NOT-ADDED
 
 *SHOULD · RFC 3875 §6.3.1*
@@ -170,8 +188,26 @@ Rules for invoking the Rack application and consuming its response: single invoc
 
 > The semantics of these IO methods must be a best effort match to those of a normal Ruby IO or Socket object, using standard arguments and raising standard exceptions.
 
+## RACK-BODY-TO-PATH
+
+*MUST · Rack SPEC §The Body*
+
+> If the Body responds to to_path, it must return either nil or a String. If a String is returned, it must be a path for the local file system whose contents are identical to that produced by calling each; this may be used by the server as an alternative, possibly more efficient way to transport the response. The to_path method does not consume the body.
+
 ## RACK-RESPONSE-FINISHED
 
 *MUST · Rack SPEC §rack.response_finished*
 
 > The callables are called with environment, status, headers, error arguments and should not raise any exceptions.
+
+## RACK-RESPONSE-FINISHED-ORDER
+
+*MUST · Rack SPEC §rack.response_finished*
+
+> The callables will be called in reverse order.
+
+## RACK-RESPONSE-FINISHED-ERROR
+
+*MUST · Rack SPEC §rack.response_finished*
+
+> The callables would typically be called after sending the response to the client, but it could also be called if an error occurs while generating the response or sending the response (in that case, the error argument will be a kind of Exception).

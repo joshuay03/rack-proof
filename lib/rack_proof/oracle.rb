@@ -67,8 +67,10 @@ module RackProof
     end
 
     # What the response to a delivered request must look like. +content+ is
-    # :none or :application (exactly the body the application returned).
+    # :none, :application, :tunnel, :verbatim or :server_error.
     ResponseExpectation = Data.define(:status, :content, :content_requirement, :headers, :headers_requirement,
+                                      :joinable_headers, :multi_header_requirement,
+                                      :early_hints, :early_hints_requirement,
                                       :forbidden, :length_of_application_body, :no_interim,
                                       :announce_close, :version_requirement, :same_fields_as,
                                       :expect_continue, :content_length_must_be, :same_validators_as) do
@@ -77,6 +79,10 @@ module RackProof
             content_requirement: raw.fetch("content_requirement"),
             headers: raw.fetch("headers").map { |n, v| [Bytes.unhex(n), Bytes.unhex(v)] },
             headers_requirement: raw.fetch("headers_requirement"),
+            joinable_headers: raw.fetch("joinable_headers", []).map { |n| Bytes.unhex(n) },
+            multi_header_requirement: raw["multi_header_requirement"],
+            early_hints: raw.fetch("early_hints", []).map { |hs| hs.map { |n, v| [Bytes.unhex(n), Bytes.unhex(v)] } },
+            early_hints_requirement: raw["early_hints_requirement"],
             forbidden: raw.fetch("forbidden").map { |f| [Bytes.unhex(f.fetch("name")), f.fetch("requirement")] },
             length_of_application_body: raw["length_of_application_body"], no_interim: raw["no_interim"],
             announce_close: raw["announce_close"], version_requirement: raw.fetch("version_requirement"),
@@ -229,10 +235,12 @@ module RackProof
       return { "respond" => respond.map { |one| respond_args(one).fetch("respond") } } if respond.is_a?(Array)
 
       { "respond" => { "status" => respond.status, "reads_body" => respond.reads_body, "body_kind" => respond.body_kind,
-                       "response_finished" => respond.response_finished,
+                       "response_finished" => respond.response_finished, "raise_error" => respond.raise_error,
+                       "write_errors" => respond.write_errors, "input_mode" => respond.input_mode,
                        "headers" => respond.headers.map { |n, v| [Bytes.hex(n), Bytes.hex(v)] } }
                      .merge(respond.protocol ? { "protocol" => Bytes.hex(respond.protocol) } : {})
-                     .merge(respond.body ? { "body" => Bytes.hex(respond.body) } : {}) }
+                     .merge(respond.body ? { "body" => Bytes.hex(respond.body) } : {})
+                     .merge(respond.early_hints ? { "early_hints" => respond.early_hints.map { |hs| hs.map { |n, v| [Bytes.hex(n), Bytes.hex(v)] } } } : {}) }
     end
 
     # How the octets a server wrote for one request break the rules for a

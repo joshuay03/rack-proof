@@ -24,6 +24,17 @@ module RequirementSteps
       RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "", protocol: Regexp.last_match(1))
     when /\AThe application appends a callable to rack\.response_finished\.\z/
       RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "ok", response_finished: true)
+    when /\AThe application raises an error after appending to rack\.response_finished\.\z/
+      RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "ok", response_finished: true, raise_error: true)
+    when /\AThe application sends early hints\.\z/
+      RackProof::Response.new(status: 200, headers: [%w[content-type text/html]], body: "ok", early_hints: [[["link", "</style.css>; rel=preload; as=style"]]])
+    when /\AThe application reads rack\.input with "([^"]+)"\.\z/
+      mode = Regexp.last_match(1)
+      RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "ok", input_mode: mode, reads_body: mode != "close")
+    when /\AThe application writes to rack\.errors\.\z/
+      RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "ok", write_errors: true)
+    when /\AThe application returns a multi-value header\.\z/
+      RackProof::Response.new(status: 200, headers: [%w[content-type text/plain], %w[x-multi one], %w[x-multi two]], body: "ok")
     when /\AThe application does not read the request body\.\z/
       RackProof::Response.new(status: 200, headers: [%w[content-length 2]], body: "ok", reads_body: false)
     else raise "unknown response spec: #{spec}"
@@ -199,6 +210,16 @@ module RequirementSteps
     "RACK-FULL-HIJACK" => Entry.new(id: "RACK-FULL-HIJACK", lean: [["definition", "RackProof.Rack.respond"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: "The application returns a \"hijack_full\" body."),
     "RACK-PARTIAL-HIJACK" => Entry.new(id: "RACK-PARTIAL-HIJACK", lean: [["definition", "RackProof.Rack.respond"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: "The application returns a \"hijack_partial\" body."),
     "RACK-RESPONSE-FINISHED" => Entry.new(id: "RACK-RESPONSE-FINISHED", lean: [["definition", "RackProof.Rack.bodyFacts"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: "The application appends a callable to rack.response_finished."),
+    "RACK-RESPONSE-FINISHED-ORDER" => Entry.new(id: "RACK-RESPONSE-FINISHED-ORDER", lean: [["definition", "RackProof.Rack.bodyFacts"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: "The application appends a callable to rack.response_finished."),
+    "RACK-RESPONSE-FINISHED-ERROR" => Entry.new(id: "RACK-RESPONSE-FINISHED-ERROR", lean: [["definition", "RackProof.Rack.bodyFacts"], ["definition", "RackProof.Rack.respond"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: "The application raises an error after appending to rack.response_finished."),
+    "RACK-EARLY-HINTS-PAYLOAD" => Entry.new(id: "RACK-EARLY-HINTS-PAYLOAD", lean: [["definition", "RackProof.Rack.responseFor"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: "The application sends early hints."),
+    "RACK-INPUT-READ" => Entry.new(id: "RACK-INPUT-READ", lean: [["definition", "RackProof.Rack.inputFacts"]], input: "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nContent-Length: 12\\r\\n\\r\\nhello world!", respond: "The application reads rack.input with \"read_length\"."),
+    "RACK-INPUT-GETS" => Entry.new(id: "RACK-INPUT-GETS", lean: [["definition", "RackProof.Rack.inputFacts"], ["definition", "RackProof.Rack.lineCount"]], input: "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nContent-Length: 18\\r\\n\\r\\nline1\\nline2\\r\\nline3", respond: "The application reads rack.input with \"gets\"."),
+    "RACK-INPUT-EACH" => Entry.new(id: "RACK-INPUT-EACH", lean: [["definition", "RackProof.Rack.inputFacts"]], input: "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nContent-Length: 5\\r\\n\\r\\nhello", respond: "The application reads rack.input with \"each\"."),
+    "RACK-INPUT-CLOSE" => Entry.new(id: "RACK-INPUT-CLOSE", lean: [["definition", "RackProof.Rack.inputFacts"]], input: "POST / HTTP/1.1\\r\\nHost: example.com\\r\\nContent-Length: 5\\r\\n\\r\\nhello", respond: "The application reads rack.input with \"close\"."),
+    "RACK-ERRORS-WRITABLE" => Entry.new(id: "RACK-ERRORS-WRITABLE", lean: [["definition", "RackProof.Rack.bodyFacts"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: "The application writes to rack.errors."),
+    "RACK-BODY-TO-PATH" => Entry.new(id: "RACK-BODY-TO-PATH", lean: [["definition", "RackProof.Rack.bodyFacts"], ["definition", "RackProof.Rack.respond"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: "The application returns a \"to_path\" body."),
+    "RACK-RESPONSE-ARRAY-HEADERS" => Entry.new(id: "RACK-RESPONSE-ARRAY-HEADERS", lean: [["definition", "RackProof.Rack.responseFor"]], input: "GET / HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: "The application returns a multi-value header."),
     "RACK-RESPONSE-PROTOCOL-UPGRADE" => Entry.new(id: "RACK-RESPONSE-PROTOCOL-UPGRADE", lean: [["definition", "RackProof.Rack.respond"]], input: "GET /chat HTTP/1.1\\r\\nHost: example.com\\r\\nConnection: upgrade\\r\\nUpgrade: websocket\\r\\n\\r\\n", respond: "The application asks to switch to \"websocket\"."),
     "SEC-REQUEST-LINE-SYNTAX" => Entry.new(id: "SEC-REQUEST-LINE-SYNTAX", lean: [["definition", "RackProof.HTTP.parseRequestLine"], ["theorem", "RackProof.HTTP.parseRequestLine_some"], ["definition", "RackProof.Rack.lenientRequestLine"]], input: "GET /\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
     "SEC-TARGET-CONTROL-OCTET" => Entry.new(id: "SEC-TARGET-CONTROL-OCTET", lean: [["definition", "RackProof.Rack.decide"], ["definition", "RackProof.Rack.isControl"]], input: "GET /a\\x01b HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n", respond: nil),
@@ -1405,6 +1426,7 @@ steps(-> { {} }) do
   end
   sensor("A recipient MAY combine multiple field lines within a field section that have the same field name into one field line, without changing the semantics of the message, by appending each subsequent field line value to the initial field line value in order, separated by a comma \\(\",\"\\) and optional whitespace \\(OWS, defined in Section 5.6.3\\).") do |_state|
     RequirementSteps.verify!("RACK-ENV-HTTP-FIELDS")
+    RequirementSteps.verify!("RACK-RESPONSE-ARRAY-HEADERS")
     nil
   end
   sensor("A recipient SHOULD treat other allowed octets in field content \\(i.e., obs-text\\) as opaque data.") do |_state|
@@ -1706,18 +1728,48 @@ steps(-> { {} }) do
   end
   sensor("If buffer is given, then the read data will be placed into buffer instead of a newly created String.") do |_state|
     RequirementSteps.verify!("RACK-INPUT-INTERFACE")
+    RequirementSteps.verify!("RACK-INPUT-READ")
     nil
   end
   sensor("gets must be called without arguments and return a String, or nil on EOF \\(end-of-file\\).") do |_state|
     RequirementSteps.verify!("RACK-INPUT-EOF")
+    RequirementSteps.verify!("RACK-INPUT-GETS")
     nil
   end
   sensor("When EOF is reached, this method returns nil if length is given and not nil, or +\"\"+ if length is not given or is nil.") do |_state|
     RequirementSteps.verify!("RACK-INPUT-EOF")
     nil
   end
+  sensor("read behaves like IO#read.") do |_state|
+    RequirementSteps.verify!("RACK-INPUT-READ")
+    nil
+  end
+  sensor("If length is given and not nil, then this method reads at most length bytes from the input stream.") do |_state|
+    RequirementSteps.verify!("RACK-INPUT-READ")
+    nil
+  end
+  sensor("each must be called without arguments and only yield String values.") do |_state|
+    RequirementSteps.verify!("RACK-INPUT-EACH")
+    nil
+  end
+  sensor("close can be called on the input stream to indicate that any remaining input is not needed.") do |_state|
+    RequirementSteps.verify!("RACK-INPUT-CLOSE")
+    nil
+  end
   sensor("The error stream must respond to puts, write and flush:") do |_state|
     RequirementSteps.verify!("RACK-ERRORS-INTERFACE")
+    nil
+  end
+  sensor("puts must be called with a single argument that responds to to_s.") do |_state|
+    RequirementSteps.verify!("RACK-ERRORS-WRITABLE")
+    nil
+  end
+  sensor("write must be called with a single argument that is a String.") do |_state|
+    RequirementSteps.verify!("RACK-ERRORS-WRITABLE")
+    nil
+  end
+  sensor("flush must be called without arguments and must be called in order to make the error appear for sure.") do |_state|
+    RequirementSteps.verify!("RACK-ERRORS-WRITABLE")
     nil
   end
   sensor("An optional Array of String values, containing the protocols advertised by the client in the upgrade header \\(HTTP\\/1\\) or the :protocol pseudo-header \\(HTTP\\/2+\\).") do |_state|
@@ -1730,6 +1782,7 @@ steps(-> { {} }) do
   end
   sensor("If present, an object responding to call that is used to send early hints.") do |_state|
     RequirementSteps.verify!("RACK-CALLABLES")
+    RequirementSteps.verify!("RACK-EARLY-HINTS-PAYLOAD")
     nil
   end
   sensor("If present, an array of callables that will be run by the server after the response has been processed.") do |_state|
@@ -1838,6 +1891,34 @@ steps(-> { {} }) do
   end
   sensor("The callables are called with environment, status, headers, error arguments and should not raise any exceptions.") do |_state|
     RequirementSteps.verify!("RACK-RESPONSE-FINISHED")
+    nil
+  end
+  sensor("The callables will be called in reverse order.") do |_state|
+    RequirementSteps.verify!("RACK-RESPONSE-FINISHED-ORDER")
+    nil
+  end
+  sensor("The callables would typically be called after sending the response to the client, but it could also be called if an error occurs while generating the response or sending the response \\(in that case, the error argument will be a kind of Exception\\).") do |_state|
+    RequirementSteps.verify!("RACK-RESPONSE-FINISHED-ERROR")
+    nil
+  end
+  sensor("The application or any middleware may call the rack.early_hints with an object which would be valid as the headers of a Rack response.") do |_state|
+    RequirementSteps.verify!("RACK-EARLY-HINTS-PAYLOAD")
+    nil
+  end
+  sensor("The 103 \\(Early Hints\\) informational status code indicates to the client that the server is likely to send a final response with the header fields included in the informational response.") do |_state|
+    RequirementSteps.verify!("RACK-EARLY-HINTS-PAYLOAD")
+    nil
+  end
+  sensor("If the Body responds to to_path, it must return either nil or a String.") do |_state|
+    RequirementSteps.verify!("RACK-BODY-TO-PATH")
+    nil
+  end
+  sensor("The to_path method does not consume the body.") do |_state|
+    RequirementSteps.verify!("RACK-BODY-TO-PATH")
+    nil
+  end
+  sensor("Header values must be either a String, or an Array of String values, such that each String must not contain NUL \\(\\\\0\\), CR \\(\\\\r\\), or LF \\(\\\\n\\).") do |_state|
+    RequirementSteps.verify!("RACK-RESPONSE-ARRAY-HEADERS")
     nil
   end
   sensor("Setting this value informs the server that it should perform a connection upgrade.") do |_state|

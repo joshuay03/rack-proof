@@ -27,7 +27,12 @@ open RackProof RackProof.HTTP
 /-- What kind of body the application returns (Rack SPEC, The Body), or how
 it takes over the connection instead (Hijacking). -/
 inductive BodyKind where
-  | array | enumerable | eachAndCall | streaming | hijackFull | hijackPartial
+  | array | enumerable | eachAndCall | streaming | toPath | hijackFull | hijackPartial
+  deriving DecidableEq
+
+/-- How the probe application exercises `rack.input` (Rack SPEC, The Input Stream). -/
+inductive InputMode where
+  | read | readLength | gets | each | close
   deriving DecidableEq
 
 /-- The response the application returns to every request of a scenario. The
@@ -40,8 +45,17 @@ structure ResponseSpec where
   /-- Whether the application reads the request body before answering. -/
   readsBody : Bool := true
   bodyKind : BodyKind := .array
-  /-- The application appends a callable to rack.response_finished. -/
+  /-- The application appends callables to rack.response_finished. -/
   responseFinished : Bool := false
+  /-- The application raises a RuntimeError before returning a response. -/
+  raiseError : Bool := false
+  /-- The application exercises `puts`, `write`, and `flush` on `rack.errors`. -/
+  writeErrors : Bool := false
+  /-- How the application reads or closes `rack.input`. -/
+  inputMode : InputMode := .read
+  /-- Early hints the application passes to `rack.early_hints`, one list of
+  `(lowercased name, value)` pairs per call. -/
+  earlyHints : List (List (Bytes × Bytes)) := []
   /-- The protocol the application asks to switch to with a rack.protocol
   response header, when the environment offers it. -/
   protocol : Option Bytes := none
@@ -73,13 +87,21 @@ def responseFor (spec : ResponseSpec) (req : Request) (after : After) : Response
   let isHead := req.line.method = ascii "HEAD"
   let is10 := req.line.minor = 48
   let tunnel := req.line.method = ascii "CONNECT" ∧ 200 ≤ spec.status ∧ spec.status < 300
+  let kept := spec.headers.filter fun (n, _) => ¬ removable spec n
+  let joinable := ((kept.map (·.1)).eraseDups).filter fun n =>
+    n ≠ ascii "set-cookie" ∧ (kept.filter (·.1 = n)).length > 1
+  let hints := spec.earlyHints.map fun hs => hs.filter fun (n, _) => ¬ (ascii "rack.").isPrefixOf n
   { status := spec.status
     content := if tunnel then .tunnel else if isHead || isNoContentStatus spec.status then .none else .application
     contentRequirement :=
       if isHead then Req.headNoContent
       else if isNoContentStatus spec.status then Req.noContentStatus
       else Req.responseDelivered
-    headers := spec.headers.filter fun (n, _) => ¬ removable spec n
+    headers := kept
+    joinableHeaders := joinable
+    multiHeaderRequirement := if joinable ≠ [] then some Req.responseArrayHeaders else none
+    earlyHints := hints
+    earlyHintsRequirement := if hints ≠ [] then some Req.earlyHintsPayload else none
     forbidden :=
       (if is10 then [(ascii "transfer-encoding", Req.noChunkedTo10)] else []) ++
       (if req.line.method = ascii "CONNECT" ∧ 200 ≤ spec.status ∧ spec.status < 300 then
@@ -96,8 +118,36 @@ def responseFor (spec : ResponseSpec) (req : Request) (after : After) : Response
       | .close r => if r.id = Req.connectionClose.id then some Req.connectionCloseAnnounced else none
       | _ => none }
 
+/-- Number of lines `IO#gets` (default record separator `\n`) reads from `bs`. -/
+def lineCount : Bytes → Nat
+  | [] => 0
+  | bs => go bs 0
+where
+  go : Bytes → Nat → Nat
+    | [], n => n
+    | [10], n => n + 1
+    | 10 :: rest, n => go rest (n + 1)
+    | [_], n => n + 1
+    | _ :: rest, n => go rest n
+
+/-- What the probe application reports about exercising `rack.input` beyond
+reading the whole body. -/
+def inputFacts (spec : ResponseSpec) (body : Bytes) (bodyWire : Nat) : List EnvExpect :=
+  let bodyPres : Presence := if body = [] then .optional else .required
+  match spec.inputMode with
+  | .read => []
+  | .readLength =>
+    [⟨"rack.input.read_length", [[ascii "ok"]], Req.inputRead, bodyPres, none⟩,
+     ⟨"rack.input.read_buffer", [[ascii "ok"]], Req.inputRead, bodyPres, none⟩]
+  | .gets =>
+    [⟨"rack.input.gets", [[ascii s!"ok:{lineCount body}"]], Req.inputGets, bodyPres, none⟩]
+  | .each =>
+    [⟨"rack.input.each", [[ascii "ok"]], Req.inputEach, bodyPres, none⟩]
+  | .close =>
+    [⟨"rack.input.close", [[ascii "ok"]], Req.inputClose, if bodyWire > 0 then .required else .optional, none⟩]
+
 /-- What the probe application reports about how the server used its body,
-once the server is done with it. -/
+`rack.response_finished`, and `rack.errors`. -/
 def bodyFacts (spec : ResponseSpec) : List EnvExpect :=
   let calls (r : Requirement) (regex : String) : EnvExpect := ⟨"body.calls", [], r, .optional, some regex⟩
   let closed : EnvExpect := ⟨"body.calls", [], Req.bodyClosed, .required, some "close"⟩
@@ -110,8 +160,24 @@ def bodyFacts (spec : ResponseSpec) : List EnvExpect :=
       ⟨"call.args", [[ascii "1"]], Req.streamingBodyCall, .optional, none⟩,
       ⟨"stream.responds", [[ascii "<<,close,close_read,close_write,closed?,flush,read,write"]],
         Req.streamingBodyStream, .optional, none⟩]
+   | .toPath =>
+     [closed, ⟨"body.calls", [], Req.bodyToPath, .required, some "close"⟩, notAfterClose]
    | _ => []) ++
-  (if spec.responseFinished then [⟨"response_finished", [[ascii "1:4"]], Req.responseFinished, .optional, none⟩] else [])
+  (if spec.responseFinished then
+     if spec.raiseError then
+       [⟨"response_finished.calls", [[ascii "2"]], Req.responseFinishedError, .optional, none⟩,
+        ⟨"response_finished.args", [[ascii "4,4"]], Req.responseFinishedError, .optional, none⟩,
+        ⟨"response_finished.error", [[ascii "exception,exception"]], Req.responseFinishedError, .optional, none⟩,
+        ⟨"response_finished.order", [[ascii "second,first"]], Req.responseFinishedOrder, .optional, none⟩]
+     else
+       [⟨"response_finished.calls", [[ascii "2"]], Req.responseFinished, .optional, none⟩,
+        ⟨"response_finished.args", [[ascii "4,4"]], Req.responseFinished, .optional, none⟩,
+        ⟨"response_finished.error", [[ascii "nil,nil"]], Req.responseFinished, .optional, none⟩,
+        ⟨"response_finished.order", [[ascii "second,first"]], Req.responseFinishedOrder, .optional, none⟩]
+   else []) ++
+  (if spec.writeErrors then
+     [⟨"rack.errors.write", [[ascii "ok"]], Req.errorsWritable, .required, none⟩]
+   else [])
 
 /-- Fill in the response every delivery must produce. An application that does
 not read the body observes none. -/
@@ -126,18 +192,32 @@ def respond (spec : ResponseSpec) : Outcome → Outcome
     let after := if tunnel then .stop Req.connectResponse
       else if isConnect then .close Req.connectRejectClose else a.after
     let expects := ((fieldValues r.fields (ascii "expect")).flatMap members).map (·.map lower)
+    let resp :=
+      if spec.raiseError then
+        { responseFor spec r after with
+          status := 500
+          content := .serverError
+          contentRequirement := Req.responseFinishedError
+          headers := []
+          joinableHeaders := []
+          multiHeaderRequirement := none
+          earlyHints := []
+          earlyHintsRequirement := none }
+      else
+        { responseFor spec r after with
+          expectContinue :=
+            if r.line.minor = 49 ∧ expects.contains (ascii "100-continue") ∧ a.bodyWire > 0 then
+              some Req.expectContinue
+            else none
+          contentRequirement :=
+            if spec.bodyKind = .streaming then Req.streamingBodyWrite
+            else if spec.bodyKind = .toPath then Req.bodyToPath
+            else (responseFor spec r after).contentRequirement }
     let base : Accept := { a with
-      response := { responseFor spec r after with
-        expectContinue :=
-          if r.line.minor = 49 ∧ expects.contains (ascii "100-continue") ∧ a.bodyWire > 0 then
-            some Req.expectContinue
-          else none
-        contentRequirement :=
-          if spec.bodyKind = .streaming then Req.streamingBodyWrite
-          else (responseFor spec r after).contentRequirement }
+      response := resp
       body := if spec.readsBody then a.body else []
       after := after
-      facts := a.facts ++ bodyFacts spec }
+      facts := a.facts ++ inputFacts spec a.body a.bodyWire ++ bodyFacts spec }
     let fact (key value : String) (req : Requirement) : EnvExpect := ⟨key, [[ascii value]], req, .required, none⟩
     let offered := ((fieldValues r.fields (ascii "upgrade")).flatMap members).map (·.map lower)
     match spec.bodyKind, spec.protocol with

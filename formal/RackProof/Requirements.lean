@@ -1421,7 +1421,74 @@ def responseFinished : Requirement :=
   { id := "RACK-RESPONSE-FINISHED", category := .rack, level := .must,
     quotes :=
       [Quote.mk "Rack SPEC" "rack.response_finished" "The callables are called with environment, status, headers, error arguments and should not raise any exceptions."],
-    text := "When the environment has rack.response_finished, each callable the application appends to it is called once after the response, with four arguments: the environment, the status, the headers and the error." }
+    text := "When the environment has rack.response_finished, each callable the application appends to it is called once after the response, with four arguments: the environment, the status, the headers, and nil for the error on success." }
+
+def responseFinishedOrder : Requirement :=
+  { id := "RACK-RESPONSE-FINISHED-ORDER", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "rack.response_finished" "The callables will be called in reverse order."],
+    text := "When more than one callable is appended to rack.response_finished, the server calls them in reverse (last-in, first-out) order." }
+
+def responseFinishedError : Requirement :=
+  { id := "RACK-RESPONSE-FINISHED-ERROR", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "rack.response_finished" "The callables would typically be called after sending the response to the client, but it could also be called if an error occurs while generating the response or sending the response (in that case, the error argument will be a kind of Exception)."],
+    text := "When the application raises an exception after appending callables to rack.response_finished, the server responds with a 5xx status and still calls the callables in reverse order with four arguments, passing an Exception as the error argument." }
+
+def earlyHintsPayload : Requirement :=
+  { id := "RACK-EARLY-HINTS-PAYLOAD", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "Early Hints" "The application or any middleware may call the rack.early_hints with an object which would be valid as the headers of a Rack response.",
+       Quote.mk "Rack SPEC" "rack.early_hints" "If present, an object responding to call that is used to send early hints.",
+       Quote.mk "RFC 8297" "2" "The 103 (Early Hints) informational status code indicates to the client that the server is likely to send a final response with the header fields included in the informational response."],
+    text := "When the application calls rack.early_hints and the server sends one or more 103 (Early Hints) interim responses, those 103 responses carry the hinted header fields." }
+
+def inputRead : Requirement :=
+  { id := "RACK-INPUT-READ", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "The Input Stream" "read behaves like IO#read. Its signature is read([length, [buffer]]).",
+       Quote.mk "Rack SPEC" "The Input Stream" "If length is given and not nil, then this method reads at most length bytes from the input stream.",
+       Quote.mk "Rack SPEC" "The Input Stream" "If buffer is given, then the read data will be placed into buffer instead of a newly created String."],
+    text := "rack.input.read(length) returns a String of at most length bytes in ASCII-8BIT encoding, and rack.input.read(length, buffer) writes at most length bytes into buffer and returns the same buffer object in ASCII-8BIT encoding." }
+
+def inputGets : Requirement :=
+  { id := "RACK-INPUT-GETS", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "The Input Stream" "gets must be called without arguments and return a String, or nil on EOF (end-of-file)."],
+    text := "Calling rack.input.gets repeatedly without arguments reads the request body line by line as String values and returns nil at end of file." }
+
+def inputEach : Requirement :=
+  { id := "RACK-INPUT-EACH", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "The Input Stream" "each must be called without arguments and only yield String values."],
+    text := "Calling rack.input.each without arguments yields only String values whose concatenation equals the request body." }
+
+def inputClose : Requirement :=
+  { id := "RACK-INPUT-CLOSE", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "The Input Stream" "close can be called on the input stream to indicate that any remaining input is not needed."],
+    text := "Calling rack.input.close succeeds without raising an error." }
+
+def errorsWritable : Requirement :=
+  { id := "RACK-ERRORS-WRITABLE", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "The Error Stream" "puts must be called with a single argument that responds to to_s.",
+       Quote.mk "Rack SPEC" "The Error Stream" "write must be called with a single argument that is a String.",
+       Quote.mk "Rack SPEC" "The Error Stream" "flush must be called without arguments and must be called in order to make the error appear for sure."],
+    text := "Calling puts, write, and flush on rack.errors succeeds without raising an error." }
+
+def bodyToPath : Requirement :=
+  { id := "RACK-BODY-TO-PATH", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "The Body" "If the Body responds to to_path, it must return either nil or a String. If a String is returned, it must be a path for the local file system whose contents are identical to that produced by calling each; this may be used by the server as an alternative, possibly more efficient way to transport the response. The to_path method does not consume the body."],
+    text := "When the application returns a body responding to each, close, and to_path, the server delivers the exact file contents (via to_path or each) and still calls close on the body." }
+
+def responseArrayHeaders : Requirement :=
+  { id := "RACK-RESPONSE-ARRAY-HEADERS", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "The Headers" "Header values must be either a String, or an Array of String values, such that each String must not contain NUL (\\0), CR (\\r), or LF (\\n).",
+       Quote.mk "RFC 9110" "5.3" "A recipient MAY combine multiple field lines within a field section that have the same field name into one field line, without changing the semantics of the message, by appending each subsequent field line value to the initial field line value in order, separated by a comma (\",\") and optional whitespace (OWS, defined in Section 5.6.3)."],
+    text := "When the application returns an Array of String values for a response header other than Set-Cookie, the server delivers every value, either as multiple field lines or comma-joined." }
 
 def protocolUpgrade : Requirement :=
   { id := "RACK-RESPONSE-PROTOCOL-UPGRADE", category := .rack, level := .should,
@@ -1593,6 +1660,16 @@ def all : List Requirement :=
    fullHijack,
    partialHijack,
    responseFinished,
+   responseFinishedOrder,
+   responseFinishedError,
+   earlyHintsPayload,
+   inputRead,
+   inputGets,
+   inputEach,
+   inputClose,
+   errorsWritable,
+   bodyToPath,
+   responseArrayHeaders,
    protocolUpgrade,
    preconditionFields,
    secVersionMajor,

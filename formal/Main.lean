@@ -94,10 +94,16 @@ def responseExpectJson (e : ResponseExpect) : Json :=
   Json.mkObj [
     ("status", toJson e.status),
     ("content", match e.content with
-      | .none => "none" | .application => "application" | .tunnel => "tunnel" | .verbatim => "verbatim"),
+      | .none => "none" | .application => "application" | .tunnel => "tunnel"
+      | .verbatim => "verbatim" | .serverError => "server_error"),
     ("content_requirement", e.contentRequirement.id),
     ("headers", Json.arr (e.headers.map fun (n, v) => Json.arr #[hex n, hex v]).toArray),
     ("headers_requirement", e.headersRequirement.id),
+    ("joinable_headers", Json.arr (e.joinableHeaders.map hex).toArray),
+    ("multi_header_requirement", optReq e.multiHeaderRequirement),
+    ("early_hints", Json.arr (e.earlyHints.map fun hs =>
+      Json.arr (hs.map fun (n, v) => Json.arr #[hex n, hex v]).toArray).toArray),
+    ("early_hints_requirement", optReq e.earlyHintsRequirement),
     ("forbidden", Json.arr (e.forbidden.map fun (n, r) =>
       Json.mkObj [("name", hex n), ("requirement", r.id)]).toArray),
     ("length_of_application_body", optReq e.lengthOfApplicationBody),
@@ -187,8 +193,13 @@ def specOne (r : Json) : Except String ResponseSpec := do
   let bodyKind : BodyKind :=
     match (r.getObjValAs? String "body_kind").toOption.getD "array" with
     | "enumerable" => .enumerable | "each_and_call" => .eachAndCall | "streaming" => .streaming
-    | "hijack_full" => .hijackFull | "hijack_partial" => .hijackPartial | _ => .array
+    | "to_path" => .toPath | "hijack_full" => .hijackFull | "hijack_partial" => .hijackPartial | _ => .array
+  let inputMode : InputMode :=
+    match (r.getObjValAs? String "input_mode").toOption.getD "read" with
+    | "read_length" => .readLength | "gets" => .gets | "each" => .each | "close" => .close | _ => .read
   let responseFinished := (r.getObjValAs? Bool "response_finished").toOption.getD false
+  let raiseError := (r.getObjValAs? Bool "raise_error").toOption.getD false
+  let writeErrors := (r.getObjValAs? Bool "write_errors").toOption.getD false
   let protocol := ((r.getObjValAs? String "protocol").toOption.bind fromHex)
   let headers ← match r.getObjValAs? (Array (Array String)) "headers" with
     | .ok hs => hs.toList.mapM fun pair =>
@@ -199,9 +210,24 @@ def specOne (r : Json) : Except String ResponseSpec := do
         | _, _ => .error "respond.headers must be hexadecimal"
       | _ => .error "respond.headers entries must be [name, value]"
     | .error _ => .ok []
+  let earlyHints ← match r.getObjVal? "early_hints" with
+    | .error _ => .ok []
+    | .ok .null => .ok []
+    | .ok j =>
+      match fromJson? (α := Array (Array (Array String))) j with
+      | .ok calls => calls.toList.mapM fun fields =>
+        fields.toList.mapM fun pair =>
+          match pair.toList with
+          | [n, v] =>
+            match fromHex n, fromHex v with
+            | some n, some v => .ok (n.map lower, v)
+            | _, _ => .error "respond.early_hints must be hexadecimal"
+          | _ => .error "respond.early_hints entries must be [name, value]"
+      | .error _ => .error "respond.early_hints must be a list of header lists"
   let bodyLength := ((r.getObjValAs? String "body").toOption.bind fromHex).map (·.length)
   .ok { status := status, headers := headers, readsBody := readsBody, bodyKind := bodyKind,
-        responseFinished := responseFinished, protocol := protocol, bodyLength := bodyLength }
+        responseFinished := responseFinished, raiseError := raiseError, writeErrors := writeErrors,
+        inputMode := inputMode, earlyHints := earlyHints, protocol := protocol, bodyLength := bodyLength }
 
 /-- Read the optional response directive: one response, or a list the
 application gives the requests on the connection in turn. -/

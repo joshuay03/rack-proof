@@ -137,8 +137,20 @@ module RackProof
       "hijack-preamble" => "writes a line of its own before handing the connection to a hijacking application",
       "partial-sends-body" => "sends the body as well as what the rack.hijack callable writes",
       "finished-not-called" => "never calls the rack.response_finished callables",
+      "finished-fifo" => "calls rack.response_finished callables in registration (FIFO) order instead of reverse (LIFO) order",
+      "finished-not-called-on-error" => "does not call rack.response_finished callables when the application raises an exception",
       "early-hints-to-1.0" => "sends 103 (Early Hints) to an HTTP/1.0 client",
       "early-hints-length" => "puts a Content-Length field in a 103 (Early Hints) response",
+      "early-hints-drops-header" => "drops the hinted header fields from 103 (Early Hints) responses",
+      "input-read-ignores-length" => "ignores the length argument to rack.input.read(length)",
+      "input-read-ignores-buffer" => "returns a new String instead of populating and returning buffer in rack.input.read(length, buffer)",
+      "input-gets-whole-body" => "returns the entire remaining body from rack.input.gets instead of reading line by line",
+      "input-each-non-string" => "yields a non-String value from rack.input.each",
+      "input-no-close" => "provides a rack.input that does not implement close",
+      "broken-rack-errors" => "provides a rack.errors whose write method raises an error",
+      "to-path-sends-path" => "sends the path string from to_path instead of the file contents",
+      "to-path-no-close" => "does not call close on a body after reading it via to_path",
+      "last-response-header-wins" => "sends only the last element of a non-Set-Cookie Array response header value",
       "ignore-rack-protocol" => "does not switch protocols when the application asks to with rack.protocol",
       "drop-if-none-match" => "drops If-None-Match from the environment",
       "accept-version-major" => "delivers requests with an HTTP major version other than 1",
@@ -187,6 +199,53 @@ module RackProof
         result = super
         length && result.nil? ? +"" : result
       end
+    end
+
+    # A rack.input whose read(length) ignores length and returns the whole body.
+    class IgnoresLengthInput < StringIO
+      def read(length = nil, buffer = nil)
+        return nil if length && eof?
+        return super(nil, buffer) if length && !buffer.nil?
+        return super(nil) if length
+
+        super
+      end
+    end
+
+    # A rack.input whose read(length, buffer) returns a new String instead of buffer.
+    class IgnoresBufferInput < StringIO
+      def read(length = nil, buffer = nil)
+        return super(length) if buffer
+
+        super
+      end
+    end
+
+    # A rack.input whose gets returns the whole remaining body instead of one line.
+    class WholeBodyGetsInput < StringIO
+      def gets
+        eof? ? nil : read
+      end
+    end
+
+    # A rack.input whose each yields a non-String value.
+    class NonStringEachInput < StringIO
+      def each
+        data = read
+        yield data.bytesize unless data.empty?
+      end
+    end
+
+    # A rack.input that does not implement close.
+    class NoCloseInput < StringIO
+      undef_method :close
+    end
+
+    # A rack.errors that responds to puts/write/flush but raises on write.
+    class BrokenErrorStream
+      def puts(_msg) = nil
+      def write(_str) = raise(IOError, "broken error stream")
+      def flush = nil
     end
 
     TCHAR = "!#$%&'*+\\-.^_`|~0-9A-Za-z"
@@ -345,7 +404,7 @@ module RackProof
       env["rack.early_hints"] = lambda do |hints|
         next if env["SERVER_PROTOCOL"] != "HTTP/1.1" && !mutant?("early-hints-to-1.0")
 
-        lines = hints.flat_map { |name, value| Array(value).map { |v| "#{name}: #{v}\r\n" } }.join
+        lines = mutant?("early-hints-drops-header") ? "" : hints.flat_map { |name, value| Array(value).map { |v| "#{name}: #{v}\r\n" } }.join
         lines += "content-length: 0\r\n" if mutant?("early-hints-length")
         status_line = mutant?("early-hints-no-reason-space") ? "HTTP/1.1 103" : "HTTP/1.1 103 Early Hints"
         client.write("#{status_line}\r\n#{lines}\r\n")
@@ -356,22 +415,36 @@ module RackProof
         client.write(refused)
         return false
       end
-      status, headers, response_body = @app.call(env)
-      if @hijacked
-        # The application owns the connection now (full hijack).
-        return false
-      end
-      # A defective server that leaves an unread body in the stream.
-      @buffer = body + @buffer if mutant?("unread-body-desync") && env["rack.input"].pos.zero? && !framing[:chunked]
-      persist = persistent?(env, framing)
-      # A refused CONNECT may be followed by tunnel octets (RFC 9931 §8).
-      persist = false if env["REQUEST_METHOD"] == "CONNECT" && !status.between?(200, 299) && !mutant?("connect-keep-open")
-      return false if hijack_partially(client, status, headers, response_body)
-      return false if switch_protocols(client, env, headers, response_body)
+      status = headers = response_body = app_error = nil
+      begin
+        status, headers, response_body = @app.call(env)
+        if @hijacked
+          # The application owns the connection now (full hijack).
+          return false
+        end
+        # A defective server that leaves an unread body in the stream.
+        if mutant?("unread-body-desync") && !framing[:chunked] &&
+           env["rack.input"].respond_to?(:pos) && !env["rack.input"].closed? && env["rack.input"].pos.zero?
+          @buffer = body + @buffer
+        end
+        persist = persistent?(env, framing)
+        # A refused CONNECT may be followed by tunnel octets (RFC 9931 §8).
+        persist = false if env["REQUEST_METHOD"] == "CONNECT" && !status.between?(200, 299) && !mutant?("connect-keep-open")
+        return false if hijack_partially(client, status, headers, response_body)
+        return false if switch_protocols(client, env, headers, response_body)
 
-      write_response(client, env, status, headers, response_body, persist)
-      finished.each { |callable| callable.call(env, status, headers, nil) } unless mutant?("finished-not-called")
-      persist
+        write_response(client, env, status, headers, response_body, persist)
+        persist
+      rescue StandardError => e
+        app_error = e
+        client.write(error_response(500, "Internal Server Error"))
+        false
+      ensure
+        unless @hijacked || mutant?("finished-not-called") || (app_error && mutant?("finished-not-called-on-error"))
+          iter = mutant?("finished-fifo") ? :each : :reverse_each
+          finished.public_send(iter) { |callable| callable.call(env, status, headers, app_error) }
+        end
+      end
     end
 
     # Answer Expect: 100-continue before waiting for content the client
@@ -414,6 +487,11 @@ module RackProof
 
     def input_for(body)
       return EmptyAtEofInput.new(body) if mutant?("input-eof-empty")
+      return IgnoresLengthInput.new(body) if mutant?("input-read-ignores-length")
+      return IgnoresBufferInput.new(body) if mutant?("input-read-ignores-buffer")
+      return WholeBodyGetsInput.new(body) if mutant?("input-gets-whole-body")
+      return NonStringEachInput.new(body) if mutant?("input-each-non-string")
+      return NoCloseInput.new(body) if mutant?("input-no-close")
       return StringIO.new(body.dup.force_encoding(Encoding::UTF_8)) if mutant?("text-input")
 
       StringIO.new(body)
@@ -431,7 +509,11 @@ module RackProof
 
     def write_response(client, env, status, headers, response_body, persist)
       content = String.new(encoding: Encoding::BINARY)
-      if response_body.respond_to?(:each) && !(mutant?("call-before-each") && response_body.respond_to?(:call))
+      used_to_path = false
+      if response_body.respond_to?(:to_path) && (path = response_body.to_path)
+        used_to_path = true
+        content << (mutant?("to-path-sends-path") ? path.b : File.binread(path))
+      elsif response_body.respond_to?(:each) && !(mutant?("call-before-each") && response_body.respond_to?(:call))
         response_body.each { |part| content << part.b }
         response_body.each { |part| part } if mutant?("each-twice")
       elsif response_body.respond_to?(:call)
@@ -440,7 +522,8 @@ module RackProof
         response_body.call(Stream.new) if mutant?("call-twice")
         content << stream.out
       end
-      response_body.close if response_body.respond_to?(:close) && !mutant?("no-body-close")
+      close_body = !mutant?("no-body-close") && !(used_to_path && mutant?("to-path-no-close"))
+      response_body.close if response_body.respond_to?(:close) && close_body
       response_body.each { |part| part } if mutant?("each-after-close") && response_body.respond_to?(:each)
       head_request = env["REQUEST_METHOD"] == "HEAD"
       no_content = head_request || status == 204 || status == 304 || status < 200
@@ -454,6 +537,8 @@ module RackProof
       lines = headers.flat_map do |name, value|
         if mutant?("fold-set-cookie") && name.casecmp?("set-cookie") && value.is_a?(Array)
           ["#{name}: #{value.join(", ")}\r\n"]
+        elsif mutant?("last-response-header-wins") && !name.casecmp?("set-cookie") && value.is_a?(Array)
+          ["#{name}: #{value.last}\r\n"]
         else
           Array(value).map { |v| "#{name}: #{v}\r\n" }
         end
@@ -957,7 +1042,9 @@ module RackProof
       end
       env["HTTP_HOST"] = @authority if @authority && !mutant?("host-header-over-target")
       env.delete("HTTP_IF_NONE_MATCH") if mutant?("drop-if-none-match")
-      env["rack.errors"] = $stderr unless mutant?("no-rack-errors")
+      unless mutant?("no-rack-errors")
+        env["rack.errors"] = mutant?("broken-rack-errors") ? BrokenErrorStream.new : $stderr
+      end
       if (upgrade = env["HTTP_UPGRADE"]) && (minor == "1" || mutant?("upgrade-in-1.0"))
         tokens = upgrade.split(",").map(&:strip).reject(&:empty?)
         env["rack.protocol"] = mutant?("protocol-string") ? upgrade : tokens

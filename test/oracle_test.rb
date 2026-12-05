@@ -215,6 +215,37 @@ class OracleTest < Minitest::Test
     assert_equal "HTTP-NO-1XX-TO-1.0", expected.no_interim
   end
 
+  def test_early_hints_and_multi_value_headers_are_modeled_in_response_expectation
+    respond = RackProof::Response.new(
+      status: 200,
+      headers: [%w[content-type text/html], %w[x-multi one], %w[x-multi two], %w[set-cookie a=1], %w[set-cookie b=2]],
+      body: "ok",
+      early_hints: [[["link", "</app.css>; rel=preload; as=style"]]]
+    )
+    verdict = oracle.judge(crlf("GET / HTTP/1.1\nHost: a\n\n"), respond: respond)
+    expected = verdict.expected_response
+
+    assert_equal ["x-multi"], expected.joinable_headers
+    assert_equal "RACK-RESPONSE-ARRAY-HEADERS", expected.multi_header_requirement
+    assert_equal [[["link", "</app.css>; rel=preload; as=style"]]], expected.early_hints
+    assert_equal "RACK-EARLY-HINTS-PAYLOAD", expected.early_hints_requirement
+  end
+
+  def test_input_modes_and_response_finished_error_emit_rack_facts
+    req = crlf("POST / HTTP/1.1\nHost: a\nContent-Length: 18\n\n") + "line1\nline2\r\nline3"
+    gets_verdict = oracle.judge(req, respond: RackProof::Response.new(input_mode: "gets")).leaves.find(&:accept?)
+    gets_fact = gets_verdict.facts.find { |f| f.key == "rack.input.gets" }
+    assert_equal ["ok:3"], gets_fact.values
+    assert_equal "RACK-INPUT-GETS", gets_fact.requirement
+
+    err_verdict = oracle.judge(crlf("GET / HTTP/1.1\nHost: a\n\n"),
+                               respond: RackProof::Response.new(response_finished: true, raise_error: true))
+    assert_equal :server_error, err_verdict.expected_response.content
+    assert_equal 500, err_verdict.expected_response.status
+    assert_equal ["exception,exception"], err_verdict.facts.find { |f| f.key == "response_finished.error" }.values
+    assert_equal ["second,first"], err_verdict.facts.find { |f| f.key == "response_finished.order" }.values
+  end
+
   def test_generation_is_reproducible
     again = RackProof::Generator.new(seed: SEED).take(GENERATED.length)
 
