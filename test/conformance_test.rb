@@ -169,7 +169,15 @@ class ConformanceTest < Minitest::Test
     "absolute-host-mismatch" => "SEC-ABSOLUTE-URI-HOST-MISMATCH",
     "method-content" => "SEC-METHOD-CONTENT",
     "forbidden-trailer" => "SEC-TRAILER-FORBIDDEN",
-    "oversized-request" => "SEC-OVERSIZED-REQUEST"
+    "oversized-request" => "SEC-OVERSIZED-REQUEST",
+    "duplicate-request-chunked" => "HTTP-TRANSFER-ENCODING-NOT-CHUNKED",
+    "bad-te-syntax" => "HTTP-TRANSFER-ENCODING-NOT-CHUNKED",
+    "connect-port-overflow" => "HTTP-CONNECT-PORT",
+    "bad-userinfo" => "RACK-PATH-INFO-FORM",
+    "early-hints-no-reason-space" => "HTTP-RESPONSE-SYNTAX",
+    "wrong-weekday-date" => "HTTP-RESPONSE-DATE-FORMAT",
+    "truncated-response-cl" => "HTTP-RESPONSE-SYNTAX",
+    "trailer-ctl" => "SEC-FIELD-VALUE-CONTROL"
   }.freeze
 
   def test_every_mutation_has_an_expected_requirement

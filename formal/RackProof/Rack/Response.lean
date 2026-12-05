@@ -208,10 +208,43 @@ def readChunks : Nat → Bytes → Bytes → Bool → ChunkedContent
           readChunks fuel (acc ++ rest.take n) (rest.drop (n + 2)) (strict && ok)
         else ⟨acc ++ rest.take n, [], false, false⟩
 
+/-- The octets remaining after a complete chunked body, or `none` if the
+chunked framing did not finish cleanly. Kept separate from `readChunks` so
+`readChunks_stable` and `readChunks_complete` remain unchanged. -/
+def readChunksRest : Nat → Bytes → Option Bytes
+  | 0, _ => none
+  | fuel + 1, bs =>
+    match bs.findIdx? (· = 10) with
+    | none => none
+    | some i =>
+      let raw := bs.take i
+      let rest := bs.drop (i + 1)
+      let line := if raw.getLast? = some 13 then raw.dropLast else raw
+      let digits := line.takeWhile isHexDigit
+      if digits = [] then none
+      else
+        let n := digits.foldl (fun n b => n * 16 + (hexValue b).getD 0) 0
+        if n = 0 then
+          match headLines (rest.length + 1) rest [] with
+          | none => none
+          | some (_, after) => some after
+        else if (rest.drop n).take 2 = [13, 10] then
+          readChunksRest fuel (rest.drop (n + 2))
+        else none
+
 /-! ## Dates -/
 
 def monthNames : List String := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 def dayNames : List String := ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+def isLeapYear (y : Nat) : Bool :=
+  (y % 4 == 0 && y % 100 != 0) || y % 400 == 0
+
+def daysInMonth (y m : Nat) : Nat :=
+  match m with
+  | 2 => if isLeapYear y then 29 else 28
+  | 4 | 6 | 9 | 11 => 30
+  | _ => 31
 
 /-- Days from 1970-01-01 to the given civil date (proleptic Gregorian). -/
 def daysFromCivil (y m d : Nat) : Int :=
@@ -223,23 +256,30 @@ def daysFromCivil (y m d : Nat) : Int :=
   let doe := yoe * 365 + yoe / 4 - yoe / 100 + doy
   era * 146097 + doe - 719468
 
-/-- An `IMF-fixdate` (RFC 9110 §5.6.7), as seconds since 1970-01-01. -/
+/-- An `IMF-fixdate` (RFC 9110 §5.6.7), as seconds since 1970-01-01. Validates
+calendar days per month (including leap years) and that `day-name` matches the
+date's actual day of the week (1970-01-01 was Thursday). -/
 def imfFixdate (v : Bytes) : Option Int :=
   match v with
   | [d1, d2, d3, 44, 32, a, b, 32, m1, m2, m3, 32, y1, y2, y3, y4, 32, h1, h2, 58, n1, n2, 58, s1, s2, 32, 71, 77, 84] =>
     let digits := [a, b, y1, y2, y3, y4, h1, h2, n1, n2, s1, s2]
-    match monthNames.findIdx? (ascii · = [m1, m2, m3]) with
-    | some mi =>
-      if digits.all isDigit ∧ dayNames.any (ascii · = [d1, d2, d3]) then
+    match monthNames.findIdx? (ascii · = [m1, m2, m3]), dayNames.findIdx? (ascii · = [d1, d2, d3]) with
+    | some mi, some di =>
+      if digits.all isDigit then
+        let year := digitsValue [y1, y2, y3, y4]
+        let month := mi + 1
         let day := digitsValue [a, b]
         let hour := digitsValue [h1, h2]
         let minute := digitsValue [n1, n2]
         let second := digitsValue [s1, s2]
-        if 1 ≤ day ∧ day ≤ 31 ∧ hour ≤ 23 ∧ minute ≤ 59 ∧ second ≤ 60 then
-          some (daysFromCivil (digitsValue [y1, y2, y3, y4]) (mi + 1) day * 86400 + hour * 3600 + minute * 60 + second)
+        if 1 ≤ day ∧ day ≤ daysInMonth year month ∧ hour ≤ 23 ∧ minute ≤ 59 ∧ second ≤ 60 then
+          let days := daysFromCivil year month day
+          if ((days + 3).emod 7).toNat = di then
+            some (days * 86400 + hour * 3600 + minute * 60 + second)
+          else none
         else none
       else none
-    | none => none
+    | _, _ => none
   | _ => none
 
 /-! ## The rules -/
@@ -335,9 +375,10 @@ where
 
 /-- Judge one response as written. `w` is its head, `content` what the client
 received as its content (decoded), `chunked` the chunked framing if it was
-chunked, and `interim` the heads of the 1xx responses before it. -/
+chunked, `interim` the heads of the 1xx responses before it, and `trailing` any
+octets following the framed body within the response slice. -/
 def judgeWritten (ctx : ResponseContext) (interim : List Written) (w : Written) (content : Bytes)
-    (chunked : Option ChunkedContent) : List Violation :=
+    (chunked : Option ChunkedContent) (trailing : Bytes := []) : List Violation :=
   let req := ctx.request
   let status := w.status
   let isHead := req.any (·.line.method = ascii "HEAD")
@@ -366,10 +407,32 @@ def judgeWritten (ctx : ResponseContext) (interim : List Written) (w : Written) 
       (if l.head?.any isOWS then "a line of the header section starts with whitespace (a fold, or whitespace before the first field)"
        else "a line of the header section is not a field line") "field-name \":\" OWS field-value OWS CRLF" (showBytes (l.take 60))) ++
     (match chunked with
-     | some c => if c.strict ∧ c.wellFormed then [] else
-         [violation Req.respSyntax "the chunked content is not in the form RFC 9112 §7.1 lets a sender generate"
-           "chunk-size [ chunk-ext ] CRLF chunk-data CRLF, without whitespace" "a different framing"]
+     | some c =>
+       (if c.strict ∧ c.wellFormed then [] else
+          [violation Req.respSyntax "the chunked content is not in the form RFC 9112 §7.1 lets a sender generate"
+            "chunk-size [ chunk-ext ] CRLF chunk-data CRLF, without whitespace" "a different framing"]) ++
+       (if trailing ≠ [] then
+          [violation Req.respSyntax "trailing octets follow the end of the chunked response"
+            "no octets after the terminating empty line" (showBytes (trailing.take 60))]
+        else [])
      | none => []) ++
+    ((w.get "content-length").filterMap fun v =>
+      if (decimal? v).isSome then none
+      else some (violation Req.respSyntax "the response Content-Length is not a decimal number"
+        "1*DIGIT" (showBytes v))) ++
+    (if canHaveContent ∧ teMembers = [] then
+       match (w.get "content-length").head? >>= decimal? with
+       | some n =>
+         let actualLen := content.length + trailing.length
+         if actualLen < n then
+           [violation Req.respSyntax "the response body is shorter than Content-Length"
+             s!"{n} octets" s!"{actualLen} octets"]
+         else if actualLen > n then
+           [violation Req.respSyntax "the response body is longer than Content-Length"
+             s!"{n} octets" s!"{actualLen} octets"]
+         else []
+       | none => []
+     else []) ++
     ((generated.filter (·.name = ascii "content-type")).filterMap fun f =>
       if strictMediaType f.value then none
       else some (violation Req.respSyntax "the Content-Type the server generated is not a media type in strict form"
@@ -524,9 +587,22 @@ def judgeWritten (ctx : ResponseContext) (interim : List Written) (w : Written) 
       violation Req.resp304NoAddedMetadata s!"the server added {showBytes f.name} to a 304 response" "no added metadata" (showBytes f.name)
   let interims : List Violation :=
     interim.flatMap fun i =>
-      ["content-length", "transfer-encoding"].filterMap fun n =>
+      (match i.line with
+       | some l => if l.strict then [] else
+           [violation Req.respSyntax s!"a {i.status} interim response status line does not match the grammar"
+             "HTTP-version SP status-code SP reason-phrase CRLF" "a different status line"]
+       | none => [violation Req.respSyntax "an interim response does not start with a status line"
+             "HTTP-version SP status-code SP reason-phrase CRLF" "no status line"]) ++
+      (if i.bareLF then
+         [violation Req.respSyntax s!"a line of a {i.status} interim response ends in a bare LF" "CRLF" "LF"]
+       else []) ++
+      (i.badLines.map fun l => violation Req.respSyntax
+        (if l.head?.any isOWS then s!"a line of a {i.status} interim response starts with whitespace (a fold, or whitespace before the first field)"
+         else s!"a line of a {i.status} interim response is not a field line")
+        "field-name \":\" OWS field-value OWS CRLF" (showBytes (l.take 60))) ++
+      (["content-length", "transfer-encoding"].filterMap fun n =>
         if i.has n then some (violation Req.noContentStatus s!"a {i.status} response carries {n}" s!"no {n}" "present")
-        else none
+        else none)
   -- A refusal, or any response the server writes itself, is no more allowed
   -- a 1xx before it than a delivery is, when the request is HTTP/1.0.
   let interimTo10 : List Violation :=
@@ -568,16 +644,19 @@ where
           let te := w.listMembers "transfer-encoding"
           let none_ := w.status < 200 ∨ w.status = 204 ∨ w.status = 304 ∨ isHead ∨
             (isConnect ∧ 200 ≤ w.status ∧ w.status < 300)
-          let (content, chunked) :=
-            if none_ then ([], none)
+          let (content, chunked, trailing) :=
+            if none_ then ([], none, [])
             else if te.getLast? = some (ascii "chunked") then
               let c := readChunks (rest.length + 1) [] rest true
-              (c.content, some c)
-            else if te ≠ [] then (rest, none)
+              let extra := match readChunksRest (rest.length + 1) rest with
+                | some after => after
+                | none => []
+              (c.content, some c, extra)
+            else if te ≠ [] then (rest, none, [])
             else
               match (w.get "content-length").head? >>= decimal? with
-              | some n => (rest.take n, none)
-              | none => (rest, none)
-          judgeWritten ctx interim w content chunked
+              | some n => (rest.take n, none, rest.drop n)
+              | none => (rest, none, [])
+          judgeWritten ctx interim w content chunked trailing
 
 end RackProof.Rack

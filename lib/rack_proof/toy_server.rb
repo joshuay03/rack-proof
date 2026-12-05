@@ -150,6 +150,14 @@ module RackProof
       "method-content" => "delivers GET, HEAD, OPTIONS, or TRACE requests carrying a body",
       "forbidden-trailer" => "delivers a chunked request with a forbidden trailer field",
       "oversized-request" => "delivers requests exceeding the security policy size limits",
+      "duplicate-request-chunked" => "answers 501 instead of 400 when chunked is listed twice in Transfer-Encoding",
+      "bad-te-syntax" => "accepts Transfer-Encoding with trailing garbage after chunked",
+      "connect-port-overflow" => "delivers a CONNECT request with port 0 or above 65535",
+      "bad-userinfo" => "delivers an absolute-form target with two @ signs in authority",
+      "early-hints-no-reason-space" => "omits the space after the status code in a 103 Early Hints response",
+      "wrong-weekday-date" => "writes an IMF-fixdate Date with the wrong weekday name",
+      "truncated-response-cl" => "writes an error response shorter than its Content-Length",
+      "trailer-ctl" => "delivers a chunked request with a control octet in a trailer field value",
     }.freeze
 
     # The stream a Streaming Body writes to.
@@ -274,15 +282,20 @@ module RackProof
       # No response to HEAD carries content, an error included.
       content = mutant?("silent-400") || @head_request ? "" : "#{reason}\n"
       type = mutant?("untyped-400") ? "" : "content-type: text/plain\r\n"
+      declared = mutant?("truncated-response-cl") && !@head_request ? content.bytesize + 5 : content.bytesize
       "HTTP/1.1 #{status} #{reason}\r\n#{date_line}#{type}#{extra}" \
-        "content-length: #{content.bytesize}\r\nconnection: close\r\n\r\n#{content}"
+        "content-length: #{declared}\r\nconnection: close\r\n\r\n#{content}"
     end
+
+    NEXT_WEEKDAY = { "Mon" => "Tue", "Tue" => "Wed", "Wed" => "Thu", "Thu" => "Fri",
+                     "Fri" => "Sat", "Sat" => "Sun", "Sun" => "Mon" }.freeze
 
     def date_line
       return "" if mutant?("no-date")
 
       time = mutant?("stale-date") ? Time.now - 3600 : Time.now
       value = mutant?("asctime-date") ? time.utc.asctime : time.httpdate
+      value = value.sub(/\A(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/) { NEXT_WEEKDAY.fetch(Regexp.last_match(1)) } if mutant?("wrong-weekday-date")
       "date:#{mutant?("no-space-after-colon") ? "" : " "}#{value}\r\n"
     end
 
@@ -311,6 +324,7 @@ module RackProof
     # Handle one request. Returns whether the connection may stay open.
     def handle(client, head)
       @authority = nil
+      @authority_scheme = nil
       @scheme = nil
       env, framing = parse(head)
       continue_if_asked(client, env, framing)
@@ -333,7 +347,8 @@ module RackProof
 
         lines = hints.flat_map { |name, value| Array(value).map { |v| "#{name}: #{v}\r\n" } }.join
         lines += "content-length: 0\r\n" if mutant?("early-hints-length")
-        client.write("HTTP/1.1 103 Early Hints\r\n#{lines}\r\n")
+        status_line = mutant?("early-hints-no-reason-space") ? "HTTP/1.1 103" : "HTTP/1.1 103 Early Hints"
+        client.write("#{status_line}\r\n#{lines}\r\n")
       end
       @hijacked = false
       env.freeze if mutant?("frozen-env")
@@ -616,6 +631,7 @@ module RackProof
 
         name, value = line.split(":", 2)
         raise BadRequest unless value && name.match?(TOKEN)
+        raise BadRequest if value.match?(/[\x00-\x08\x0a-\x1f\x7f]/n) && !mutant?("trailer-ctl")
         if FORBIDDEN_TRAILERS.include?(name.downcase) && !mutant?("forbidden-trailer") && !mutant?("merge-trailers")
           raise BadRequest
         end
@@ -681,25 +697,46 @@ module RackProof
       raise BadRequest if target.match?(/[\x00-\x20\x7f]/n) && !mutant?("control-in-target")
       raise BadRequest if target.include?("#")
 
-      if (absolute = target.match(%r{\A(https?)://([^/?@]*@)?([^/?]+)(.*)\z}in))
+      if (absolute = target.match(%r{\A(https?)://(.*)\z}in))
         raise BadRequest if mutant?("reject-absolute-form")
-        raise BadRequest if absolute[3].start_with?(":") && !mutant?("accept-empty-host")
-        raise BadRequest if absolute[2] && !mutant?("deliver-userinfo")
 
-        absolute = [absolute[1], absolute[3], absolute[4]]
+        scheme = absolute[1]
+        rest = absolute[2]
+        authority = rest[/\A[^\/?#]*/n]
+        path = rest.byteslice(authority.bytesize..)
+        if authority.include?("@")
+          if mutant?("bad-userinfo")
+            hostport = authority.rpartition("@").last
+          else
+            userinfo, hostport = authority.split("@", 2)
+            raise BadRequest if hostport.include?("@")
+            raise BadRequest unless userinfo.match?(/\A(?:[A-Za-z0-9\-._~!$&'()*+,;=:]|%\h\h)*\z/n)
+            raise BadRequest unless mutant?("deliver-userinfo")
+          end
+        else
+          hostport = authority
+        end
+        raise BadRequest if (hostport.empty? || hostport.start_with?(":")) && !mutant?("accept-empty-host")
+        raise BadRequest unless valid_host?(hostport) || mutant?("accept-empty-host")
 
-        @scheme = absolute[0] if mutant?("scheme-from-target")
-        @authority = absolute[1]
-        path = absolute[2]
+        @scheme = scheme if mutant?("scheme-from-target")
+        @authority_scheme = scheme.downcase
+        @authority = hostport
         target = path.start_with?("/") ? path : "/#{path}" unless mutant?("absolute-form-raw")
       elsif method != "CONNECT" && target.match?(/\A[A-Za-z][A-Za-z0-9+.\-]*:/n) &&
-            !target.match?(/\A[A-Za-z0-9.\-]+:\d*\z/n)
+            !valid_connect_target?(target)
         # An absolute-form target for an origin the toy does not serve.
         raise Misdirected
       elsif target == "*"
         raise BadRequest unless method == "OPTIONS" || mutant?("deliver-asterisk")
       elsif method == "CONNECT"
-        raise BadRequest unless target.match?(mutant?("connect-any-port") ? /\A[A-Za-z0-9.\-]+:\d*\z/n : /\A[A-Za-z0-9.\-]+:\d+\z/n)
+        if mutant?("connect-any-port")
+          raise BadRequest unless target.match?(/\A(?:\[[^\]]+\]|[A-Za-z0-9.\-]+):\d*\z/n)
+        elsif mutant?("connect-port-overflow")
+          raise BadRequest unless target.match?(/\A(?:\[[^\]]+\]|[A-Za-z0-9.\-]+):\d+\z/n)
+        else
+          raise BadRequest unless valid_connect_target?(target)
+        end
       else
         # Origin-form: path and query of pchar, "/" and "?" (RFC 9112 §3.2.1).
         # The mutant lets control octets through this check too.
@@ -750,7 +787,8 @@ module RackProof
       raise BadRequest if hosts.length > 1 && !mutant?("duplicate-host")
       raise BadRequest if hosts.empty? && minor == "1" && !mutant?("no-host-check")
       raise BadRequest if hosts.length == 1 && !valid_host?(hosts.first) && !mutant?("host-not-validated")
-      if @authority && hosts.length == 1 && !@authority.casecmp?(hosts.first) &&
+      if @authority && hosts.length == 1 &&
+         normalize_authority(@authority_scheme, @authority) != normalize_authority(@authority_scheme, hosts.first) &&
          !%w[absolute-host-mismatch host-header-over-target absolute-form-raw scheme-from-target accept-empty-host].any? { |m| mutant?(m) }
         raise BadRequest
       end
@@ -769,16 +807,79 @@ module RackProof
         return { chunked: false, length: lengths.first.to_i, close: false }
       end
       return { chunked: false, length: 0, close: false } if mutant?("ignore-transfer-coding") && codings.map(&:downcase) != ["chunked"] && minor == "1"
-      members = codings.flat_map { |c| c.split(",", -1) }.map(&:strip)
+      members = codings.flat_map { |c| split_list(c) }
       raise BadRequest if mutant?("strict-list") && members.any?(&:empty?)
 
       members = members.reject(&:empty?)
+      unless mutant?("bad-te-syntax")
+        raise BadRequest unless members.all? { |m| m.match?(TRANSFER_CODING) }
+      end
       names = members.map { |m| m[/\A[#{TCHAR}]*/n].downcase }
       raise BadRequest unless names.last == "chunked" && minor == "1" && (lengths.empty? || mutant?("deliver-te-and-cl"))
-      raise BadRequest if !members.last.match?(TOKEN) && !mutant?("deliver-chunked-params")
+      raise BadRequest if names.count("chunked") > 1 && !mutant?("duplicate-request-chunked")
+      raise BadRequest if !members.last.match?(TOKEN) && !mutant?("deliver-chunked-params") && !mutant?("bad-te-syntax")
       raise(mutant?("unknown-coding-400") ? BadRequest : NotImplemented) if names.length > 1
 
       { chunked: true, length: nil, close: !lengths.empty? }
+    end
+
+    TRANSFER_CODING = /\A[#{TCHAR}]+(?:[ \t]*;[ \t]*[#{TCHAR}]+[ \t]*=[ \t]*(?:[#{TCHAR}]+|"(?:[^"\\\x00-\x08\x0a-\x1f\x7f]|\\[\t \x21-\x7e\x80-\xff])*"))*\z/n
+
+    # Split on commas outside RFC 9110 §5.6.4 quoted-strings and trim OWS.
+    def split_list(value)
+      out = []
+      cur = String.new(encoding: Encoding::BINARY)
+      in_quote = false
+      escaped = false
+      value.each_byte do |b|
+        if in_quote
+          cur << b
+          if escaped
+            escaped = false
+          elsif b == 92
+            escaped = true
+          elsif b == 34
+            in_quote = false
+          end
+        elsif b == 44
+          out << cur.sub(/\A[ \t]+/n, "").sub(/[ \t]+\z/n, "")
+          cur = String.new(encoding: Encoding::BINARY)
+        else
+          in_quote = true if b == 34
+          cur << b
+        end
+      end
+      out << cur.sub(/\A[ \t]+/n, "").sub(/[ \t]+\z/n, "")
+      out
+    end
+
+    def valid_connect_target?(target)
+      if target.start_with?("[")
+        m = target.match(/\A\[([^\]]+)\]:(\d+)\z/n)
+        return false unless m && ip_literal?(m[1])
+
+        m[2].to_i.between?(1, 65_535)
+      else
+        m = target.match(/\A([^:]+):(\d+)\z/n)
+        return false unless m && !m[1].empty? && m[1].match?(REG_NAME)
+
+        m[2].to_i.between?(1, 65_535)
+      end
+    end
+
+    def normalize_authority(scheme, value)
+      lowered = value.downcase
+      default_port = scheme == "https" ? "443" : "80"
+      if lowered.start_with?("[")
+        m = lowered.match(/\A(\[[^\]]+\])(?::(\d*))?\z/n)
+        return lowered unless m
+
+        port = m[2]
+        port.nil? || port.empty? || port == default_port ? m[1] : lowered
+      else
+        host, port = lowered.split(":", 2)
+        port.nil? || port.empty? || port == default_port ? host : lowered
+      end
     end
 
     H16 = /\A\h{1,4}\z/n
