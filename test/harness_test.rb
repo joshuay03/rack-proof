@@ -955,4 +955,139 @@ class HarnessTest < Minitest::Test
                                      respond: RackProof::Response.new(input_mode: "close", reads_body: false))
     assert_equal "ok", close_facts["rack.input.close"]
   end
+
+  def test_te_negotiation_checks_advertised_transfer_codings
+    respond = RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "ok")
+    chunked = lambda do |te_header|
+      "HTTP/1.1 200 OK\r\ndate: #{Time.now.httpdate}\r\ncontent-type: text/plain\r\n" \
+        "transfer-encoding: #{te_header}\r\n\r\n2\r\nok\r\n0\r\n\r\n"
+    end
+    check_te = lambda do |req, raw, env_extra = {}|
+      input = crlf(req)
+      rec = record(GOOD_ENV.merge(env_extra))
+      verdict = oracle.judge(input, respond: respond)
+      c = RackProof::Checker.new(->(id) { oracle.requirements.fetch(id).level == :must },
+                                 input: input, respond: respond, judge_response: oracle.method(:check_response))
+      c.check(verdict, exchange(raw, closed: true), [rec]).first.map(&:requirement)
+    end
+
+    assert_includes check_te.call("GET /p?q HTTP/1.1\nHost: h\n\n", chunked.call("gzip, chunked")),
+                    "HTTP-RESPONSE-TE-NEGOTIATED"
+    assert_includes check_te.call("GET /p?q HTTP/1.1\nHost: h\nConnection: TE\nTE: trailers\n\n",
+                                  chunked.call("gzip, chunked"), "HTTP_CONNECTION" => "TE", "HTTP_TE" => "trailers"),
+                    "HTTP-RESPONSE-TE-NEGOTIATED"
+    assert_includes check_te.call("GET /p?q HTTP/1.1\nHost: h\nConnection: TE\nTE: gzip;q=0\n\n",
+                                  chunked.call("gzip, chunked"), "HTTP_CONNECTION" => "TE", "HTTP_TE" => "gzip;q=0"),
+                    "HTTP-RESPONSE-TE-NEGOTIATED"
+    refute_includes check_te.call("GET /p?q HTTP/1.1\nHost: h\nConnection: TE\nTE: gzip;q=0.5\n\n",
+                                  chunked.call("gzip, chunked"), "HTTP_CONNECTION" => "TE", "HTTP_TE" => "gzip;q=0.5"),
+                    "HTTP-RESPONSE-TE-NEGOTIATED"
+    refute_includes check_te.call("GET /p?q HTTP/1.1\nHost: h\nConnection: TE\nTE: gzip\n\n",
+                                  chunked.call("x-gzip, chunked"), "HTTP_CONNECTION" => "TE", "HTTP_TE" => "gzip"),
+                    "HTTP-RESPONSE-TE-NEGOTIATED"
+    refute_includes check_te.call("GET /p?q HTTP/1.1\nHost: h\n\n", chunked.call("chunked")),
+                    "HTTP-RESPONSE-TE-NEGOTIATED"
+    with_te = dated(response(200, "ok", "content-type" => "text/plain", "te" => "trailers"))
+    assert_includes check_te.call("GET /p?q HTTP/1.1\nHost: h\n\n", with_te), "HTTP-RESPONSE-ROLE-ELEMENTS"
+  end
+
+  def test_expect_continue_verifies_100_or_early_final_response
+    head = "POST /p?q HTTP/1.1\r\nHost: h\r\nContent-Length: 5\r\nExpect: 100-continue\r\n\r\n"
+    input = head + "hello"
+    env = GOOD_ENV.merge("REQUEST_METHOD" => "POST", "CONTENT_LENGTH" => "5", "HTTP_EXPECT" => "100-continue")
+    rec_with_body = record(env, "hello")
+    rec_no_body = record(env, "")
+    verdict = oracle.judge(input)
+
+    run_wait = lambda do |raw, wait_bytes, records: [rec_with_body], closed: true, respond: nil|
+      v = respond ? oracle.judge(input, respond: respond) : verdict
+      ex = Exchange.new(raw: raw.b, closed: closed, timed_out: false, write_error: nil,
+                        waits: [[head.bytesize, wait_bytes.b]])
+      checker(input, respond: respond).check(v, ex, records).first.map(&:requirement)
+    end
+
+    ok_100 = "HTTP/1.1 100 Continue\r\n\r\n"
+    assert_empty run_wait.call(ok_100 + response(200, rec_with_body), ok_100)
+    assert_includes run_wait.call(response(200, rec_with_body), ""), "HTTP-EXPECT-CONTINUE"
+
+    wrong_102 = "HTTP/1.1 102 Processing\r\n\r\n"
+    assert_includes run_wait.call(wrong_102 + response(200, rec_with_body), wrong_102), "HTTP-EXPECT-CONTINUE"
+
+    assert_includes run_wait.call(ok_100, ok_100, closed: false), "HTTP-EXPECT-CONTINUE"
+
+    early_respond = RackProof::Response.new(status: 401,
+                                            headers: [%w[www-authenticate Basic\ realm="x"], %w[content-type text/plain]],
+                                            body: "denied", reads_body: false)
+    early_401_close = response(401, "denied", "www-authenticate" => 'Basic realm="x"',
+                                              "content-type" => "text/plain", "connection" => "close")
+    assert_empty run_wait.call(early_401_close, early_401_close, records: [rec_no_body], closed: true, respond: early_respond)
+
+    early_401_no_close = response(401, "denied", "www-authenticate" => 'Basic realm="x"',
+                                                 "content-type" => "text/plain")
+    assert_equal ["HTTP-CLOSE-ANNOUNCED"],
+                 run_wait.call(early_401_no_close, early_401_no_close, records: [rec_no_body], closed: true, respond: early_respond)
+  end
+
+  def test_206_and_416_response_rules
+    range_req = "GET /p?q HTTP/1.1\r\nHost: h\r\nRange: bytes=0-4\r\n\r\n"
+    env = GOOD_ENV.merge("HTTP_RANGE" => "bytes=0-4")
+    rec = record(env)
+    check_resp = lambda do |req, raw, respond, records = [rec]|
+      verdict = oracle.judge(req, respond: respond)
+      c = RackProof::Checker.new(->(id) { oracle.requirements.fetch(id).level == :must },
+                                 input: req, respond: respond, judge_response: oracle.method(:check_response))
+      c.check(verdict, exchange(raw, closed: true), records).first.map(&:requirement)
+    end
+
+    r206_single = RackProof::Response.new(status: 206, headers: [%w[content-type text/plain], %w[content-range bytes\ 0-4/10]], body: "hello")
+    assert_empty check_resp.call(range_req, dated(response(206, "hello", "content-type" => "text/plain", "content-range" => "bytes 0-4/10")), r206_single)
+
+    r206_multi = RackProof::Response.new(status: 206, headers: [%w[content-type multipart/byteranges;\ boundary=B]], body: "--B--")
+    assert_empty check_resp.call(range_req, dated(response(206, "--B--", "content-type" => "multipart/byteranges; boundary=B")), r206_multi)
+
+    r206_neither = RackProof::Response.new(status: 206, headers: [%w[content-type text/plain]], body: "hello")
+    assert_includes check_resp.call(range_req, dated(response(206, "hello", "content-type" => "text/plain")), r206_neither),
+                    "HTTP-RESPONSE-206-CONTENT-RANGE"
+
+    r206_both = RackProof::Response.new(status: 206, headers: [%w[content-type multipart/byteranges;\ boundary=B], %w[content-range bytes\ 0-4/10]], body: "--B--")
+    assert_includes check_resp.call(range_req, dated(response(206, "--B--", "content-type" => "multipart/byteranges; boundary=B", "content-range" => "bytes 0-4/10")), r206_both),
+                    "HTTP-RESPONSE-206-CONTENT-RANGE"
+
+    r416_ok = RackProof::Response.new(status: 416, headers: [%w[content-range bytes\ */10], %w[content-type text/plain]], body: "bad")
+    assert_empty check_resp.call(range_req, dated(response(416, "bad", "content-range" => "bytes */10", "content-type" => "text/plain")), r416_ok)
+
+    r416_missing = RackProof::Response.new(status: 416, headers: [%w[content-type text/plain]], body: "bad")
+    assert_includes check_resp.call(range_req, dated(response(416, "bad", "content-type" => "text/plain")), r416_missing),
+                    "HTTP-RESPONSE-416-CONTENT-RANGE"
+
+    r416_bad_cr = RackProof::Response.new(status: 416, headers: [%w[content-range bytes\ 0-4/10], %w[content-type text/plain]], body: "bad")
+    assert_includes check_resp.call(range_req, dated(response(416, "bad", "content-range" => "bytes 0-4/10", "content-type" => "text/plain")), r416_bad_cr),
+                    "HTTP-RESPONSE-416-CONTENT-RANGE"
+  end
+
+  def test_server_generated_301_trace_and_408_rules
+    bad_target = "GET /page#frag HTTP/1.1\r\nHost: h\r\n\r\n"
+    own_301_no_loc = "HTTP/1.1 301 Moved Permanently\r\ndate: #{Time.now.httpdate}\r\ncontent-type: text/plain\r\ncontent-length: 5\r\nconnection: close\r\n\r\nmoved"
+    assert_includes check_written(bad_target, own_301_no_loc, []), "HTTP-RESPONSE-301-LOCATION"
+    own_301_with_loc = own_301_no_loc.sub("\r\ncontent-type:", "\r\nlocation: /page\r\ncontent-type:")
+    refute_includes check_written(bad_target, own_301_with_loc, []), "HTTP-RESPONSE-301-LOCATION"
+
+    trace_req = "TRACE / HTTP/1.1\r\nHost: h\r\nCookie: secret=42\r\nAuthorization: Basic dXNlcjpwYXNz\r\n\r\n"
+    good_trace = "HTTP/1.1 200 OK\r\ndate: #{Time.now.httpdate}\r\ncontent-type: message/http\r\ncontent-length: 27\r\nconnection: close\r\n\r\nTRACE / HTTP/1.1\r\nHost: h\r\n"
+    assert_empty check_written(trace_req, good_trace, [])
+    bad_type_trace = good_trace.sub("message/http", "text/plain")
+    assert_includes check_written(trace_req, bad_type_trace, []), "HTTP-TRACE-LOOPBACK"
+    leaked_cookie_body = "TRACE / HTTP/1.1\r\nHost: h\r\nCookie: secret=42\r\n"
+    leaked_trace = "HTTP/1.1 200 OK\r\ndate: #{Time.now.httpdate}\r\ncontent-type: message/http\r\ncontent-length: #{leaked_cookie_body.bytesize}\r\nconnection: close\r\n\r\n#{leaked_cookie_body}"
+    assert_includes check_written(trace_req, leaked_trace, []), "HTTP-TRACE-LOOPBACK"
+    set_cookie_trace = good_trace.sub("\r\ncontent-length:", "\r\nset-cookie: a=1\r\ncontent-length:")
+    assert_includes check_written(trace_req, set_cookie_trace, []), "HTTP-TRACE-LOOPBACK"
+
+    incomplete_req = "GET / HTTP/1.1\r\nHost: h\r\n"
+    good_408 = "HTTP/1.1 408 Request Timeout\r\ndate: #{Time.now.httpdate}\r\ncontent-type: text/plain\r\ncontent-length: 7\r\nconnection: close\r\n\r\ntimeout"
+    assert_empty check_written(incomplete_req, good_408, [], closed: true)
+    assert_includes check_written(incomplete_req, good_408, [], closed: false), "HTTP-RESPONSE-408-CLOSE"
+    no_close_408 = good_408.sub("connection: close\r\n", "")
+    assert_includes check_written(incomplete_req, no_close_408, [], closed: true), "HTTP-RESPONSE-408-CLOSE"
+  end
 end

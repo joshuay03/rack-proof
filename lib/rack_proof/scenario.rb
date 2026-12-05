@@ -42,7 +42,11 @@ module RackProof
 
   # One write, or several separated by pauses, after which the client may wait
   # for a response before going on. +parts+ are [octets, pause in seconds].
-  Step = Data.define(:parts, :wait_for_response) do
+  # +stop_on_final+ stops sending subsequent steps if a complete final response
+  # arrives during the wait (e.g., an early final response to Expect: 100-continue).
+  Step = Data.define(:parts, :wait_for_response, :stop_on_final) do
+    def initialize(parts:, wait_for_response: false, stop_on_final: false) = super
+
     def octets = parts.map(&:first).join.b
   end
 
@@ -57,7 +61,9 @@ module RackProof
   Scenario = Data.define(:id, :input, :splits, :description, :expect, :steps, :respond, :half_close) do
     def initialize(id:, input: nil, splits: [], description: nil, expect: nil, steps: nil, respond: nil,
                    half_close: false)
-      steps = steps&.map { |s| s.is_a?(Step) ? s : Step.new(parts: s.fetch(:parts), wait_for_response: s.fetch(:wait_for_response, false)) }
+      steps = steps&.map do |s|
+        s.is_a?(Step) ? s : Step.new(parts: s.fetch(:parts), wait_for_response: s.fetch(:wait_for_response, false), stop_on_final: s.fetch(:stop_on_final, false))
+      end
       input = steps ? steps.map(&:octets).join.b : input.b
       splits = steps ? [] : splits.map(&:to_i).select { |i| i.positive? && i < input.bytesize }.uniq.sort
       super(id: id, input: input, splits: splits, description: description, expect: expect, steps: steps,
@@ -108,7 +114,8 @@ module RackProof
               else
                 [[octets(step, "send"), step.fetch("pause_ms", 0) / 1000.0]]
               end
-      { parts: parts, wait_for_response: step.fetch("wait_for_response", false) }
+      { parts: parts, wait_for_response: step.fetch("wait_for_response", false),
+        stop_on_final: step.fetch("stop_on_final", false) }
     end
 
     # "respond" is one response, or a list the application gives the

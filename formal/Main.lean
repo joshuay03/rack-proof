@@ -115,6 +115,7 @@ def responseExpectJson (e : ResponseExpect) : Json :=
       | none => Json.null),
     ("version_requirement", Req.responseVersion.id),
     ("expect_continue", optReq e.expectContinue),
+    ("expect_continue_close_announced", optReq e.expectContinueCloseAnnounced),
     ("content_length_must_be", match e.contentLengthMustBe with
       | some (n, r) => Json.mkObj [("value", toJson n), ("requirement", r.id)]
       | none => Json.null),

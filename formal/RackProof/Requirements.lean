@@ -1505,6 +1505,57 @@ def preconditionFields : Requirement :=
        Quote.mk "RFC 9110" "13.1.5" "A server that receives an If-Range header field on a Range request MUST evaluate the condition per Section 13.2 prior to performing the method."],
     text := "A delivered request that carries If-Match, If-None-Match, If-Unmodified-Since or If-Range has HTTP_IF_MATCH, HTTP_IF_NONE_MATCH, HTTP_IF_UNMODIFIED_SINCE or HTTP_IF_RANGE in its environment. Under Rack the application is the part of the origin server that evaluates the condition, so the server must not drop the field; the value it holds is held to RACK-ENV-HTTP-FIELDS like any other field's." }
 
+def respTeNegotiated : Requirement :=
+  { id := "HTTP-RESPONSE-TE-NEGOTIATED", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9110" "10.1.4" "TE is also used within HTTP/1.1 to advise servers about which transfer codings the client is able to accept in a response. As of publication, only HTTP/1.1 uses transfer codings (see Section 7 of [HTTP/1.1]).",
+       Quote.mk "RFC 9112" "7.4" "The TE field (Section 10.1.4 of [HTTP]) is used in HTTP/1.1 to indicate what transfer codings, besides chunked, the client is willing to accept in the response and whether the client is willing to preserve trailer fields in a chunked transfer coding.",
+       Quote.mk "RFC 9112" "7.4" "If the TE field value is empty or if no TE field is present, the only acceptable transfer coding is chunked. A message with no transfer coding is always acceptable.",
+       Quote.mk "RFC 9112" "7.4" "When multiple transfer codings are acceptable, the client MAY rank the codings by preference using a case-insensitive \"q\" parameter (similar to the qvalues used in content negotiation fields; see Section 12.4.2 of [HTTP]). The rank value is a real number in the range 0 through 1, where 0.001 is the least preferred and 1 is the most preferred; a value of 0 means \"not acceptable\"."],
+    text := "A response applies a transfer coding other than chunked only if the request's TE field advertised that coding with a non-zero weight." }
+
+def resp206ContentRange : Requirement :=
+  { id := "HTTP-RESPONSE-206-CONTENT-RANGE", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9110" "15.3.7.1" "If a single part is being transferred, the server generating the 206 response MUST generate a Content-Range header field, describing what range of the selected representation is enclosed, and a content consisting of the range.",
+       Quote.mk "RFC 9110" "15.3.7.2" "If multiple parts are being transferred, the server generating the 206 response MUST generate \"multipart/byteranges\" content, as defined in Section 14.6, and a Content-Type header field containing the \"multipart/byteranges\" media type and its required boundary parameter. To avoid confusion with single-part responses, a server MUST NOT generate a Content-Range header field in the HTTP header section of a multiple part response (this field will be sent in each part instead)."],
+    text := "A 206 (Partial Content) response carries either a Content-Range header field (single part) or Content-Type: multipart/byteranges (multiple parts), and never both in its header section." }
+
+def resp206Fields : Requirement :=
+  { id := "HTTP-RESPONSE-206-FIELDS", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9110" "15.3.7" "A server that generates a 206 response MUST generate the following header fields, in addition to those required in the subsections below, if the field would have been sent in a 200 (OK) response to the same request: Date, Cache-Control, ETag, Expires, Content-Location, and Vary."],
+    text := "A 206 (Partial Content) response carries the application's fields and, after a 200 to a GET for the same target on the connection, repeats its Date, Cache-Control, ETag, Expires, Content-Location and Vary fields." }
+
+def resp416ContentRange : Requirement :=
+  { id := "HTTP-RESPONSE-416-CONTENT-RANGE", category := .http, level := .should,
+    quotes :=
+      [Quote.mk "RFC 9110" "15.5.17" "A server that generates a 416 response to a byte-range request SHOULD generate a Content-Range header field specifying the current length of the selected representation (Section 14.4).",
+       Quote.mk "RFC 9110" "14.4" "A server generating a 416 (Range Not Satisfiable) response to a byte-range request SHOULD send a Content-Range header field with an unsatisfied-range value, as in the following example: Content-Range: bytes */1234"],
+    text := "A 416 (Range Not Satisfiable) response to a byte-range request carries a Content-Range field with an unsatisfied-range value (bytes */complete-length)." }
+
+def resp301Location : Requirement :=
+  { id := "HTTP-RESPONSE-301-LOCATION", category := .http, level := .should,
+    quotes :=
+      [Quote.mk "RFC 9110" "15.4.2" "The server SHOULD generate a Location header field in the response containing a preferred URI reference for the new permanent URI."],
+    text := "A 301 (Moved Permanently) response the server writes itself carries a Location header field." }
+
+def traceLoopback : Requirement :=
+  { id := "HTTP-TRACE-LOOPBACK", category := .http, level := .should,
+    quotes :=
+      [Quote.mk "RFC 9110" "9.3.8" "The final recipient of the request SHOULD reflect the message received, excluding some fields described below, back to the client as the content of a 200 (OK) response. The \"message/http\" format (Section 10.1 of [HTTP/1.1]) is one way to do so.",
+       Quote.mk "RFC 9110" "9.3.8" "The final recipient of the request SHOULD exclude any request fields that are likely to contain sensitive data when that recipient generates the response content."],
+    text := "A TRACE request without content may be answered by the server itself with 200 (OK), delivered to the application, or refused. When the server answers TRACE itself with 200, the response should use Content-Type: message/http, send no Set-Cookie, and exclude sensitive request fields such as Authorization, Proxy-Authorization and Cookie from its content." }
+
+def resp408Close : Requirement :=
+  { id := "HTTP-RESPONSE-408-CLOSE", category := .http, level := .should,
+    quotes :=
+      [Quote.mk "RFC 9110" "15.5.9" "The 408 (Request Timeout) status code indicates that the server did not receive a complete request message within the time that it was prepared to wait.",
+       Quote.mk "RFC 9110" "15.5.9" "If the client has an outstanding request in transit, it MAY repeat that request. If the current connection is not usable (e.g., as it would be in HTTP/1.1 because request delimitation is lost), a new connection will be used.",
+       Quote.mk "RFC 9112" "8" "A server that receives an incomplete request message, usually due to a canceled request or a triggered timeout exception, MAY send an error response prior to closing the connection.",
+       Quote.mk "RFC 9112" "9.6" "A sender SHOULD send a Connection header field (Section 7.6.1 of [HTTP]) containing the \"close\" connection option when it intends to close a connection."],
+    text := "A 408 (Request Timeout) response the server writes itself carries the close connection option and closes the connection." }
+
 /-- Every requirement the oracle can cite. -/
 def all : List Requirement :=
   [fieldWsBeforeColon,
@@ -1672,6 +1723,13 @@ def all : List Requirement :=
    responseArrayHeaders,
    protocolUpgrade,
    preconditionFields,
+   respTeNegotiated,
+   resp206ContentRange,
+   resp206Fields,
+   resp416ContentRange,
+   resp301Location,
+   traceLoopback,
+   resp408Close,
    secVersionMajor,
    secObsFold,
    secFieldValueControl,

@@ -189,7 +189,17 @@ class ConformanceTest < Minitest::Test
     "early-hints-no-reason-space" => "HTTP-RESPONSE-SYNTAX",
     "wrong-weekday-date" => "HTTP-RESPONSE-DATE-FORMAT",
     "truncated-response-cl" => "HTTP-RESPONSE-SYNTAX",
-    "trailer-ctl" => "SEC-FIELD-VALUE-CONTROL"
+    "trailer-ctl" => "SEC-FIELD-VALUE-CONTROL",
+    "unsolicited-gzip-te" => "HTTP-RESPONSE-TE-NEGOTIATED",
+    "adds-te-response" => "HTTP-RESPONSE-ROLE-ELEMENTS",
+    "wrong-continue-status" => "HTTP-EXPECT-CONTINUE",
+    "206-drops-content-range" => "HTTP-RESPONSE-206-CONTENT-RANGE",
+    "206-drops-etag" => "HTTP-RESPONSE-206-FIELDS",
+    "416-drops-content-range" => "HTTP-RESPONSE-416-CONTENT-RANGE",
+    "own-301-no-location" => "HTTP-RESPONSE-301-LOCATION",
+    "own-trace-bad-type" => "HTTP-TRACE-LOOPBACK",
+    "own-trace-leaks-credentials" => "HTTP-TRACE-LOOPBACK",
+    "408-no-close" => "HTTP-RESPONSE-408-CLOSE"
   }.freeze
 
   def test_every_mutation_has_an_expected_requirement

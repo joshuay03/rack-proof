@@ -377,7 +377,12 @@ module RackProof
       expect = verdict.expected_response
       requirement = verdict.response_requirement
       unless response&.complete
-        return [Finding.new(requirement: requirement, message: response&.malformed ? "the response is malformed" : "no complete response arrived",
+        req = if expect.expect_continue && response&.interim&.any? { |i| i.status == 100 } && !@exchange.closed
+                expect.expect_continue
+              else
+                requirement
+              end
+        return [Finding.new(requirement: req, message: response&.malformed ? "the response is malformed" : "no complete response arrived",
                             expected: "a response with status #{expect.status}", observed: describe(response))]
       end
 
@@ -479,7 +484,7 @@ module RackProof
         missing = same.fetch("fields").select { |n| earlier.header?(n) && !response.header?(n) }
         unless missing.empty?
           findings << Finding.new(requirement: same.fetch("requirement"),
-                                  message: "the 304 lacks fields the 200 to the same request carried",
+                                  message: "the #{response.status} lacks fields the 200 to the same request carried",
                                   expected: missing.join(", "), observed: "(absent)")
         end
       end
@@ -493,11 +498,7 @@ module RackProof
         end
       end
       if expect.expect_continue && (wait = @exchange.waits.find { |sent, _| sent == @head_end })
-        unless wait.last
-          findings << Finding.new(requirement: expect.expect_continue,
-                                  message: "the server waited for the content before answering Expect: 100-continue",
-                                  expected: "100 (Continue) or a final response before the content", observed: "nothing")
-        end
+        findings.concat(expect_continue_findings(verdict, expect, response, wait.last))
       end
       if response.version != "HTTP/1.1"
         findings << Finding.new(requirement: expect.version_requirement, message: "the response version is not HTTP/1.1",
@@ -517,6 +518,43 @@ module RackProof
       values.any? do |line|
         line.split(",").map { |part| part.sub(/\A[ \t]+/n, "").sub(/[ \t]+\z/n, "") }.include?(value)
       end
+    end
+
+    # Verify what the server sent while the client held the body back for
+    # Expect: 100-continue (RFC 9110 §10.1.1): either a 100 (Continue) interim
+    # response or an immediate final status code.
+    def expect_continue_findings(verdict, expect, response, received)
+      raw = received.is_a?(String) ? received : (received ? "HTTP/1.1 100 Continue\r\n\r\n".b : "".b)
+      if raw.empty?
+        return [Finding.new(requirement: expect.expect_continue,
+                            message: "the server waited for the content before answering Expect: 100-continue",
+                            expected: "100 (Continue) or a final response before the content", observed: "nothing")]
+      end
+
+      parsed, = ResponseParser.parse(raw, 0, head: head_kind(verdict.request.method), closed: @exchange.closed)
+      return [] if parsed&.interim&.any? { |i| i.status == 100 }
+
+      if parsed&.complete && parsed.status && parsed.status >= 200
+        next_verdict = verdict.after&.kind == :next && verdict.continuations[verdict.after.offset]
+        has_next_request = next_verdict&.leaves&.any? { |l| l.accept? || l.reject? }
+        if @exchange.closed && !response.connection_options.include?("close") &&
+           expect.expect_continue_close_announced && !has_next_request
+          return [Finding.new(requirement: expect.expect_continue_close_announced,
+                              message: "the early final response before the request content does not announce that the connection will close",
+                              expected: "Connection: close",
+                              observed: response.header("connection").join(", ").then { |v| v.empty? ? "(absent)" : v })]
+        end
+        return []
+      end
+
+      observed = if parsed && !parsed.interim.empty?
+                   "interim response with status #{parsed.interim.map(&:status).join(", ")}"
+                 else
+                   describe(parsed)
+                 end
+      [Finding.new(requirement: expect.expect_continue,
+                   message: "the server answered Expect: 100-continue with neither 100 (Continue) nor a final response before the content",
+                   expected: "100 (Continue) or a final response before the content", observed: observed)]
     end
 
     # Octets after a response that cannot carry content, other than the start

@@ -14,8 +14,8 @@ module RackProof
     # +from+ and +to+ are the seconds since 1970 at which the exchange began
     # and ended.
     # +waits+ lists, for each step after which the client waited for an
-    # answer, how many octets it had sent and whether any arrived before it
-    # went on. +half_closed+ says the client shut down its sending side after
+    # answer, how many octets it had sent and the exact octets received before
+    # it went on. +half_closed+ says the client shut down its sending side after
     # its last step; +reset+ that the server reset the connection.
     Exchange = Data.define(:raw, :closed, :timed_out, :write_error, :from, :to, :waits, :half_closed, :reset) do
       def initialize(raw:, closed:, timed_out:, write_error:, from: Time.now.to_i, to: Time.now.to_i, waits: [],
@@ -56,12 +56,14 @@ module RackProof
 
         want = ResponseParser.count(reader.raw, expect.head) + 1
         before = reader.raw.bytesize
-        # A final response, or an interim one (such as 100 Continue), ends the wait.
+        # A final response, or a complete interim response (such as 100 Continue), ends the wait.
         reader.read_until(deadline(timeout)) do
           ResponseParser.count(reader.raw, expect.head) >= want || ResponseParser.interim_after?(reader.raw, before)
         end
-        waits << [sent, reader.raw.bytesize > before]
+        received = reader.raw.byteslice(before..) || "".b
+        waits << [sent, received]
         break if reader.closed
+        break if step.stop_on_final && ResponseParser.count(reader.raw, expect.head) >= want
       end
       if half_close && !write_error
         begin
@@ -165,9 +167,9 @@ module RackProof
       bytes.match?(BARE_LF_RE) || bytes.match?(BARE_CR_RE)
     end
 
-    # Whether a 1xx response has arrived after offset +from+.
+    # Whether a complete 1xx response head has arrived after offset +from+.
     def interim_after?(raw, from)
-      raw.byteslice(from..).to_s.match?(%r{\AHTTP/\d\.\d 1\d\d}n)
+      raw.byteslice(from..).to_s.match?(%r{\AHTTP/\d\.\d 1\d\d[^\r\n]*\r\n(?:[^\r\n]+\r\n)*\r\n}n)
     end
 
     # Whether the last response head in +raw+ carries the close connection

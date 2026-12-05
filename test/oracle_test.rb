@@ -567,4 +567,40 @@ class OracleTest < Minitest::Test
     assert trailer_ctl.leaves.any?(&:accept?)
     assert_includes trailer_ctl.flatten.select(&:discouraged?).map(&:requirement), "SEC-FIELD-VALUE-CONTROL"
   end
+
+  def test_trace_without_body_permits_server_handled_200_but_with_body_does_not
+    plain = leaves(oracle.judge(crlf("TRACE / HTTP/1.1\nHost: a\n\n")))
+    assert(plain.any? { |v| v.reject? && v.requirement == "HTTP-TRACE-LOOPBACK" && v.statuses == [200] })
+
+    with_body = oracle.judge(crlf("TRACE / HTTP/1.1\nHost: a\nContent-Length: 5\n\n") + "hello")
+    refute(leaves(with_body).any? { |v| v.requirement == "HTTP-TRACE-LOOPBACK" })
+    assert(with_body.flatten.any? { |v| v.discouraged? && v.requirement == "SEC-METHOD-CONTENT" })
+  end
+
+  def test_expect_continue_requires_body_and_advertises_close_rule
+    cl = oracle.judge(crlf("POST / HTTP/1.1\nHost: a\nContent-Length: 5\nExpect: 100-continue\n\n") + "hello").leaves.find(&:accept?)
+    assert_equal "HTTP-EXPECT-CONTINUE", cl.expected_response.expect_continue
+    assert_equal "HTTP-CLOSE-ANNOUNCED", cl.expected_response.expect_continue_close_announced
+
+    chunked = oracle.judge(crlf("POST / HTTP/1.1\nHost: a\nTransfer-Encoding: chunked\nExpect: 100-continue\n\n5\nhello\n0\n\n")).leaves.find(&:accept?)
+    assert_equal "HTTP-EXPECT-CONTINUE", chunked.expected_response.expect_continue
+
+    no_body = oracle.judge(crlf("GET / HTTP/1.1\nHost: a\nExpect: 100-continue\n\n"))
+    assert_nil no_body.expected_response.expect_continue
+  end
+
+  def test_206_after_200_requires_same_validators
+    first = crlf("GET /page HTTP/1.1\nHost: a\n\n")
+    second = crlf("GET /page HTTP/1.1\nHost: a\nRange: bytes=0-4\n\n")
+    responds = [
+      RackProof::Response.new(status: 200, headers: [%w[etag "v1"]], body: "hello world"),
+      RackProof::Response.new(status: 206, headers: [%w[content-range bytes\ 0-4/11], %w[etag "v1"]], body: "hello")
+    ]
+    verdict = oracle.judge(first + second, respond: responds)
+    follow = verdict.continuations.fetch(first.bytesize)
+    same = follow.expected_response.same_validators_as
+
+    assert_equal "HTTP-RESPONSE-206-FIELDS", same.fetch("requirement")
+    assert_equal %w[cache-control content-location date etag expires vary], same.fetch("fields").sort
+  end
 end

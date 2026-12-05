@@ -723,7 +723,7 @@ theorem decide_allAccepts_core (req : Request) (rest : Bytes)
                       intro w hw o ho
                       rw [← hrev, List.mem_reverse] at hw
                       simp only [List.mem_append] at hw
-                      rcases hw with (((((((((((((hw | hw) | hw) | hw) | hw) | hw) | hw) | hw) | hw) | hw) | hw) | hw) | hw) | hw)
+                      rcases hw with ((((((((((((((hw | hw) | hw) | hw) | hw) | hw) | hw) | hw) | hw) | hw) | hw) | hw) | hw) | hw) | hw)
                       · -- underscoreWrappers
                         by_cases hu : (req.fields.filter fun f => f.name.contains 95) = []
                         · rw [ite_eq_left_of_eq_true _ _ (eq_true hu)] at hw; simp at hw
@@ -840,6 +840,11 @@ theorem decide_allAccepts_core (req : Request) (rest : Bytes)
                       · -- optionsAsterisk
                         cases ht : classifyTarget req.line.target <;> rw [ht] at hw <;> simp at hw
                         subst hw; simp only [mayReject, List.mem_singleton] at ho; subst ho; simp
+                      · -- traceLoopback
+                        split at hw
+                        · simp only [List.mem_singleton] at hw; subst hw
+                          simp only [mayReject, List.mem_singleton] at ho; subst ho; simp
+                        · simp at hw
                       · -- remaining declines
                         simp only [List.mem_map, List.mem_filter] at hw
                         rcases hw with ⟨⟨r, det, alts⟩, ⟨hmem, _⟩, rfl⟩
@@ -2172,7 +2177,7 @@ private theorem decide_allAfter_le (req : Request) (rest : Bytes) :
                       intro w hw' o ho
                       rw [← hrev, List.mem_reverse] at hw'
                       simp only [List.mem_append] at hw'
-                      rcases hw' with (((((((((((((hw' | hw') | hw') | hw') | hw') | hw') | hw') | hw') | hw') | hw') | hw') | hw') | hw') | hw')
+                      rcases hw' with ((((((((((((((hw' | hw') | hw') | hw') | hw') | hw') | hw') | hw') | hw') | hw') | hw') | hw') | hw') | hw') | hw')
                       · by_cases hu : (req.fields.filter fun f => f.name.contains 95) = []
                         · rw [ite_eq_left_of_eq_true _ _ (eq_true hu)] at hw'; simp at hw'
                         · rw [ite_eq_right_of_eq_false _ _ (eq_false hu)] at hw'
@@ -2261,6 +2266,10 @@ private theorem decide_allAfter_le (req : Request) (rest : Bytes) :
                         · rw [ite_eq_right_of_eq_false _ _ (eq_false h8000)] at hw'; simp at hw'
                       · cases ht : classifyTarget req.line.target <;> rw [ht] at hw' <;> simp at hw'
                         subst hw'; simp only [mayReject, List.mem_singleton] at ho; subst ho; simp only [Outcome.AllAfter]; exact hafterRefB _ _
+                      · split at hw'
+                        · simp only [List.mem_singleton] at hw'; subst hw'
+                          simp only [mayReject, List.mem_singleton] at ho; subst ho; simp only [Outcome.AllAfter]; exact hafterRefB _ _
+                        · simp at hw'
                       · simp only [List.mem_map, List.mem_filter] at hw'
                         rcases hw' with ⟨⟨r, det, alts⟩, ⟨hmem, _⟩, rfl⟩
                         exact declines_allAfter req (hafterRefB _ r) r det alts hmem o ho

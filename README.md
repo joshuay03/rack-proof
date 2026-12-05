@@ -2,7 +2,7 @@
 
 An executable Lean 4 specification of a HTTP/1.x-to-Rack 3 contract, with a Ruby harness for evaluating existing Rack application servers. 
 
-See [docs/](docs/README.md) for the executable specification.
+See [docs/](docs/README.md) for the executable specification, including [HTTP scope & boundaries](docs/http/README.md#scope--boundaries) (plain-TCP HTTP/1.0 and HTTP/1.1 origin/Rack 3 servers; TLS, HTTP/2, HTTP/3, proxies, and RFC 9111 caching are intentionally out of scope).
 
 Latest conformance results for Puma, Falcon, and Pitchfork are published on every push to `main`:
 - Human-readable report: https://nateberkopec.github.io/rack-proof/
