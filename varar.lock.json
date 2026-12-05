@@ -1364,7 +1364,7 @@
       ]
     },
     "docs/proofs.md": {
-      "sourceHash": "fnv1a:4802785f",
+      "sourceHash": "fnv1a:4eb29662",
       "examples": [
         {
           "name": "The Lean theorem \"RackProof.HTTP.scan_sound\" is machine-checked",
@@ -1601,6 +1601,66 @@
         {
           "name": "The Lean theorem \"RackProof.Rack.responseFor_headers_no_removable\" is machine-checked",
           "line": 235
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.interpret_conflicting_cl_no_accept\" is machine-checked",
+          "line": 243
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.judge_no_conflicting_cl\" is machine-checked",
+          "line": 245
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.interpret_te_and_cl_chunked_and_close\" is machine-checked",
+          "line": 249
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.judge_te_and_cl_closes\" is machine-checked",
+          "line": 251
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.interpret_http11_missing_host_no_accept\" is machine-checked",
+          "line": 255
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.interpret_duplicate_host_no_accept\" is machine-checked",
+          "line": 257
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.judge_host_invariants\" is machine-checked",
+          "line": 259
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.judge_env_absent_disjoint\" is machine-checked",
+          "line": 265
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.judge_rack3_core_keys\" is machine-checked",
+          "line": 269
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.judge_accept_bounds\" is machine-checked",
+          "line": 275
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.judge_after_bounds\" is machine-checked",
+          "line": 277
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.respond_connect_no_continuation\" is machine-checked",
+          "line": 281
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.respond_connect_2xx_tunnel\" is machine-checked",
+          "line": 283
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.judgeConnection_no_continuation_after_terminal\" is machine-checked",
+          "line": 285
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.judgeConnection_strict_progress\" is machine-checked",
+          "line": 287
         }
       ]
     },
