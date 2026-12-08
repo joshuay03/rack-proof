@@ -462,6 +462,7 @@ theorem decide_allAccepts_core (req : Request) (rest : Bytes)
         s.body = content →
         s.bodyWire = wire →
         s.contentLength = cl →
+        s.trailers = trailers →
         s.pathInfoPresence = .required →
         (∀ p ∈ s.forbiddenKeys, ∃ lname, p.1 = envKey lname) →
         (∀ r, close = some r → s.after = .close r) →
@@ -680,6 +681,7 @@ theorem decide_allAccepts_core (req : Request) (rest : Bytes)
                     · rfl
                     · rfl
                     · rfl
+                    · rfl
                     · exact hpathReq
                     · intro p hp
                       by_cases hfl : fields.length < req.fields.length
@@ -693,6 +695,7 @@ theorem decide_allAccepts_core (req : Request) (rest : Bytes)
                   · simp only [Decision.AllAccepts]
                     apply hbody content trailers wire contentLength presence framingRejects close lenient
                       hmaj49 hhost_le hhost_11 hhost_valid hfr
+                    · rfl
                     · rfl
                     · rfl
                     · rfl
@@ -738,6 +741,7 @@ theorem decide_allAccepts_core (req : Request) (rest : Bytes)
                               simp only [Outcome.AllAccepts]
                               apply hbody content trailers wire contentLength presence framingRejects close lenient
                                 hmaj49 hhost_le hhost_11 hhost_valid hfr
+                              · rfl
                               · rfl
                               · rfl
                               · rfl
@@ -866,6 +870,7 @@ theorem decide_allAccepts_core (req : Request) (rest : Bytes)
                           · rfl
                           · rfl
                           · rfl
+                          · rfl
                           · exact hpathReq
                           · intro p hp
                             by_cases hfl : (if (req.fields.filter fun f => f.name.contains 95).any (fun u =>
@@ -894,6 +899,7 @@ theorem decide_allAccepts_core (req : Request) (rest : Bytes)
                         · simp only [Outcome.AllAccepts]
                           apply hbody content trailers wire contentLength presence framingRejects close lenient
                             hmaj49 hhost_le hhost_11 hhost_valid hfr
+                          · rfl
                           · rfl
                           · rfl
                           · rfl
@@ -1189,7 +1195,7 @@ theorem judge_no_conflicting_cl (bs : Bytes) :
           (∀ v ∈ ms, (decimal? v).isSome = true) ∧ (ms.map decimal?).eraseDups.length ≤ 1) r := by
       intro r
       apply decide_allAccepts_core
-      intro content trailers wire cl pres fRej close lenient _ _ _ _ hfr _ _ _ _ _ _ _ _ hte
+      intro content trailers wire cl pres fRej close lenient _ _ _ _ hfr _ _ _ _ _ _ _ _ _ hte
       unfold frame at hfr
       simp only [hte, ne_eq, not_true_eq_false, ↓reduceIte] at hfr
       split at hfr
@@ -1306,7 +1312,7 @@ theorem interpret_te_and_cl_chunked_and_close (req : Request) (n : Nat) (rest : 
         (fun _ _ a => ChunkedDecoded rest a.body a.bodyWire ∧ a.after = .close Req.teCloseAfter) r := by
     intro r hte' hcl'
     apply decide_allAccepts_core
-    intro content trailers wire cl pres fRej close lenient _ _ _ _ hfr s hs_body hs_wire _ _ _ hs_close _
+    intro content trailers wire cl pres fRej close lenient _ _ _ _ hfr s hs_body hs_wire _ _ _ _ hs_close _
     unfold frame at hfr
     dsimp +zetaHave only at hfr
     rw [ite_eq_left_of_eq_true _ _ (eq_true hte')] at hfr
@@ -1356,14 +1362,14 @@ theorem judge_te_and_cl_closes (bs : Bytes) :
     · apply interpret_allAccepts (fun _ _ _ hp => hp)
       apply decideCorrecting_allAccepts
       · apply decide_allAccepts_core
-        intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hte' _
+        intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hte' _
         exact absurd hte hte'
       · intro _ _ hte' _; exact absurd hte hte'
     · by_cases hcl : fieldValues req.fields (ascii "content-length") = []
       · apply interpret_allAccepts (fun _ _ _ hp => hp)
         apply decideCorrecting_allAccepts
         · apply decide_allAccepts_core
-          intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hcl'
+          intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hcl'
           exact absurd hcl hcl'
         · intro _ _ _ hcl'; exact absurd hcl hcl'
       · exact (interpret_te_and_cl_chunked_and_close req n rest hte hcl).mono
@@ -1431,7 +1437,7 @@ theorem judge_host_invariants (bs : Bytes) :
         (∀ h ∈ fieldValues req.fields (ascii "host"), isHostValue h = true)) r := by
       intro r
       apply decide_allAccepts_core
-      intro _ _ _ _ _ _ _ _ _ hle h11 hval _ _ _ _ _ _ _ _ _
+      intro _ _ _ _ _ _ _ _ _ hle h11 hval _ _ _ _ _ _ _ _ _ _
       exact ⟨hle, h11, hval⟩
     apply interpret_allAccepts (fun _ _ _ hp => hp)
     apply decideCorrecting_allAccepts (hdec req)
@@ -1630,7 +1636,7 @@ theorem judge_env_absent_disjoint (bs : Bytes) :
         (fun _ _ a => ∀ e ∈ a.env, e.presence.isRequired = true → ∀ p ∈ a.absent, p.1 ≠ e.key) r := by
       intro r
       apply decide_allAccepts_core
-      intro _ _ _ _ _ _ _ _ _ _ _ _ _ s _ _ _ _ hforb _ _
+      intro _ _ _ _ _ _ _ _ _ _ _ _ _ s _ _ _ _ _ hforb _ _
       exact expectations_env_absent_disjoint s hforb
     apply interpret_allAccepts (fun _ _ _ hp => hp)
     apply decideCorrecting_allAccepts (hdec req)
@@ -1719,7 +1725,7 @@ theorem judge_rack3_core_keys (bs : Bytes) :
         "HTTP_CONTENT_LENGTH" ∉ a.env.map (·.key)) r := by
       intro r
       apply decide_allAccepts_core
-      intro _ _ _ _ _ _ _ _ _ _ _ _ _ s _ _ _ _ _ _ _
+      intro _ _ _ _ _ _ _ _ _ _ _ _ _ s _ _ _ _ _ _ _ _
       exact expectations_rack3_core_keys s
     apply interpret_allAccepts (fun _ _ _ hp => hp)
     apply decideCorrecting_allAccepts (hdec req)
@@ -2364,7 +2370,7 @@ theorem judge_accept_bounds (bs : Bytes) :
     have hdec : ∀ r, (decide r rest).AllAccepts (fun _ _ a => a.bodyWire ≤ rest.length) r := by
       intro r
       apply decide_allAccepts_core
-      intro content trailers wire cl pres fRej close lenient _ _ _ _ hfr s _ hs_wire _ _ _ _ _
+      intro content trailers wire cl pres fRej close lenient _ _ _ _ hfr s _ hs_wire _ _ _ _ _ _
       have hw := frame_body_wire_le hfr
       simpa [expectations, hs_wire] using hw
     apply interpret_allAccepts (P := fun _ _ a => a.bodyWire ≤ rest.length)
