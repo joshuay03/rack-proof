@@ -30,6 +30,10 @@
     {"id":"http11/absolute-form-bad-userinfo-pct","expect":"choice","description":"invalid percent-encoding in userinfo makes the request-target invalid","input":"GET http://user%zz@example.com/ HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/absolute-form-default-port-http","expect":"accept","description":"default port :80 in http absolute-form matches Host without port","input":"GET http://example.com:80/ HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/absolute-form-default-port-https","expect":"accept","description":"default port :443 in https absolute-form matches Host without port","input":"GET https://example.com:443/ HTTP/1.1\r\nHost: example.com\r\n\r\n"},
-    {"id":"http11/trace-with-credentials","expect":"choice","description":"a TRACE request with Cookie and Authorization; if handled by the server itself with 200, sensitive fields should be excluded and Set-Cookie omitted","input":"TRACE / HTTP/1.1\r\nHost: example.com\r\nAuthorization: Basic dXNlcjpwYXNz\r\nCookie: session=secret\r\n\r\n"}
+    {"id":"http11/trace-with-credentials","expect":"choice","description":"a TRACE request with Cookie and Authorization; if handled by the server itself with 200, sensitive fields should be excluded and Set-Cookie omitted","input":"TRACE / HTTP/1.1\r\nHost: example.com\r\nAuthorization: Basic dXNlcjpwYXNz\r\nCookie: session=secret\r\n\r\n"},
+    {"id":"http11/url-backslash","expect":"choice","description":"backslash is not a valid pchar in an origin-form request-target","input":"GET /a\\b HTTP/1.1\r\nHost: example.com\r\n\r\n"},
+    {"id":"http11/url-overlong-utf8","expect":"accept","description":"percent-encoded octets forming overlong UTF-8 are syntactically valid pct-encoded triplets and pass through unchanged","input":"GET /%c0%af HTTP/1.1\r\nHost: example.com\r\n\r\n"},
+    {"id":"http11/url-percent-crlf","expect":"choice","description":"percent-encoded CR/LF in the path may be refused or passed through unchanged","input":"GET /a%0d%0ab HTTP/1.1\r\nHost: example.com\r\n\r\n"},
+    {"id":"http11/non-ascii-url","expect":"choice","description":"raw non-ASCII octets in a request-target are invalid","input":null,"input_hex":"474554202f636166c3a920485454502f312e310d0a486f73743a206578616d706c652e636f6d0d0a0d0a"}
   ]
 }

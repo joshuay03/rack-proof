@@ -40,6 +40,10 @@
     {"id":"http11/one-leading-empty-line","expect":"choice","description":"a server should ignore one empty line before the request line","input":"\r\nGET / HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/te-trailers","expect":"accept","description":"TE: trailers with Connection: TE is accepted","input":"GET / HTTP/1.1\r\nHost: example.com\r\nConnection: TE\r\nTE: trailers\r\n\r\n"},
     {"id":"http11/te-weighted-coding","expect":"accept","description":"TE with weighted transfer codings is accepted","input":"GET / HTTP/1.1\r\nHost: example.com\r\nConnection: TE\r\nTE: trailers, gzip;q=0.5\r\n\r\n"},
-    {"id":"http11/te-without-connection","expect":"accept","description":"an origin server handles TE gracefully even when the client omits Connection: TE","input":"GET / HTTP/1.1\r\nHost: example.com\r\nTE: trailers\r\n\r\n"}
+    {"id":"http11/te-without-connection","expect":"accept","description":"an origin server handles TE gracefully even when the client omits Connection: TE","input":"GET / HTTP/1.1\r\nHost: example.com\r\nTE: trailers\r\n\r\n"},
+    {"id":"http11/content-length-octal","expect":"reject","description":"octal notation is not a valid Content-Length","input":"POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 0o5\r\n\r\nhello"},
+    {"id":"http11/content-length-underscore","expect":"reject","description":"underscores are not valid digits in Content-Length","input":"POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 1_0\r\n\r\n0123456789"},
+    {"id":"http11/content-length-negative-zero","expect":"reject","description":"a negative sign in Content-Length is invalid even for zero","input":"POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: -0\r\n\r\n"},
+    {"id":"http11/cr-only-line-ending","expect":"incomplete","description":"bare CR without LF does not terminate HTTP/1.1 lines","input":"GET / HTTP/1.1\rHost: example.com\r\r","half_close":true}
   ]
 }

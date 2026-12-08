@@ -32,6 +32,9 @@
     {"id":"http11/transfer-encoding-duplicate-chunked","expect":"reject","description":"chunked applied more than once is invalid framing: 400 and close","input":"POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked, chunked\r\n\r\n0\r\n\r\n"},
     {"id":"http11/transfer-encoding-invalid-syntax","expect":"reject","description":"invalid transfer-coding syntax must be rejected with 400 and close, not treated as chunked parameters","input":"POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked garbage\r\n\r\n0\r\n\r\n"},
     {"id":"http11/transfer-encoding-quoted-comma","expect":"choice","description":"commas inside quoted transfer-parameter values do not split transfer codings","input":"POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: foo;a=\"x,y\", chunked\r\n\r\n0\r\n\r\n"},
-    {"id":"http11/transfer-encoding-unknown-no-body","expect":"choice","description":"an unknown coding before chunked is rejected immediately without waiting for a body","input":"POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: bogus, chunked\r\n\r\n"}
+    {"id":"http11/transfer-encoding-unknown-no-body","expect":"choice","description":"an unknown coding before chunked is rejected immediately without waiting for a body","input":"POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: bogus, chunked\r\n\r\n"},
+    {"id":"http11/transfer-encoding-trailing-space","expect":"choice","description":"trailing OWS after chunked is trimmed per RFC 9110 §5.5","input":"POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked \r\n\r\n5\r\nhello\r\n0\r\n\r\n"},
+    {"id":"http11/transfer-encoding-leading-comma","expect":"choice","description":"a leading empty list element without whitespace before chunked is ignored","input":"POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: ,chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n"},
+    {"id":"http11/transfer-encoding-trailing-comma","expect":"choice","description":"a trailing empty list element after chunked is ignored","input":"POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked,\r\n\r\n5\r\nhello\r\n0\r\n\r\n"}
   ]
 }
