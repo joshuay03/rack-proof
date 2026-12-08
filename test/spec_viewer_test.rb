@@ -136,7 +136,7 @@ class SpecViewerTest < Minitest::Test
 
       html = File.read(out_path, encoding: "UTF-8")
       assert html.start_with?("<!DOCTYPE html>")
-      assert_includes html, "<title>Rack Proof — Verbatim Spec to Lean 4 Viewer</title>"
+      assert_includes html, "<title>Rack Proof — Specification</title>"
       assert_includes html, "const RULES ="
       assert_includes html, "HTTP-HOST-DUPLICATE"
       assert_includes html, "RACK-ENV-PATH-INFO"
