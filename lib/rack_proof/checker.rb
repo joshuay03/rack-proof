@@ -382,7 +382,10 @@ module RackProof
     def response_findings(verdict, response, raw_record, pos)
       expect = verdict.expected_response
       requirement = verdict.response_requirement
-      unless response&.complete
+      # A response cut short is incomplete by design: only one that never
+      # started, or cannot be read, is missing.
+      cut_short = expect.content == :cut_short && response && response.status && !response.malformed
+      unless response&.complete || cut_short
         req = if expect.expect_continue && response&.interim&.any? { |i| i.status == 100 } && !@exchange.closed
                 expect.expect_continue
               else
@@ -412,9 +415,29 @@ module RackProof
         end
         return findings
       end
-      if expect.content == :application && response.body != application_body
+      if expect.content_prefix
+        surplus = application_body.byteslice(expect.content_prefix..).to_s
+        application_body = application_body.byteslice(0, expect.content_prefix)
+      end
+      if expect.content == :cut_short && expect.content_prefix
+        # A longer body abandoned before the declared length: some start of it.
+        unless !response.complete && application_body.start_with?(response.body)
+          findings << Finding.new(requirement: expect.content_requirement,
+                                  message: "the response is not an incomplete start of the application's body",
+                                  expected: "fewer than #{expect.content_prefix} octets of #{quote(application_body)}",
+                                  observed: quote(response.body))
+        end
+      elsif %i[application cut_short].include?(expect.content) && response.body != application_body
         findings << Finding.new(requirement: expect.content_requirement, message: "the response body is not the application's",
                                 expected: quote(application_body), observed: quote(response.body))
+      end
+      # Beyond the declared length nothing of the body may follow, even if
+      # it would read as a response.
+      if expect.content_prefix && expect.content != :cut_short &&
+         (trailing_content?(pos) || (!surplus.empty? && @exchange.raw.byteslice(pos, surplus.bytesize) == surplus))
+        findings << Finding.new(requirement: expect.content_requirement,
+                                message: "octets of the application's body follow the content its Content-Length declared",
+                                expected: "nothing but the next response", observed: quote(@exchange.raw.byteslice(pos, 40)))
       end
       if expect.content == :none && trailing_content?(pos)
         findings << Finding.new(requirement: expect.content_requirement, message: "the response carries content",

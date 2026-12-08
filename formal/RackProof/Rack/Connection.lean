@@ -82,6 +82,16 @@ def ResponseSpec.invalidStatus (spec : ResponseSpec) : Bool :=
 sent. -/
 def ResponseSpec.bodyKnown (spec : ResponseSpec) : Bool := spec.bodyKind = .array
 
+/-- The length the application declares with a single valid content-length
+field, and the length of the body it returns, when the two differ. -/
+def ResponseSpec.lengthMismatch (spec : ResponseSpec) : Option (Nat × Nat) :=
+  match (spec.headers.filter (·.1 = ascii "content-length")).map (·.2), spec.bodyLength with
+  | [v], some actual =>
+    match decimal? v with
+    | some declared => if declared = actual then none else some (declared, actual)
+    | none => none
+  | _, _ => none
+
 /-- Statuses whose responses never carry content (RFC 9112 §6.3). -/
 def isNoContentStatus (s : Nat) : Bool := s < 200 || s == 204 || s == 304
 
@@ -212,6 +222,70 @@ def bodyFacts (spec : ResponseSpec) : List EnvExpect :=
      [⟨"rack.errors.write", [[ascii "ok"]], Req.errorsWritable, .required, none⟩]
    else [])
 
+/-- The application's content-length is not the length of its body (Security
+Policy §20): the client must not be left to misframe what follows on the
+connection. `base` is the delivery as it would be were the length right.
+The server answers with a 5xx of its own; or corrects the framing and sends
+the whole body; or keeps the declared length, and then sends exactly that
+many octets of a longer body, or fewer octets than declared (all of a
+shorter body) before closing the connection with the response incomplete. `none` when the lengths agree, or
+the response carries no content of the application's. -/
+def lengthMismatched (spec : ResponseSpec) (r : Request) (n : Nat) (base : Accept) : Option Outcome :=
+  match spec.lengthMismatch with
+  | some (declared, actual) =>
+    if r.line.method = ascii "CONNECT" ∨ r.line.method = ascii "HEAD" ∨ spec.raiseError ∨
+        isNoContentStatus spec.status ∨ spec.protocol.isSome ∨
+        spec.bodyKind = .hijackFull ∨ spec.bodyKind = .hijackPartial then none
+    else
+      let rule := Req.secResponseLengthMismatch
+      let withoutLength := base.response.headers.filter (·.1 ≠ ascii "content-length")
+      let refused : Accept := { base with
+        response := { base.response with
+          status := 500
+          content := .serverError
+          contentRequirement := rule
+          headers := []
+          joinableHeaders := []
+          multiHeaderRequirement := none
+          earlyHints := []
+          earlyHintsRequirement := none
+          expectContinue := none
+          expectContinueCloseAnnounced := none }
+        responseRequirement := rule }
+      let corrected : Accept := { base with
+        response := { base.response with headers := withoutLength, contentRequirement := rule }
+        responseRequirement := rule }
+      let asDeclared : Accept :=
+        if declared < actual then
+          { base with
+            response := { base.response with contentPrefix := some declared, contentRequirement := rule }
+            responseRequirement := rule }
+        else
+          { base with
+            response := { base.response with content := .cutShort, contentRequirement := rule }
+            responseRequirement := rule
+            after := .close rule }
+      -- A server that finds the body too long once the head is sent can
+      -- still stop before the declared length and close.
+      let abandoned : Accept := { base with
+        response := { base.response with
+          content := .cutShort, contentPrefix := some declared, contentRequirement := rule }
+        responseRequirement := rule
+        after := .close rule }
+      some (.choice rule "the application's content-length is not the length of its body"
+        ([.accept r n asDeclared] ++ (if declared < actual then [.accept r n abandoned] else []) ++
+          [.accept r n corrected, .accept r n refused]))
+  | none => none
+
+/-- A CONNECT request is never a length mismatch: its 2xx response carries no
+content, and any other closes the connection. -/
+theorem lengthMismatched_connect (spec : ResponseSpec) (r : Request) (n : Nat) (base : Accept)
+    (h : r.line.method = ascii "CONNECT") : lengthMismatched spec r n base = none := by
+  unfold lengthMismatched
+  split
+  · simp [h]
+  · rfl
+
 /-- The delivery `a` answered by the server with a 5xx of its own, because
 the application's response cannot be written; `r` is the requirement that
 forbids writing it. Whether the server counts this as an error of the
@@ -285,6 +359,9 @@ def respond (spec : ResponseSpec) : Outcome → Outcome
       after := after
       facts := a.facts ++ inputFacts spec a.body a.bodyWire ++ bodyFacts spec }
     let fact (key value : String) (req : Requirement) : EnvExpect := ⟨key, [[ascii value]], req, .required, none⟩
+    match lengthMismatched spec r n base with
+    | some o => o
+    | none =>
     let offered := ((fieldValues r.fields (ascii "upgrade")).flatMap members).map (·.map lower)
     match spec.bodyKind, spec.protocol with
     | .hijackFull, _ =>

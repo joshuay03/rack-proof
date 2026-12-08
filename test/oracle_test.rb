@@ -249,6 +249,49 @@ class OracleTest < Minitest::Test
     assert_equal ["second,first"], err_verdict.facts.find { |f| f.key == "response_finished.order" }.values
   end
 
+  def test_a_content_length_that_is_not_the_bodys_length_is_a_choice
+    request = crlf("GET / HTTP/1.1\nHost: a\n\n")
+    respond = ->(length, body, **more) { RackProof::Response.new(headers: [["content-length", length]], body: body, **more) }
+
+    short = oracle.judge(request, respond: respond.call("10", "hello"))
+    assert_equal :choice, short.kind
+    assert_equal "SEC-RESPONSE-LENGTH-MISMATCH", short.requirement
+    cut, corrected, refused = short.alternatives
+    assert_equal :cut_short, cut.expected_response.content
+    assert_nil cut.expected_response.content_prefix
+    assert_equal :close, cut.after.kind
+    assert_equal "SEC-RESPONSE-LENGTH-MISMATCH", cut.after.requirement
+    assert_includes cut.expected_response.headers, %w[content-length 10]
+    assert_equal :application, corrected.expected_response.content
+    refute_includes corrected.expected_response.headers.map(&:first), "content-length"
+    assert_equal :next, corrected.after.kind
+    assert_equal :server_error, refused.expected_response.content
+
+    long = oracle.judge(request, respond: respond.call("5", "helloworld"))
+    truncated, abandoned, corrected, refused = long.alternatives
+    assert_equal [:application, 5], [truncated.expected_response.content, truncated.expected_response.content_prefix]
+    assert_equal :next, truncated.after.kind
+    assert_equal [:cut_short, 5], [abandoned.expected_response.content, abandoned.expected_response.content_prefix]
+    assert_equal :close, abandoned.after.kind
+    assert_equal :application, corrected.expected_response.content
+    assert_equal :server_error, refused.expected_response.content
+  end
+
+  def test_only_content_the_application_sends_can_be_mismatched
+    request = crlf("GET / HTTP/1.1\nHost: a\n\n")
+    respond = ->(length, body, **more) { RackProof::Response.new(headers: [["content-length", length]], body: body, **more) }
+
+    assert_equal :accept, oracle.judge(request, respond: respond.call("5", "hello")).kind
+    assert_equal :accept, oracle.judge(request, respond: respond.call("5", "", status: 304)).kind
+    assert_equal :accept, oracle.judge(request, respond: respond.call("5", "", status: 204)).kind
+    assert_equal :accept, oracle.judge(request, respond: respond.call("five", "hello!")).kind
+    assert_equal :accept, oracle.judge(request, respond: respond.call("9", "hello", raise_error: true)).kind
+    assert_equal :accept, oracle.judge(request.sub("GET", "HEAD"), respond: respond.call("9", "hello")).kind
+    # The probe application's own body has no length the oracle knows.
+    assert_equal :accept, oracle.judge(request, respond: RackProof::Response.new(headers: [%w[content-length 9]])).kind
+    GENERATED.each { |s| refute_includes JSON.generate(oracle.judge(s.input, respond: s.respond).raw.except("response_rules")), "LENGTH-MISMATCH" }
+  end
+
   def test_generation_is_reproducible
     again = RackProof::Generator.new(seed: SEED).take(GENERATED.length)
 

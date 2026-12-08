@@ -68,6 +68,80 @@ class HarnessTest < Minitest::Test
                     "HTTP-RESPONSE-SYNTAX"
   end
 
+  MISMATCH = "SEC-RESPONSE-LENGTH-MISMATCH"
+
+  def mismatched(length, body)
+    RackProof::Response.new(headers: [%w[content-type text/plain], ["content-length", length]], body: body)
+  end
+
+  # What a server wrote for an application response of +body+ under +fields+.
+  def app_response(body, fields)
+    "HTTP/1.1 200 OK\r\ndate: #{Time.now.httpdate}\r\ncontent-type: text/plain\r\n#{fields}\r\n#{body}"
+  end
+
+  def test_a_body_shorter_than_its_content_length_must_end_the_connection
+    good = record(GOOD_ENV)
+    respond = mismatched("10", "hello")
+    as_declared = app_response("hello", "content-length: 10\r\n")
+
+    # Sent as declared and closed: the client sees the response is incomplete.
+    assert_empty check_written(REQUEST, as_declared, [good], respond: respond)
+    # Sent as declared on a connection left open: the client waits, or
+    # takes the next response for the missing octets.
+    assert_equal [MISMATCH], check_written(REQUEST, as_declared, [good], closed: false, respond: respond).uniq
+    # Framing corrected.
+    assert_empty check_written(REQUEST, app_response("hello", "content-length: 5\r\n"), [good], closed: false, respond: respond)
+    chunked = app_response("5\r\nhello\r\n0\r\n\r\n", "transfer-encoding: chunked\r\n")
+    assert_empty check_written(REQUEST, chunked, [good], closed: false, respond: respond)
+    # Refused.
+    error = "HTTP/1.1 500 Internal Server Error\r\ndate: #{Time.now.httpdate}\r\ncontent-type: text/plain\r\n" \
+            "content-length: 6\r\n\r\nerror\n"
+    assert_empty check_written(REQUEST, error, [good], closed: false, respond: respond)
+    # Padding the body out is none of these.
+    padded = app_response("hello\0\0\0\0\0", "content-length: 10\r\n")
+    assert_includes check_written(REQUEST, padded, [good], closed: false, respond: respond), MISMATCH
+  end
+
+  def test_a_short_response_is_still_a_syntax_error_from_an_honest_application
+    good = record(GOOD_ENV)
+    honest = RackProof::Response.new(headers: [%w[content-type text/plain], %w[content-length 10]], body: "helloworld")
+    short = app_response("hello", "content-length: 10\r\n")
+
+    assert_includes check_written(REQUEST, short, [good], respond: honest), "HTTP-RESPONSE-SYNTAX"
+  end
+
+  def test_a_body_longer_than_its_content_length_must_not_overrun_it
+    good = record(GOOD_ENV)
+    respond = mismatched("5", "helloworld")
+    two = REQUEST + REQUEST
+    second = dated(response(200, good))
+
+    # Exactly the declared octets, then the next response.
+    truncated = app_response("hello", "content-length: 5\r\n")
+    assert_empty check_written(REQUEST, truncated, [good], closed: false, respond: respond)
+    # Every octet under the shorter length: the surplus precedes whatever follows.
+    overrun = app_response("helloworld", "content-length: 5\r\n")
+    assert_includes check_written(REQUEST, overrun, [good], closed: false, respond: respond), MISMATCH
+    assert_includes check_written(REQUEST, overrun, [good], respond: respond), MISMATCH
+    assert_includes check_written(two, overrun + second, [good, good], closed: false, respond: [respond, RackProof::Response.new(body: good, headers: [%w[content-type application/json]])]), MISMATCH
+    # Abandoned before the declared length, and closed.
+    abandoned = app_response("hel", "content-length: 5\r\n")
+    assert_empty check_written(REQUEST, abandoned, [good], respond: respond)
+    assert_empty check_written(REQUEST, app_response("", "content-length: 5\r\n"), [good], respond: respond)
+    assert_equal [MISMATCH], check_written(REQUEST, abandoned, [good], closed: false, respond: respond).uniq
+    # Framing corrected.
+    assert_empty check_written(REQUEST, app_response("helloworld", "content-length: 10\r\n"), [good], closed: false, respond: respond)
+  end
+
+  def test_a_surplus_that_reads_as_a_response_is_still_a_surplus
+    good = record(GOOD_ENV)
+    smuggled = "HTTP/1.1 200 OK\r\ncontent-length: 4\r\n\r\nevil"
+    respond = mismatched("2", "ok#{smuggled}")
+    overrun = app_response("ok#{smuggled}", "content-length: 2\r\n")
+
+    assert_includes check_written(REQUEST, overrun, [good], closed: false, respond: respond), MISMATCH
+  end
+
   def test_a_refusal_the_server_writes_itself_is_judged_as_its_own
     refusal = "HTTP/1.1 400 Bad Request\r\ndate: #{Time.now.httpdate}\r\ncontent-length: 0\r\n\r\n"
 

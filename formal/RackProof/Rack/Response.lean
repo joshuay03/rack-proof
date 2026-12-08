@@ -485,6 +485,11 @@ def judgeWritten (ctx : ResponseContext) (interim : List Written) (w : Written) 
        | some n =>
          let actualLen := content.length + trailing.length
          if actualLen < n then
+           -- An application whose content-length is not the length of its
+           -- body leaves a server that has sent the head no way but to
+           -- stop short and close (Security Policy §20).
+           if ¬ ctx.own ∧ ctx.spec.lengthMismatch.isSome then []
+           else
            [violation Req.respSyntax "the response body is shorter than Content-Length"
              s!"{n} octets" s!"{actualLen} octets"]
          else if actualLen > n then

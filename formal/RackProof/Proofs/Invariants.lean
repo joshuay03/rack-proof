@@ -2638,6 +2638,8 @@ theorem respond_connect_no_continuation (spec : ResponseSpec) (r : Request) (n :
   have hall : (respond spec (.accept r n a)).AllAfter (fun af => ∀ k, af ≠ .next k) := by
     unfold respond
     dsimp only
+    rw [lengthMismatched_connect _ _ _ _ hconn]
+    dsimp only
     split
     · simp only [Outcome.AllAfter]; intro o ho; simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
       rcases ho with rfl | rfl
@@ -2664,6 +2666,8 @@ theorem respond_connect_2xx_tunnel (spec : ResponseSpec) (r : Request) (n : Nat)
     (h2xx : 200 ≤ spec.status ∧ spec.status < 300) :
     (respond spec (.accept r n a)).AllAfter (fun af => ∃ req, af = .stop req) := by
   unfold respond
+  dsimp only
+  rw [lengthMismatched_connect _ _ _ _ hconn]
   dsimp only
   split
   · simp only [Outcome.AllAfter]; intro o ho; simp only [List.mem_cons, List.not_mem_nil, or_false] at ho

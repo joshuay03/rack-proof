@@ -150,6 +150,18 @@ module SecurityPolicySteps
       input: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA / HTTP/1.1\r\nHost: example.com\r\n\r\n"
     ),
     Rule.new(
+      id: "SEC-RESPONSE-LENGTH-MISMATCH",
+      spec: "security.md#sec-response-length-mismatch",
+      sentences: [
+        "When the content-length the application returns is not the length of the body it returns, the server must not leave the client to misframe what follows on the connection.",
+        "It answers with a 5xx of its own, corrects the framing and sends the whole body, sends exactly the declared number of octets of a longer body and nothing beyond them, or sends fewer octets than declared and then closes the connection, leaving the response incomplete."
+      ],
+      lean: [["definition", "RackProof.Rack.ResponseSpec.lengthMismatch"], ["definition", "RackProof.Rack.lengthMismatched"],
+             ["theorem", "RackProof.Rack.lengthMismatched_connect"], ["definition", "RackProof.Rack.respond"]],
+      input: "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n",
+      respond: "The application declares a content-length of 10 and returns 5 octets."
+    ),
+    Rule.new(
       id: "SEC-RESPONSE-FIELD-INJECTION",
       spec: "security.md#sec-response-field-injection",
       sentences: [

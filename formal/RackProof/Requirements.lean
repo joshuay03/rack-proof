@@ -790,6 +790,12 @@ def secOversizedRequest : Requirement :=
       [Quote.mk "RFC 9110" "5.4" "A server that receives a request header field line, field value, or set of fields larger than it wishes to process MUST respond with an appropriate 4xx (Client Error) status code."],
     text := "A request exceeding the security policy's size limits (request line over 8000 octets, method over 64 octets, field name over 256 octets, field line over 8000 octets, more than 100 field lines, field section over 16000 octets, or chunk extensions over 4096 octets) must be rejected rather than delivered to the application." }
 
+def secResponseLengthMismatch : Requirement :=
+  { id := "SEC-RESPONSE-LENGTH-MISMATCH", category := .security, level := .must, policy := some "20",
+    quotes :=
+      [Quote.mk "RFC 9112" "6.3" "If a valid Content-Length header field is present without Transfer-Encoding, its decimal value defines the expected message body length in octets. If the sender closes the connection or the recipient times out before the indicated number of octets are received, the recipient MUST consider the message to be incomplete and close the connection."],
+    text := "When the content-length the application returns is not the length of the body it returns, the server must not leave the client to misframe what follows on the connection. It answers with a 5xx of its own, corrects the framing and sends the whole body, sends exactly the declared number of octets of a longer body and nothing beyond them, or sends fewer octets than declared and then closes the connection, leaving the response incomplete." }
+
 def secResponseFieldInjection : Requirement :=
   { id := "SEC-RESPONSE-FIELD-INJECTION", category := .security, level := .must, policy := some "18",
     quotes :=
@@ -1765,6 +1771,7 @@ def all : List Requirement :=
    secMethodContent,
    secTrailerForbidden,
    secOversizedRequest,
+   secResponseLengthMismatch,
    secResponseFieldInjection,
    secResponseStatusInvalid,
    secClientAbortStopsBody,
