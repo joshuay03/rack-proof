@@ -849,8 +849,12 @@ def frame (req : Request) (rest : Bytes) : Frame :=
                   [(Req.sizeLimits, .clientError, "chunk extensions longer than 4096 octets")] else []))
               (if minor = 48 ∨ cl ≠ [] then close else none) lenient
   else
-    -- Empty list elements do not count (RFC 9110 §5.6.1.2).
-    let ms := (cl.flatMap members).filter (· ≠ [])
+    -- Content-Length is `1*DIGIT` (RFC 9110 §8.6), not a `#list` field. When a
+    -- comma-separated value or repeated header appears (RFC 9112 §6.3), a
+    -- recipient MAY reject with 400 or, if all non-empty elements are the same
+    -- valid decimal value, accept that single value.
+    let rawMembers := cl.flatMap members
+    let ms := rawMembers.filter (· ≠ [])
     if cl ≠ [] ∧ ms = [] then
       .refuse (.reject Req.contentLengthInvalid .status400 "Content-Length is not a decimal number"
         (.close Req.framingErrorClose))
@@ -873,8 +877,8 @@ def frame (req : Request) (rest : Bytes) : Frame :=
             (if n = 0 then .optional else .required)
             ((if n > 0 then
                [(Req.contentTooLarge, .exactly [413], "content the server may find too large")] else []) ++
-             (if ms.length > 1 then
-               [(Req.contentLengthRepeated, .status400, "Content-Length repeated with the same value")]
+             (if rawMembers.length > 1 then
+               [(Req.contentLengthRepeated, .status400, "Content-Length contains a comma-separated list")]
              else []))
             none none
 

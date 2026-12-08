@@ -135,6 +135,13 @@ end
 desc "Run conformance scenarios against every target server and write reports to tmp/reports/"
 task report: SERVERS.map { |server| "report:#{server}" }
 
+namespace :audit do
+  desc "Report (requirement, scenario) pairs where every server in tmp/reports/ fails (oracle audit)"
+  task :unanimous do
+    sh "ruby script/audit-unanimous"
+  end
+end
+
 namespace :site do
   desc "Build tmp/site/spec.html (interactive verbatim spec to Lean 4 viewer)"
   task spec: :oracle do
