@@ -557,7 +557,7 @@ theorem decide_allAccepts_core (req : Request) (rest : Bytes)
           · rw [ite_eq_right_of_eq_false _ _ (eq_false hbadp)]
             by_cases hother : isOtherSchemeURI req.line.target = true
             · rw [ite_eq_left_of_eq_true _ _ (eq_true hother)]
-              exact hrefuseAdv _ _ _ _ _ _ [] (hdecl _) (by simp)
+              exact hrefuse _ _ _ _ _ (hdecl _)
             · rw [ite_eq_right_of_eq_false _ _ (eq_false hother)]
               exact hrefuseAdv _ _ _ _ _ _ [] (hdecl _) (by simp)
         · rename_i paths pathPresence query authority hparts
@@ -923,14 +923,53 @@ theorem decide_allAccepts_core (req : Request) (rest : Bytes)
 
 /-! ## Lifting lemmas from `decide` to `decideCorrecting`, `interpret`, `lenientOutcome`, and `judge` -/
 
+theorem Decision.AllAccepts.mono {P Q : Request → Nat → Accept → Prop} {req : Request} :
+    ∀ {d : Decision}, d.AllAccepts P req → (∀ r m a, P r m a → Q r m a) → d.AllAccepts Q req
+  | .deliver _, h, hm => hm _ _ _ h
+  | .refuse _, h, hm => Outcome.AllAccepts.mono hm h
+
+theorem relabelTarget_allAccepts {P : Request → Nat → Accept → Prop} :
+    ∀ {o : Outcome},
+      o.AllAccepts (fun r n a => P r n { a with env := a.env.map fun e =>
+        if e.key = "PATH_INFO" ∨ e.key = "QUERY_STRING" then { e with requirement := Req.pathInfoForm } else e }) →
+      (Outcome.relabelTarget o).AllAccepts P
+  | .incomplete _, _ => by simp [Outcome.relabelTarget]
+  | .reject _ _ _ _, _ => by simp [Outcome.relabelTarget]
+  | .unsupported _, _ => by simp [Outcome.relabelTarget]
+  | .accept _ _ _, h => by simp only [Outcome.relabelTarget, Outcome.AllAccepts] at h ⊢; exact h
+  | .discouraged _ _ o, h => by
+    simp only [Outcome.relabelTarget, Outcome.AllAccepts] at h ⊢
+    exact relabelTarget_allAccepts h
+  | .choice _ _ alts, h => by
+    simp only [Outcome.relabelTarget, Outcome.AllAccepts, List.mem_map, List.mem_attach, true_and,
+      Subtype.exists] at h ⊢
+    rintro _ ⟨o, ho, rfl⟩
+    exact relabelTarget_allAccepts (h o ho)
+termination_by o => o
+
+theorem relabelTarget_allAfter {P : After → Prop} :
+    ∀ {o : Outcome}, o.AllAfter P → (Outcome.relabelTarget o).AllAfter P
+  | .incomplete _, _ => by simp [Outcome.relabelTarget]
+  | .reject _ _ _ _, h => by simp only [Outcome.relabelTarget, Outcome.AllAfter] at h ⊢; exact h
+  | .unsupported _, _ => by simp [Outcome.relabelTarget]
+  | .accept _ _ _, h => by simp only [Outcome.relabelTarget, Outcome.AllAfter] at h ⊢; exact h
+  | .discouraged _ _ o, h => by
+    simp only [Outcome.relabelTarget, Outcome.AllAfter] at h ⊢
+    exact relabelTarget_allAfter h
+  | .choice _ _ alts, h => by
+    simp only [Outcome.relabelTarget, Outcome.AllAfter, List.mem_map, List.mem_attach, true_and,
+      Subtype.exists] at h ⊢
+    rintro _ ⟨o, ho, rfl⟩
+    exact relabelTarget_allAfter (h o ho)
+termination_by o => o
+
 theorem decideCorrecting_allAccepts {req : Request} {rest : Bytes}
     {P : Request → Nat → Accept → Prop}
     (h1 : (decide req rest).AllAccepts P req)
-    (h2 : ∀ a,
-      decide { req with line := { req.line with target := autocorrect req.line.target } } rest = .deliver a →
-      P { req with line := { req.line with target := autocorrect req.line.target } } 0
-        { a with env := a.env.map fun e =>
-            if e.key = "PATH_INFO" ∨ e.key = "QUERY_STRING" then { e with requirement := Req.pathInfoForm } else e }) :
+    (h2 : (decide { req with line := { req.line with target := autocorrect req.line.target } } rest).AllAccepts
+      (fun r m a => P r m { a with env := a.env.map fun e =>
+        if e.key = "PATH_INFO" ∨ e.key = "QUERY_STRING" then { e with requirement := Req.pathInfoForm } else e })
+      { req with line := { req.line with target := autocorrect req.line.target } }) :
     (decideCorrecting req rest).AllAccepts P req := by
   unfold decideCorrecting
   dsimp only
@@ -946,14 +985,25 @@ theorem decideCorrecting_allAccepts {req : Request} {rest : Bytes}
       dsimp only
       split
       · cases hd2 : decide { req with line := { req.line with target := autocorrect req.line.target } } rest with
-        | refuse _ => exact h1
         | deliver a =>
-          simp only [Decision.AllAccepts, NonAccept.toOutcome, Outcome.AllAccepts] at h1 ⊢
+          rw [hd2] at h2
+          simp only [Decision.AllAccepts, NonAccept.toOutcome, Outcome.AllAccepts] at h1 h2 ⊢
           intro o ho
           simp only [List.mem_append, List.mem_singleton] at ho
           rcases ho with ho | rfl
           · exact h1 o ho
-          · simpa using h2 a hd2
+          · simpa [Outcome.relabelTarget] using h2
+        | refuse r' =>
+          rw [hd2] at h2
+          cases r' with
+          | incomplete _ | reject _ _ _ _ | unsupported _ => exact h1
+          | choice r' d' alts' =>
+            simp only [Decision.AllAccepts, NonAccept.toOutcome, Outcome.AllAccepts] at h1 h2 ⊢
+            intro o ho
+            simp only [List.mem_append, List.mem_singleton] at ho
+            rcases ho with ho | rfl
+            · exact h1 o ho
+            · simpa [Outcome.AllAccepts] using relabelTarget_allAccepts (o := .choice r' d' alts') (by simpa [Outcome.AllAccepts] using h2)
       · exact h1
 
 theorem interpret_allAccepts {req : Request} {n : Nat} {rest : Bytes}
@@ -1159,15 +1209,10 @@ theorem interpret_conflicting_cl_no_accept (req : Request) (n : Nat) (rest : Byt
     intro _ _ _ _ _ _ _ _ _ _ _ _ hfr
     obtain ⟨r, hr⟩ := frame_conflicting_cl_refuses hte hconf
     rw [hr] at hfr; cases hfr
-  · intro a hd2
-    have hna : (decide { req with line := { req.line with target := autocorrect req.line.target } } rest).NoAccept
-        { req with line := { req.line with target := autocorrect req.line.target } } := by
-      apply decide_allAccepts_core
-      intro _ _ _ _ _ _ _ _ _ _ _ _ hfr
-      obtain ⟨r, hr⟩ := frame_conflicting_cl_refuses (req := { req with line := { req.line with target := autocorrect req.line.target } }) hte hconf
-      rw [hr] at hfr; cases hfr
-    rw [hd2] at hna
-    exact hna
+  · apply decide_allAccepts_core
+    intro _ _ _ _ _ _ _ _ _ _ _ _ hfr
+    obtain ⟨r, hr⟩ := frame_conflicting_cl_refuses (req := { req with line := { req.line with target := autocorrect req.line.target } }) hte hconf
+    rw [hr] at hfr; cases hfr
 
 /-- **Anti-smuggling (judge never accepts conflicting Content-Length):** In
 `judge bs`, for every reachable `.accept req n a` (strict or lenient, inside
@@ -1215,10 +1260,7 @@ theorem judge_no_conflicting_cl (bs : Bytes) :
               · omega
     apply interpret_allAccepts (fun _ _ _ hp => hp)
     apply decideCorrecting_allAccepts (hdec req)
-    intro a hd2
-    have h := hdec { req with line := { req.line with target := autocorrect req.line.target } }
-    rw [hd2] at h
-    exact h
+      (hdec { req with line := { req.line with target := autocorrect req.line.target } })
   exact judge_allAccepts (fun h n _ => hinterp _ _ _) (fun _ req n rest _ _ => hinterp _ _ _)
 
 /-- Whether `(body, wire)` is produced by chunked decoding of `rest` (strict or
@@ -1335,10 +1377,7 @@ theorem interpret_te_and_cl_chunked_and_close (req : Request) (n : Nat) (rest : 
   · intro _ _ a ⟨hch, haf⟩
     exact ⟨hch, by simp [haf, After.shift]⟩
   · apply decideCorrecting_allAccepts (hdec req hte hcl)
-    intro a hd2
-    have h := hdec { req with line := { req.line with target := autocorrect req.line.target } } hte hcl
-    rw [hd2] at h
-    exact h
+      (hdec { req with line := { req.line with target := autocorrect req.line.target } } hte hcl)
 
 /-- **Anti-smuggling (judge TE + CL closes):** In `judge bs`, every reachable
 `.accept req n a` whose request carries both `Transfer-Encoding` and
@@ -1359,14 +1398,18 @@ theorem judge_te_and_cl_closes (bs : Bytes) :
       · apply decide_allAccepts_core
         intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hte' _
         exact absurd hte hte'
-      · intro _ _ hte' _; exact absurd hte hte'
+      · apply decide_allAccepts_core
+        intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hte' _
+        exact absurd hte hte'
     · by_cases hcl : fieldValues req.fields (ascii "content-length") = []
       · apply interpret_allAccepts (fun _ _ _ hp => hp)
         apply decideCorrecting_allAccepts
         · apply decide_allAccepts_core
           intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hcl'
           exact absurd hcl hcl'
-        · intro _ _ _ hcl'; exact absurd hcl hcl'
+        · apply decide_allAccepts_core
+          intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hcl'
+          exact absurd hcl hcl'
       · exact (interpret_te_and_cl_chunked_and_close req n rest hte hcl).mono
           (fun _ _ _ h _ _ => h.2)
   exact judge_allAccepts (fun h n _ => hinterp _ _ _) (fun _ req n rest _ _ => hinterp _ _ _)
@@ -1383,15 +1426,10 @@ theorem interpret_http11_missing_host_no_accept (req : Request) (n : Nat) (rest 
     intro _ _ _ _ _ _ _ _ _ _ h11 _ _
     have h1 := h11 hminor
     rw [hhost] at h1; simp at h1
-  · intro a hd2
-    have hna : (decide { req with line := { req.line with target := autocorrect req.line.target } } rest).NoAccept
-        { req with line := { req.line with target := autocorrect req.line.target } } := by
-      apply decide_allAccepts_core
-      intro _ _ _ _ _ _ _ _ _ _ h11 _ _
-      have h1 := h11 hminor
-      rw [hhost] at h1; simp at h1
-    rw [hd2] at hna
-    exact hna
+  · apply decide_allAccepts_core
+    intro _ _ _ _ _ _ _ _ _ _ h11 _ _
+    have h1 := h11 hminor
+    rw [hhost] at h1; simp at h1
 
 /-- **No duplicate Host:** A request with more than one `Host` field line never
 yields an `.accept` leaf in `interpret`. -/
@@ -1403,14 +1441,9 @@ theorem interpret_duplicate_host_no_accept (req : Request) (n : Nat) (rest : Byt
   · apply decide_allAccepts_core
     intro _ _ _ _ _ _ _ _ _ hle _ _ _
     omega
-  · intro a hd2
-    have hna : (decide { req with line := { req.line with target := autocorrect req.line.target } } rest).NoAccept
-        { req with line := { req.line with target := autocorrect req.line.target } } := by
-      apply decide_allAccepts_core
-      intro _ _ _ _ _ _ _ _ _ hle _ _ _
-      dsimp only at hle; omega
-    rw [hd2] at hna
-    exact hna
+  · apply decide_allAccepts_core
+    intro _ _ _ _ _ _ _ _ _ hle _ _ _
+    dsimp only at hle; omega
 
 /-- **Host invariants across all oracle paths:** In `judge bs`, every reachable
 `.accept req n a` (strict or lenient, inside `choice` or `discouraged`) has at
@@ -1436,10 +1469,7 @@ theorem judge_host_invariants (bs : Bytes) :
       exact ⟨hle, h11, hval⟩
     apply interpret_allAccepts (fun _ _ _ hp => hp)
     apply decideCorrecting_allAccepts (hdec req)
-    intro a hd2
-    have h := hdec { req with line := { req.line with target := autocorrect req.line.target } }
-    rw [hd2] at h
-    exact h
+      (hdec { req with line := { req.line with target := autocorrect req.line.target } })
   exact judge_allAccepts (fun h n _ => hinterp _ _ _) (fun _ req n rest _ _ => hinterp _ _ _)
 
 /-! ## 2. Oracle self-consistency & Rack 3 invariants -/
@@ -1635,16 +1665,14 @@ theorem judge_env_absent_disjoint (bs : Bytes) :
       exact expectations_env_absent_disjoint s hforb
     apply interpret_allAccepts (fun _ _ _ hp => hp)
     apply decideCorrecting_allAccepts (hdec req)
-    intro a hd2 e he hreq p hp
-    have h := hdec { req with line := { req.line with target := autocorrect req.line.target } }
-    rw [hd2] at h
-    simp only [List.mem_map] at he
-    rcases he with ⟨e', he', rfl⟩
-    by_cases hc : e'.key = "PATH_INFO" ∨ e'.key = "QUERY_STRING"
-    · simp only [hc, ↓reduceIte] at hreq ⊢
-      exact h e' he' hreq p hp
-    · simp only [hc, ↓reduceIte] at hreq ⊢
-      exact h e' he' hreq p hp
+    exact Decision.AllAccepts.mono (hdec { req with line := { req.line with target := autocorrect req.line.target } }) fun _ _ _ h e he hreq p hp => by
+      simp only [List.mem_map] at he
+      rcases he with ⟨e', he', rfl⟩
+      by_cases hc : e'.key = "PATH_INFO" ∨ e'.key = "QUERY_STRING"
+      · simp only [hc, ↓reduceIte] at hreq ⊢
+        exact h e' he' hreq p hp
+      · simp only [hc, ↓reduceIte] at hreq ⊢
+        exact h e' he' hreq p hp
   exact judge_allAccepts (fun h n _ => hinterp _ _ _) (fun _ req n rest _ _ => hinterp _ _ _)
 
 theorem expectations_rack3_core_keys (s : Shape) :
@@ -1724,18 +1752,16 @@ theorem judge_rack3_core_keys (bs : Bytes) :
       exact expectations_rack3_core_keys s
     apply interpret_allAccepts (fun _ _ _ hp => hp)
     apply decideCorrecting_allAccepts (hdec req)
-    intro a hd2
-    have h := hdec { req with line := { req.line with target := autocorrect req.line.target } }
-    rw [hd2] at h
-    have hkeys : (a.env.map fun e =>
-        if e.key = "PATH_INFO" ∨ e.key = "QUERY_STRING" then { e with requirement := Req.pathInfoForm } else e).map (·.key) =
-        a.env.map (·.key) := by
-      rw [List.map_map]
-      apply List.map_congr_left
-      intro e _
-      dsimp only [Function.comp_apply]
-      split <;> rfl
-    simpa [hkeys] using h
+    exact Decision.AllAccepts.mono (hdec { req with line := { req.line with target := autocorrect req.line.target } }) fun _ _ a h => by
+      have hkeys : (a.env.map fun e =>
+          if e.key = "PATH_INFO" ∨ e.key = "QUERY_STRING" then { e with requirement := Req.pathInfoForm } else e).map (·.key) =
+          a.env.map (·.key) := by
+        rw [List.map_map]
+        apply List.map_congr_left
+        intro e _
+        dsimp only [Function.comp_apply]
+        split <;> rfl
+      simpa [hkeys] using h
   exact judge_allAccepts (fun h n _ => hinterp _ _ _) (fun _ req n rest _ _ => hinterp _ _ _)
 
 /-! ## 3. Bounds on `judge` -/
@@ -2088,7 +2114,7 @@ private theorem decide_allAfter_le (req : Request) (rest : Bytes) :
           · rw [ite_eq_right_of_eq_false _ _ (eq_false hbadp)]
             by_cases hother : isOtherSchemeURI req.line.target = true
             · rw [ite_eq_left_of_eq_true _ _ (eq_true hother)]
-              exact hrefuseAdv _ _ _ _ _ _ (hafterRef _) (hdecl _ (hafterRef _))
+              exact hrefuse _ _ _ _ _ (hafterRef _) (hdecl _ (hafterRef _))
             · rw [ite_eq_right_of_eq_false _ _ (eq_false hother)]
               exact hrefuseAdv _ _ _ _ _ _ (hafterRef _) (hdecl _ (hafterRef _))
         · rename_i paths pathPresence query authority _
@@ -2369,10 +2395,7 @@ theorem judge_accept_bounds (bs : Bytes) :
       dsimp only
       refine ⟨hpos, by omega, by omega⟩
     · apply decideCorrecting_allAccepts (hdec req)
-      intro a hd2
-      have h := hdec { req with line := { req.line with target := autocorrect req.line.target } }
-      rw [hd2] at h
-      exact h
+        (hdec { req with line := { req.line with target := autocorrect req.line.target } })
   apply judge_allAccepts
   · intro h n hp
     obtain ⟨pre, rest, e, hn, enc⟩ := parseHead_sound hp
@@ -2409,7 +2432,6 @@ theorem judge_after_bounds (bs : Bytes) :
           dsimp only
           split
           · cases hd2 : decide { req with line := { req.line with target := autocorrect req.line.target } } rest with
-            | refuse _ => exact hd1
             | deliver a =>
               have hd2' := decide_allAfter_le { req with line := { req.line with target := autocorrect req.line.target } } rest
               rw [hd2] at hd2'
@@ -2418,7 +2440,19 @@ theorem judge_after_bounds (bs : Bytes) :
               simp only [List.mem_append, List.mem_singleton] at ho
               rcases ho with ho | rfl
               · exact hd1 o ho
-              · simpa using hd2'
+              · simpa [Outcome.relabelTarget] using hd2'
+            | refuse r' =>
+              have hd2' := decide_allAfter_le { req with line := { req.line with target := autocorrect req.line.target } } rest
+              rw [hd2] at hd2'
+              cases r' with
+              | incomplete _ | reject _ _ _ _ | unsupported _ => exact hd1
+              | choice r' d' alts' =>
+                simp only [Decision.AllAfter, NonAccept.toOutcome, Outcome.AllAfter] at hd1 hd2' ⊢
+                intro o ho
+                simp only [List.mem_append, List.mem_singleton] at ho
+                rcases ho with ho | rfl
+                · exact hd1 o ho
+                · simpa [Outcome.AllAfter] using relabelTarget_allAfter (o := .choice r' d' alts') (by simpa [Outcome.AllAfter] using hd2')
           · exact hd1
     have hshift : ∀ af : After, (∀ k, af = .next k → k ≤ rest.length) → Q (af.shift n) := by
       intro af haf k hk

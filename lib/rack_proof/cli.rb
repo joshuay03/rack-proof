@@ -121,24 +121,31 @@ module RackProof
         o.on("--format FORMAT", %w[markdown json html], "output format: markdown, json, or html (default: markdown)") { |v| options[:format] = v }
         o.on("--commit SHA", "git commit SHA to record in json and html outputs") { |v| options[:commit] = v }
       end.parse!(@argv)
-      summaries = options[:reports] ? summaries_from(options[:reports]) : summaries_of(options)
+      summaries, scenario_maps, seed =
+        if options[:reports]
+          reports = options[:reports].map { |path| JSON.parse(File.read(path, encoding: "UTF-8")) }
+          [reports.map { |r| r.fetch("summary") },
+           reports.map { |r| Report.failing_scenarios_by_requirement(r) },
+           reports.first["seed"]]
+        else
+          reports = reports_of(options)
+          [reports.map(&:summary),
+           reports.map(&:failing_scenarios_by_requirement),
+           options[:seed]]
+        end
+      unanimous = Report.unanimous_requirements(scenario_maps)
       versions = summaries.to_h { |s| [s["server"], s["server_version"] || Adapters.fetch(s["server"]).version] }
-      seed = options[:reports] ? JSON.parse(File.read(options[:reports].first, encoding: "UTF-8"))["seed"] : options[:seed]
       output =
         case options[:format]
         when "json" then Report.comparison_json(summaries, versions: versions, seed: seed, commit: options[:commit])
-        when "html" then Report.comparison_html(summaries, versions: versions, seed: seed, commit: options[:commit])
+        when "html" then Report.comparison_html(summaries, versions: versions, seed: seed, commit: options[:commit], unanimous: unanimous)
         else Report.comparison(summaries, versions: versions, seed: seed, commit: options[:commit])
         end
       @out.puts output
       0
     end
 
-    def summaries_from(paths)
-      paths.map { |path| JSON.parse(File.read(path, encoding: "UTF-8")).fetch("summary") }
-    end
-
-    def summaries_of(options)
+    def reports_of(options)
       scenarios = collect_scenarios(options, options[:seed])
       oracle = Oracle.new
       options[:servers].map do |spec|
@@ -147,7 +154,7 @@ module RackProof
         begin
           results = Harness.side_by_side(servers.map { |s| Harness.new(oracle: oracle, server: s) }, scenarios)
           Report.new(results: results, requirements: oracle.requirements, server: spec,
-                     server_version: adapter.version).summary
+                     server_version: adapter.version)
         ensure
           servers.each(&:stop)
         end

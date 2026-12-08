@@ -93,6 +93,42 @@ module RackProof
       failed.flat_map { |r| r.failures.map(&:requirement).uniq }.tally.sort.to_h
     end
 
+    # Map each violated requirement ID to the list of failing scenario IDs.
+    def failing_scenarios_by_requirement
+      by_req = Hash.new { |h, k| h[k] = [] }
+      failed.each do |result|
+        result.failures.map(&:requirement).uniq.each do |req|
+          by_req[req] << result.scenario.id
+        end
+      end
+      by_req
+    end
+
+    # Extract { requirement_id => [scenario_id, ...] } from a parsed JSON report.
+    def self.failing_scenarios_by_requirement(report_data)
+      by_req = Hash.new { |h, k| h[k] = [] }
+      (report_data["failures"] || []).each do |failure|
+        scenario = failure["scenario"]
+        next unless scenario
+
+        (failure["findings"] || []).map { |f| f["requirement"] }.compact.uniq.each do |req|
+          by_req[req] << scenario
+        end
+      end
+      by_req
+    end
+
+    # Requirement IDs for which every server failed at least one shared scenario.
+    def self.unanimous_requirements(scenario_maps)
+      return [] if scenario_maps.size < 2
+
+      common_reqs = scenario_maps.map(&:keys).reduce(:&) || []
+      common_reqs.select do |req|
+        shared = scenario_maps.map { |m| m[req] || [] }.reduce(:&)
+        !shared.empty?
+      end.sort
+    end
+
     # Mandatory requirements passed and violated, overall and per category.
     def requirement_summary
       violated_ids = violated
@@ -270,7 +306,7 @@ module RackProof
     end
 
     # Comparative results for several servers as a self-contained HTML5 page.
-    def self.comparison_html(summaries, versions:, seed:, commit: nil, generated_at: nil)
+    def self.comparison_html(summaries, versions:, seed:, commit: nil, generated_at: nil, unanimous: nil)
       h = ->(value) { ERB::Util.html_escape(value.to_s) }
       timestamp = generated_at || Time.now.utc.iso8601
       html_req = lambda do |id|
@@ -334,10 +370,11 @@ module RackProof
       violated_maps = summaries.map { |s| s.fetch("violated") }
       violated_ids = violated_maps.flat_map(&:keys).uniq.sort
       requirement_headers = summaries.map { |s| "<th class=\"num\">#{h.call(s["server"])}</th>" }.join
+      unanimous_set = unanimous ? unanimous.to_h { |id| [id, true] } : {}
       requirement_rows = violated_ids.map do |id|
         category = violated_maps.find { |v| v.key?(id) }.fetch(id).fetch("category").to_sym
-        all_fail = summaries.size >= 2 && violated_maps.all? { |v| (v.dig(id, "count") || 0).positive? }
-        tag = all_fail ? ' <span class="all-fail" title="Every tested server failed this requirement">all fail</span>' : ""
+        all_fail = summaries.size >= 2 && unanimous_set.key?(id)
+        tag = all_fail ? ' <span class="all-fail" title="Every tested server failed at least one shared scenario for this requirement">all fail</span>' : ""
         cells = violated_maps.map do |v|
           count = v.dig(id, "count") || 0
           cls = count.positive? ? "num nonzero" : "num zero"

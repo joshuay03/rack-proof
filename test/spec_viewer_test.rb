@@ -172,4 +172,41 @@ class SpecViewerTest < Minitest::Test
       assert_equal 0, data[:stats][:server_count]
     end
   end
+
+  def test_unanimous_fail_requires_shared_failing_scenario
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "puma.json"), JSON.generate(
+        summary: {
+          server: "puma", scenarios: 10,
+          violated: {
+            "RACK-ENV-HTTP-FIELDS" => { count: 1, category: "rack" },
+            "RACK-APP-INVOKED-ONCE" => { count: 1, category: "rack" }
+          },
+          recommended: {}
+        },
+        failures: [
+          { scenario: "rack/repeated-cookie", findings: [{ requirement: "RACK-ENV-HTTP-FIELDS" }] },
+          { scenario: "puma/only", findings: [{ requirement: "RACK-APP-INVOKED-ONCE" }] }
+        ]
+      ))
+      File.write(File.join(dir, "falcon.json"), JSON.generate(
+        summary: {
+          server: "falcon", scenarios: 10,
+          violated: {
+            "RACK-ENV-HTTP-FIELDS" => { count: 1, category: "rack" },
+            "RACK-APP-INVOKED-ONCE" => { count: 1, category: "rack" }
+          },
+          recommended: {}
+        },
+        failures: [
+          { scenario: "rack/repeated-cookie", findings: [{ requirement: "RACK-ENV-HTTP-FIELDS" }] },
+          { scenario: "falcon/only", findings: [{ requirement: "RACK-APP-INVOKED-ONCE" }] }
+        ]
+      ))
+
+      data = viewer(reports_dir: dir).build_data
+      assert_equal true, data[:rules].fetch("RACK-ENV-HTTP-FIELDS")[:unanimous_fail]
+      assert_equal false, data[:rules].fetch("RACK-APP-INVOKED-ONCE")[:unanimous_fail]
+    end
+  end
 end

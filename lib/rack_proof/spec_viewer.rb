@@ -129,6 +129,7 @@ module RackProof
         }
 
         unless conformance[:servers].empty?
+          entry[:unanimous_fail] = conformance[:unanimous].include?(id)
           entry[:conformance] = conformance[:servers].each_with_object({}) do |server, map|
             srv = conformance[:by_server].fetch(server)
             violated_count = srv[:violated].dig(id, "count") || 0
@@ -1446,8 +1447,7 @@ module RackProof
             }
 
             function isAllServersFail(rule) {
-              if (!CONFORMANCE.servers || CONFORMANCE.servers.length < 2 || !rule.conformance) return false;
-              return CONFORMANCE.servers.every((s) => rule.conformance[s] && rule.conformance[s].status === "fail");
+              return Boolean(rule.unanimous_fail);
             }
 
             function buildDisputeUrl(rule) {
@@ -2171,7 +2171,7 @@ module RackProof
     end
 
     def load_conformance_reports(scenario_meta = {})
-      return { servers: [], by_server: {} } unless Dir.exist?(@reports_dir)
+      return { servers: [], by_server: {}, unanimous: [] } unless Dir.exist?(@reports_dir)
 
       by_server = {}
       Dir.glob(File.join(@reports_dir, "*.json")).sort.each do |path|
@@ -2185,7 +2185,8 @@ module RackProof
           scenarios: summary["scenarios"],
           violated: summary["violated"] || {},
           recommended: summary["recommended"] || {},
-          samples: samples
+          samples: samples,
+          failing_scenarios: Report.failing_scenarios_by_requirement(data)
         }
       rescue JSON::ParserError
         next
@@ -2195,8 +2196,9 @@ module RackProof
         pref = PREFERRED_SERVER_ORDER.index(s)
         [pref ? 0 : 1, pref || 0, s]
       end
+      unanimous = Report.unanimous_requirements(servers.map { |s| by_server[s][:failing_scenarios] })
 
-      { servers: servers, by_server: by_server }
+      { servers: servers, by_server: by_server, unanimous: unanimous }
     end
 
     def load_curated_scenarios
