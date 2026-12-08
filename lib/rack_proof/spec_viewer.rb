@@ -42,8 +42,15 @@ module RackProof
     # Build the structured dataset used to render the viewer. Useful both for
     # rendering and for automated coverage assertions in tests.
     def build_data
-      oracle_reqs = load_oracle_requirements
       rules = load_rules
+      oracle_reqs, verdicts = with_oracle do |o|
+        reqs = o.requirements
+        vmap = rules.each_with_object({}) do |(id, rule), h|
+          verdict = o.judge(rule.input, respond: SpecRules.response_for(rule.respond))
+          h[id] = summarize_verdict(verdict)
+        end
+        [reqs, vmap]
+      end
       documents = load_documents
       lean_names = rules.values.flat_map { |r| r.lean.map(&:last) }.uniq
       lean_decls = extract_lean_declarations(lean_names)
@@ -102,6 +109,7 @@ module RackProof
           sentences: rule.sentences,
           input: format_wire(rule.input),
           respond: rule.respond,
+          verdict: verdicts[id],
           lean: rule.lean.map do |kind, name|
             decl = lean_decls[name]
             {
@@ -121,7 +129,8 @@ module RackProof
             srv = conformance[:by_server].fetch(server)
             violated_count = srv[:violated].dig(id, "count") || 0
             recommended_count = srv[:recommended][id] || 0
-            map[server] =
+            sample = srv[:samples][id]
+            res =
               if violated_count.positive?
                 { status: "fail", count: violated_count }
               elsif recommended_count.positive?
@@ -129,6 +138,8 @@ module RackProof
               else
                 { status: "pass", count: 0 }
               end
+            res[:sample] = sample if sample && res[:status] != "pass"
+            map[server] = res
           end
         end
 
@@ -173,7 +184,6 @@ module RackProof
       groups = data[:groups]
       rules_payload = data[:rules]
       conformance = data[:conformance]
-      stats = data[:stats]
 
       first_doc_id = docs.first ? docs.first[:id] : ""
       groups_html = render_nav_groups(groups, first_doc_id)
@@ -230,6 +240,12 @@ module RackProof
               --fail-bg: #ffebe9;
               --warn-fg: #9a6700;
               --warn-bg: #fff8c5;
+              --hl-kw: #cf222e;
+              --hl-comment: #6e7781;
+              --hl-str: #0a3069;
+              --hl-num: #0550ae;
+              --hl-type: #953800;
+              --hl-ctor: #0550ae;
               --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
               --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
             }
@@ -254,6 +270,12 @@ module RackProof
                 --fail-bg: #2c1619;
                 --warn-fg: #d29922;
                 --warn-bg: rgba(187, 128, 9, 0.16);
+                --hl-kw: #ff7b72;
+                --hl-comment: #8b949e;
+                --hl-str: #a5d6ff;
+                --hl-num: #79c0ff;
+                --hl-type: #ffa657;
+                --hl-ctor: #79c0ff;
               }
             }
 
@@ -424,9 +446,40 @@ module RackProof
             /* Three-pane workbench */
             .workbench {
               display: grid;
-              grid-template-columns: 268px minmax(0, 1fr) 440px;
+              grid-template-columns: 240px minmax(0, 1fr) 5px var(--inspector-w, clamp(480px, 44vw, 680px));
               min-height: 0;
               height: 100%;
+            }
+
+            .splitter {
+              position: relative;
+              cursor: col-resize;
+              background: transparent;
+              touch-action: none;
+              user-select: none;
+            }
+
+            .splitter::before {
+              content: "";
+              position: absolute;
+              top: 0;
+              bottom: 0;
+              left: 2px;
+              width: 1px;
+              background: var(--border);
+              transition: background 120ms ease, width 120ms ease, left 120ms ease;
+            }
+
+            .splitter:hover::before,
+            .splitter.is-dragging::before {
+              left: 1px;
+              width: 3px;
+              background: var(--must);
+            }
+
+            body.is-resizing {
+              cursor: col-resize;
+              user-select: none;
             }
 
             /* Left outline */
@@ -435,39 +488,6 @@ module RackProof
               border-right: 1px solid var(--border);
               overflow-y: auto;
               padding: 0.85rem 0.7rem 2.5rem;
-            }
-
-            .outline-summary {
-              padding: 0 0.45rem 0.75rem;
-              margin-bottom: 0.65rem;
-              border-bottom: 1px solid var(--border-subtle);
-              font-size: 0.78rem;
-              color: var(--muted);
-              line-height: 1.5;
-            }
-
-            .legend {
-              display: flex;
-              gap: 0.85rem;
-              margin-top: 0.35rem;
-              font-size: 0.75rem;
-            }
-
-            .legend-item {
-              display: inline-flex;
-              align-items: center;
-              gap: 0.35rem;
-            }
-
-            .swatch {
-              width: 12px;
-              height: 2px;
-            }
-
-            .swatch-must { background: var(--must); }
-            .swatch-should {
-              border-bottom: 2px dashed var(--should);
-              height: 0;
             }
 
             .outline-heading {
@@ -772,7 +792,6 @@ module RackProof
             /* Right inspector */
             .inspector {
               background: var(--bg);
-              border-left: 1px solid var(--border);
               overflow-y: auto;
               padding: 1.25rem 1.35rem 3rem;
             }
@@ -965,6 +984,13 @@ module RackProof
               border-radius: 5px;
             }
 
+            .hl-kw { color: var(--hl-kw); }
+            .hl-comment { color: var(--hl-comment); font-style: italic; }
+            .hl-str { color: var(--hl-str); }
+            .hl-num { color: var(--hl-num); }
+            .hl-type { color: var(--hl-type); }
+            .hl-ctor { color: var(--hl-ctor); }
+
             .wire-box {
               background: var(--surface);
               border-radius: 5px;
@@ -978,16 +1004,101 @@ module RackProof
               margin: 0;
             }
 
-            .respond-note {
+            .respond-note,
+            .verdict-note {
               font-size: 0.79rem;
               color: var(--muted);
               margin: 0.45rem 0 0;
+              line-height: 1.45;
+            }
+
+            .verdict-note strong {
+              color: var(--fg);
+              font-weight: 600;
+            }
+
+            .failure-samples {
+              margin-top: 0.65rem;
+              display: flex;
+              flex-direction: column;
+              gap: 0.65rem;
+            }
+
+            .failure-sample {
+              border-left: 2px solid var(--fail-fg);
+              padding-left: 0.65rem;
+              font-size: 0.79rem;
+              line-height: 1.45;
+            }
+
+            .failure-sample.warn {
+              border-left-color: var(--warn-fg);
+            }
+
+            .failure-meta {
+              color: var(--muted);
+              font-size: 0.75rem;
+              margin-bottom: 0.2rem;
+            }
+
+            .failure-meta strong {
+              color: var(--fg);
+              font-weight: 600;
+            }
+
+            .failure-meta a {
+              color: var(--must);
+              text-decoration: none;
+              font-family: var(--font-mono);
+              font-size: 0.72rem;
+            }
+
+            .failure-meta a:hover { text-decoration: underline; }
+
+            .failure-msg {
+              margin: 0 0 0.3rem;
+              color: var(--fg);
+            }
+
+            .failure-wire {
+              margin: 0.3rem 0 0.4rem;
+              font-size: 0.72rem;
+            }
+
+            .failure-diff {
+              margin: 0.15rem 0;
+              font-family: var(--font-mono);
+              font-size: 0.72rem;
+              color: var(--muted);
+              word-break: break-word;
+            }
+
+            .failure-diff-label {
+              font-family: var(--font-sans);
+              font-weight: 500;
+              color: var(--fg);
+            }
+
+            .repro-details {
+              margin-top: 0.35rem;
+            }
+
+            .repro-details summary {
+              cursor: pointer;
+              font-size: 0.75rem;
+              color: var(--must);
+              user-select: none;
+            }
+
+            .repro-details .wire-box {
+              margin-top: 0.35rem;
+              font-size: 0.72rem;
             }
 
             @media (max-width: 1160px) {
               .mobile-nav-btn { display: inline-flex; }
               .workbench {
-                grid-template-columns: minmax(0, 1fr) 390px;
+                grid-template-columns: minmax(0, 1fr) 5px var(--inspector-w, clamp(400px, 44vw, 560px));
                 position: relative;
               }
               .outline {
@@ -1009,10 +1120,10 @@ module RackProof
                 grid-template-columns: 1fr;
                 height: auto;
               }
+              .splitter { display: none; }
               .search-input { width: 180px; }
               .reader { padding: 1.4rem 1.15rem 2rem; }
               .inspector {
-                border-left: 0;
                 border-top: 1px solid var(--border);
               }
             }
@@ -1039,14 +1150,6 @@ module RackProof
 
           <div class="workbench">
             <aside class="outline" id="outline" aria-label="Specification documents">
-              <div class="outline-summary">
-                #{stats[:rule_count]} requirements &middot; #{stats[:document_count]} documents
-                <div class="legend">
-                  <span class="legend-item"><span class="swatch swatch-must"></span> Must (#{stats[:must_count]})</span>
-                  <span class="legend-item"><span class="swatch swatch-should"></span> Should (#{stats[:should_count]})</span>
-                </div>
-              </div>
-
               <nav class="doc-tree" aria-label="Specification documents">
                 #{groups_html}
               </nav>
@@ -1060,6 +1163,8 @@ module RackProof
             <main class="reader" id="reader">
               #{doc_panels_html}
             </main>
+
+            <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" aria-label="Resize inspector" title="Drag to resize (double-click to reset)"></div>
 
             <aside class="inspector" id="inspector" aria-live="polite">
               <div class="inspector-empty">
@@ -1085,6 +1190,122 @@ module RackProof
                 .replace(/</g, "&lt;")
                 .replace(/>/g, "&gt;")
                 .replace(/"/g, "&quot;");
+            }
+
+            const LEAN_KEYWORDS = new Set([
+              "def", "theorem", "lemma", "abbrev", "structure", "inductive", "class",
+              "instance", "where", "match", "with", "if", "then", "else", "let", "in",
+              "fun", "by", "do", "return", "for", "have", "show", "from", "private",
+              "protected", "partial", "noncomputable", "namespace", "end", "open",
+              "import", "variable", "section", "deriving", "extends", "forall", "exists",
+              "Prop", "Type", "Sort", "simp", "rfl", "intro", "intros", "cases",
+              "induction", "apply", "rw", "rcases", "obtain", "constructor", "omega",
+              "decide", "native_decide", "exact", "split", "contradiction", "assumption",
+              "unfold", "dsimp", "refine", "use", "left", "right"
+            ]);
+
+            const LEAN_LITERALS = new Set(["true", "false", "some", "none"]);
+
+            function highlightLean(code) {
+              const s = String(code);
+              let out = "";
+              let i = 0;
+              const n = s.length;
+
+              while (i < n) {
+                const ch = s[i];
+
+                // Nested block / doc comments: /- ... -/ and /-- ... -/
+                if (ch === "/" && s[i + 1] === "-") {
+                  const start = i;
+                  i += 2;
+                  let depth = 1;
+                  while (i < n && depth > 0) {
+                    if (s[i] === "/" && s[i + 1] === "-") { depth++; i += 2; }
+                    else if (s[i] === "-" && s[i + 1] === "/") { depth--; i += 2; }
+                    else { i++; }
+                  }
+                  out += `<span class="hl-comment">${escapeHtml(s.slice(start, i))}</span>`;
+                  continue;
+                }
+
+                // Line comment: -- ...
+                if (ch === "-" && s[i + 1] === "-") {
+                  const start = i;
+                  while (i < n && s[i] !== "\\n") i++;
+                  out += `<span class="hl-comment">${escapeHtml(s.slice(start, i))}</span>`;
+                  continue;
+                }
+
+                // String literal
+                if (ch === '"') {
+                  const start = i++;
+                  while (i < n && s[i] !== '"') {
+                    if (s[i] === "\\\\" && i + 1 < n) i += 2;
+                    else i++;
+                  }
+                  if (i < n) i++;
+                  out += `<span class="hl-str">${escapeHtml(s.slice(start, i))}</span>`;
+                  continue;
+                }
+
+                // Char literal: 'x' or '\\n'
+                if (ch === "'" && (s[i + 1] === "\\\\" ? s[i + 3] === "'" : s[i + 2] === "'")) {
+                  const len = s[i + 1] === "\\\\" ? 4 : 3;
+                  out += `<span class="hl-str">${escapeHtml(s.slice(i, i + len))}</span>`;
+                  i += len;
+                  continue;
+                }
+
+                // Dotted constructor / enum: .incomplete, .must
+                if (ch === "." && (i === 0 || !/[A-Za-z0-9_')\\]]/.test(s[i - 1])) && i + 1 < n && /[A-Za-z_]/.test(s[i + 1])) {
+                  const start = i++;
+                  while (i < n && /[A-Za-z0-9_']/.test(s[i])) i++;
+                  out += `<span class="hl-ctor">${escapeHtml(s.slice(start, i))}</span>`;
+                  continue;
+                }
+
+                // Number literal (decimal or 0x hex)
+                if (/[0-9]/.test(ch) && (i === 0 || !/[A-Za-z0-9_']/.test(s[i - 1]))) {
+                  const start = i;
+                  if (ch === "0" && (s[i + 1] === "x" || s[i + 1] === "X")) {
+                    i += 2;
+                    while (i < n && /[0-9a-fA-F_]/.test(s[i])) i++;
+                  } else {
+                    while (i < n && /[0-9_]/.test(s[i])) i++;
+                  }
+                  out += `<span class="hl-num">${escapeHtml(s.slice(start, i))}</span>`;
+                  continue;
+                }
+
+                // Identifier / keyword / type
+                if (/[A-Za-z_]/.test(ch)) {
+                  const start = i++;
+                  while (i < n && /[A-Za-z0-9_'?!]/.test(s[i])) i++;
+                  const word = s.slice(start, i);
+                  if (LEAN_KEYWORDS.has(word)) {
+                    out += `<span class="hl-kw">${escapeHtml(word)}</span>`;
+                  } else if (LEAN_LITERALS.has(word)) {
+                    out += `<span class="hl-num">${escapeHtml(word)}</span>`;
+                  } else if (/^[A-Z]/.test(word)) {
+                    out += `<span class="hl-type">${escapeHtml(word)}</span>`;
+                  } else {
+                    out += escapeHtml(word);
+                  }
+                  continue;
+                }
+
+                // Unicode logic/type operators
+                if ("→×∀∃¬∧∨↔≤≥≠".includes(ch)) {
+                  out += `<span class="hl-kw">${ch}</span>`;
+                  i++;
+                  continue;
+                }
+
+                out += escapeHtml(ch);
+                i++;
+              }
+              return out;
             }
 
             function closeMobileOutline() {
@@ -1134,10 +1355,46 @@ module RackProof
                 return `<span class="server-result"><span class="server-name">${escapeHtml(server)}</span><span class="server-status ${escapeHtml(res.status)}">${escapeHtml(label)}</span></span>`;
               }).join("");
 
+              const samples = CONFORMANCE.servers.map((server) => {
+                const res = rule.conformance[server];
+                if (!res || !res.sample) return "";
+                const s = res.sample;
+                const inputHtml = s.input
+                  ? (s.input.split("\\n").length <= 8 && s.input.length <= 400
+                      ? `<pre class="wire-box failure-wire">${escapeHtml(s.input)}</pre>`
+                      : `<details class="repro-details"><summary>Failing request</summary><pre class="wire-box">${escapeHtml(s.input)}</pre></details>`)
+                  : "";
+                const expHtml = s.expected
+                  ? `<div class="failure-diff"><span class="failure-diff-label">Expected:</span> ${escapeHtml(s.expected)}</div>`
+                  : "";
+                const obsHtml = s.observed
+                  ? `<div class="failure-diff"><span class="failure-diff-label">Observed:</span> ${escapeHtml(s.observed)}</div>`
+                  : "";
+                const reproHtml = s.reproduce
+                  ? `<details class="repro-details"><summary>Reproduce</summary><pre class="wire-box">${escapeHtml(s.reproduce)}</pre></details>`
+                  : "";
+                const scenarioHtml = s.scenario
+                  ? (s.scenario_url
+                      ? ` &middot; <a href="${escapeHtml(s.scenario_url)}" target="_blank" rel="noopener">${escapeHtml(s.scenario)}</a>`
+                      : ` &middot; ${escapeHtml(s.scenario)}`)
+                  : "";
+                return `
+                  <div class="failure-sample ${escapeHtml(res.status)}">
+                    <div class="failure-meta"><strong>${escapeHtml(server)}</strong>${scenarioHtml}${s.connections > 1 ? ` &middot; ${s.connections} connections` : ""}</div>
+                    ${s.message ? `<p class="failure-msg">${escapeHtml(s.message)}</p>` : ""}
+                    ${inputHtml}
+                    ${expHtml}
+                    ${obsHtml}
+                    ${reproHtml}
+                  </div>
+                `;
+              }).filter(Boolean).join("");
+
               return `
                 <div class="inspector-section">
                   <div class="section-title">Conformance</div>
                   <div class="conformance-list">${items}</div>
+                  ${samples ? `<div class="failure-samples">${samples}</div>` : ""}
                 </div>
               `;
             }
@@ -1168,13 +1425,17 @@ module RackProof
                       <span class="lean-symbol"><span class="lean-kind">${kindLabel}</span>${escapeHtml(d.name)}</span>
                       ${d.url ? `<a class="lean-link" href="${escapeHtml(d.url)}" target="_blank" rel="noopener">${escapeHtml(loc)}</a>` : ""}
                     </div>
-                    <pre class="lean-code"><code>${escapeHtml(d.code)}</code></pre>
+                    <pre class="lean-code"><code>${highlightLean(d.code)}</code></pre>
                   </div>
                 `;
               }).join("");
 
               const respondHtml = rule.respond
                 ? `<p class="respond-note">App returns: ${escapeHtml(rule.respond)}</p>`
+                : "";
+
+              const verdictHtml = rule.verdict
+                ? `<p class="verdict-note"><strong>Oracle:</strong> ${escapeHtml(rule.verdict)}</p>`
                 : "";
 
               const conformanceHtml = renderConformanceHtml(rule);
@@ -1198,6 +1459,7 @@ module RackProof
                   <div class="section-title">HTTP request</div>
                   <pre class="wire-box">${escapeHtml(rule.input)}</pre>
                   ${respondHtml}
+                  ${verdictHtml}
                 </div>
               `;
 
@@ -1381,6 +1643,51 @@ module RackProof
 
             window.addEventListener("hashchange", () => applyHash(true));
 
+            // Draggable inspector resize handle
+            const splitter = document.getElementById("splitter");
+            if (splitter) {
+              const savedWidth = (() => {
+                try { return localStorage.getItem("rack-proof-inspector-w"); } catch (_) { return null; }
+              })();
+              if (savedWidth) {
+                document.documentElement.style.setProperty("--inspector-w", savedWidth);
+              }
+
+              let dragging = false;
+              splitter.addEventListener("pointerdown", (e) => {
+                dragging = true;
+                splitter.classList.add("is-dragging");
+                document.body.classList.add("is-resizing");
+                splitter.setPointerCapture(e.pointerId);
+              });
+              splitter.addEventListener("pointermove", (e) => {
+                if (!dragging) return;
+                const minW = 340;
+                const maxW = Math.max(minW, Math.min(window.innerWidth - 360, 960));
+                const nextW = Math.round(Math.min(maxW, Math.max(minW, window.innerWidth - e.clientX)));
+                document.documentElement.style.setProperty("--inspector-w", `${nextW}px`);
+              });
+              const stopDrag = (e) => {
+                if (!dragging) return;
+                dragging = false;
+                splitter.classList.remove("is-dragging");
+                document.body.classList.remove("is-resizing");
+                try {
+                  const val = document.documentElement.style.getPropertyValue("--inspector-w");
+                  if (val) localStorage.setItem("rack-proof-inspector-w", val);
+                } catch (_) {}
+                if (e && splitter.hasPointerCapture(e.pointerId)) {
+                  splitter.releasePointerCapture(e.pointerId);
+                }
+              };
+              splitter.addEventListener("pointerup", stopDrag);
+              splitter.addEventListener("pointercancel", stopDrag);
+              splitter.addEventListener("dblclick", () => {
+                document.documentElement.style.removeProperty("--inspector-w");
+                try { localStorage.removeItem("rack-proof-inspector-w"); } catch (_) {}
+              });
+            }
+
             // Initial selection: URL hash or first rule
             if (!applyHash(true)) {
               switchDoc(activeDoc, false);
@@ -1402,16 +1709,65 @@ module RackProof
 
     private
 
-    def load_oracle_requirements
+    def with_oracle
       if @oracle
-        @oracle.requirements
+        yield @oracle
       else
         oracle = RackProof::Oracle.new
         begin
-          oracle.requirements
+          yield oracle
         ensure
           oracle.close
         end
+      end
+    end
+
+    def summarize_verdict(verdict)
+      leaves = verdict.leaves
+      return "Incomplete request (wait, error, or close)" if leaves.all?(&:incomplete?)
+
+      parts = leaves.map { |l| summarize_leaf(l) }.uniq
+      parts.join("; or ")
+    end
+
+    def summarize_leaf(leaf)
+      case leaf.kind
+      when :accept
+        env = leaf.env.each_with_object({}) { |e, h| h[e.key] = e }
+        method = env["REQUEST_METHOD"]&.values&.first
+        path = env["PATH_INFO"]&.values&.first
+        query = env["QUERY_STRING"]&.values&.first
+        target = if path
+                   query && !query.empty? ? "#{path}?#{query}" : path
+                 end
+        req_desc = [method, target].compact.join(" ")
+        notes = []
+        notes << req_desc unless req_desc.empty?
+        notes << "body #{leaf.body.bytesize}B" unless leaf.body.empty?
+        notes << "no response body" if leaf.expected_response.content == :none
+        notes << "close connection" if leaf.after&.kind == :close
+        notes.empty? ? "Deliver to app" : "Deliver to app (#{notes.join(", ")})"
+      when :reject
+        resp =
+          case leaf.response
+          when "status-400" then "400"
+          when "statuses" then leaf.statuses.join(" or ")
+          when "client-error" then "4xx"
+          when "error-or-close" then "4xx/5xx or close"
+          when "any-response" then "server response (not delivered)"
+          else leaf.response.to_s
+          end
+        suffix =
+          case leaf.after&.kind
+          when :close then ", close connection"
+          when :stop then ", stop reading"
+          else ""
+          end
+        "Reject with #{resp}#{suffix}"
+      when :incomplete
+        "Incomplete (wait, error, or close)"
+      else
+        leaf.kind.to_s
       end
     end
 
@@ -1617,6 +1973,7 @@ module RackProof
     def load_conformance_reports
       return { servers: [], by_server: {} } unless Dir.exist?(@reports_dir)
 
+      scenario_urls = index_scenario_urls
       by_server = {}
       Dir.glob(File.join(@reports_dir, "*.json")).sort.each do |path|
         data = JSON.parse(File.read(path, encoding: "UTF-8"))
@@ -1624,9 +1981,11 @@ module RackProof
         next unless summary.is_a?(Hash) && summary["server"]
 
         server = summary["server"].to_s
+        samples = extract_failure_samples(data, scenario_urls)
         by_server[server] = {
           violated: summary["violated"] || {},
-          recommended: summary["recommended"] || {}
+          recommended: summary["recommended"] || {},
+          samples: samples
         }
       rescue JSON::ParserError
         next
@@ -1638,6 +1997,64 @@ module RackProof
       end
 
       { servers: servers, by_server: by_server }
+    end
+
+    def index_scenario_urls
+      urls = {}
+      Dir.glob(File.join(@root, "scenarios/**/*.json")).sort.each do |path|
+        rel = path.delete_prefix("#{@root}/")
+        File.readlines(path, chomp: true, encoding: "UTF-8").each_with_index do |line, idx|
+          next unless line =~ /"id"\s*:\s*"([^"]+)"/
+
+          urls[Regexp.last_match(1)] ||= "#{@repo_url}/blob/#{@ref}/#{rel}#L#{idx + 1}"
+        end
+      end
+      urls
+    end
+
+    def extract_failure_samples(data, scenario_urls)
+      return {} unless data.is_a?(Hash) && data["failures"].is_a?(Array)
+
+      samples = {}
+      data["failures"].each do |failure|
+        next unless failure.is_a?(Hash) && failure["findings"].is_a?(Array)
+
+        failure["findings"].each do |finding|
+          next unless finding.is_a?(Hash)
+
+          req_id = finding["requirement"]
+          next if req_id.nil? || samples.key?(req_id)
+
+          raw_wire = decode_failure_wire(failure["input_hex"])
+          scenario_id = failure["scenario"]
+          samples[req_id] = {
+            scenario: scenario_id,
+            scenario_url: scenario_urls[scenario_id],
+            connections: failure["connections"].to_i > 1 ? failure["connections"].to_i : nil,
+            input: truncate_sample(raw_wire, 1200),
+            message: truncate_sample(finding["message"], 220),
+            expected: truncate_sample(finding["expected"], 220),
+            observed: truncate_sample(finding["observed"], 220),
+            reproduce: failure["reproduce"]
+          }.compact
+        end
+      end
+      samples
+    end
+
+    def decode_failure_wire(hex)
+      return nil if hex.nil? || hex.to_s.empty?
+
+      format_wire(RackProof::Bytes.unhex(hex.to_s))
+    rescue ArgumentError
+      nil
+    end
+
+    def truncate_sample(str, max)
+      return nil if str.nil? || str.to_s.empty?
+
+      s = str.to_s
+      s.length > max ? "#{s[0, max - 1]}…" : s
     end
 
     def slugify(text)
