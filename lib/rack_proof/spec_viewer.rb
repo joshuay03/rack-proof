@@ -99,7 +99,6 @@ module RackProof
           spec: rule.spec,
           level: level,
           text: req&.text || "",
-          source: req&.source || "",
           sentences: rule.sentences,
           input: format_wire(rule.input),
           respond: rule.respond,
@@ -858,14 +857,7 @@ module RackProof
               font-size: 0.88rem;
               line-height: 1.55;
               color: var(--fg);
-              margin: 0 0 0.45rem;
-            }
-
-            .req-source {
-              font-size: 0.78rem;
-              color: var(--muted);
-              margin: 0 0 1.1rem;
-              line-height: 1.45;
+              margin: 0 0 1.05rem;
             }
 
             .inspector-section {
@@ -1194,7 +1186,6 @@ module RackProof
                   <span class="level-tag ${escapeHtml(rule.level)}">${rule.level === "must" ? "Must" : "Should"}</span>
                 </div>
                 <p class="req-summary">${escapeHtml(rule.text)}</p>
-                <p class="req-source">${escapeHtml(rule.source)}</p>
 
                 ${conformanceHtml}
 
