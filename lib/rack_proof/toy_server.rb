@@ -180,6 +180,8 @@ module RackProof
       "own-trace-bad-type" => "handles TRACE itself with 200 and Content-Type: text/plain instead of message/http",
       "own-trace-leaks-credentials" => "handles TRACE itself with 200 and echoes Cookie or Authorization or sends Set-Cookie",
       "408-no-close" => "answers an incomplete head with a 408 that omits Connection: close",
+      "short-body-keep-open" => "keeps the connection open after a body shorter than the application's content-length",
+      "long-body-overrun" => "writes every octet of a body longer than the application's content-length",
     }.freeze
 
     # The stream a Streaming Body writes to.
@@ -460,8 +462,8 @@ module RackProof
         return false if hijack_partially(client, status, headers, response_body)
         return false if switch_protocols(client, env, headers, response_body)
 
-        write_response(client, env, status, headers, response_body, persist)
-        persist
+        # A response it had to leave incomplete ends the connection.
+        write_response(client, env, status, headers, response_body, persist) != :cut_short && persist
       rescue StandardError => e
         app_error = e
         client.write(error_response(500, "Internal Server Error"))
@@ -565,6 +567,20 @@ module RackProof
       headers = headers.reject { |name, _| name.casecmp?("etag") } if status == 206 && mutant?("206-drops-etag")
       headers = headers.reject { |name, _| name.casecmp?("content-range") } if status == 416 && mutant?("416-drops-content-range")
       no_content ||= connect_ok
+      # An application whose content-length is not the length of its body:
+      # a longer body is cut to the declared length, and after a shorter one
+      # the connection is closed, so that the client sees the response is
+      # incomplete and misframes nothing that follows.
+      declared = headers.find { |name, _| name.casecmp?("content-length") }&.last
+      cut_short = false
+      if !no_content && declared.is_a?(String) && declared.match?(/\A\d+\z/)
+        if content.bytesize > declared.to_i
+          content = content.byteslice(0, declared.to_i) unless mutant?("long-body-overrun")
+        elsif content.bytesize < declared.to_i && !mutant?("short-body-keep-open")
+          cut_short = true
+          persist = false
+        end
+      end
       lines = headers.flat_map do |name, value|
         if mutant?("fold-set-cookie") && name.casecmp?("set-cookie") && value.is_a?(Array)
           ["#{name}: #{value.join(", ")}\r\n"]
@@ -625,6 +641,7 @@ module RackProof
       version = mutant?("echo-version") ? @sent_version : "HTTP/1.1"
       reason = mutant?("no-reason-space") ? "" : " OK"
       client.write("#{version} #{status}#{reason}\r\n#{lines}#{framing}#{connection}\r\n#{payload}")
+      :cut_short if cut_short
     end
 
     # Read up to the end of the next head. Returns the head, or nil if the

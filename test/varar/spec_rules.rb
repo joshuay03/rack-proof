@@ -51,6 +51,9 @@ module SpecRules
       RackProof::Response.new(status: 200, headers: [%w[content-type text/plain], %w[x-multi one], %w[x-multi two]], body: "ok")
     when /\AThe application does not read the request body\.\z/
       RackProof::Response.new(status: 200, headers: [%w[content-length 2]], body: "ok", reads_body: false)
+    when /\AThe application declares a content-length of (\d+) and returns (\d+) octets\.\z/
+      RackProof::Response.new(status: 200, headers: [%w[content-type text/plain], ["content-length", Regexp.last_match(1)]],
+                              body: "x" * Regexp.last_match(2).to_i)
     else raise "unknown response spec: #{spec}"
     end
   end

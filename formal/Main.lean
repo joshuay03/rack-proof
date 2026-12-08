@@ -95,7 +95,7 @@ def responseExpectJson (e : ResponseExpect) : Json :=
     ("status", toJson e.status),
     ("content", match e.content with
       | .none => "none" | .application => "application" | .tunnel => "tunnel"
-      | .verbatim => "verbatim" | .serverError => "server_error"),
+      | .verbatim => "verbatim" | .serverError => "server_error" | .cutShort => "cut_short"),
     ("content_requirement", e.contentRequirement.id),
     ("headers", Json.arr (e.headers.map fun (n, v) => Json.arr #[hex n, hex v]).toArray),
     ("headers_requirement", e.headersRequirement.id),
@@ -122,6 +122,9 @@ def responseExpectJson (e : ResponseExpect) : Json :=
     ("same_validators_as", match e.sameValidatorsAs with
       | some (k, r, fields) => Json.mkObj [("offset", toJson k), ("requirement", r.id),
           ("fields", Json.arr (fields.map fun n => Json.str (asciiString n)).toArray)]
+      | none => Json.null),
+    ("content_prefix", match e.contentPrefix with
+      | some n => toJson n
       | none => Json.null)]
 
 def envExpectJson (e : EnvExpect) : Json :=
