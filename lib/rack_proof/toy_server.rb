@@ -159,7 +159,6 @@ module RackProof
       "deliver-te-and-cl" => "frames by Transfer-Encoding and delivers when Content-Length is also present",
       "leading-zero-cl" => "delivers requests whose Content-Length has a leading zero",
       "absolute-host-mismatch" => "delivers an absolute-form request whose authority disagrees with Host",
-      "method-content" => "delivers GET, HEAD, OPTIONS, or TRACE requests carrying a body",
       "forbidden-trailer" => "delivers a chunked request with a forbidden trailer field",
       "oversized-request" => "delivers requests exceeding the security policy size limits",
       "duplicate-request-chunked" => "answers 501 instead of 400 when chunked is listed twice in Transfer-Encoding",
@@ -1224,10 +1223,6 @@ module RackProof
       fields = parse_fields(unfold(field_lines))
       raise BadRequest if mutant?("expect-400") && fields.any? { |n, v| n == "expect" && !v.casecmp?("100-continue") }
       framing = check_fields(fields, minor)
-      if %w[GET HEAD OPTIONS TRACE].include?(method) &&
-         (framing[:chunked] || framing[:length].to_i.positive?) && !mutant?("method-content")
-        raise BadRequest
-      end
       [build_env(method, target, minor, fields), framing]
     end
 

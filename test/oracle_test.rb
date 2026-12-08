@@ -620,7 +620,6 @@ class OracleTest < Minitest::Test
 
     with_body = oracle.judge(crlf("TRACE / HTTP/1.1\nHost: a\nContent-Length: 5\n\n") + "hello")
     refute(leaves(with_body).any? { |v| v.requirement == "HTTP-TRACE-LOOPBACK" })
-    assert(with_body.flatten.any? { |v| v.discouraged? && v.requirement == "SEC-METHOD-CONTENT" })
   end
 
   def test_expect_continue_requires_body_and_advertises_close_rule

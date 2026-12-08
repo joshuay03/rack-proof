@@ -179,7 +179,6 @@ class ConformanceTest < Minitest::Test
     "deliver-te-and-cl" => "SEC-TRANSFER-ENCODING-AND-CONTENT-LENGTH",
     "leading-zero-cl" => "SEC-CONTENT-LENGTH-LEADING-ZERO",
     "absolute-host-mismatch" => "SEC-ABSOLUTE-URI-HOST-MISMATCH",
-    "method-content" => "SEC-METHOD-CONTENT",
     "forbidden-trailer" => "SEC-TRAILER-FORBIDDEN",
     "oversized-request" => "SEC-OVERSIZED-REQUEST",
     "duplicate-request-chunked" => "HTTP-TRANSFER-ENCODING-NOT-CHUNKED",

@@ -614,13 +614,6 @@ def secAbsoluteHostMismatch : Requirement :=
       [Quote.mk "RFC 9112" "3.2.2" "When an origin server receives a request with an absolute-form of request-target, the origin server MUST ignore the received Host header field (if any) and instead use the host information of the request-target."],
     text := "A request with an absolute-form request-target whose authority disagrees with its Host header field must be rejected rather than delivered to the application." }
 
-def secMethodContent : Requirement :=
-  { id := "SEC-METHOD-CONTENT", category := .security, level := .must, policy := some "13",
-    quotes :=
-      [Quote.mk "RFC 9110" "9.3.1" "A client SHOULD NOT generate content in a GET request unless it is made directly to an origin server that has previously indicated, in or out of band, that such a request has a purpose and will be adequately supported.",
-       Quote.mk "RFC 9110" "9.3.8" "A client MUST NOT send content in a TRACE request."],
-    text := "A GET, HEAD, OPTIONS, or TRACE request carrying a non-zero Content-Length or a Transfer-Encoding header must be rejected rather than delivered to the application." }
-
 def secTrailerForbidden : Requirement :=
   { id := "SEC-TRAILER-FORBIDDEN", category := .security, level := .must, policy := some "14",
     quotes :=
@@ -1632,7 +1625,6 @@ def all : List Requirement :=
    secTeAndCl,
    secClLeadingZero,
    secAbsoluteHostMismatch,
-   secMethodContent,
    secTrailerForbidden,
    secOversizedRequest,
    streamingNotBuffered,

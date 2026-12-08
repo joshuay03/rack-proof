@@ -1204,10 +1204,6 @@ def hasAbsoluteHostMismatch (target : Bytes) (authority : Option Bytes) (hosts :
     normalizeAuthority https auth ≠ normalizeAuthority https h
   | _, _ => false
 
-/-- Methods for which the security policy forbids request content framing. -/
-def methodDisallowsContent (m : Bytes) : Bool :=
-  m = ascii "GET" ∨ m = ascii "HEAD" ∨ m = ascii "OPTIONS" ∨ m = ascii "TRACE"
-
 /-- Trailer fields disallowed by the security policy (RFC 9110 §6.5.1). -/
 def forbiddenTrailers : List Bytes :=
   ["content-length", "transfer-encoding", "host", "authorization", "content-type"].map ascii
@@ -1440,11 +1436,6 @@ def decide (req : Request) (rest : Bytes) : Decision :=
        [⟨Req.secAbsoluteHostMismatch, "absolute-form authority disagrees with Host header",
          [.reject Req.secAbsoluteHostMismatch .errorOrClose "absolute-form authority disagrees with Host header"
            (afterRefusal Req.secAbsoluteHostMismatch)], true⟩]
-     else []) ++
-    (if methodDisallowsContent line.method ∧ (fieldValues fs (ascii "transfer-encoding") ≠ [] ∨ content ≠ []) then
-       [⟨Req.secMethodContent, "content framing on a method that disallows request content",
-         [.reject Req.secMethodContent .errorOrClose "content framing on a method that disallows request content"
-           (afterRefusal Req.secMethodContent)], true⟩]
      else []) ++
     (if hasForbiddenTrailer trailers then
        [⟨Req.secTrailerForbidden, "a trailer section contains a forbidden field",
