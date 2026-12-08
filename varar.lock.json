@@ -1013,7 +1013,7 @@
       ]
     },
     "docs/proofs.md": {
-      "sourceHash": "fnv1a:0e44f62d",
+      "sourceHash": "fnv1a:460763ef",
       "examples": [
         {
           "name": "The Lean theorem \"RackProof.HTTP.scan_sound\" is machine-checked",
@@ -1410,6 +1410,22 @@
         {
           "name": "The Lean theorem \"RackProof.Rack.judgeConnection_strict_progress\" is machine-checked",
           "line": 359
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.expectations_trailers_not_merged\" is machine-checked",
+          "line": 367
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.expectations_env_values_trailer_independent\" is machine-checked",
+          "line": 371
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.judge_trailers_not_merged\" is machine-checked",
+          "line": 375
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.judgeConnection_crossRequest\" is machine-checked",
+          "line": 387
         }
       ]
     },
