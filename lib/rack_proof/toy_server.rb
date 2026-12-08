@@ -192,6 +192,12 @@ module RackProof
       "abort-no-body-close" => "does not close the body when the client resets the connection during the response",
       "abort-skips-finished" => "does not call rack.response_finished callables when the client resets the connection during the response",
       "shared-response" => "keeps the response it is about to write where every connection's thread finds it, and writes the latest",
+      "app-te-passthrough" => "passes through an application's Transfer-Encoding header beside its own framing",
+      "app-204-content-length" => "keeps an application's Content-Length header on a 204 response",
+      "app-connection-close-keep-open" => "writes an application's Connection: close but keeps the connection open",
+      "buffers-request-body" => "buffers the entire request body before invoking the application",
+      "upgrade-drops-headers" => "drops application handshake headers on 101 Switching Protocols",
+      "upgrade-write-only" => "passes a write-only stream to a rack.protocol Streaming Body",
     }.freeze
 
     # The stream a Streaming Body writes to.
@@ -231,6 +237,183 @@ module RackProof
       def close_read = nil
       def close_write = (@closed = true)
       def closed? = @closed
+    end
+
+    # A bidirectional stream over the client socket for an upgraded protocol.
+    class UpgradedStream
+      def initialize(client, buffer)
+        @client = client
+        @buffer = buffer.dup
+        @closed = false
+      end
+
+      def read(length = nil, outbuf = nil)
+        data = String.new(encoding: Encoding::BINARY)
+        if length
+          while data.bytesize < length
+            if @buffer.empty?
+              break unless @client.wait_readable(2)
+
+              chunk = @client.read_nonblock(length - data.bytesize)
+              data << chunk.b
+            else
+              take = [length - data.bytesize, @buffer.bytesize].min
+              data << @buffer.byteslice(0, take)
+              @buffer = @buffer.byteslice(take..)
+            end
+          end
+          return nil if data.empty? && length.positive?
+        else
+          data << @buffer
+          @buffer = String.new(encoding: Encoding::BINARY)
+          loop do
+            break unless @client.wait_readable(0.5)
+
+            data << @client.read_nonblock(65_536).b
+          end
+        end
+        outbuf ? outbuf.replace(data) : data
+      rescue EOFError, SystemCallError, IOError
+        return nil if length && data.empty?
+
+        outbuf ? outbuf.replace(data) : data
+      end
+
+      def write(octets) = @client.write(octets.b)
+      def <<(octets) = write(octets).then { self }
+      def flush = (@client.flush; self)
+      def close = (@closed = true)
+      def close_read = nil
+      def close_write = (@closed = true)
+      def closed? = @closed
+    end
+
+    # A streaming rack.input that reads Content-Length or chunked body octets
+    # on demand from the connection without buffering the entire body upfront.
+    class StreamingInput
+      def initialize(server, client, env, framing)
+        @server = server
+        @client = client
+        @env = env
+        @chunked = framing[:chunked]
+        @remaining = @chunked ? nil : framing[:length].to_i
+        @chunk_remaining = 0
+        @ext_bytes = 0
+        @eof = !@chunked && @remaining.zero?
+        @closed = false
+        @pending = String.new(encoding: Encoding::BINARY)
+      end
+
+      def external_encoding = Encoding::BINARY
+
+      def done? = @eof
+
+      def close
+        @closed = true
+        nil
+      end
+
+      def read(length = nil, outbuf = nil)
+        if length.nil?
+          data = String.new(@pending, encoding: Encoding::BINARY)
+          @pending.clear
+          while (chunk = next_octets(65_536))
+            data << chunk
+          end
+          return outbuf ? outbuf.replace(data) : data
+        end
+
+        return (outbuf ? outbuf.replace("".b) : "".b) if length.zero?
+
+        while @pending.bytesize < length && !@eof
+          chunk = next_octets(length - @pending.bytesize)
+          break if chunk.nil?
+
+          @pending << chunk
+        end
+        return nil if @pending.empty?
+
+        take = [@pending.bytesize, length].min
+        data = @pending.byteslice(0, take)
+        @pending = @pending.byteslice(take..)
+        outbuf ? outbuf.replace(data) : data
+      end
+
+      def gets
+        loop do
+          if (idx = @pending.index("\n"))
+            line = @pending.byteslice(0, idx + 1)
+            @pending = @pending.byteslice(idx + 1..)
+            return line
+          end
+          break if @eof
+
+          chunk = next_octets(4096)
+          break if chunk.nil?
+
+          @pending << chunk
+        end
+        return nil if @pending.empty?
+
+        line = @pending
+        @pending = String.new(encoding: Encoding::BINARY)
+        line
+      end
+
+      def each
+        while (line = gets)
+          yield line
+        end
+      end
+
+      # Drain remaining body bytes if they are already buffered so a pipelined
+      # request can proceed; return false if more bytes have not arrived yet.
+      def drain_if_buffered
+        return true if @eof
+
+        if @chunked
+          return false unless @server.buffer_has_complete_chunked?(@chunk_remaining, @ext_bytes)
+
+          read until @eof
+          true
+        else
+          return false if @server.buffer_bytesize < @remaining
+
+          @server.consume_buffer(@remaining)
+          @remaining = 0
+          @eof = true
+          true
+        end
+      end
+
+      private
+
+      def next_octets(max)
+        return nil if @eof
+
+        if @chunked
+          if @chunk_remaining.zero?
+            size, @ext_bytes = @server.read_chunk_header(@client, @ext_bytes)
+            if size.zero?
+              @server.trailers(@client, @env)
+              @eof = true
+              return nil
+            end
+            @chunk_remaining = size
+          end
+          take = [@chunk_remaining, max].min
+          data = @server.read_exact_available(@client, take)
+          @chunk_remaining -= data.bytesize
+          @server.consume_chunk_crlf(@client) if @chunk_remaining.zero?
+          data
+        else
+          take = [@remaining, max].min
+          data = @server.read_exact_available(@client, take)
+          @remaining -= data.bytesize
+          @eof = true if @remaining.zero?
+          data
+        end
+      end
     end
 
     # A rack.input whose read(length) at end of input wrongly returns "".
@@ -448,10 +631,16 @@ module RackProof
       @scheme = nil
       env, framing = parse(head)
       continue_if_asked(client, env, framing)
-      body = read_body(client, env, framing)
-      body = body.byteslice(0, [body.bytesize - 1, 0].max) if mutant?("short-body")
-      env["rack.input"] = input_for(body)
-      env["CONTENT_LENGTH"] = body.bytesize.to_s if framing[:chunked] && !mutant?("raw-chunked-body")
+      streaming_in = @mutation.nil?
+      if streaming_in
+        input = StreamingInput.new(self, client, env, framing)
+        env["rack.input"] = input
+      else
+        body = read_body(client, env, framing)
+        body = body.byteslice(0, [body.bytesize - 1, 0].max) if mutant?("short-body")
+        env["rack.input"] = input_for(body)
+        env["CONTENT_LENGTH"] = body.bytesize.to_s if framing[:chunked] && !mutant?("raw-chunked-body")
+      end
       env = @previous_http.merge(env) if mutant?("carry-fields")
       @previous_http = env.select { |k, _| k.start_with?("HTTP_") }
       env["rack.hijack?"] = true unless mutant?("uncallable-hijack")
@@ -503,6 +692,10 @@ module RackProof
         raise ArgumentError, "invalid status #{status.inspect}" unless status.between?(100, 999) || mutant?("raw-status")
 
         persist = persistent?(env, framing)
+        # If the application did not read the whole request body, drain it if
+        # already buffered; otherwise close so unconsumed upload bytes cannot
+        # desync the connection.
+        persist = false if streaming_in && !input.drain_if_buffered
         # A refused CONNECT may be followed by tunnel octets (RFC 9931 §8).
         persist = false if env["REQUEST_METHOD"] == "CONNECT" && !status.between?(200, 299) && !mutant?("connect-keep-open")
         return false if hijack_partially(client, status, headers, response_body)
@@ -511,6 +704,8 @@ module RackProof
         client.write(held_hints) unless held_hints.empty?
         # A response it had to leave incomplete ends the connection.
         write_response(client, env, status, headers, response_body, persist) != :cut_short && persist
+      rescue BadRequest, NotImplemented, Misdirected, UriTooLong, MovedPermanently, RequestTimeout, Closed
+        raise
       rescue StandardError => e
         app_error = e
         # Once the head is on the wire the response cannot become a 500: it
@@ -557,10 +752,21 @@ module RackProof
       protocol = headers["rack.protocol"] or return false
       return false if mutant?("ignore-rack-protocol") || env["SERVER_PROTOCOL"] != "HTTP/1.1"
 
-      client.write("HTTP/1.1 101 Switching Protocols\r\nconnection: upgrade\r\nupgrade: #{protocol}\r\n\r\n")
-      stream = Stream.new
-      body.call(stream) if body.respond_to?(:call)
-      client.write(stream.out)
+      lines = if mutant?("upgrade-drops-headers")
+                ""
+              else
+                headers.reject { |n, _| n.downcase.start_with?("rack.") || %w[connection upgrade].include?(n.downcase) }
+                       .flat_map { |n, v| Array(v).map { |val| "#{n}: #{val}\r\n" } }.join
+              end
+      client.write("HTTP/1.1 101 Switching Protocols\r\n#{lines}connection: upgrade\r\nupgrade: #{protocol}\r\n\r\n")
+      if mutant?("upgrade-write-only")
+        stream = Stream.new
+        body.call(stream) if body.respond_to?(:call)
+        client.write(stream.out)
+      else
+        stream = UpgradedStream.new(client, @buffer)
+        body.call(stream) if body.respond_to?(:call)
+      end
       body.close if body.respond_to?(:close)
       true
     end
@@ -589,7 +795,7 @@ module RackProof
 
     # Mutations that keep the streamed way of writing a response.
     STREAMING_MUTANTS = %w[holds-early-hints completes-failed-body 500-after-head ignore-client-abort
-                           abort-no-body-close abort-skips-finished].freeze
+                           abort-no-body-close abort-skips-finished app-te-passthrough].freeze
 
     # Whether the response is written as the body produces it: a response
     # with content, whose body is not an Array or a file and whose length the
@@ -611,6 +817,7 @@ module RackProof
     # body produces it. The body is closed whether or not that succeeds.
     def stream_response(client, env, status, headers, response_body, persist)
       chunked = env["SERVER_PROTOCOL"] != "HTTP/1.0"
+      headers, persist = normalize_app_hop_headers(headers, persist)
       lines = headers.reject { |name, _| name.downcase.start_with?("rack.") }
                      .flat_map { |name, value| Array(value).map { |v| "#{name}: #{v}\r\n" } }.join
       lines = "#{date_line}#{lines}" unless headers.keys.any? { |k| k.casecmp?("date") }
@@ -672,6 +879,10 @@ module RackProof
       http10 = env["SERVER_PROTOCOL"] == "HTTP/1.0"
       connect_ok = env["REQUEST_METHOD"] == "CONNECT" && status.between?(200, 299) && !mutant?("connect-length")
       headers = headers.reject { |name, _| %w[content-length transfer-encoding].include?(name.downcase) } if connect_ok
+      if (status == 204 || status < 200) && !mutant?("app-204-content-length")
+        headers = headers.reject { |name, _| %w[content-length transfer-encoding].include?(name.downcase) }
+      end
+      headers, persist = normalize_app_hop_headers(headers, persist)
       # Headers starting rack. are for the server, not the client.
       headers = headers.reject { |name, _| name.downcase.start_with?("rack.") } unless mutant?("rack-headers-sent")
       # A field that cannot be written as a field line is left out.
@@ -755,7 +966,28 @@ module RackProof
       version = mutant?("echo-version") ? @sent_version : "HTTP/1.1"
       reason = mutant?("no-reason-space") ? "" : " OK"
       client.write("#{version} #{status}#{reason}\r\n#{lines}#{framing}#{connection}\r\n#{payload}")
-      :cut_short if cut_short
+      :cut_short if cut_short || !persist
+    end
+
+    # Strip hop-by-hop framing headers supplied by the application (Transfer-Encoding,
+    # Connection and fields named by Connection), honoring Connection: close.
+    def normalize_app_hop_headers(headers, persist)
+      app_conn = headers.select { |n, _| n.casecmp?("connection") }
+                        .flat_map { |_, v| Array(v) }
+                        .flat_map { |v| v.split(",") }
+                        .map { |o| o.strip.downcase }
+                        .reject(&:empty?)
+      if app_conn.include?("close") && !mutant?("app-connection-close-keep-open")
+        persist = false
+      end
+      drop = []
+      drop << "transfer-encoding" unless mutant?("app-te-passthrough")
+      unless mutant?("app-connection-close-keep-open")
+        drop << "connection"
+        drop.concat(app_conn)
+      end
+      filtered = headers.reject { |n, _| drop.include?(n.downcase) }
+      [filtered, persist]
     end
 
     # Whether a field of the application's has a name that is not a token or
@@ -838,6 +1070,76 @@ module RackProof
         body = @buffer.byteslice(0, length)
         @buffer = @buffer.byteslice(length..)
         body
+      end
+    end
+
+    def buffer_bytesize = @buffer.bytesize
+
+    def consume_buffer(n)
+      @buffer = @buffer.byteslice(n..)
+    end
+
+    def read_exact_available(client, max)
+      if @buffer.empty?
+        raise Closed unless client.wait_readable(10)
+
+        chunk = read_more(client)
+        raise Closed if chunk.nil?
+
+        @buffer << chunk
+      end
+      take = [@buffer.bytesize, max].min
+      data = @buffer.byteslice(0, take)
+      @buffer = @buffer.byteslice(take..)
+      data
+    end
+
+    def read_chunk_header(client, ext_bytes)
+      line = chunk_line(client)
+      line = line.rstrip if mutant?("lenient-chunk-line")
+      size_text = line[/\A\h+/n]
+      raise BadRequest unless size_text && line.byteslice(size_text.bytesize..).match?(CHUNK_EXT)
+
+      ext_bytes += line.bytesize - size_text.bytesize
+      raise BadRequest if ext_bytes > 4096 && !mutant?("oversized-request")
+
+      size = size_text.to_i(16)
+      size %= 2**32 if mutant?("chunk-size-wrap")
+      [size, ext_bytes]
+    end
+
+    def consume_chunk_crlf(client)
+      fill(client, 2)
+      raise BadRequest unless @buffer.byteslice(0, 2) == "\r\n"
+
+      @buffer = @buffer.byteslice(2..)
+    end
+
+    def buffer_has_complete_chunked?(chunk_remaining, ext_bytes)
+      pos = 0
+      rem = chunk_remaining
+      buf = @buffer
+      loop do
+        if rem.positive?
+          return false if buf.bytesize < pos + rem + 2
+          return false unless buf.byteslice(pos + rem, 2) == "\r\n"
+
+          pos += rem + 2
+          rem = 0
+        end
+        idx = buf.index("\r\n", pos)
+        return false unless idx
+
+        line = buf.byteslice(pos, idx - pos)
+        size_text = line[/\A\h+/n]
+        return false unless size_text
+
+        size = size_text.to_i(16)
+        pos = idx + 2
+        if size.zero?
+          return !buf.index("\r\n", pos).nil?
+        end
+        rem = size
       end
     end
 

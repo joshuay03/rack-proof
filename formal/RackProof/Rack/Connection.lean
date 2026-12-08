@@ -41,11 +41,18 @@ inductive BodyKind where
   /-- An Enumerable Body that goes on yielding for longer than a client that
   abandons the response waits. -/
   | endless
+  /-- A Streaming Body for an upgraded protocol that reads from the stream
+  and echoes back. -/
+  | protocolEcho
   deriving DecidableEq
 
 /-- How the probe application exercises `rack.input` (Rack SPEC, The Input Stream). -/
 inductive InputMode where
   | read | readLength | gets | each | close
+  /-- Reads the first octets of `rack.input` and signals the client before
+  reading the rest, to verify the server does not buffer the entire request
+  body before invoking the application. -/
+  | gatedRead
   deriving DecidableEq
 
 /-- The response the application returns to every request of a scenario. The
@@ -77,6 +84,9 @@ structure ResponseSpec where
   /-- After its calls to `rack.early_hints` the application waits, before it
   returns, until the client has received a 103 (or a time limit passes). -/
   gateHints : Bool := false
+  /-- The application returns an early final response without reading the
+  request body while the client holds back the rest of it. -/
+  earlyResponse : Bool := false
 
 /-- A field the application returns that cannot be written as a field line:
 its name is not a token, or its value contains CR, LF or NUL. -/
@@ -130,9 +140,18 @@ def responseFor (spec : ResponseSpec) (req : Request) (after : After) : Response
   let isHead := req.line.method = ascii "HEAD"
   let is10 := req.line.minor = 48
   let tunnel := req.line.method = ascii "CONNECT" ∧ 200 ≤ spec.status ∧ spec.status < 300
-  -- A field that cannot be written is not expected: a server leaves it out
-  -- or replaces its offending octets.
-  let kept := spec.headers.filter fun f => ¬ removable spec f.1 ∧ ¬ invalidField f
+  let forbidden :=
+    (if is10 then [(ascii "transfer-encoding", Req.noChunkedTo10)] else []) ++
+    (if req.line.method = ascii "CONNECT" ∧ 200 ≤ spec.status ∧ spec.status < 300 then
+       [(ascii "content-length", Req.connectResponse), (ascii "transfer-encoding", Req.connectResponse)]
+     else []) ++
+    (if spec.status < 200 || spec.status == 204 then
+       [(ascii "content-length", Req.noContentStatus), (ascii "transfer-encoding", Req.noContentStatus)]
+     else [])
+  -- A field that cannot be written or is forbidden on this response is not
+  -- expected: a server leaves it out or replaces its offending octets.
+  let kept := spec.headers.filter fun f =>
+    ¬ removable spec f.1 ∧ ¬ invalidField f ∧ ¬ forbidden.any (·.1 = f.1)
   let joinable := ((kept.map (·.1)).eraseDups).filter fun n =>
     n ≠ ascii "set-cookie" ∧ (kept.filter (·.1 = n)).length > 1
   let hints := spec.earlyHints.map fun hs => hs.filter fun (n, _) => ¬ (ascii "rack.").isPrefixOf n
@@ -147,14 +166,7 @@ def responseFor (spec : ResponseSpec) (req : Request) (after : After) : Response
     multiHeaderRequirement := if joinable ≠ [] then some Req.responseArrayHeaders else none
     earlyHints := hints
     earlyHintsRequirement := if hints ≠ [] then some Req.earlyHintsPayload else none
-    forbidden :=
-      (if is10 then [(ascii "transfer-encoding", Req.noChunkedTo10)] else []) ++
-      (if req.line.method = ascii "CONNECT" ∧ 200 ≤ spec.status ∧ spec.status < 300 then
-         [(ascii "content-length", Req.connectResponse), (ascii "transfer-encoding", Req.connectResponse)]
-       else []) ++
-      (if spec.status < 200 || spec.status == 204 then
-         [(ascii "content-length", Req.noContentStatus), (ascii "transfer-encoding", Req.noContentStatus)]
-       else [])
+    forbidden := forbidden
     lengthOfApplicationBody := if isHead then some Req.headContentLength else none
     headersRequirement :=
       if spec.status = 304 then Req.resp304Fields
@@ -193,6 +205,8 @@ def inputFacts (spec : ResponseSpec) (body : Bytes) (bodyWire : Nat) : List EnvE
     [⟨"rack.input.each", [[ascii "ok"]], Req.inputEach, bodyPres, none⟩]
   | .close =>
     [⟨"rack.input.close", [[ascii "ok"]], Req.inputClose, if bodyWire > 0 then .required else .optional, none⟩]
+  | .gatedRead =>
+    [⟨"input.gate", [[ascii "streamed"]], Req.requestStreamingNotBuffered, bodyPres, none⟩]
 
 /-- What the probe application reports about how the server used its body,
 `rack.response_finished`, and `rack.errors`. -/
@@ -395,6 +409,7 @@ def respond (spec : ResponseSpec) : Outcome → Outcome
     -- that follows is a request (RFC 9112 §6.3).
     let isConnect := r.line.method = ascii "CONNECT"
     let tunnel := isConnect ∧ 200 ≤ spec.status ∧ spec.status < 300
+    let earlyResp := spec.earlyResponse ∧ r.line.minor = 49 ∧ a.bodyWire > 0
     -- A CONNECT answered otherwise is rejected; nothing after it may be read
     -- as a request (RFC 9931 §8).
     let after := if tunnel then .stop Req.connectResponse
@@ -416,6 +431,7 @@ def respond (spec : ResponseSpec) : Outcome → Outcome
         { responseFor spec r after with
           expectContinue := if wantContinue then some Req.expectContinue else none
           expectContinueCloseAnnounced := if wantContinue then some Req.closeAnnounced else none
+          earlyResponse := if earlyResp then some Req.requestStreamingNotBuffered else none
           contentRequirement :=
             if spec.bodyKind = .streaming ∨ spec.bodyKind = .gatedStream then Req.streamingBodyWrite
             else if spec.bodyKind = .toPath then Req.bodyToPath
@@ -475,13 +491,18 @@ def respond (spec : ResponseSpec) : Outcome → Outcome
          .accept r n { base with facts := base.facts ++ [fact "hijack" "unsupported" Req.partialHijack] }]
     | _, some p =>
       if r.line.minor = 49 ∧ offered.contains (p.map lower) then
+        let echoFacts := if spec.bodyKind = .protocolEcho then [fact "protocol.echo" "ok" Req.protocolUpgrade] else []
+        let upgradeHeaders := if spec.bodyKind = .protocolEcho then
+          base.response.headers ++ [(ascii "upgrade", p)]
+        else [(ascii "upgrade", p)]
         .choice Req.protocolUpgrade "the application asks to switch protocols"
           [.accept r n { base with
-             facts := base.facts ++ [fact "protocol" "offered" Req.protocolUpgrade]
+             facts := base.facts ++ [fact "protocol" "offered" Req.protocolUpgrade] ++ echoFacts
              response := { base.response with
                status := 101
                content := .tunnel
-               headers := [(ascii "upgrade", p)]
+               headers := upgradeHeaders
+               headersRequirement := Req.protocolUpgrade
                contentRequirement := Req.protocolUpgrade }
              after := .stop Req.protocolUpgrade },
            .discouraged Req.protocolUpgrade "answering with the application's status instead of switching"

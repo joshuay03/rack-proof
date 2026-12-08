@@ -245,6 +245,10 @@ structure ResponseExpect where
   body, with nothing after them that is not the next response; for content
   cut short, fewer than this many. -/
   contentPrefix : Option Nat := none
+  /-- The application answered without reading the request body while the
+  client held back the rest of it: a final response must arrive before the
+  rest of the body is sent. -/
+  earlyResponse : Option Requirement := none
 
 /-- What the application must observe for a delivered request, and what may
 happen on the connection afterwards. -/

@@ -640,6 +640,13 @@ def streamingNotBuffered : Requirement :=
        Quote.mk "Rack SPEC" "rack.early_hints" "If present, an object responding to call that is used to send early hints."],
     text := "Output the application has produced in answer to an HTTP/1.1 request must reach the client without waiting for output the application has yet to produce: each part an Enumerable Body yields, each write to a Streaming Body's stream once the application has flushed it, and each call to rack.early_hints." }
 
+def requestStreamingNotBuffered : Requirement :=
+  { id := "SEC-REQUEST-STREAMING-NOT-BUFFERED", category := .security, level := .must, policy := some "23",
+    quotes :=
+      [Quote.mk "Rack SPEC" "The Input Stream" "The input stream is an IO-like object which contains the raw HTTP request data.",
+       Quote.mk "RFC 9112" "9.6" "If a server performs an immediate close of a TCP connection, there is a significant risk that the client will not be able to read the last HTTP response."],
+    text := "A server must deliver an HTTP/1.1 request to the application without waiting for the entire request body to arrive: the application must be able to read body octets as they arrive and to send an early final response before the client finishes sending the body." }
+
 def secBodyErrorNotCompleted : Requirement :=
   { id := "SEC-BODY-ERROR-NOT-COMPLETED", category := .security, level := .must, policy := some "21",
     quotes :=
@@ -1629,6 +1636,7 @@ def all : List Requirement :=
    secTrailerForbidden,
    secOversizedRequest,
    streamingNotBuffered,
+   requestStreamingNotBuffered,
    secBodyErrorNotCompleted,
    secResponseLengthMismatch,
    secResponseFieldInjection,

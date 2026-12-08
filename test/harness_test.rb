@@ -1619,4 +1619,35 @@ class HarnessTest < Minitest::Test
 
     assert_match(/ --connections 2\z/, report.reproduce(scenario))
   end
+
+  def test_response_parser_treats_post_101_octets_as_tunnel_data
+    raw = "HTTP/1.1 101 Switching Protocols\r\nconnection: upgrade\r\nupgrade: websocket\r\n\r\npong".b
+    resp, pos = RackProof::ResponseParser.parse(raw, 0, head: false, closed: true)
+
+    assert_equal 101, resp.status
+    assert resp.complete
+    assert_equal raw.bytesize, pos
+  end
+
+  def test_checker_reports_missing_early_response_during_upload
+    req = crlf("POST /upload HTTP/1.1\nHost: example.com\nContent-Length: 10\n\n") + "0123456789"
+    respond = RackProof::Response.new(status: 413, headers: [%w[content-type text/plain], %w[content-length 9]],
+                                      body: "too large", reads_body: false, early_response: true)
+    rec = record(GOOD_ENV.merge("REQUEST_METHOD" => "POST", "PATH_INFO" => "/upload", "QUERY_STRING" => "",
+                                "HTTP_HOST" => "example.com", "CONTENT_LENGTH" => "10"))
+    resp = response(413, "too large", "content-type" => "text/plain")
+    verdict = oracle.judge(req, respond: respond)
+
+    early_exchange = RackProof::Client::Exchange.new(raw: resp, closed: true, timed_out: false, write_error: nil,
+                                                     waits: [[req.bytesize - 5, resp]])
+    late_exchange = RackProof::Client::Exchange.new(raw: resp, closed: true, timed_out: false, write_error: nil,
+                                                    waits: [[req.bytesize - 5, "".b]])
+
+    checker_ok = RackProof::Checker.new(->(id) { oracle.requirements.fetch(id).level == :must }, input: req, respond: respond)
+    assert_empty checker_ok.check(verdict, early_exchange, [rec]).first
+
+    checker_late = RackProof::Checker.new(->(id) { oracle.requirements.fetch(id).level == :must }, input: req, respond: respond)
+    assert_includes checker_late.check(verdict, late_exchange, [rec]).first.map(&:requirement),
+                    "SEC-REQUEST-STREAMING-NOT-BUFFERED"
+  end
 end

@@ -211,7 +211,13 @@ class ConformanceTest < Minitest::Test
     "ignore-client-abort" => "SEC-CLIENT-ABORT-STOPS-BODY",
     "abort-no-body-close" => "RACK-BODY-CLOSED",
     "abort-skips-finished" => "RACK-RESPONSE-FINISHED",
-    "shared-response" => "SEC-CONNECTION-ISOLATION"
+    "shared-response" => "SEC-CONNECTION-ISOLATION",
+    "app-te-passthrough" => "HTTP-RESPONSE-CHUNKED-ONCE",
+    "app-204-content-length" => "HTTP-NO-CONTENT-STATUS",
+    "app-connection-close-keep-open" => "HTTP-CLOSE-AFTER-CLOSE-SENT",
+    "buffers-request-body" => "SEC-REQUEST-STREAMING-NOT-BUFFERED",
+    "upgrade-drops-headers" => "RACK-RESPONSE-PROTOCOL-UPGRADE",
+    "upgrade-write-only" => "RACK-RESPONSE-PROTOCOL-UPGRADE"
   }.freeze
 
   def test_every_mutation_has_an_expected_requirement

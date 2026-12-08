@@ -126,7 +126,8 @@ def responseExpectJson (e : ResponseExpect) : Json :=
       | none => Json.null),
     ("content_prefix", match e.contentPrefix with
       | some n => toJson n
-      | none => Json.null)]
+      | none => Json.null),
+    ("early_response", optReq e.earlyResponse)]
 
 def envExpectJson (e : EnvExpect) : Json :=
   Json.mkObj (([("key", Json.str e.key),
@@ -200,14 +201,17 @@ def specOne (r : Json) : Except String ResponseSpec := do
     | "enumerable" => .enumerable | "each_and_call" => .eachAndCall | "streaming" => .streaming
     | "gated" => .gated | "gated_stream" => .gatedStream
     | "to_path" => .toPath | "hijack_full" => .hijackFull | "hijack_partial" => .hijackPartial
-    | "each_raises" => .eachRaises | "call_raises" => .callRaises | "endless" => .endless | _ => .array
+    | "each_raises" => .eachRaises | "call_raises" => .callRaises | "endless" => .endless
+    | "protocol_echo" => .protocolEcho | _ => .array
   let inputMode : InputMode :=
     match (r.getObjValAs? String "input_mode").toOption.getD "read" with
-    | "read_length" => .readLength | "gets" => .gets | "each" => .each | "close" => .close | _ => .read
+    | "read_length" => .readLength | "gets" => .gets | "each" => .each | "close" => .close
+    | "gated_read" => .gatedRead | _ => .read
   let responseFinished := (r.getObjValAs? Bool "response_finished").toOption.getD false
   let raiseError := (r.getObjValAs? Bool "raise_error").toOption.getD false
   let writeErrors := (r.getObjValAs? Bool "write_errors").toOption.getD false
   let gateHints := (r.getObjValAs? Bool "gate_hints").toOption.getD false
+  let earlyResponse := (r.getObjValAs? Bool "early_response").toOption.getD false
   let protocol := ((r.getObjValAs? String "protocol").toOption.bind fromHex)
   let headers ← match r.getObjValAs? (Array (Array String)) "headers" with
     | .ok hs => hs.toList.mapM fun pair =>
@@ -236,7 +240,7 @@ def specOne (r : Json) : Except String ResponseSpec := do
   .ok { status := status, headers := headers, readsBody := readsBody, bodyKind := bodyKind,
         responseFinished := responseFinished, raiseError := raiseError, writeErrors := writeErrors,
         inputMode := inputMode, earlyHints := earlyHints, protocol := protocol, bodyLength := bodyLength,
-        gateHints := gateHints }
+        gateHints := gateHints, earlyResponse := earlyResponse }
 
 /-- Read the optional response directive: one response, or a list the
 application gives the requests on the connection in turn. -/
