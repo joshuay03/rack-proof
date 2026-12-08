@@ -239,19 +239,7 @@ Host: example.com
 
 The server "toy:eager-dispatch" fails, violating "SEC-INCOMPLETE-HEAD".
 
-Against real servers, CI publishes comparative results for each push to `main`. For example, Puma 8.1.4 delivers duplicate `Host` headers and puts the `Host` field rather than an absolute-form target's authority into `HTTP_HOST`:
-
-A client sends this request head:
-
-```http
-GET / HTTP/1.1
-Host: example.com
-Host: example.org
-```
-
-The oracle requires the server to reject it, citing "HTTP-HOST-DUPLICATE".
-
-The server "puma" fails, violating "HTTP-HOST-DUPLICATE".
+Against real servers, CI publishes comparative results for each push to `main`. For example, Puma 8.2.0 puts the `Host` field rather than an absolute-form target's authority into `HTTP_HOST`:
 
 A client sends this request head:
 

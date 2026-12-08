@@ -6,7 +6,7 @@
       "examples": []
     },
     "docs/how-it-works.md": {
-      "sourceHash": "fnv1a:41b6a969",
+      "sourceHash": "fnv1a:d222df26",
       "examples": [
         {
           "name": "A client sends this request head:",
@@ -201,20 +201,8 @@
           "line": 244
         },
         {
-          "name": "The oracle requires the server to reject it, citing \"HTTP-HOST-DUPLICATE\"",
-          "line": 252
-        },
-        {
-          "name": "The server \"puma\" fails, violating \"HTTP-HOST-DUPLICATE\"",
-          "line": 254
-        },
-        {
-          "name": "A client sends this request head:",
-          "line": 256
-        },
-        {
           "name": "The server \"puma\" fails, violating \"HTTP-TARGET-ABSOLUTE-FORM\"",
-          "line": 263
+          "line": 251
         }
       ]
     },
