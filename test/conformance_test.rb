@@ -202,7 +202,8 @@ class ConformanceTest < Minitest::Test
     "408-no-close" => "HTTP-RESPONSE-408-CLOSE",
     "ignore-client-abort" => "SEC-CLIENT-ABORT-STOPS-BODY",
     "abort-no-body-close" => "RACK-BODY-CLOSED",
-    "abort-skips-finished" => "RACK-RESPONSE-FINISHED"
+    "abort-skips-finished" => "RACK-RESPONSE-FINISHED",
+    "shared-response" => "SEC-CONNECTION-ISOLATION"
   }.freeze
 
   def test_every_mutation_has_an_expected_requirement

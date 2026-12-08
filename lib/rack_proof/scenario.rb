@@ -17,19 +17,21 @@ module RackProof
   # +write_errors+ exercises puts/write/flush on rack.errors; +input_mode+
   # selects how it exercises rack.input ("read", "read_length", "gets",
   # "each", "close"); +protocol+ makes it ask to switch to that protocol
-  # when the environment offers it.
+  # when the environment offers it; +delay_ms+ makes it wait that long before
+  # it returns, so that invocations on several connections overlap.
   Response = Data.define(:status, :headers, :body, :reads_body, :body_kind, :response_finished, :protocol,
-                         :early_hints, :input_mode, :raise_error, :write_errors) do
+                         :early_hints, :input_mode, :raise_error, :write_errors, :delay_ms) do
     # +early_hints+, when given, is a list of field lists the application
     # passes to rack.early_hints, one call each, before it responds.
     def initialize(status: 200, headers: [], body: nil, reads_body: true, body_kind: "array",
                    response_finished: false, protocol: nil, early_hints: nil,
-                   input_mode: "read", raise_error: false, write_errors: false)
+                   input_mode: "read", raise_error: false, write_errors: false, delay_ms: 0)
       super(status: Integer(status), headers: headers.map { |n, v| [n.to_s.downcase.b, v.to_s.b] },
             body: body&.b, reads_body: reads_body, body_kind: body_kind, response_finished: response_finished,
             protocol: protocol&.b,
             early_hints: early_hints&.map { |fields| fields.map { |n, v| [n.to_s.downcase.b, v.to_s.b] } },
-            input_mode: input_mode.to_s, raise_error: raise_error, write_errors: write_errors)
+            input_mode: input_mode.to_s, raise_error: raise_error, write_errors: write_errors,
+            delay_ms: Integer(delay_ms))
     end
 
     def to_h_for_app
@@ -37,7 +39,8 @@ module RackProof
         "body" => body && Bytes.hex(body), "reads_body" => reads_body, "body_kind" => body_kind,
         "response_finished" => response_finished, "protocol" => protocol && Bytes.hex(protocol),
         "early_hints" => early_hints&.map { |fields| fields.map { |n, v| [Bytes.hex(n), Bytes.hex(v)] } },
-        "input_mode" => input_mode, "raise_error" => raise_error, "write_errors" => write_errors }
+        "input_mode" => input_mode, "raise_error" => raise_error, "write_errors" => write_errors,
+        "delay_ms" => delay_ms }
     end
   end
 
@@ -62,16 +65,44 @@ module RackProof
   # +abort_after+, when set, makes the client reset the connection once it
   # has sent everything and received at least that many octets (0: at once),
   # as a client does that goes away in the middle of an exchange.
-  Scenario = Data.define(:id, :input, :splits, :description, :expect, :steps, :respond, :half_close, :abort_after) do
+  # +connections+, when more than one, is how many connections are open at
+  # once, each sending +input+ with every "{conn}" in it replaced by a token
+  # of its own (see +inputs+).
+  Scenario = Data.define(:id, :input, :splits, :description, :expect, :steps, :respond, :half_close,
+                         :abort_after, :connections) do
+    # What stands for a connection's token in the input of a scenario with
+    # several connections.
+    const_set(:PLACEHOLDER, "{conn}")
+
+    # The token of the +index+-th connection. No token is part of another.
+    def self.token(index) = format("rpc%02dx", index)
+
     def initialize(id:, input: nil, splits: [], description: nil, expect: nil, steps: nil, respond: nil,
-                   half_close: false, abort_after: nil)
+                   half_close: false, abort_after: nil, connections: 1)
+      connections = Integer(connections)
+      raise ArgumentError, "a scenario has at least one connection" if connections < 1
+      raise ArgumentError, "a scenario with several connections cannot have steps" if steps && connections > 1
+
       steps = steps&.map do |s|
         s.is_a?(Step) ? s : Step.new(parts: s.fetch(:parts), wait_for_response: s.fetch(:wait_for_response, false), stop_on_final: s.fetch(:stop_on_final, false))
       end
       input = steps ? steps.map(&:octets).join.b : input.b
       splits = steps ? [] : splits.map(&:to_i).select { |i| i.positive? && i < input.bytesize }.uniq.sort
       super(id: id, input: input, splits: splits, description: description, expect: expect, steps: steps,
-            respond: respond, half_close: half_close, abort_after: abort_after&.to_i)
+            respond: respond, half_close: half_close, abort_after: abort_after&.to_i, connections: connections)
+    end
+
+    def concurrent? = connections > 1
+
+    # The token of each connection, in order.
+    def tokens = concurrent? ? Array.new(connections) { |i| self.class.token(i) } : []
+
+    # What each connection sends: the input itself, or with several
+    # connections the input with each connection's token in place of "{conn}".
+    def inputs
+      return [input] unless concurrent?
+
+      tokens.map { |token| input.gsub(self.class::PLACEHOLDER.b) { token.b } }
     end
 
     # The fragments written to the socket, in order, when there are no steps.
@@ -95,14 +126,17 @@ module RackProof
     # or "steps": [{"send" | "send_hex", "wait_for_response", "parts":
     # [{"send" | "send_hex", "pause_ms"}]}]. "respond" is {"status",
     # "headers": [[name, value]], "body", "reads_body"}. "half_close" and
-    # "abort_after" say how the client leaves (see Scenario).
+    # "abort_after" say how the client leaves (see Scenario). "connections": N
+    # opens N connections at once; "{conn}" in the input stands for each
+    # connection's token.
     def self.load_file(path)
       data = JSON.parse(File.read(path, encoding: "UTF-8"))
       data.fetch("scenarios").map do |s|
         new(id: s.fetch("id"), input: s.key?("steps") ? nil : octets(s), splits: s.fetch("splits", []),
             steps: s["steps"]&.map { |step| step_from(step) }, respond: responses_from(s["respond"]),
             description: s["description"], expect: s["expect"]&.to_sym,
-            half_close: s.fetch("half_close", false), abort_after: s["abort_after"])
+            half_close: s.fetch("half_close", false), abort_after: s["abort_after"],
+            connections: s.fetch("connections", 1))
       end
     end
 
@@ -139,7 +173,8 @@ module RackProof
                    reads_body: r.fetch("reads_body", true), body_kind: r.fetch("body_kind", "array"),
                    response_finished: r.fetch("response_finished", false), protocol: r["protocol"],
                    early_hints: r["early_hints"], input_mode: r.fetch("input_mode", "read"),
-                   raise_error: r.fetch("raise_error", false), write_errors: r.fetch("write_errors", false))
+                   raise_error: r.fetch("raise_error", false), write_errors: r.fetch("write_errors", false),
+                   delay_ms: r.fetch("delay_ms", 0))
     end
 
     def self.load_dir(dir)

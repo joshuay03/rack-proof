@@ -796,6 +796,11 @@ def secClientAbortStopsBody : Requirement :=
       [Quote.mk "Rack SPEC" "The Body" "Then, if the Body responds to close, it must be called to release any resources associated with the generation of the body.",
        Quote.mk "RFC 9112" "9.5" "A client, server, or proxy MAY close the transport connection at any time."],
     text := "When the client goes away before a response is complete, the server stops consuming the application's body rather than run it to its end for nobody, and still closes the body and runs the rack.response_finished callables." }
+def secConnectionIsolation : Requirement :=
+  { id := "SEC-CONNECTION-ISOLATION", category := .security, level := .must, policy := some "16",
+    quotes :=
+      [Quote.mk "RFC 9110" "3.3" "HTTP is defined as a stateless protocol, meaning that each request message's semantics can be understood in isolation, and that the relationship between connections and messages on them has no impact on the interpretation of those messages."],
+    text := "What a server delivers to the application and writes to a client on one connection is that connection's alone. While other connections are open, no request, environment value, request body or response octet of one connection may reach the application or the client of another." }
 
 def malformedClose : Requirement :=
   { id := "HTTP-MALFORMED-CLOSE", category := .http, level := .should,
@@ -1746,7 +1751,8 @@ def all : List Requirement :=
    secMethodContent,
    secTrailerForbidden,
    secOversizedRequest,
-   secClientAbortStopsBody]
+   secClientAbortStopsBody,
+   secConnectionIsolation]
 
 end Req
 

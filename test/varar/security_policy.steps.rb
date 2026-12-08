@@ -158,6 +158,16 @@ module SecurityPolicySteps
       lean: [["definition", "RackProof.Rack.abandon"], ["definition", "RackProof.Rack.bodyFacts"]],
       input: "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n",
       respond: "The application returns a \"endless\" body."
+    ),
+    Rule.new(
+      id: "SEC-CONNECTION-ISOLATION",
+      spec: "security.md#sec-connection-isolation",
+      sentences: [
+        "What a server delivers to the application and writes to a client on one connection is that connection's alone.",
+        "While other connections are open, no request, environment value, request body or response octet of one connection may reach the application or the client of another."
+      ],
+      lean: [["definition", "RackProof.Rack.isolationRule"], ["definition", "RackProof.Rack.judgeConnection"]],
+      input: "GET /rpc00x HTTP/1.1\r\nHost: example.com\r\nX-Rack-Proof-Connection: rpc00x\r\n\r\n"
     )
   ].each_with_object({}) { |rule, map| map[rule.id] = rule }.freeze
 end

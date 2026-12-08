@@ -65,3 +65,9 @@ A request exceeding the security policy's size limits (request line over 8000 oc
 ## SEC-CLIENT-ABORT-STOPS-BODY
 
 When the client goes away before a response is complete, the server stops consuming the application's body rather than run it to its end for nobody, and still closes the body and runs the `rack.response_finished` callables.
+
+## SEC-CONNECTION-ISOLATION
+
+What a server delivers to the application and writes to a client on one connection is that connection's alone. While other connections are open, no request, environment value, request body or response octet of one connection may reach the application or the client of another.
+
+Rack Proof opens several connections at once, each sending a request that carries a token of its own in its target, a header field and its content, and holds every invocation of the application for a moment so that they overlap. Each connection is judged as it would be alone; a token found in the octets another connection received, or in what the application observed for another connection, is reported under this requirement.

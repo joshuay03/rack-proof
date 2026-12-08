@@ -181,7 +181,7 @@ partial def connJson : Conn → Json
 /-- Every response is also judged as written, under these requirements. -/
 def withRules : Json → Json
   | .obj kvs => Json.mkObj (kvs.toList ++ [("response_rules", Json.arr (responseRules.map fun r => Json.str r.id).toArray),
-      ("client_close", clientCloseRule.id), ("reset", resetRule.id)])
+      ("client_close", clientCloseRule.id), ("reset", resetRule.id), ("isolation", isolationRule.id)])
   | j => j
 
 def errorJson (msg : String) : Json :=

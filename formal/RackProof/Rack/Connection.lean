@@ -486,6 +486,12 @@ answered by a close, and a close loses no response to a reset. -/
 def clientCloseRule : Requirement := Req.clientCloseHonored
 def resetRule : Requirement := Req.lingeringClose
 
+/-- A rule about several connections open at once: each is judged as if it
+were alone, and none may show anything of another. The harness reports under
+it what one connection's client or application invocations hold of another
+connection's request. -/
+def isolationRule : Requirement := Req.secConnectionIsolation
+
 /-- The outcome tree for a connection carrying `bs`. -/
 def judgeConnection (specs : List ResponseSpec) (bs : Bytes) : Conn :=
   judgeConnectionFuel specs 0 none false [] [] [] 0 (bs.length + 1) bs

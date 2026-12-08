@@ -183,6 +183,7 @@ module RackProof
       "ignore-client-abort" => "goes on consuming the body after the client has reset the connection",
       "abort-no-body-close" => "does not close the body when the client resets the connection during the response",
       "abort-skips-finished" => "does not call rack.response_finished callables when the client resets the connection during the response",
+      "shared-response" => "keeps the response it is about to write where every connection's thread finds it, and writes the latest",
     }.freeze
 
     # The stream a Streaming Body writes to.
@@ -294,6 +295,8 @@ module RackProof
       @port = port
       @mutation = mutation
       @app = app
+      # What a defective server shares between its connections.
+      @latest = {}
     end
 
     def mutant?(name) = @mutation == name
@@ -304,12 +307,14 @@ module RackProof
       publish_port(@port)
       loop do
         client = server.accept
-        Thread.new(client) do |c|
-          serve(c)
+        # Each connection has a server of its own, so that what one reads,
+        # parses and answers is out of reach of the others.
+        Thread.new(client, dup) do |c, connection|
+          connection.serve(c)
         rescue StandardError
           nil
         ensure
-          close_gracefully(c)
+          connection.close_gracefully(c)
         end
       end
     end
@@ -467,6 +472,11 @@ module RackProof
       status = headers = response_body = app_error = nil
       begin
         status, headers, response_body = @app.call(env)
+        if mutant?("shared-response")
+          @latest[:response] = [status, headers, response_body]
+          sleep 0.03
+          status, headers, response_body = @latest[:response]
+        end
         if @hijacked
           # The application owns the connection now (full hijack).
           return false
