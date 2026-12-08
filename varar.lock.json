@@ -1662,7 +1662,7 @@
       ]
     },
     "docs/security.md": {
-      "sourceHash": "fnv1a:2df03766",
+      "sourceHash": "fnv1a:9f0513cc",
       "examples": [
         {
           "name": "A message whose first line is not a request line, even under the lenient whitespace parsing RFC 9112 permits, must not be delivered to the application",
@@ -1725,12 +1725,20 @@
           "line": 63
         },
         {
-          "name": "When the client goes away before a response is complete, the server stops consuming the application's body rather than run it to its end for nobody, and still closes the body and runs the `rack.response_finished` callables",
+          "name": "A response field the application returns whose name is not a token, or whose value contains CR, LF or NUL, must not reach the client as given. The server answers with a 5xx status, leaves the field out, or replaces the offending octets, and never writes a field line that the application's value smuggled in",
           "line": 67
         },
         {
-          "name": "What a server delivers to the application and writes to a client on one connection is that connection's alone. While other connections are open, no request, environment value, request body or response octet of one connection may reach the application or the client of another",
+          "name": "A status the application returns that is not a three-digit status code of at least 100 must not be written as a status line. The server answers with a 5xx status instead",
           "line": 71
+        },
+        {
+          "name": "When the client goes away before a response is complete, the server stops consuming the application's body rather than run it to its end for nobody, and still closes the body and runs the `rack.response_finished` callables",
+          "line": 75
+        },
+        {
+          "name": "What a server delivers to the application and writes to a client on one connection is that connection's alone. While other connections are open, no request, environment value, request body or response octet of one connection may reach the application or the client of another",
+          "line": 79
         }
       ]
     }

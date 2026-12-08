@@ -65,6 +65,19 @@ structure ResponseSpec where
   /-- The length of the body the application returns, when given. -/
   bodyLength : Option Nat := none
 
+/-- A field the application returns that cannot be written as a field line:
+its name is not a token, or its value contains CR, LF or NUL. -/
+def invalidField (f : Bytes × Bytes) : Bool :=
+  f.1.isEmpty || !f.1.all isTchar || f.2.any fun b => b == 13 || b == 10 || b == 0
+
+/-- The fields of the application's response that cannot be written. -/
+def ResponseSpec.invalidFields (spec : ResponseSpec) : List (Bytes × Bytes) :=
+  spec.headers.filter invalidField
+
+/-- The application's status is not a three-digit status code of at least 100. -/
+def ResponseSpec.invalidStatus (spec : ResponseSpec) : Bool :=
+  spec.status < 100 || spec.status > 999
+
 /-- Whether the body is an Array, whose size is known before the head is
 sent. -/
 def ResponseSpec.bodyKnown (spec : ResponseSpec) : Bool := spec.bodyKind = .array
@@ -90,7 +103,9 @@ def responseFor (spec : ResponseSpec) (req : Request) (after : After) : Response
   let isHead := req.line.method = ascii "HEAD"
   let is10 := req.line.minor = 48
   let tunnel := req.line.method = ascii "CONNECT" ∧ 200 ≤ spec.status ∧ spec.status < 300
-  let kept := spec.headers.filter fun (n, _) => ¬ removable spec n
+  -- A field that cannot be written is not expected: a server leaves it out
+  -- or replaces its offending octets.
+  let kept := spec.headers.filter fun f => ¬ removable spec f.1 ∧ ¬ invalidField f
   let joinable := ((kept.map (·.1)).eraseDups).filter fun n =>
     n ≠ ascii "set-cookie" ∧ (kept.filter (·.1 = n)).length > 1
   let hints := spec.earlyHints.map fun hs => hs.filter fun (n, _) => ¬ (ascii "rack.").isPrefixOf n
@@ -197,6 +212,40 @@ def bodyFacts (spec : ResponseSpec) : List EnvExpect :=
      [⟨"rack.errors.write", [[ascii "ok"]], Req.errorsWritable, .required, none⟩]
    else [])
 
+/-- The delivery `a` answered by the server with a 5xx of its own, because
+the application's response cannot be written; `r` is the requirement that
+forbids writing it. Whether the server counts this as an error of the
+application's is left open, so no error argument is expected of
+`rack.response_finished`. -/
+def refusedResponse (r : Requirement) (a : Accept) : Accept :=
+  { a with
+    response := { a.response with
+      status := 500
+      content := .serverError
+      contentRequirement := r
+      headers := []
+      joinableHeaders := []
+      multiHeaderRequirement := none
+      earlyHints := []
+      earlyHintsRequirement := none
+      forbidden := []
+      lengthOfApplicationBody := none }
+    responseRequirement := r
+    facts := a.facts.filter (·.key ≠ "response_finished.error") }
+
+/-- What a server may do with a response of the application's that cannot be
+written. An invalid status is answered with a 5xx; an invalid field is
+answered with a 5xx, or the response is delivered without the field as given
+(`responseFor` does not expect it, and `judgeWritten` checks that nothing of
+it reached the client). -/
+def writable (spec : ResponseSpec) (r : Request) (n : Nat) (a : Accept) : Outcome :=
+  if spec.raiseError then .accept r n a
+  else if spec.invalidStatus then .accept r n (refusedResponse Req.secResponseStatusInvalid a)
+  else if spec.invalidFields ≠ [] then
+    .choice Req.secResponseFieldInjection "the application returns a field that cannot be written as a field line"
+      [.accept r n (refusedResponse Req.secResponseFieldInjection a), .accept r n a]
+  else .accept r n a
+
 /-- Fill in the response every delivery must produce. An application that does
 not read the body observes none. -/
 def respond (spec : ResponseSpec) : Outcome → Outcome
@@ -270,8 +319,8 @@ def respond (spec : ResponseSpec) : Outcome → Outcome
            .discouraged Req.protocolUpgrade "answering with the application's status instead of switching"
              (.accept r n { base with facts := base.facts ++ [fact "protocol" "offered" Req.protocolUpgrade] }),
            .accept r n { base with facts := base.facts ++ [fact "protocol" "not-offered" Req.protocolUpgrade] }]
-      else .accept r n base
-    | _, _ => .accept r n base
+      else writable spec r n base
+    | _, _ => writable spec r n base
   | .choice r d alts => .choice r d (alts.attach.map fun ⟨o, _⟩ => respond spec o)
   | .discouraged r d o => .discouraged r d (respond spec o)
   | o => o

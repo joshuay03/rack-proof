@@ -180,6 +180,8 @@ module RackProof
       "own-trace-bad-type" => "handles TRACE itself with 200 and Content-Type: text/plain instead of message/http",
       "own-trace-leaks-credentials" => "handles TRACE itself with 200 and echoes Cookie or Authorization or sends Set-Cookie",
       "408-no-close" => "answers an incomplete head with a 408 that omits Connection: close",
+      "raw-response-fields" => "writes the application's response fields as given, line breaks and all",
+      "raw-status" => "writes whatever status the application returns into the status line",
       "ignore-client-abort" => "goes on consuming the body after the client has reset the connection",
       "abort-no-body-close" => "does not close the body when the client resets the connection during the response",
       "abort-skips-finished" => "does not call rack.response_finished callables when the client resets the connection during the response",
@@ -486,6 +488,9 @@ module RackProof
            env["rack.input"].respond_to?(:pos) && !env["rack.input"].closed? && env["rack.input"].pos.zero?
           @buffer = body + @buffer
         end
+        # A status that is no status code cannot be written: a 500 instead.
+        raise ArgumentError, "invalid status #{status.inspect}" unless status.between?(100, 999) || mutant?("raw-status")
+
         persist = persistent?(env, framing)
         # A refused CONNECT may be followed by tunnel octets (RFC 9931 §8).
         persist = false if env["REQUEST_METHOD"] == "CONNECT" && !status.between?(200, 299) && !mutant?("connect-keep-open")
@@ -646,6 +651,8 @@ module RackProof
       headers = headers.reject { |name, _| %w[content-length transfer-encoding].include?(name.downcase) } if connect_ok
       # Headers starting rack. are for the server, not the client.
       headers = headers.reject { |name, _| name.downcase.start_with?("rack.") } unless mutant?("rack-headers-sent")
+      # A field that cannot be written as a field line is left out.
+      headers = headers.reject { |name, value| unwritable_field?(name, value) } unless mutant?("raw-response-fields")
       headers = headers.reject { |name, _| name.casecmp?("etag") } if status == 304 && mutant?("304-drops-etag")
       headers = headers.reject { |name, _| name.casecmp?("content-range") } if status == 206 && mutant?("206-drops-content-range")
       headers = headers.reject { |name, _| name.casecmp?("etag") } if status == 206 && mutant?("206-drops-etag")
@@ -711,6 +718,12 @@ module RackProof
       version = mutant?("echo-version") ? @sent_version : "HTTP/1.1"
       reason = mutant?("no-reason-space") ? "" : " OK"
       client.write("#{version} #{status}#{reason}\r\n#{lines}#{framing}#{connection}\r\n#{payload}")
+    end
+
+    # Whether a field of the application's has a name that is not a token or
+    # a value with CR, LF or NUL in it.
+    def unwritable_field?(name, value)
+      !name.to_s.b.match?(TOKEN) || Array(value).any? { |v| v.to_s.b.match?(/[\r\n\0]/n) }
     end
 
     # Read up to the end of the next head. Returns the head, or nil if the

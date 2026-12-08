@@ -150,6 +150,29 @@ module SecurityPolicySteps
       input: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA / HTTP/1.1\r\nHost: example.com\r\n\r\n"
     ),
     Rule.new(
+      id: "SEC-RESPONSE-FIELD-INJECTION",
+      spec: "security.md#sec-response-field-injection",
+      sentences: [
+        "A response field the application returns whose name is not a token, or whose value contains CR, LF or NUL, must not reach the client as given.",
+        "The server answers with a 5xx status, leaves the field out, or replaces the offending octets, and never writes a field line that the application's value smuggled in."
+      ],
+      lean: [["definition", "RackProof.Rack.invalidField"], ["definition", "RackProof.Rack.writable"],
+             ["definition", "RackProof.Rack.injectionViolations"], ["theorem", "RackProof.Rack.responseFor_headers_no_invalid"]],
+      input: "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n",
+      respond: "The application returns a field whose value contains a line break."
+    ),
+    Rule.new(
+      id: "SEC-RESPONSE-STATUS-INVALID",
+      spec: "security.md#sec-response-status-invalid",
+      sentences: [
+        "A status the application returns that is not a three-digit status code of at least 100 must not be written as a status line.",
+        "The server answers with a 5xx status instead."
+      ],
+      lean: [["definition", "RackProof.Rack.ResponseSpec.invalidStatus"], ["definition", "RackProof.Rack.writable"]],
+      input: "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n",
+      respond: "The application answers with status 99 and no content."
+    ),
+    Rule.new(
       id: "SEC-CLIENT-ABORT-STOPS-BODY",
       spec: "security.md#sec-client-abort-stops-body",
       sentences: [

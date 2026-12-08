@@ -62,6 +62,14 @@ A chunked request whose trailer section contains a forbidden framing, routing, a
 
 A request exceeding the security policy's size limits (request line over 8000 octets, method over 64 octets, field name over 256 octets, field line over 8000 octets, more than 100 field lines, field section over 16000 octets, or chunk extensions over 4096 octets) must be rejected rather than delivered to the application.
 
+## SEC-RESPONSE-FIELD-INJECTION
+
+A response field the application returns whose name is not a token, or whose value contains CR, LF or NUL, must not reach the client as given. The server answers with a 5xx status, leaves the field out, or replaces the offending octets, and never writes a field line that the application's value smuggled in.
+
+## SEC-RESPONSE-STATUS-INVALID
+
+A status the application returns that is not a three-digit status code of at least 100 must not be written as a status line. The server answers with a 5xx status instead.
+
 ## SEC-CLIENT-ABORT-STOPS-BODY
 
 When the client goes away before a response is complete, the server stops consuming the application's body rather than run it to its end for nobody, and still closes the body and runs the `rack.response_finished` callables.
