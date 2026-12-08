@@ -179,6 +179,9 @@ module RackProof
 
       raise RuntimeError, "rack-proof probe error" if directive["raise_error"]
 
+      # Hold the invocation, so that those on other connections overlap it.
+      sleep(directive["delay_ms"] / 1000.0) if directive["delay_ms"].to_i.positive?
+
       # Early hints go through the server, one call per field list, before
       # the response (Rack SPEC, rack.early_hints).
       if (hints = directive["early_hints"]) && env["rack.early_hints"].respond_to?(:call)

@@ -175,7 +175,9 @@ module RackProof
     # Whether the last response head in +raw+ carries the close connection
     # option.
     def announces_close?(raw)
-      head = raw.split("\r\n\r\n").reverse.find { |h| h.match?(%r{\AHTTP/}n) } || ""
+      # The last head, wherever it starts: content without a line break at
+      # its end runs straight into the next response's status line.
+      head = raw.b.scan(%r{HTTP/\d\.\d \d{3}[^\r\n]*\r\n(?:[^\r\n]+\r\n)*\r\n}n).last || ""
       head.lines.any? { |l| l.match?(/\Aconnection:/i) && l.split(":", 2).last.split(",").any? { |o| o.strip.casecmp?("close") } }
     end
 

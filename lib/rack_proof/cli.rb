@@ -61,6 +61,7 @@ module RackProof
         o.on("--[no-]generated", "run generated scenarios (default: yes)") { |v| options[:generated] = v }
         o.on("--input-hex HEX", "run only this input, given as hexadecimal octets") { |v| options[:input] = Bytes.unhex(v) }
         o.on("--splits A,B", Array, "with --input-hex: offsets at which to split the writes") { |v| options[:splits] = v.map(&:to_i) }
+        o.on("--connections N", Integer, "with --input-hex: connections open at once, each with its token for {conn}") { |v| options[:connections] = v }
         o.on("--baseline FILE", "known failures; only failures not listed fail the run") { |v| options[:baseline] = v }
         o.on("--update-baseline", "write the failures of this run to the baseline file") { options[:update_baseline] = true }
         o.on("--format FORMAT", %w[text json], "report format: text or json (default: text)") { |v| options[:format] = v }
@@ -151,7 +152,8 @@ module RackProof
     end
 
     def collect_scenarios(options, seed)
-      return [Scenario.new(id: "command-line", input: options[:input], splits: options[:splits] || [])] if options[:input]
+      return [Scenario.new(id: "command-line", input: options[:input], splits: options[:splits] || [],
+                           connections: options[:connections] || 1)] if options[:input]
 
       scenarios = []
       scenarios.concat(Scenario.load_dir(options[:scenarios])) if options[:authored]

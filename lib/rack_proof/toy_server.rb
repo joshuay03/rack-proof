@@ -180,6 +180,7 @@ module RackProof
       "own-trace-bad-type" => "handles TRACE itself with 200 and Content-Type: text/plain instead of message/http",
       "own-trace-leaks-credentials" => "handles TRACE itself with 200 and echoes Cookie or Authorization or sends Set-Cookie",
       "408-no-close" => "answers an incomplete head with a 408 that omits Connection: close",
+      "shared-response" => "keeps the response it is about to write where every connection's thread finds it, and writes the latest",
     }.freeze
 
     # The stream a Streaming Body writes to.
@@ -273,6 +274,8 @@ module RackProof
       @port = port
       @mutation = mutation
       @app = app
+      # What a defective server shares between its connections.
+      @latest = {}
     end
 
     def mutant?(name) = @mutation == name
@@ -283,12 +286,14 @@ module RackProof
       publish_port(@port)
       loop do
         client = server.accept
-        Thread.new(client) do |c|
-          serve(c)
+        # Each connection has a server of its own, so that what one reads,
+        # parses and answers is out of reach of the others.
+        Thread.new(client, dup) do |c, connection|
+          connection.serve(c)
         rescue StandardError
           nil
         ensure
-          close_gracefully(c)
+          connection.close_gracefully(c)
         end
       end
     end
@@ -445,6 +450,11 @@ module RackProof
       status = headers = response_body = app_error = nil
       begin
         status, headers, response_body = @app.call(env)
+        if mutant?("shared-response")
+          @latest[:response] = [status, headers, response_body]
+          sleep 0.03
+          status, headers, response_body = @latest[:response]
+        end
         if @hijacked
           # The application owns the connection now (full hijack).
           return false
