@@ -438,6 +438,8 @@ def judgeWritten (ctx : ResponseContext) (interim : List Written) (w : Written) 
   let isHead := req.any (·.line.method = ascii "HEAD")
   let minor := req.map (·.line.minor)
   let appFields := if ctx.own then [] else ctx.spec.headers
+  -- The application's body raised once it had produced its content.
+  let cutShort := ¬ ctx.own ∧ ctx.spec.bodyRaises ∧ ¬ ctx.spec.raiseError
   let appField (f : RField) : Bool :=
     appFields.contains (f.name, f.value) ∨
     (f.name ≠ ascii "set-cookie" ∧
@@ -468,7 +470,9 @@ def judgeWritten (ctx : ResponseContext) (interim : List Written) (w : Written) 
        else "a line of the header section is not a field line") "field-name \":\" OWS field-value OWS CRLF" (showBytes (l.take 60))) ++
     (match chunked with
      | some c =>
-       (if c.strict ∧ c.wellFormed then [] else
+       -- A body that raised leaves its chunked content unterminated: that is
+       -- what the server must do, and only the chunks it wrote are judged.
+       (if c.strict ∧ (c.wellFormed ∨ cutShort) then [] else
           [violation Req.respSyntax "the chunked content is not in the form RFC 9112 §7.1 lets a sender generate"
             "chunk-size [ chunk-ext ] CRLF chunk-data CRLF, without whitespace" "a different framing"]) ++
        (if trailing ≠ [] then
@@ -484,7 +488,8 @@ def judgeWritten (ctx : ResponseContext) (interim : List Written) (w : Written) 
        match (w.get "content-length").head? >>= decimal? with
        | some n =>
          let actualLen := content.length + trailing.length
-         if actualLen < n then
+         if actualLen < n ∧ cutShort then []
+         else if actualLen < n then
            [violation Req.respSyntax "the response body is shorter than Content-Length"
              s!"{n} octets" s!"{actualLen} octets"]
          else if actualLen > n then

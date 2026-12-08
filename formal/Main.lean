@@ -95,7 +95,7 @@ def responseExpectJson (e : ResponseExpect) : Json :=
     ("status", toJson e.status),
     ("content", match e.content with
       | .none => "none" | .application => "application" | .tunnel => "tunnel"
-      | .verbatim => "verbatim" | .serverError => "server_error"),
+      | .verbatim => "verbatim" | .serverError => "server_error" | .cutShort => "cut_short"),
     ("content_requirement", e.contentRequirement.id),
     ("headers", Json.arr (e.headers.map fun (n, v) => Json.arr #[hex n, hex v]).toArray),
     ("headers_requirement", e.headersRequirement.id),
@@ -194,7 +194,8 @@ def specOne (r : Json) : Except String ResponseSpec := do
   let bodyKind : BodyKind :=
     match (r.getObjValAs? String "body_kind").toOption.getD "array" with
     | "enumerable" => .enumerable | "each_and_call" => .eachAndCall | "streaming" => .streaming
-    | "to_path" => .toPath | "hijack_full" => .hijackFull | "hijack_partial" => .hijackPartial | _ => .array
+    | "to_path" => .toPath | "hijack_full" => .hijackFull | "hijack_partial" => .hijackPartial
+    | "each_raises" => .eachRaises | "call_raises" => .callRaises | _ => .array
   let inputMode : InputMode :=
     match (r.getObjValAs? String "input_mode").toOption.getD "read" with
     | "read_length" => .readLength | "gets" => .gets | "each" => .each | "close" => .close | _ => .read

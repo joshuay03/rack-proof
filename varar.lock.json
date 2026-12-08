@@ -1646,7 +1646,7 @@
       ]
     },
     "docs/security.md": {
-      "sourceHash": "fnv1a:291e4c44",
+      "sourceHash": "fnv1a:05b09128",
       "examples": [
         {
           "name": "A message whose first line is not a request line, even under the lenient whitespace parsing RFC 9112 permits, must not be delivered to the application",
@@ -1705,8 +1705,12 @@
           "line": 59
         },
         {
-          "name": "A request exceeding the security policy's size limits (request line over 8000 octets, method over 64 octets, field name over 256 octets, field line over 8000 octets, more than 100 field lines, field section over 16000 octets, or chunk extensions over 4096 octets) must be rejected rather than delivered to the application",
+          "name": "When the application's body raises an exception after the response head has been sent, the server must not complete the response: it sends no terminating chunk and nothing further, and closes the connection. A server that has not yet sent the head answers with a 5xx status instead",
           "line": 63
+        },
+        {
+          "name": "A request exceeding the security policy's size limits (request line over 8000 octets, method over 64 octets, field name over 256 octets, field line over 8000 octets, more than 100 field lines, field section over 16000 octets, or chunk extensions over 4096 octets) must be rejected rather than delivered to the application",
+          "line": 69
         }
       ]
     }

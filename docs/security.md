@@ -58,6 +58,12 @@ A `GET`, `HEAD`, `OPTIONS`, or `TRACE` request carrying a non-zero `Content-Leng
 
 A chunked request whose trailer section contains a forbidden framing, routing, authentication, or representation field (`Content-Length`, `Transfer-Encoding`, `Host`, `Authorization`, or `Content-Type`) must be rejected rather than delivered to the application.
 
+## SEC-BODY-ERROR-NOT-COMPLETED
+
+When the application's body raises an exception after the response head has been sent, the server must not complete the response: it sends no terminating chunk and nothing further, and closes the connection. A server that has not yet sent the head answers with a 5xx status instead.
+
+A client can then tell that the response failed: content framed by chunks or by a `Content-Length` stops short of its end. Content delimited only by the close of the connection, as in a response to an HTTP/1.0 request, cannot show the failure, and there the start of the content followed by the close is all a server can do. The body is still closed, and `rack.response_finished` callables are still called, with the exception as their error argument.
+
 ## SEC-OVERSIZED-REQUEST
 
 A request exceeding the security policy's size limits (request line over 8000 octets, method over 64 octets, field name over 256 octets, field line over 8000 octets, more than 100 field lines, field section over 16000 octets, or chunk extensions over 4096 octets) must be rejected rather than delivered to the application.

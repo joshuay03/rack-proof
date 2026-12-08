@@ -180,6 +180,10 @@ inductive Content where
   /-- A 5xx server error written by the server after the application raised
   an exception; its content is the server's own. -/
   | serverError
+  /-- The application's body raised an exception after the head was sent:
+  the content that arrives is the start of what the body produced, and the
+  response is left incomplete. -/
+  | cutShort
 
 /-- What the response to a delivered request must look like. Filled in by
 `RackProof.Rack.respond` from the response the application returns. -/

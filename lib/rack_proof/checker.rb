@@ -376,6 +376,8 @@ module RackProof
     def response_findings(verdict, response, raw_record, pos)
       expect = verdict.expected_response
       requirement = verdict.response_requirement
+      return cut_short_findings(verdict, expect, response) if expect.content == :cut_short
+
       unless response&.complete
         req = if expect.expect_continue && response&.interim&.any? { |i| i.status == 100 } && !@exchange.closed
                 expect.expect_continue
@@ -499,6 +501,54 @@ module RackProof
       end
       if expect.expect_continue && (wait = @exchange.waits.find { |sent, _| sent == @head_end })
         findings.concat(expect_continue_findings(verdict, expect, response, wait.last))
+      end
+      if response.version != "HTTP/1.1"
+        findings << Finding.new(requirement: expect.version_requirement, message: "the response version is not HTTP/1.1",
+                                expected: "HTTP/1.1", observed: response.version)
+      end
+      findings
+    end
+
+    # The application's body raised once the head was sent. What arrived must
+    # be the start of the application's response and no more, and must not
+    # pass for a whole response: content framed by chunks or a Content-Length
+    # is left short of its end. Content delimited by the close alone cannot
+    # show the failure, so there the start followed by the close is all there
+    # is to see.
+    def cut_short_findings(verdict, expect, response)
+      requirement = expect.content_requirement
+      unless response&.status
+        return [Finding.new(requirement: requirement,
+                            message: response&.malformed ? "the response is malformed" : "no response arrived",
+                            expected: "the start of a response with status #{expect.status}, left incomplete",
+                            observed: describe(response))]
+      end
+
+      findings = []
+      if response.status != expect.status
+        findings << Finding.new(requirement: requirement, message: "the response status is not the application's",
+                                expected: expect.status.to_s, observed: response.status.to_s)
+      end
+      produced = respond_for(verdict)&.body || "".b
+      unless produced.start_with?(response.body)
+        findings << Finding.new(requirement: requirement,
+                                message: "the content is not the start of what the body produced before it raised",
+                                expected: quote(produced), observed: quote(response.body))
+      end
+      delimited = response.header?("transfer-encoding") || response.header?("content-length")
+      if response.complete && delimited
+        findings << Finding.new(requirement: requirement,
+                                message: "the response was completed although the body raised an exception",
+                                expected: "a response left incomplete, then the connection closed",
+                                observed: "a complete response with status #{response.status}")
+      end
+      expect.headers.each do |name, value|
+        next if header_delivered?(response, name, value, joinable: expect.joinable_headers.include?(name))
+
+        findings << Finding.new(requirement: expect.headers_requirement,
+                                message: "the response lacks the application's #{name} field",
+                                expected: "#{name}: #{Bytes.show(value)}",
+                                observed: response.header(name).map { |v| Bytes.show(v) }.join(", ").then { |v| v.empty? ? "(absent)" : v })
       end
       if response.version != "HTTP/1.1"
         findings << Finding.new(requirement: expect.version_requirement, message: "the response version is not HTTP/1.1",

@@ -85,6 +85,29 @@ module RackProof
       end
     end
 
+    # An Enumerable Body whose each yields its content and then raises, as a
+    # body does whose source fails part of the way through.
+    class EachRaisesBody < RecordingBody
+      def each
+        record("each")
+        yield @content unless @content.empty?
+        raise "rack-proof probe body error"
+      end
+    end
+
+    # A Streaming Body whose call writes its content and then raises.
+    class CallRaisesBody < RecordingBody
+      def call(*args)
+        record("call")
+        stream = args.first
+        @late.call("call.args" => args.length.to_s,
+                   "stream.responds" => STREAM_METHODS.select { |m| stream.respond_to?(m) }.join(","))
+        stream.write(@content) unless @content.empty?
+        stream.flush if stream.respond_to?(:flush)
+        raise "rack-proof probe body error"
+      end
+    end
+
     # A body responding to each, close, and to_path (pointing to a real file
     # with the response content). The server may read via to_path or each,
     # and must still call close.
@@ -224,6 +247,8 @@ module RackProof
              when "each_and_call" then EachAndCallBody.new(content, late)
              when "streaming" then StreamingBody.new(content, late)
              when "to_path" then ToPathBody.new(content, late)
+             when "each_raises" then EachRaisesBody.new(content, late)
+             when "call_raises" then CallRaisesBody.new(content, late)
              else content.empty? ? [] : [content]
              end
       [status, headers, body]

@@ -603,4 +603,62 @@ class OracleTest < Minitest::Test
     assert_equal "HTTP-RESPONSE-206-FIELDS", same.fetch("requirement")
     assert_equal %w[cache-control content-location date etag expires vary], same.fetch("fields").sort
   end
+
+  def test_a_body_that_raises_is_cut_short_or_answered_with_5xx
+    request = crlf("GET / HTTP/1.1\nHost: a\n\n")
+    %w[each_raises call_raises].each do |kind|
+      respond = RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "partial",
+                                        body_kind: kind, response_finished: true)
+      verdict = oracle.judge(request, respond: respond)
+      assert_equal :choice, verdict.kind
+      assert_equal "SEC-BODY-ERROR-NOT-COMPLETED", verdict.requirement
+      cut, failed = verdict.alternatives
+
+      assert_equal :cut_short, cut.expected_response.content
+      assert_equal 200, cut.expected_response.status
+      assert_equal "SEC-BODY-ERROR-NOT-COMPLETED", cut.expected_response.content_requirement
+      assert_equal [["content-type", "text/plain"]], cut.expected_response.headers
+      assert_equal :close, cut.after.kind
+      assert_equal "SEC-BODY-ERROR-NOT-COMPLETED", cut.after.requirement
+
+      assert_equal :server_error, failed.expected_response.content
+      assert_equal 500, failed.expected_response.status
+      assert_equal :next, failed.after.kind
+
+      [cut, failed].each do |alternative|
+        assert_equal ["exception,exception"], alternative.facts.find { |f| f.key == "response_finished.error" }.values
+        closed = alternative.facts.find { |f| f.key == "body.calls" && f.requirement == "RACK-BODY-CLOSED" }
+        assert_equal :required, closed.presence
+      end
+    end
+  end
+
+  def test_a_response_without_content_need_not_consume_a_body_that_raises
+    respond = RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "partial",
+                                      body_kind: "each_raises", response_finished: true)
+    verdict = oracle.judge(crlf("HEAD / HTTP/1.1\nHost: a\n\n"), respond: respond)
+    whole, failed = verdict.alternatives
+
+    assert_equal :none, whole.expected_response.content
+    assert_equal :next, whole.after.kind
+    assert_equal ["nil,nil", "exception,exception"], whole.facts.find { |f| f.key == "response_finished.error" }.values
+    assert_equal :server_error, failed.expected_response.content
+    assert_nil failed.expected_response.length_of_application_body
+  end
+
+  def test_an_unterminated_response_is_as_written_only_when_the_body_raised
+    request = crlf("GET / HTTP/1.1\nHost: a\n\n")
+    message = "HTTP/1.1 200 OK\r\ndate: #{Time.now.httpdate}\r\ncontent-type: text/plain\r\n" \
+              "transfer-encoding: chunked\r\n\r\n7\r\npartial\r\n"
+    judge = lambda do |kind, own: false|
+      respond = RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "partial", body_kind: kind)
+      oracle.method(:check_response).call(request: request, message: message, own: own, closed: true,
+                            from: Time.now.to_i, to: Time.now.to_i, respond: own ? nil : respond).map(&:requirement)
+    end
+
+    assert_empty judge.call("each_raises")
+    assert_empty judge.call("call_raises")
+    assert_includes judge.call("enumerable"), "HTTP-RESPONSE-SYNTAX"
+    assert_includes judge.call("each_raises", own: true), "HTTP-RESPONSE-SYNTAX"
+  end
 end

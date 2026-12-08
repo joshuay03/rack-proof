@@ -28,6 +28,10 @@ open RackProof RackProof.HTTP
 it takes over the connection instead (Hijacking). -/
 inductive BodyKind where
   | array | enumerable | eachAndCall | streaming | toPath | hijackFull | hijackPartial
+  /-- An Enumerable Body whose `each` yields its content and then raises. -/
+  | eachRaises
+  /-- A Streaming Body whose `call` writes its content and then raises. -/
+  | callRaises
   deriving DecidableEq
 
 /-- How the probe application exercises `rack.input` (Rack SPEC, The Input Stream). -/
@@ -65,6 +69,10 @@ structure ResponseSpec where
 /-- Whether the body is an Array, whose size is known before the head is
 sent. -/
 def ResponseSpec.bodyKnown (spec : ResponseSpec) : Bool := spec.bodyKind = .array
+
+/-- Whether the body raises an exception once it has produced its content. -/
+def ResponseSpec.bodyRaises (spec : ResponseSpec) : Bool :=
+  spec.bodyKind = .eachRaises || spec.bodyKind = .callRaises
 
 /-- Statuses whose responses never carry content (RFC 9112 §6.3). -/
 def isNoContentStatus (s : Nat) : Bool := s < 200 || s == 204 || s == 304
@@ -165,9 +173,17 @@ def bodyFacts (spec : ResponseSpec) : List EnvExpect :=
         Req.streamingBodyStream, .optional, none⟩]
    | .toPath =>
      [closed, ⟨"body.calls", [], Req.bodyToPath, .required, some "close"⟩, notAfterClose]
+   -- A body that raises is still consumed once at most and closed.
+   | .eachRaises => if spec.raiseError then [] else [closed, calls Req.bodyEachOnce "\\A(?:each,)?close(?:,close)*\\z", notAfterClose]
+   | .callRaises => if spec.raiseError then [] else
+     [closed, calls Req.streamingBodyCall "\\A(?:call,)?close(?:,close)*\\z", notAfterClose,
+      ⟨"call.args", [[ascii "1"]], Req.streamingBodyCall, .optional, none⟩,
+      ⟨"stream.responds", [[ascii "<<,close,close_read,close_write,closed?,flush,read,write"]],
+        Req.streamingBodyStream, .optional, none⟩]
    | _ => []) ++
   (if spec.responseFinished then
-     if spec.raiseError then
+     -- An error in the body is an error while generating the response too.
+     if spec.raiseError || spec.bodyRaises then
        [⟨"response_finished.calls", [[ascii "2"]], Req.responseFinishedError, .optional, none⟩,
         ⟨"response_finished.args", [[ascii "4,4"]], Req.responseFinishedError, .optional, none⟩,
         ⟨"response_finished.error", [[ascii "exception,exception"]], Req.responseFinishedError, .optional, none⟩,
@@ -181,6 +197,28 @@ def bodyFacts (spec : ResponseSpec) : List EnvExpect :=
   (if spec.writeErrors then
      [⟨"rack.errors.write", [[ascii "ok"]], Req.errorsWritable, .required, none⟩]
    else [])
+
+/-- What a delivery looks like when the body raises and the server had already
+sent the head. Content it has started stays cut short, and the connection is
+closed. A response without content need not consume the body at all, and then
+nothing fails. -/
+def afterHead (base : Accept) : Accept :=
+  match base.response.content with
+  | .application =>
+    { base with
+      response := { base.response with
+        content := .cutShort
+        contentRequirement := Req.secBodyErrorNotCompleted }
+      responseRequirement := Req.secBodyErrorNotCompleted
+      after := match base.after with
+        | .stop q => .stop q
+        | _ => .close Req.secBodyErrorNotCompleted }
+  | _ =>
+    { base with
+      facts := base.facts.map fun e =>
+        if e.key = "response_finished.error" then
+          { e with permitted := [[ascii "nil,nil"], [ascii "exception,exception"]] }
+        else e }
 
 /-- Fill in the response every delivery must produce. An application that does
 not read the body observes none. -/
@@ -222,7 +260,31 @@ def respond (spec : ResponseSpec) : Outcome → Outcome
       facts := a.facts ++ inputFacts spec a.body a.bodyWire ++ bodyFacts spec }
     let fact (key value : String) (req : Requirement) : EnvExpect := ⟨key, [[ascii value]], req, .required, none⟩
     let offered := ((fieldValues r.fields (ascii "upgrade")).flatMap members).map (·.map lower)
+    -- The body raises once it has produced its content. A server that has
+    -- not sent the head yet answers 5xx. One that has cannot take the head
+    -- back: it leaves the response incomplete and closes, so that the client
+    -- can tell the response failed (RFC 9112 §6.3). To an HTTP/1.0 request,
+    -- or wherever else the content is delimited by the close alone, the
+    -- start of the content followed by the close is all a server can do.
+    let failed : Accept := { base with
+      response := { responseFor spec r after with
+        status := 500
+        content := .serverError
+        contentRequirement := Req.secBodyErrorNotCompleted
+        -- The error response is the server's own, with its own length.
+        lengthOfApplicationBody := none
+        headers := []
+        joinableHeaders := []
+        multiHeaderRequirement := none
+        earlyHints := []
+        earlyHintsRequirement := none }
+      responseRequirement := Req.secBodyErrorNotCompleted }
     match spec.bodyKind, spec.protocol with
+    | .eachRaises, _ | .callRaises, _ =>
+      if spec.raiseError then .accept r n base
+      else
+        .choice Req.secBodyErrorNotCompleted "the application's body raises an exception"
+          [.accept r n (afterHead base), .accept r n failed]
     | .hijackFull, _ =>
       -- Hijacking is optional: a server that does not offer it serves the
       -- application's fallback response.

@@ -180,6 +180,8 @@ module RackProof
       "own-trace-bad-type" => "handles TRACE itself with 200 and Content-Type: text/plain instead of message/http",
       "own-trace-leaks-credentials" => "handles TRACE itself with 200 and echoes Cookie or Authorization or sends Set-Cookie",
       "408-no-close" => "answers an incomplete head with a 408 that omits Connection: close",
+      "completes-failed-body" => "ends a chunked response normally after the body raised an exception",
+      "500-after-head" => "appends a 500 response to one whose body raised an exception after the head was sent",
     }.freeze
 
     # The stream a Streaming Body writes to.
@@ -485,7 +487,7 @@ module RackProof
         app_error = e
         # Once the head is on the wire the response cannot become a 500: it
         # is left incomplete, and the connection closed (RFC 9112 §8).
-        client.write(error_response(500, "Internal Server Error")) unless @response_started
+        client.write(error_response(500, "Internal Server Error")) unless @response_started && !mutant?("500-after-head")
         false
       ensure
         unless @hijacked || mutant?("finished-not-called") || (app_error && mutant?("finished-not-called-on-error"))
@@ -557,7 +559,7 @@ module RackProof
     end
 
     # Mutations that keep the streamed way of writing a response.
-    STREAMING_MUTANTS = [].freeze
+    STREAMING_MUTANTS = %w[completes-failed-body 500-after-head].freeze
 
     # Whether the response is written as the body produces it: an HTTP/1.1
     # response with content, whose body is not an Array or a file and whose
@@ -583,10 +585,14 @@ module RackProof
       @response_started = true
       client.write("HTTP/1.1 #{status} OK\r\n#{lines}transfer-encoding: chunked\r\n#{connection}\r\n")
       chunk = ->(part) { client.write("#{part.bytesize.to_s(16)}\r\n#{part}\r\n") unless part.empty? }
-      if response_body.respond_to?(:each)
-        response_body.each { |part| chunk.call(part.b) }
-      else
-        response_body.call(LiveStream.new(&chunk))
+      begin
+        if response_body.respond_to?(:each)
+          response_body.each { |part| chunk.call(part.b) }
+        else
+          response_body.call(LiveStream.new(&chunk))
+        end
+      rescue RuntimeError
+        raise unless mutant?("completes-failed-body")
       end
       client.write("0\r\n\r\n")
     ensure
@@ -598,17 +604,23 @@ module RackProof
 
       content = String.new(encoding: Encoding::BINARY)
       used_to_path = false
-      if response_body.respond_to?(:to_path) && (path = response_body.to_path)
-        used_to_path = true
-        content << (mutant?("to-path-sends-path") ? path.b : File.binread(path))
-      elsif response_body.respond_to?(:each) && !(mutant?("call-before-each") && response_body.respond_to?(:call))
-        response_body.each { |part| content << part.b }
-        response_body.each { |part| part } if mutant?("each-twice")
-      elsif response_body.respond_to?(:call)
-        stream = Stream.new(thin: mutant?("thin-stream"), drop_append: mutant?("stream-drops-write"))
-        response_body.call(stream)
-        response_body.call(Stream.new) if mutant?("call-twice")
-        content << stream.out
+      begin
+        if response_body.respond_to?(:to_path) && (path = response_body.to_path)
+          used_to_path = true
+          content << (mutant?("to-path-sends-path") ? path.b : File.binread(path))
+        elsif response_body.respond_to?(:each) && !(mutant?("call-before-each") && response_body.respond_to?(:call))
+          response_body.each { |part| content << part.b }
+          response_body.each { |part| part } if mutant?("each-twice")
+        elsif response_body.respond_to?(:call)
+          stream = Stream.new(thin: mutant?("thin-stream"), drop_append: mutant?("stream-drops-write"))
+          response_body.call(stream)
+          response_body.call(Stream.new) if mutant?("call-twice")
+          content << stream.out
+        end
+      rescue StandardError
+        # A body that raises is closed all the same.
+        response_body.close if response_body.respond_to?(:close) && !mutant?("no-body-close")
+        raise
       end
       close_body = !mutant?("no-body-close") && !(used_to_path && mutant?("to-path-no-close"))
       response_body.close if response_body.respond_to?(:close) && close_body

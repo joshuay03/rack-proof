@@ -141,6 +141,18 @@ module SecurityPolicySteps
       input: "POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\nHost: evil.example\r\n\r\n"
     ),
     Rule.new(
+      id: "SEC-BODY-ERROR-NOT-COMPLETED",
+      spec: "security.md#sec-body-error-not-completed",
+      sentences: [
+        "When the application's body raises an exception after the response head has been sent, the server must not complete the response: it sends no terminating chunk and nothing further, and closes the connection.",
+        "A server that has not yet sent the head answers with a 5xx status instead."
+      ],
+      lean: [["definition", "RackProof.Rack.respond"], ["definition", "RackProof.Rack.afterHead"],
+             ["theorem", "RackProof.Rack.afterHead_after_not_next"], ["definition", "RackProof.Rack.judgeWritten"]],
+      input: "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n",
+      respond: 'The application returns a "each_raises" body.'
+    ),
+    Rule.new(
       id: "SEC-OVERSIZED-REQUEST",
       spec: "security.md#sec-oversized-request",
       sentences: [

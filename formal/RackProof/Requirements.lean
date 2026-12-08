@@ -790,6 +790,13 @@ def secOversizedRequest : Requirement :=
       [Quote.mk "RFC 9110" "5.4" "A server that receives a request header field line, field value, or set of fields larger than it wishes to process MUST respond with an appropriate 4xx (Client Error) status code."],
     text := "A request exceeding the security policy's size limits (request line over 8000 octets, method over 64 octets, field name over 256 octets, field line over 8000 octets, more than 100 field lines, field section over 16000 octets, or chunk extensions over 4096 octets) must be rejected rather than delivered to the application." }
 
+def secBodyErrorNotCompleted : Requirement :=
+  { id := "SEC-BODY-ERROR-NOT-COMPLETED", category := .security, level := .must, policy := some "21",
+    quotes :=
+      [Quote.mk "RFC 9112" "6.3" "If the sender closes the connection or the recipient times out before the indicated number of octets are received, the recipient MUST consider the message to be incomplete and close the connection.",
+       Quote.mk "Rack SPEC" "rack.response_finished" "The callables would typically be called after sending the response to the client, but it could also be called if an error occurs while generating the response or sending the response (in that case, the error argument will be a kind of Exception)."],
+    text := "When the application's body raises an exception after the response head has been sent, the server must not complete the response: it sends no terminating chunk and nothing further, and closes the connection. A server that has not yet sent the head answers with a 5xx status instead." }
+
 def malformedClose : Requirement :=
   { id := "HTTP-MALFORMED-CLOSE", category := .http, level := .should,
     quotes :=
@@ -1738,7 +1745,8 @@ def all : List Requirement :=
    secAbsoluteHostMismatch,
    secMethodContent,
    secTrailerForbidden,
-   secOversizedRequest]
+   secOversizedRequest,
+   secBodyErrorNotCompleted]
 
 end Req
 

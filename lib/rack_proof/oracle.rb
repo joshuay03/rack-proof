@@ -67,7 +67,7 @@ module RackProof
     end
 
     # What the response to a delivered request must look like. +content+ is
-    # :none, :application, :tunnel, :verbatim or :server_error.
+    # :none, :application, :tunnel, :verbatim, :server_error or :cut_short.
     ResponseExpectation = Data.define(:status, :content, :content_requirement, :headers, :headers_requirement,
                                       :joinable_headers, :multi_header_requirement,
                                       :early_hints, :early_hints_requirement,
