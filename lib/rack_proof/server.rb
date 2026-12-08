@@ -63,14 +63,16 @@ module RackProof
     end
 
     # Make the probe application answer every request with +response+ (a
-    # Response), or with its default response when nil.
-    def respond_with(response)
+    # Response), or with its default response when nil. +gate+ is the path
+    # of the file a gated response waits for.
+    def respond_with(response, gate: nil)
       return unless @respond_file
 
       # The application counts the requests it answers under a list.
       FileUtils.rm_f("#{@respond_file}.count")
       if response
-        directive = response.is_a?(Array) ? response.map(&:to_h_for_app) : response.to_h_for_app
+        one = ->(r) { gate ? r.to_h_for_app.merge("gate" => gate) : r.to_h_for_app }
+        directive = response.is_a?(Array) ? response.map(&one) : one.call(response)
         File.write("#{@respond_file}.tmp", JSON.generate(directive))
         File.rename("#{@respond_file}.tmp", @respond_file)
       else

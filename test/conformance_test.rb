@@ -200,6 +200,8 @@ class ConformanceTest < Minitest::Test
     "own-trace-bad-type" => "HTTP-TRACE-LOOPBACK",
     "own-trace-leaks-credentials" => "HTTP-TRACE-LOOPBACK",
     "408-no-close" => "HTTP-RESPONSE-408-CLOSE",
+    "buffers-body" => "SEC-STREAMING-NOT-BUFFERED",
+    "holds-early-hints" => "SEC-STREAMING-NOT-BUFFERED",
     "completes-failed-body" => "SEC-BODY-ERROR-NOT-COMPLETED",
     "500-after-head" => "SEC-BODY-ERROR-NOT-COMPLETED",
     "short-body-keep-open" => "SEC-RESPONSE-LENGTH-MISMATCH",

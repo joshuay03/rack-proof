@@ -12,8 +12,13 @@ module RackProof
   # +body_kind+ is "array" (the default), "enumerable", "each_and_call",
   # "streaming", "to_path", "hijack_full", "hijack_partial", "each_raises"
   # or "call_raises" (an Enumerable or Streaming Body that produces its
-  # content and then raises), or "endless" (an Enumerable Body that keeps
-  # yielding, for a client that goes away);
+  # content and then raises), "endless" (an Enumerable Body that keeps
+  # yielding, for a client that goes away), or one of the gated kinds:
+  # "gated" (an Enumerable Body) and "gated_stream" (a Streaming Body)
+  # produce the first half of the content, wait at the gate until the client
+  # has received it, and produce the rest;
+  # +gate_hints+ makes the application wait at the gate after its calls to
+  # rack.early_hints, until the client has received a 103;
   # +response_finished+ makes the application append callables to
   # rack.response_finished; +raise_error+ makes it raise RuntimeError;
   # +write_errors+ exercises puts/write/flush on rack.errors; +input_mode+
@@ -22,19 +27,26 @@ module RackProof
   # when the environment offers it; +delay_ms+ makes it wait that long before
   # it returns, so that invocations on several connections overlap.
   Response = Data.define(:status, :headers, :body, :reads_body, :body_kind, :response_finished, :protocol,
-                         :early_hints, :input_mode, :raise_error, :write_errors, :delay_ms) do
+                         :early_hints, :input_mode, :raise_error, :write_errors, :gate_hints, :delay_ms) do
     # +early_hints+, when given, is a list of field lists the application
     # passes to rack.early_hints, one call each, before it responds.
     def initialize(status: 200, headers: [], body: nil, reads_body: true, body_kind: "array",
                    response_finished: false, protocol: nil, early_hints: nil,
-                   input_mode: "read", raise_error: false, write_errors: false, delay_ms: 0)
+                   input_mode: "read", raise_error: false, write_errors: false, gate_hints: false, delay_ms: 0)
       super(status: Integer(status), headers: headers.map { |n, v| [n.to_s.downcase.b, v.to_s.b] },
             body: body&.b, reads_body: reads_body, body_kind: body_kind, response_finished: response_finished,
             protocol: protocol&.b,
             early_hints: early_hints&.map { |fields| fields.map { |n, v| [n.to_s.downcase.b, v.to_s.b] } },
             input_mode: input_mode.to_s, raise_error: raise_error, write_errors: write_errors,
-            delay_ms: Integer(delay_ms))
+            gate_hints: gate_hints, delay_ms: Integer(delay_ms))
     end
+
+    # Whether the application waits at the gate (see Harness.gate_keeper).
+    def gated? = body_kind.start_with?("gated") || gate_hints
+
+    # The part of the body a gated kind produces before it waits: the first
+    # half, rounded up. nil when the application returns its default body.
+    def first_part = body && body.byteslice(0, (body.bytesize + 1) / 2)
 
     def to_h_for_app
       { "status" => status, "headers" => headers.map { |n, v| [Bytes.hex(n), Bytes.hex(v)] },
@@ -42,7 +54,7 @@ module RackProof
         "response_finished" => response_finished, "protocol" => protocol && Bytes.hex(protocol),
         "early_hints" => early_hints&.map { |fields| fields.map { |n, v| [Bytes.hex(n), Bytes.hex(v)] } },
         "input_mode" => input_mode, "raise_error" => raise_error, "write_errors" => write_errors,
-        "delay_ms" => delay_ms }
+        "gate_hints" => gate_hints, "delay_ms" => delay_ms }
     end
   end
 
@@ -127,9 +139,10 @@ module RackProof
     # escape CRLF as \r\n), "input_hex" for octets that are not valid UTF-8,
     # or "steps": [{"send" | "send_hex", "wait_for_response", "parts":
     # [{"send" | "send_hex", "pause_ms"}]}]. "respond" is {"status",
-    # "headers": [[name, value]], "body", "reads_body"}. "half_close" and
-    # "abort_after" say how the client leaves (see Scenario). "connections": N
-    # opens N connections at once; "{conn}" in the input stands for each
+    # "headers": [[name, value]], "body", "reads_body", "body_kind",
+    # "gate_hints", ...}: see Response. "half_close" and "abort_after" say
+    # how the client leaves (see Scenario). "connections": N opens N
+    # connections at once; "{conn}" in the input stands for each
     # connection's token.
     def self.load_file(path)
       data = JSON.parse(File.read(path, encoding: "UTF-8"))
@@ -176,7 +189,7 @@ module RackProof
                    response_finished: r.fetch("response_finished", false), protocol: r["protocol"],
                    early_hints: r["early_hints"], input_mode: r.fetch("input_mode", "read"),
                    raise_error: r.fetch("raise_error", false), write_errors: r.fetch("write_errors", false),
-                   delay_ms: r.fetch("delay_ms", 0))
+                   gate_hints: r.fetch("gate_hints", false), delay_ms: r.fetch("delay_ms", 0))
     end
 
     def self.load_dir(dir)

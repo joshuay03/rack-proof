@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "fileutils"
 require "json"
 require "securerandom"
 require_relative "client"
@@ -73,11 +74,13 @@ module RackProof
                           failures: [], recommendations: [])
       end
 
-      @server.respond_with(scenario.respond)
+      gate = gate_for(scenario.respond)
+      @server.respond_with(scenario.respond, gate: gate)
       plan = scenario.steps || [Step.new(parts: scenario.chunks.map { |c| [c, @gap] }, wait_for_response: false)]
       exchange = Client.exchange(@server.host, @server.port, plan, expect: expectation(verdict, scenario.input),
                                  timeout: timeout_for(verdict), quiet: @timeouts.quiet,
-                                 half_close: scenario.half_close, abort_after: scenario.abort_after)
+                                 half_close: scenario.half_close, abort_after: scenario.abort_after,
+                                 on_read: gate && gate_keeper(gate, scenario.respond, verdict))
       await_body_settled(scenario.respond) if exchange.aborted
       records = drain_observations
       checker = Checker.new(method(:mandatory?), input: scenario.input, respond: scenario.respond,
@@ -92,6 +95,30 @@ module RackProof
                  failures: failures, recommendations: recommendations)
     ensure
       @server.respond_with(nil)
+      FileUtils.rm_f([gate, "#{gate}.hints"]) if gate
+    end
+
+    # What a client does on every read when the application waits at the
+    # gate: once a complete 103 has arrived it creates +gate+.hints, and
+    # once the first part of the content has, +gate+ itself. A server that
+    # holds either back until the application has produced more never gets
+    # the gate opened, and the application reports that its wait ran out.
+    # Only what has arrived is looked at; whether the wait had to succeed is
+    # the oracle's to say. +head+ says how the response is framed (see
+    # ResponseParser.parse).
+    def self.gate_keeper(gate, respond, head: false)
+      first = Array(respond).find(&:gated?)&.first_part
+      opened = {}
+      release = ->(path) { opened[path] ||= File.write(path, "") }
+      lambda do |raw|
+        response, = ResponseParser.parse(raw, 0, head: head, closed: false)
+        next unless response
+
+        release.call("#{gate}.hints") if response.interim.any? { |i| i.status == 103 }
+        next if response.status.nil? || response.body.empty?
+
+        release.call(gate) if first.nil? || first.empty? || response.body.start_with?(first)
+      end
     end
 
     # The environment key of the request header field that says which
@@ -183,6 +210,19 @@ module RackProof
                  failures: failures, recommendations: recommendations)
     ensure
       @server.respond_with(nil)
+    end
+
+    # The file a gated response waits for, when the application is told to
+    # wait at all. One gate serves the scenario.
+    def gate_for(respond)
+      return nil unless Array(respond).any?(&:gated?)
+
+      File.join(File.dirname(@server.observation_log), "gate-#{SecureRandom.hex(8)}")
+    end
+
+    def gate_keeper(gate, respond, verdict)
+      method = verdict.leaves.find(&:accept?)&.request&.method
+      self.class.gate_keeper(gate, respond, head: { "HEAD" => true, "CONNECT" => :connect }.fetch(method, false))
     end
 
     def mandatory?(requirement_id)

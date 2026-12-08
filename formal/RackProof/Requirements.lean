@@ -790,6 +790,13 @@ def secOversizedRequest : Requirement :=
       [Quote.mk "RFC 9110" "5.4" "A server that receives a request header field line, field value, or set of fields larger than it wishes to process MUST respond with an appropriate 4xx (Client Error) status code."],
     text := "A request exceeding the security policy's size limits (request line over 8000 octets, method over 64 octets, field name over 256 octets, field line over 8000 octets, more than 100 field lines, field section over 16000 octets, or chunk extensions over 4096 octets) must be rejected rather than delivered to the application." }
 
+def streamingNotBuffered : Requirement :=
+  { id := "SEC-STREAMING-NOT-BUFFERED", category := .security, level := .must, policy := some "22",
+    quotes :=
+      [Quote.mk "Rack SPEC" "Streaming Body" "The semantics of these IO methods must be a best effort match to those of a normal Ruby IO or Socket object, using standard arguments and raising standard exceptions.",
+       Quote.mk "Rack SPEC" "rack.early_hints" "If present, an object responding to call that is used to send early hints."],
+    text := "Output the application has produced in answer to an HTTP/1.1 request must reach the client without waiting for output the application has yet to produce: each part an Enumerable Body yields, each write to a Streaming Body's stream once the application has flushed it, and each call to rack.early_hints." }
+
 def secBodyErrorNotCompleted : Requirement :=
   { id := "SEC-BODY-ERROR-NOT-COMPLETED", category := .security, level := .must, policy := some "21",
     quotes :=
@@ -1778,6 +1785,7 @@ def all : List Requirement :=
    secMethodContent,
    secTrailerForbidden,
    secOversizedRequest,
+   streamingNotBuffered,
    secBodyErrorNotCompleted,
    secResponseLengthMismatch,
    secResponseFieldInjection,

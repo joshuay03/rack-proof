@@ -35,13 +35,16 @@ module RackProof
     # read until the expected responses have arrived, the server closes, or
     # +timeout+ passes. +quiet+ is how long to wait when no response is
     # expected; +close_wait+ how long to wait for the server to close.
+    # +on_read+, when given, is called after every read with all the octets
+    # received so far.
     # With +abort_after+, the client instead resets the connection once it
     # has received that many octets (or +timeout+ has passed).
-    def exchange(host, port, plan, expect:, timeout:, quiet:, close_wait: 0.5, half_close: false, abort_after: nil)
+    def exchange(host, port, plan, expect:, timeout:, quiet:, close_wait: 0.5, half_close: false, on_read: nil,
+                 abort_after: nil)
       from = Time.now.to_i
       socket = Socket.tcp(host, port, connect_timeout: 5)
       socket.setsockopt(Socket::IPPROTO_TCP, Socket::TCP_NODELAY, 1)
-      reader = Reader.new(socket)
+      reader = Reader.new(socket, on_read: on_read)
       write_error = nil
       waits = []
       sent = 0
@@ -117,7 +120,8 @@ module RackProof
     class Reader
       attr_reader :raw, :closed, :timed_out, :reset
 
-      def initialize(socket)
+      def initialize(socket, on_read: nil)
+        @on_read = on_read
         @socket = socket
         @raw = String.new(encoding: Encoding::BINARY)
         @closed = false
@@ -137,6 +141,7 @@ module RackProof
 
           begin
             @raw << @socket.read_nonblock(65_536)
+            @on_read&.call(@raw)
           rescue IO::WaitReadable
             next
           rescue Errno::ECONNRESET
