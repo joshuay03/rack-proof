@@ -80,7 +80,8 @@ module RackProof
       exchange = Client.exchange(@server.host, @server.port, plan, expect: expectation(verdict, scenario.input),
                                  timeout: timeout_for(verdict), quiet: @timeouts.quiet,
                                  half_close: scenario.half_close, abort_after: scenario.abort_after,
-                                 on_read: gate && gate_keeper(gate, scenario.respond, verdict))
+                                 on_read: gate && gate_keeper(gate, scenario.respond, verdict),
+                                 input_gate: gate)
       await_body_settled(scenario.respond) if exchange.aborted
       records = drain_observations
       checker = Checker.new(method(:mandatory?), input: scenario.input, respond: scenario.respond,
@@ -95,7 +96,7 @@ module RackProof
                  failures: failures, recommendations: recommendations)
     ensure
       @server.respond_with(nil)
-      FileUtils.rm_f([gate, "#{gate}.hints"]) if gate
+      FileUtils.rm_f([gate, "#{gate}.hints", "#{gate}.input", "#{gate}.input.ack"]) if gate
     end
 
     # What a client does on every read when the application waits at the

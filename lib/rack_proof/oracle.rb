@@ -78,7 +78,8 @@ module RackProof
                                       :forbidden, :length_of_application_body, :no_interim,
                                       :announce_close, :version_requirement, :same_fields_as,
                                       :expect_continue, :expect_continue_close_announced,
-                                      :content_length_must_be, :same_validators_as, :content_prefix) do
+                                      :content_length_must_be, :same_validators_as, :content_prefix,
+                                      :early_response) do
       def self.from(raw)
         new(status: raw.fetch("status"), content: raw.fetch("content").to_sym,
             content_requirement: raw.fetch("content_requirement"),
@@ -94,7 +95,7 @@ module RackProof
             same_fields_as: raw["same_fields_as"], expect_continue: raw["expect_continue"],
             expect_continue_close_announced: raw["expect_continue_close_announced"],
             content_length_must_be: raw["content_length_must_be"], same_validators_as: raw["same_validators_as"],
-            content_prefix: raw["content_prefix"])
+            content_prefix: raw["content_prefix"], early_response: raw["early_response"])
       end
     end
 
@@ -244,7 +245,7 @@ module RackProof
       { "respond" => { "status" => respond.status, "reads_body" => respond.reads_body, "body_kind" => respond.body_kind,
                        "response_finished" => respond.response_finished, "raise_error" => respond.raise_error,
                        "write_errors" => respond.write_errors, "input_mode" => respond.input_mode,
-                       "gate_hints" => respond.gate_hints,
+                       "gate_hints" => respond.gate_hints, "early_response" => respond.early_response,
                        "headers" => respond.headers.map { |n, v| [Bytes.hex(n), Bytes.hex(v)] } }
                      .merge(respond.protocol ? { "protocol" => Bytes.hex(respond.protocol) } : {})
                      .merge(respond.body ? { "body" => Bytes.hex(respond.body) } : {})

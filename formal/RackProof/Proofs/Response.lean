@@ -702,7 +702,7 @@ theorem responseFor_headers_no_invalid (spec : ResponseSpec) (req : Request) (af
   simp only [List.mem_filter, decide_eq_true_eq] at hmem
   cases h : invalidField (n, v)
   · rfl
-  · exact absurd h hmem.2.2
+  · exact absurd h hmem.2.2.1
 
 /-! ## `imfFixdate` and `strictMediaType` -/
 

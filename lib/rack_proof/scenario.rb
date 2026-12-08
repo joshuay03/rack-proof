@@ -27,22 +27,24 @@ module RackProof
   # when the environment offers it; +delay_ms+ makes it wait that long before
   # it returns, so that invocations on several connections overlap.
   Response = Data.define(:status, :headers, :body, :reads_body, :body_kind, :response_finished, :protocol,
-                         :early_hints, :input_mode, :raise_error, :write_errors, :gate_hints, :delay_ms) do
+                         :early_hints, :input_mode, :raise_error, :write_errors, :gate_hints, :delay_ms,
+                         :early_response) do
     # +early_hints+, when given, is a list of field lists the application
     # passes to rack.early_hints, one call each, before it responds.
     def initialize(status: 200, headers: [], body: nil, reads_body: true, body_kind: "array",
                    response_finished: false, protocol: nil, early_hints: nil,
-                   input_mode: "read", raise_error: false, write_errors: false, gate_hints: false, delay_ms: 0)
+                   input_mode: "read", raise_error: false, write_errors: false, gate_hints: false, delay_ms: 0,
+                   early_response: false)
       super(status: Integer(status), headers: headers.map { |n, v| [n.to_s.downcase.b, v.to_s.b] },
             body: body&.b, reads_body: reads_body, body_kind: body_kind, response_finished: response_finished,
             protocol: protocol&.b,
             early_hints: early_hints&.map { |fields| fields.map { |n, v| [n.to_s.downcase.b, v.to_s.b] } },
             input_mode: input_mode.to_s, raise_error: raise_error, write_errors: write_errors,
-            gate_hints: gate_hints, delay_ms: Integer(delay_ms))
+            gate_hints: gate_hints, delay_ms: Integer(delay_ms), early_response: early_response)
     end
 
     # Whether the application waits at the gate (see Harness.gate_keeper).
-    def gated? = body_kind.start_with?("gated") || gate_hints
+    def gated? = body_kind.start_with?("gated") || gate_hints || input_mode == "gated_read"
 
     # The part of the body a gated kind produces before it waits: the first
     # half, rounded up. nil when the application returns its default body.
@@ -54,7 +56,7 @@ module RackProof
         "response_finished" => response_finished, "protocol" => protocol && Bytes.hex(protocol),
         "early_hints" => early_hints&.map { |fields| fields.map { |n, v| [Bytes.hex(n), Bytes.hex(v)] } },
         "input_mode" => input_mode, "raise_error" => raise_error, "write_errors" => write_errors,
-        "gate_hints" => gate_hints, "delay_ms" => delay_ms }
+        "gate_hints" => gate_hints, "delay_ms" => delay_ms, "early_response" => early_response }
     end
   end
 
@@ -62,8 +64,12 @@ module RackProof
   # for a response before going on. +parts+ are [octets, pause in seconds].
   # +stop_on_final+ stops sending subsequent steps if a complete final response
   # arrives during the wait (e.g., an early final response to Expect: 100-continue).
-  Step = Data.define(:parts, :wait_for_response, :stop_on_final) do
-    def initialize(parts:, wait_for_response: false, stop_on_final: false) = super
+  # +wait_for_input_gate+ waits for the application to signal it has read the
+  # first part of rack.input before sending the next step.
+  # +stop_unless_101+ stops sending subsequent steps unless a 101 response arrived.
+  Step = Data.define(:parts, :wait_for_response, :stop_on_final, :wait_for_input_gate, :stop_unless_101) do
+    def initialize(parts:, wait_for_response: false, stop_on_final: false, wait_for_input_gate: false,
+                   stop_unless_101: false) = super
 
     def octets = parts.map(&:first).join.b
   end
@@ -98,7 +104,14 @@ module RackProof
       raise ArgumentError, "a scenario with several connections cannot have steps" if steps && connections > 1
 
       steps = steps&.map do |s|
-        s.is_a?(Step) ? s : Step.new(parts: s.fetch(:parts), wait_for_response: s.fetch(:wait_for_response, false), stop_on_final: s.fetch(:stop_on_final, false))
+        if s.is_a?(Step)
+          s
+        else
+          Step.new(parts: s.fetch(:parts), wait_for_response: s.fetch(:wait_for_response, false),
+                   stop_on_final: s.fetch(:stop_on_final, false),
+                   wait_for_input_gate: s.fetch(:wait_for_input_gate, false),
+                   stop_unless_101: s.fetch(:stop_unless_101, false))
+        end
       end
       input = steps ? steps.map(&:octets).join.b : input.b
       splits = steps ? [] : splits.map(&:to_i).select { |i| i.positive? && i < input.bytesize }.uniq.sort
@@ -169,7 +182,9 @@ module RackProof
                 [[octets(step, "send"), step.fetch("pause_ms", 0) / 1000.0]]
               end
       { parts: parts, wait_for_response: step.fetch("wait_for_response", false),
-        stop_on_final: step.fetch("stop_on_final", false) }
+        stop_on_final: step.fetch("stop_on_final", false),
+        wait_for_input_gate: step.fetch("wait_for_input_gate", false),
+        stop_unless_101: step.fetch("stop_unless_101", false) }
     end
 
     # "respond" is one response, or a list the application gives the
@@ -189,7 +204,8 @@ module RackProof
                    response_finished: r.fetch("response_finished", false), protocol: r["protocol"],
                    early_hints: r["early_hints"], input_mode: r.fetch("input_mode", "read"),
                    raise_error: r.fetch("raise_error", false), write_errors: r.fetch("write_errors", false),
-                   gate_hints: r.fetch("gate_hints", false), delay_ms: r.fetch("delay_ms", 0))
+                   gate_hints: r.fetch("gate_hints", false), delay_ms: r.fetch("delay_ms", 0),
+                   early_response: r.fetch("early_response", false))
     end
 
     def self.load_dir(dir)

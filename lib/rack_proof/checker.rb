@@ -135,6 +135,7 @@ module RackProof
       response, pos = parse(state.pos, head: head_kind(verdict.request.method))
       @responses[offset] = response
       @current_respond = respond_for(verdict)
+      @request_offset = offset
       @head_end = offset + verdict.raw.fetch("head_length", 0)
       @response_start = state.pos
       findings.concat(response_findings(verdict, response, raw_record, pos))
@@ -533,6 +534,9 @@ module RackProof
       if expect.expect_continue && (wait = @exchange.waits.find { |sent, _| sent == @head_end })
         findings.concat(expect_continue_findings(verdict, expect, response, wait.last))
       end
+      if expect.early_response && (wait = @exchange.waits.find { |sent, _| sent < @request_offset + verdict.consumed })
+        findings.concat(early_response_findings(verdict, expect, wait.last))
+      end
       if response.version != "HTTP/1.1"
         findings << Finding.new(requirement: expect.version_requirement, message: "the response version is not HTTP/1.1",
                                 expected: "HTTP/1.1", observed: response.version)
@@ -636,6 +640,18 @@ module RackProof
       [Finding.new(requirement: expect.expect_continue,
                    message: "the server answered Expect: 100-continue with neither 100 (Continue) nor a final response before the content",
                    expected: "100 (Continue) or a final response before the content", observed: observed)]
+    end
+
+    # Verify that the server delivered an early final response before the
+    # client finished sending the request body.
+    def early_response_findings(verdict, expect, received)
+      parsed, = ResponseParser.parse(received, 0, head: head_kind(verdict.request.method), closed: @exchange.closed)
+      return [] if parsed&.complete && parsed.status && parsed.status >= 200
+
+      [Finding.new(requirement: expect.early_response,
+                   message: "the server waited for the rest of the request body before sending the application's early final response",
+                   expected: "a final response with status #{expect.status} before the rest of the body was sent",
+                   observed: received.empty? ? "nothing" : describe(parsed))]
     end
 
     # Octets after a response that cannot carry content, other than the start

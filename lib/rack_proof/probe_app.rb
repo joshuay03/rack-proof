@@ -106,6 +106,33 @@ module RackProof
       end
     end
 
+    # A Streaming Body for an upgraded protocol (rack.protocol): reads 4
+    # octets ("ping") from the bidirectional stream, replies "pong", and
+    # reports whether it received what the client sent after 101.
+    class ProtocolEchoBody < RecordingBody
+      def call(*args)
+        record("call")
+        stream = args.first
+        @late.call("call.args" => args.length.to_s,
+                   "stream.responds" => STREAM_METHODS.select { |m| stream.respond_to?(m) }.join(","))
+        received = String.new(encoding: Encoding::BINARY)
+        if stream.respond_to?(:read)
+          while received.bytesize < 4
+            chunk = stream.read(4 - received.bytesize)
+            break if chunk.nil? || chunk.empty?
+
+            received << chunk.b
+          end
+        end
+        stream.write("pong".b)
+        stream.flush if stream.respond_to?(:flush)
+        stream.close if stream.respond_to?(:close)
+        @late.call("protocol.echo" => (received == "ping".b ? "ok" : "got:#{received.inspect}"))
+      rescue StandardError => e
+        @late.call("protocol.echo" => "raised #{e.class}")
+      end
+    end
+
     # Where a gated response waits, with output produced and more to come,
     # for the client to have received what was produced: the harness's
     # client creates the file at +path+ when it has. A server that holds
@@ -281,7 +308,7 @@ module RackProof
       end
       reads = !(directive && !directive["reads_body"])
       input_mode = directive&.fetch("input_mode", "read") || "read"
-      body = read_body(env["rack.input"], input_mode, reads, facts)
+      body = read_body(env["rack.input"], input_mode, reads, facts, gate: directive && directive["gate"])
       # The environment as it stands once the body has been read: a server
       # that adds trailer fields to it while the body is read is caught.
       observed = env.each_with_object({}) do |(key, value), out|
@@ -338,7 +365,8 @@ module RackProof
       end
       if offered
         headers["rack.protocol"] = protocol
-        return [status, headers, StreamingBody.new("".b, late)]
+        upgrade_body = kind == "protocol_echo" ? ProtocolEchoBody.new(content, late) : StreamingBody.new("".b, late)
+        return [status, headers, upgrade_body]
       end
       body = case kind
              when "enumerable" then EnumerableBody.new(content, late)
@@ -413,7 +441,7 @@ module RackProof
       "raised #{e.class}"
     end
 
-    def read_body(input, input_mode, reads, facts)
+    def read_body(input, input_mode, reads, facts, gate: nil)
       return "".b unless input
 
       case input_mode
@@ -436,11 +464,31 @@ module RackProof
           "raised #{e.class}"
         end
         body
+      when "gated_read"
+        body = read_input_gated(input, facts, gate)
+        facts.merge!(facts_at_eof(input))
+        body
       else
         body = reads ? input.read.to_s : "".b
         facts.merge!(facts_at_eof(input)) if reads
         body
       end
+    end
+
+    def read_input_gated(input, facts, gate)
+      out = String.new(encoding: Encoding::BINARY)
+      first = input.read(5)
+      out << first.b if first
+      if gate
+        buffered = File.exist?("#{gate}.input.ack")
+        facts["input.gate"] = buffered ? "buffered" : "streamed"
+        File.write("#{gate}.input", "") unless buffered
+      else
+        facts["input.gate"] = "no-gate"
+      end
+      rest = input.read
+      out << rest.b if rest
+      out
     end
 
     def read_input_length(input, facts)

@@ -72,6 +72,10 @@ A request exceeding the security policy's size limits (request line over 8000 oc
 
 Output the application has produced in answer to an HTTP/1.1 request must reach the client without waiting for output the application has yet to produce: each part an Enumerable Body yields, each write to a Streaming Body's stream once the application has flushed it, and each call to `rack.early_hints`.
 
+## SEC-REQUEST-STREAMING-NOT-BUFFERED
+
+A server must deliver an HTTP/1.1 request to the application without waiting for the entire request body to arrive: the application must be able to read body octets as they arrive and to send an early final response before the client finishes sending the body.
+
 ## SEC-RESPONSE-LENGTH-MISMATCH
 
 When the content-length the application returns is not the length of the body it returns, the server must not leave the client to misframe what follows on the connection. It answers with a 5xx of its own, corrects the framing and sends the whole body, sends exactly the declared number of octets of a longer body and nothing beyond them, or sends fewer octets than declared and then closes the connection, leaving the response incomplete.

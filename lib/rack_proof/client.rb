@@ -40,7 +40,7 @@ module RackProof
     # With +abort_after+, the client instead resets the connection once it
     # has received that many octets (or +timeout+ has passed).
     def exchange(host, port, plan, expect:, timeout:, quiet:, close_wait: 0.5, half_close: false, on_read: nil,
-                 abort_after: nil)
+                 abort_after: nil, input_gate: nil)
       from = Time.now.to_i
       socket = Socket.tcp(host, port, connect_timeout: 5)
       socket.setsockopt(Socket::IPPROTO_TCP, Socket::TCP_NODELAY, 1)
@@ -59,6 +59,11 @@ module RackProof
         end
         break if write_error
 
+        if step.wait_for_input_gate && input_gate && i < plan.length - 1
+          wait_input_gate(input_gate)
+          next
+        end
+
         next unless step.wait_for_response && i < plan.length - 1
 
         want = ResponseParser.count(reader.raw, expect.head) + 1
@@ -70,6 +75,10 @@ module RackProof
         received = reader.raw.byteslice(before..) || "".b
         waits << [sent, received]
         break if reader.closed
+        if step.stop_unless_101
+          parsed, = ResponseParser.parse(received, 0, head: false, closed: reader.closed)
+          break unless parsed&.status == 101
+        end
         break if step.stop_on_final && ResponseParser.count(reader.raw, expect.head) >= want
       end
       if half_close && !write_error
@@ -114,6 +123,21 @@ module RackProof
 
     def deadline(seconds)
       Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds
+    end
+
+    # Wait for the application to signal that it read the first part of
+    # rack.input before the client sends the rest of the body. If the wait
+    # runs out (a server that buffers the entire request body before invoking
+    # the application), mark the gate timed out so the application reports it.
+    def wait_input_gate(gate, timeout = 0.5)
+      limit = deadline(timeout)
+      until File.exist?("#{gate}.input")
+        if Process.clock_gettime(Process::CLOCK_MONOTONIC) > limit
+          File.write("#{gate}.input.ack", "timeout")
+          return
+        end
+        sleep 0.005
+      end
     end
 
     # Accumulates what the server sends.
@@ -273,11 +297,11 @@ module RackProof
       }
       te_values = headers.select { |n, _| n.casecmp?("transfer-encoding") }.map(&:last)
       lengths = headers.select { |n, _| n.casecmp?("content-length") }.map(&:last)
-      if head == :connect && status.between?(200, 299)
-        # The connection is now a tunnel: what follows is not a response.
+      if (head == :connect && status.between?(200, 299)) || status == 101
+        # The connection is now a tunnel or upgraded protocol: what follows is not a response.
         [Response.new(version: version, status: status, headers: headers, body: "".b, interim: interim,
                       complete: true, malformed: nil), raw.bytesize]
-      elsif head == true || status == 204 || status == 304 || status == 101
+      elsif head == true || status == 204 || status == 304
         response.call("".b, true, start)
       elsif !te_values.empty?
         te_members = te_values.flat_map { |v| v.split(",") }.map { |m| trim_ows(m).downcase }.reject(&:empty?)

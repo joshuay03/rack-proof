@@ -172,6 +172,16 @@ module SecurityPolicySteps
       respond: "The application returns a \"gated\" body."
     ),
     Rule.new(
+      id: "SEC-REQUEST-STREAMING-NOT-BUFFERED",
+      spec: "security.md#sec-request-streaming-not-buffered",
+      sentences: [
+        "A server must deliver an HTTP/1.1 request to the application without waiting for the entire request body to arrive: the application must be able to read body octets as they arrive and to send an early final response before the client finishes sending the body."
+      ],
+      lean: [["definition", "RackProof.Rack.inputFacts"], ["definition", "RackProof.Rack.respond"]],
+      input: "POST /upload HTTP/1.1\r\nHost: example.com\r\nContent-Length: 10\r\n\r\nfirstsecon",
+      respond: 'The application reads rack.input with "gated_read".'
+    ),
+    Rule.new(
       id: "SEC-RESPONSE-LENGTH-MISMATCH",
       spec: "security.md#sec-response-length-mismatch",
       sentences: [

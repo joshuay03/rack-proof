@@ -848,4 +848,41 @@ class OracleTest < Minitest::Test
     own = "HTTP/1.1 500 Internal Server Error\r\ndate: #{Time.now.httpdate}\r\ncontent-type: text/plain\r\ncontent-length: 6\r\n\r\nerror\n"
     assert_empty check_response(request: REQ, message: own, own: true, from: now, to: now, respond: respond)
   end
+
+  def test_204_excludes_app_supplied_framing_headers_from_expected_headers
+    respond = RackProof::Response.new(status: 204, headers: [%w[content-length 5], %w[transfer-encoding chunked], %w[x-ok 1]], body: "hello")
+    verdict = oracle.judge(REQ, respond: respond)
+
+    assert_equal [%w[x-ok 1]], verdict.expected_response.headers
+    assert_includes verdict.expected_response.forbidden.map(&:first), "content-length"
+    assert_includes verdict.expected_response.forbidden.map(&:first), "transfer-encoding"
+  end
+
+  def test_gated_read_and_early_response_cite_request_streaming_policy
+    post = crlf("POST /upload HTTP/1.1\nHost: a\nContent-Length: 10\n\n") + "firstsecon"
+    gated = oracle.judge(post, respond: RackProof::Response.new(status: 200, body: "ok", input_mode: "gated_read"))
+    gate_fact = gated.leaves.find(&:accept?).facts.find { |f| f.key == "input.gate" }
+
+    assert_equal ["streamed"], gate_fact.values
+    assert_equal "SEC-REQUEST-STREAMING-NOT-BUFFERED", gate_fact.requirement
+    assert_equal :required, gate_fact.presence
+
+    early = oracle.judge(post, respond: RackProof::Response.new(status: 413, body: "too large", reads_body: false, early_response: true))
+    assert_equal "SEC-REQUEST-STREAMING-NOT-BUFFERED", early.leaves.find(&:accept?).expected_response.early_response
+  end
+
+  def test_protocol_echo_preserves_handshake_headers_and_requires_echo_fact
+    req = crlf("GET /chat HTTP/1.1\nHost: a\nConnection: upgrade\nUpgrade: websocket\n\n")
+    respond = RackProof::Response.new(status: 200, headers: [%w[sec-websocket-accept abc123]], body: "",
+                                      body_kind: "protocol_echo", protocol: "websocket")
+    verdict = oracle.judge(req, respond: respond)
+    switched = verdict.alternatives.first
+
+    assert_equal 101, switched.expected_response.status
+    assert_includes switched.expected_response.headers, %w[sec-websocket-accept abc123]
+    assert_includes switched.expected_response.headers, %w[upgrade websocket]
+    echo = switched.facts.find { |f| f.key == "protocol.echo" }
+    assert_equal ["ok"], echo.values
+    assert_equal "RACK-RESPONSE-PROTOCOL-UPGRADE", echo.requirement
+  end
 end
