@@ -44,7 +44,7 @@ module RackProof
     def build_data
       rules = load_rules
       curated = load_curated_scenarios
-      scenario_urls = curated.each_with_object({}) { |s, h| h[s[:id]] ||= s[:url] }
+      scenario_meta = curated.each_with_object({}) { |s, h| h[s[:id]] ||= { url: s[:url], description: s[:description] } }
       oracle_reqs, verdicts, examples_by_req = with_oracle do |o|
         reqs = o.requirements
         vmap = rules.each_with_object({}) do |(id, rule), h|
@@ -57,7 +57,7 @@ module RackProof
       documents = load_documents
       lean_names = rules.values.flat_map { |r| r.lean.map(&:last) }.uniq
       lean_decls = extract_lean_declarations(lean_names)
-      conformance = load_conformance_reports(scenario_urls)
+      conformance = load_conformance_reports(scenario_meta)
 
       # Scope bound sentences to each document so matches are exact per file.
       sentences_by_doc = Hash.new { |h, k| h[k] = Hash.new { |h2, k2| h2[k2] = [] } }
@@ -133,7 +133,7 @@ module RackProof
             srv = conformance[:by_server].fetch(server)
             violated_count = srv[:violated].dig(id, "count") || 0
             recommended_count = srv[:recommended][id] || 0
-            sample = srv[:samples][id]
+            samples = srv[:samples][id] || []
             res =
               if violated_count.positive?
                 { status: "fail", count: violated_count }
@@ -142,7 +142,10 @@ module RackProof
               else
                 { status: "pass", count: 0 }
               end
-            res[:sample] = sample if sample && res[:status] != "pass"
+            if !samples.empty? && res[:status] != "pass"
+              res[:sample] = samples.first
+              res[:samples] = samples
+            end
             map[server] = res
           end
         end
@@ -214,7 +217,11 @@ module RackProof
           }
         end
       )
-      conformance_json = safe_json_for_script(servers: conformance[:servers])
+      totals = conformance[:servers].each_with_object({}) do |s, h|
+        total = conformance[:by_server].dig(s, :scenarios)
+        h[s] = total if total
+      end
+      conformance_json = safe_json_for_script(servers: conformance[:servers], totals: totals)
       repo_url_json = safe_json_for_script(@repo_url)
 
       <<~HTML
@@ -1102,17 +1109,6 @@ module RackProof
               color: var(--fg);
             }
 
-            .unanimous-note {
-              margin: 0.55rem 0 0;
-              padding: 0.45rem 0.65rem;
-              border-left: 2px solid var(--warn-fg);
-              background: var(--warn-bg);
-              color: var(--fg);
-              font-size: 0.77rem;
-              line-height: 1.45;
-              border-radius: 0 4px 4px 0;
-            }
-
             .examples-details {
               margin-top: 0.65rem;
             }
@@ -1165,6 +1161,24 @@ module RackProof
               margin: 0;
               color: var(--muted);
               font-size: 0.74rem;
+            }
+
+            .more-failures {
+              margin-top: 0.45rem;
+            }
+
+            .more-failures summary {
+              cursor: pointer;
+              font-size: 0.75rem;
+              color: var(--must);
+              user-select: none;
+            }
+
+            .more-failures-list {
+              margin-top: 0.5rem;
+              display: flex;
+              flex-direction: column;
+              gap: 0.6rem;
             }
 
             .repro-details {
@@ -1466,54 +1480,92 @@ module RackProof
               return `${REPO_URL}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
             }
 
+            function renderFailureEntry(s, labelHtml) {
+              const inputHtml = s.input
+                ? (s.input.split("\\n").length <= 8 && s.input.length <= 400
+                    ? `<pre class="wire-box failure-wire">${escapeHtml(s.input)}</pre>`
+                    : `<details class="repro-details"><summary>Failing request</summary><pre class="wire-box">${escapeHtml(s.input)}</pre></details>`)
+                : "";
+              const expHtml = s.expected
+                ? `<div class="failure-diff"><span class="failure-diff-label">Expected:</span> ${escapeHtml(s.expected)}</div>`
+                : "";
+              const obsHtml = s.observed
+                ? `<div class="failure-diff"><span class="failure-diff-label">Observed:</span> ${escapeHtml(s.observed)}</div>`
+                : "";
+              const reproHtml = s.reproduce
+                ? `<details class="repro-details"><summary>Reproduce</summary><pre class="wire-box">${escapeHtml(s.reproduce)}</pre></details>`
+                : "";
+              const scenarioHtml = s.scenario
+                ? (s.scenario_url
+                    ? ` &middot; <a href="${escapeHtml(s.scenario_url)}" target="_blank" rel="noopener" title="View test case JSON">${escapeHtml(s.scenario)}</a>`
+                    : ` &middot; ${escapeHtml(s.scenario)}`)
+                : "";
+              const descHtml = s.description
+                ? `<p class="example-desc">${escapeHtml(s.description)}</p>`
+                : "";
+              return `
+                <div class="failure-meta">${labelHtml}${scenarioHtml}${s.connections > 1 ? ` &middot; ${s.connections} connections` : ""}</div>
+                ${descHtml}
+                ${s.message ? `<p class="failure-msg">${escapeHtml(s.message)}</p>` : ""}
+                ${inputHtml}
+                ${expHtml}
+                ${obsHtml}
+                ${reproHtml}
+              `;
+            }
+
             function renderConformanceHtml(rule) {
               if (!CONFORMANCE.servers || CONFORMANCE.servers.length === 0 || !rule.conformance) {
                 return "";
               }
+              const totals = CONFORMANCE.totals || {};
               const items = CONFORMANCE.servers.map((server) => {
                 const res = rule.conformance[server];
                 if (!res) return "";
+                const total = totals[server];
                 let label = "pass";
-                if (res.status === "fail") label = `${res.count} fail`;
-                if (res.status === "warn") label = `${res.count} not followed`;
+                if (res.status === "fail") {
+                  label = total ? `${res.count} / ${total} failed` : `${res.count} failed`;
+                } else if (res.status === "warn") {
+                  label = total ? `${res.count} / ${total} not followed` : `${res.count} not followed`;
+                }
                 return `<span class="server-result"><span class="server-name">${escapeHtml(server)}</span><span class="server-status ${escapeHtml(res.status)}">${escapeHtml(label)}</span></span>`;
               }).join("");
 
-              const unanimousHtml = isAllServersFail(rule)
-                ? `<p class="unanimous-note">All ${CONFORMANCE.servers.length} servers fail this requirement — check whether this is a shared server gap or an oracle expectation to audit.</p>`
-                : "";
-
               const samples = CONFORMANCE.servers.map((server) => {
                 const res = rule.conformance[server];
-                if (!res || !res.sample) return "";
-                const s = res.sample;
-                const inputHtml = s.input
-                  ? (s.input.split("\\n").length <= 8 && s.input.length <= 400
-                      ? `<pre class="wire-box failure-wire">${escapeHtml(s.input)}</pre>`
-                      : `<details class="repro-details"><summary>Failing request</summary><pre class="wire-box">${escapeHtml(s.input)}</pre></details>`)
-                  : "";
-                const expHtml = s.expected
-                  ? `<div class="failure-diff"><span class="failure-diff-label">Expected:</span> ${escapeHtml(s.expected)}</div>`
-                  : "";
-                const obsHtml = s.observed
-                  ? `<div class="failure-diff"><span class="failure-diff-label">Observed:</span> ${escapeHtml(s.observed)}</div>`
-                  : "";
-                const reproHtml = s.reproduce
-                  ? `<details class="repro-details"><summary>Reproduce</summary><pre class="wire-box">${escapeHtml(s.reproduce)}</pre></details>`
-                  : "";
-                const scenarioHtml = s.scenario
-                  ? (s.scenario_url
-                      ? ` &middot; <a href="${escapeHtml(s.scenario_url)}" target="_blank" rel="noopener">${escapeHtml(s.scenario)}</a>`
-                      : ` &middot; ${escapeHtml(s.scenario)}`)
-                  : "";
+                const list = (res && res.samples && res.samples.length > 0)
+                  ? res.samples
+                  : (res && res.sample ? [res.sample] : []);
+                if (list.length === 0) return "";
+
+                const first = list[0];
+                const firstLabel = res.count > 1
+                  ? `<strong>${escapeHtml(server)}</strong> &middot; Simplest failing test (1 of ${res.count})`
+                  : `<strong>${escapeHtml(server)}</strong>`;
+
+                let moreHtml = "";
+                if (list.length > 1) {
+                  const rest = list.slice(1);
+                  const moreCount = rest.length;
+                  const summaryLabel = res.count > list.length
+                    ? `${moreCount} more failing test${moreCount === 1 ? "" : "s"} (showing ${list.length} of ${res.count})`
+                    : `${moreCount} more failing test${moreCount === 1 ? "" : "s"}`;
+                  const restEntries = rest.map((s, idx) =>
+                    `<div>${renderFailureEntry(s, `<strong>${escapeHtml(server)}</strong> &middot; Test ${idx + 2} of ${res.count}`)}</div>`
+                  ).join("");
+                  moreHtml = `
+                    <details class="more-failures">
+                      <summary>${summaryLabel}</summary>
+                      <div class="more-failures-list">${restEntries}</div>
+                    </details>
+                  `;
+                }
+
                 return `
                   <div class="failure-sample ${escapeHtml(res.status)}">
-                    <div class="failure-meta"><strong>${escapeHtml(server)}</strong>${scenarioHtml}${s.connections > 1 ? ` &middot; ${s.connections} connections` : ""}</div>
-                    ${s.message ? `<p class="failure-msg">${escapeHtml(s.message)}</p>` : ""}
-                    ${inputHtml}
-                    ${expHtml}
-                    ${obsHtml}
-                    ${reproHtml}
+                    ${renderFailureEntry(first, firstLabel)}
+                    ${moreHtml}
                   </div>
                 `;
               }).filter(Boolean).join("");
@@ -1522,7 +1574,6 @@ module RackProof
                 <div class="inspector-section">
                   <div class="section-title">Conformance</div>
                   <div class="conformance-list">${items}</div>
-                  ${unanimousHtml}
                   ${samples ? `<div class="failure-samples">${samples}</div>` : ""}
                 </div>
               `;
@@ -2119,7 +2170,7 @@ module RackProof
       found
     end
 
-    def load_conformance_reports(scenario_urls = {})
+    def load_conformance_reports(scenario_meta = {})
       return { servers: [], by_server: {} } unless Dir.exist?(@reports_dir)
 
       by_server = {}
@@ -2129,8 +2180,9 @@ module RackProof
         next unless summary.is_a?(Hash) && summary["server"]
 
         server = summary["server"].to_s
-        samples = extract_failure_samples(data, scenario_urls)
+        samples = extract_failure_samples(data, scenario_meta)
         by_server[server] = {
+          scenarios: summary["scenarios"],
           violated: summary["violated"] || {},
           recommended: summary["recommended"] || {},
           samples: samples
@@ -2234,34 +2286,44 @@ module RackProof
       ids.compact.uniq
     end
 
-    def extract_failure_samples(data, scenario_urls)
+    def extract_failure_samples(data, scenario_meta)
       return {} unless data.is_a?(Hash) && data["failures"].is_a?(Array)
 
-      samples = {}
+      candidates = Hash.new { |h, k| h[k] = {} }
       data["failures"].each do |failure|
         next unless failure.is_a?(Hash) && failure["findings"].is_a?(Array)
+
+        scenario_id = failure["scenario"].to_s
+        conns = failure["connections"].to_i
+        raw_wire = decode_failure_wire(failure["input_hex"])
+        meta = scenario_meta[scenario_id] || {}
 
         failure["findings"].each do |finding|
           next unless finding.is_a?(Hash)
 
           req_id = finding["requirement"]
-          next if req_id.nil? || samples.key?(req_id)
+          next if req_id.nil? || candidates[req_id].key?(scenario_id)
 
-          raw_wire = decode_failure_wire(failure["input_hex"])
-          scenario_id = failure["scenario"]
-          samples[req_id] = {
-            scenario: scenario_id,
-            scenario_url: scenario_urls[scenario_id],
-            connections: failure["connections"].to_i > 1 ? failure["connections"].to_i : nil,
-            input: truncate_sample(raw_wire, 1200),
-            message: truncate_sample(finding["message"], 220),
-            expected: truncate_sample(finding["expected"], 220),
-            observed: truncate_sample(finding["observed"], 220),
-            reproduce: failure["reproduce"]
-          }.compact
+          candidates[req_id][scenario_id] = {
+            sort_key: [conns > 1 ? 1 : 0, meta[:url] ? 0 : 1, (raw_wire || "").length, scenario_id],
+            entry: {
+              scenario: scenario_id,
+              scenario_url: meta[:url],
+              description: meta[:description],
+              connections: conns > 1 ? conns : nil,
+              input: truncate_sample(raw_wire, 1200),
+              message: truncate_sample(finding["message"], 220),
+              expected: truncate_sample(finding["expected"], 220),
+              observed: truncate_sample(finding["observed"], 220),
+              reproduce: failure["reproduce"]
+            }.compact
+          }
         end
       end
-      samples
+
+      candidates.transform_values do |by_scenario|
+        by_scenario.values.sort_by { |c| c[:sort_key] }.first(5).map { |c| c[:entry] }
+      end
     end
 
     def decode_failure_wire(hex)

@@ -76,6 +76,7 @@ module RackProof
 
       gate = gate_for(scenario.respond)
       @server.respond_with(scenario.respond, gate: gate)
+      advance_offset_to_eof
       plan = scenario.steps || [Step.new(parts: scenario.chunks.map { |c| [c, @gap] }, wait_for_response: false)]
       exchange = Client.exchange(@server.host, @server.port, plan, expect: expectation(verdict, scenario.input),
                                  timeout: timeout_for(verdict), quiet: @timeouts.quiet,
@@ -170,6 +171,7 @@ module RackProof
       end
 
       @server.respond_with(scenario.respond)
+      advance_offset_to_eof
       bounds = [0, *scenario.splits, scenario.input.bytesize]
       exchanges = inputs.zip(verdicts).map do |input, verdict|
         # Every connection is split where the scenario says, as far as its
@@ -310,30 +312,47 @@ module RackProof
       end
     end
 
+    def advance_offset_to_eof
+      path = @server.observation_log
+      @offset = File.size(path) if path && File.exist?(path)
+    end
+
     # Everything the application logged since the previous scenario. A
     # well-formed marker request is sent first and awaited, so that an
     # invocation still in flight when the scenario's connection closed is
-    # attributed to this scenario rather than the next.
+    # attributed to this scenario rather than the next. When a multi-threaded
+    # server still has non-sync invocations in flight, keep draining until
+    # in_flight reaches 0 (or the sync timeout expires).
     def drain_observations
-      token = SecureRandom.hex(8)
-      marker = "#{ProbeApp::SYNC_PREFIX}#{token}"
-      sync = Step.new(parts: [["GET #{marker} HTTP/1.1\r\nHost: rack-proof\r\nConnection: close\r\n\r\n".b, 0]],
-                      wait_for_response: false)
-      Client.exchange(@server.host, @server.port, [sync],
-                      expect: Client::Expectation.new(responses: 1, head: [false], close: false),
-                      timeout: @timeouts.sync, quiet: 0)
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + @timeouts.sync
+      collected = []
       loop do
-        data = File.binread(@server.observation_log).byteslice(@offset..)
-        lines = data.byteslice(0, (data.rindex("\n") || -1) + 1).lines(chomp: true)
-        index = lines.index { |line| line.include?(marker.unpack1("H*")) }
-        if index
-          @offset += lines[0..index].sum { |line| line.bytesize + 1 }
-          return merge_late(lines[0...index].reject { |line| sync_record?(line) })
+        token = SecureRandom.hex(8)
+        marker = "#{ProbeApp::SYNC_PREFIX}#{token}"
+        sync = Step.new(parts: [["GET #{marker} HTTP/1.1\r\nHost: rack-proof\r\nConnection: close\r\n\r\n".b, 0]],
+                        wait_for_response: false)
+        Client.exchange(@server.host, @server.port, [sync],
+                        expect: Client::Expectation.new(responses: 1, head: [false], close: false),
+                        timeout: @timeouts.sync, quiet: 0)
+        marker_line = nil
+        loop do
+          data = File.binread(@server.observation_log).byteslice(@offset..)
+          lines = data.byteslice(0, (data.rindex("\n") || -1) + 1).lines(chomp: true)
+          index = lines.index { |line| line.include?(marker.unpack1("H*")) }
+          if index
+            @offset += lines[0..index].sum { |line| line.bytesize + 1 }
+            collected.concat(lines[0...index].reject { |line| sync_record?(line) })
+            marker_line = lines[index]
+            break
+          end
+          if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+            raise "the server stopped answering well-formed requests:\n#{@server.output}"
+          end
+
+          sleep 0.005
         end
-        if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
-          raise "the server stopped answering well-formed requests:\n#{@server.output}"
-        end
+        in_flight = JSON.parse(marker_line)["in_flight"].to_i
+        return merge_late(collected) if in_flight.zero? || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
 
         sleep 0.005
       end

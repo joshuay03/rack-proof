@@ -331,12 +331,10 @@ module RackProof
 
       violated_maps = summaries.map { |s| s.fetch("violated") }
       violated_ids = violated_maps.flat_map(&:keys).uniq.sort
-      unanimous_count = 0
       requirement_headers = summaries.map { |s| "<th class=\"num\">#{h.call(s["server"])}</th>" }.join
       requirement_rows = violated_ids.map do |id|
         category = violated_maps.find { |v| v.key?(id) }.fetch(id).fetch("category").to_sym
         all_fail = summaries.size >= 2 && violated_maps.all? { |v| (v.dig(id, "count") || 0).positive? }
-        unanimous_count += 1 if all_fail
         tag = all_fail ? ' <span class="all-fail" title="Every tested server failed this requirement">all fail</span>' : ""
         cells = violated_maps.map do |v|
           count = v.dig(id, "count") || 0
@@ -345,13 +343,6 @@ module RackProof
         end.join
         "<tr><td>#{html_req.call(id)}#{tag}</td><td>#{h.call(CATEGORIES.fetch(category))}</td>#{cells}</tr>"
       end.join("\n")
-
-      unanimous_note_html =
-        if unanimous_count.positive?
-          "<p class=\"note\">#{unanimous_count} requirement#{"s" unless unanimous_count == 1} marked <code>all fail</code> failed on every tested server — useful for auditing both shared server gaps and oracle expectations.</p>"
-        else
-          ""
-        end
 
       recommendations_html =
         if summaries.all? { |s| s.fetch("recommended").empty? }
@@ -549,7 +540,6 @@ module RackProof
 
           <section>
             <h2>Requirements violated</h2>
-            #{unanimous_note_html}
             <div class="table-wrap">
               <table>
                 <thead>

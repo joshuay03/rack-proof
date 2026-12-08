@@ -261,9 +261,37 @@ module RackProof
     def initialize(log_path = ENV.fetch("RACK_PROOF_LOG"), respond_path = ENV["RACK_PROOF_RESPOND"])
       @log_path = log_path
       @respond_path = respond_path
+      @in_flight = 0
+      @in_flight_mutex = Mutex.new
     end
 
     def call(env)
+      if env["PATH_INFO"].to_s.start_with?(SYNC_PREFIX)
+        return handle_sync(env)
+      end
+
+      @in_flight_mutex.synchronize { @in_flight += 1 }
+      begin
+        call_scenario(env)
+      ensure
+        @in_flight_mutex.synchronize { @in_flight -= 1 }
+      end
+    end
+
+    private
+
+    def handle_sync(env)
+      in_flight = @in_flight_mutex.synchronize { @in_flight }
+      observed = env.each_with_object({}) do |(key, value), out|
+        out[key] = value.b.unpack1("H*") if key.is_a?(String) && value.is_a?(String)
+      end
+      record = JSON.generate("id" => SecureRandom.hex(8), "env" => observed, "body" => "",
+                             "facts" => {}, "in_flight" => in_flight)
+      File.open(@log_path, File::WRONLY | File::APPEND | File::CREAT) { |f| f.syswrite("#{record}\n") }
+      [200, { "content-type" => "application/json", "content-length" => record.bytesize.to_s }, [record]]
+    end
+
+    def call_scenario(env)
       directive = load_directive(env)
       id = SecureRandom.hex(8)
       # Facts known only later (how the server used the body, whether it
