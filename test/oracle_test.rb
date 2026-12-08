@@ -884,4 +884,23 @@ class OracleTest < Minitest::Test
     assert_equal ["ok"], echo.values
     assert_equal "RACK-RESPONSE-PROTOCOL-UPGRADE", echo.requirement
   end
+
+  def test_autocorrect_preserves_wrapped_deliveries
+    req = crlf("POST //?#frag HTTP/1.1\nHost: example.com\nTransfer-Encoding: chunked\n\n5\nhello\n0\n\n")
+    verdict = oracle.judge(req)
+
+    assert_predicate verdict, :choice?
+    accept = verdict.leaves.find(&:accept?)
+    refute_nil accept, "expected an autocorrected accept leaf even when wrapped by lengthRequired"
+    assert_equal "RACK-PATH-INFO-FORM", accept.env.find { |e| e.key == "PATH_INFO" }.requirement
+    assert_equal "RACK-PATH-INFO-FORM", accept.env.find { |e| e.key == "QUERY_STRING" }.requirement
+  end
+
+  def test_other_scheme_absolute_form_requires_any_4xx
+    verdict = oracle.judge(crlf("GET ftp://example.com/file HTTP/1.1\nHost: example.com\n\n"))
+
+    assert_predicate verdict, :reject?
+    assert_equal "RACK-PATH-INFO-FORM", verdict.requirement
+    assert_equal "client-error", verdict.response
+  end
 end

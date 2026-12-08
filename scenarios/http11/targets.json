@@ -9,7 +9,7 @@
     {"id":"http11/authority-form-not-connect","expect":"choice","input":"GET example.com:443 HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/fragment-in-target","expect":"choice","description":"a fragment is not part of a request-target; rejecting is recommended, not required","input":"GET /page#section HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/invalid-percent-encoding","expect":"choice","input":"GET /a%zz HTTP/1.1\r\nHost: example.com\r\n\r\n"},
-    {"id":"http11/other-scheme","expect":"choice","input":"GET ftp://example.org/ HTTP/1.1\r\nHost: example.com\r\n\r\n"},
+    {"id":"http11/other-scheme","expect":"reject","input":"GET ftp://example.org/ HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/unknown-method","expect":"choice","input":"PROPFIND /dav HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/trace","expect":"choice","input":"TRACE / HTTP/1.1\r\nHost: example.com\r\n\r\n"},
     {"id":"http11/version-1.2","expect":"choice","description":"a higher minor version should be processed as HTTP/1.1; refusing it is permitted but discouraged","input":"GET / HTTP/1.2\r\nHost: example.com\r\n\r\n"},

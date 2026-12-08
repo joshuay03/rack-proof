@@ -1307,10 +1307,9 @@ def decide (req : Request) (rest : Bytes) : Decision :=
       refuse Req.connectPort .errorOrClose "a CONNECT target with an empty or invalid port"
         (afterRefusal Req.connectPort)
     else if isOtherSchemeURI line.target then
-      -- A valid absolute-form target the server does not serve: RFC 9112
-      -- §3.2.2 says to accept the form, and 421 is the refusal RFC 9110
-      -- §15.5.20 defines for a target that matches no configured origin.
-      refuseAdvising Req.pathInfoForm [421] Req.targetAbsolute
+      -- An absolute-form target whose scheme is neither http nor https cannot
+      -- be delivered to a Rack application; refuse with a 4xx status.
+      refuse Req.pathInfoForm .clientError
         "an absolute-form target whose scheme is neither http nor https" (afterRefusal Req.pathInfoForm)
     else
       refuseAdvising Req.pathInfoForm [400, 301] Req.targetInvalid "the request-target is not valid for this method"
@@ -1488,6 +1487,16 @@ where
     | b :: rest =>
       if (isPcharByte b && b != 37) || b == 47 || b == 63 then b :: go rest else encode b ++ go rest
 
+/-- Relabel `PATH_INFO` and `QUERY_STRING` expectations on every accept leaf
+within an outcome to `Req.pathInfoForm`. -/
+def Outcome.relabelTarget : Outcome → Outcome
+  | .accept r n a =>
+    .accept r n { a with env := a.env.map fun e =>
+      if e.key = "PATH_INFO" ∨ e.key = "QUERY_STRING" then { e with requirement := Req.pathInfoForm } else e }
+  | .choice r d alts => .choice r d (alts.attach.map fun ⟨o, _⟩ => Outcome.relabelTarget o)
+  | .discouraged r d o => .discouraged r d (Outcome.relabelTarget o)
+  | o => o
+
 /-- `decide`, and where an origin-form target is invalid only for octets it
 should have encoded or a fragment it should not carry, the further alternative
 of delivering it autocorrected, which RFC 9112 §3.2 advises against. -/
@@ -1497,13 +1506,16 @@ def decideCorrecting (req : Request) (rest : Bytes) : Decision :=
   match decide req rest with
   | .refuse (.choice r d alts) =>
     if r.id = Req.pathInfoForm.id ∧ line.target.head? = some 47 ∧ corrected ≠ line.target then
-      match decide { req with line := { line with target := corrected } } rest with
+      let req' := { req with line := { line with target := corrected } }
+      match decide req' rest with
       | .deliver a =>
         .refuse (.choice r d (alts ++
           [.discouraged Req.targetInvalid "an invalid request-target, autocorrected"
-            (.accept { req with line := { line with target := corrected } } 0
-              { a with env := a.env.map fun e =>
-                  if e.key = "PATH_INFO" ∨ e.key = "QUERY_STRING" then { e with requirement := Req.pathInfoForm } else e })]))
+            (Outcome.relabelTarget (.accept req' 0 a))]))
+      | .refuse (.choice r' d' alts') =>
+        .refuse (.choice r d (alts ++
+          [.discouraged Req.targetInvalid "an invalid request-target, autocorrected"
+            (Outcome.relabelTarget (.choice r' d' alts'))]))
       | _ => .refuse (.choice r d alts)
     else .refuse (.choice r d alts)
   | other => other

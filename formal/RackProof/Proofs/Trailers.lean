@@ -183,20 +183,18 @@ private theorem decideCorrecting_trailers_not_merged (req : Request) (rest : Byt
     rw [← htr]
     exact expectations_trailers_not_merged s
   apply decideCorrecting_allAccepts (hdec req)
-  intro a hd2
-  have h := hdec { req with line := { req.line with target := autocorrect req.line.target } }
-  rw [hd2] at h
-  intro content trailers wire cl pres fRej close lenient hfr t ht
-  have hkeys : (a.env.map fun e =>
-      if e.key = "PATH_INFO" ∨ e.key = "QUERY_STRING" then { e with requirement := Req.pathInfoForm } else e).map (·.key) =
-      a.env.map (·.key) := by
-    rw [List.map_map]
-    apply List.map_congr_left
-    intro e _
-    dsimp only [Function.comp_apply]
-    split <;> rfl
-  have := h content trailers wire cl pres fRej close lenient hfr t ht
-  simpa [hkeys] using this
+  exact Decision.AllAccepts.mono (hdec { req with line := { req.line with target := autocorrect req.line.target } }) fun _ _ a h => by
+    intro content trailers wire cl pres fRej close lenient hfr t ht
+    have hkeys : (a.env.map fun e =>
+        if e.key = "PATH_INFO" ∨ e.key = "QUERY_STRING" then { e with requirement := Req.pathInfoForm } else e).map (·.key) =
+        a.env.map (·.key) := by
+      rw [List.map_map]
+      apply List.map_congr_left
+      intro e _
+      dsimp only [Function.comp_apply]
+      split <;> rfl
+    have := h content trailers wire cl pres fRej close lenient hfr t ht
+    simpa [hkeys] using this
 
 /-- Every delivery `interpret` can reach leaves the trailer section of its
 body unmerged. -/

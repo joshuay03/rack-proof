@@ -244,4 +244,31 @@ class ReportTest < Minitest::Test
       assert_includes html_out.string, '<a href="results.json">results.json</a>'
     end
   end
+
+  def test_all_fail_requires_a_unanimous_failing_scenario
+    maps = [
+      { "RACK-ENV-HTTP-FIELDS" => ["rack/repeated-cookie"], "RACK-APP-INVOKED-ONCE" => ["scenario/a"] },
+      { "RACK-ENV-HTTP-FIELDS" => ["rack/repeated-cookie", "other/x"], "RACK-APP-INVOKED-ONCE" => ["scenario/b"] }
+    ]
+    unanimous = RackProof::Report.unanimous_requirements(maps)
+    assert_equal ["RACK-ENV-HTTP-FIELDS"], unanimous
+
+    summaries = [
+      sample_summaries[0].merge(
+        "violated" => {
+          "RACK-ENV-HTTP-FIELDS" => { "count" => 1, "category" => "rack" },
+          "RACK-APP-INVOKED-ONCE" => { "count" => 1, "category" => "rack" }
+        }
+      ),
+      sample_summaries[1].merge(
+        "violated" => {
+          "RACK-ENV-HTTP-FIELDS" => { "count" => 2, "category" => "rack" },
+          "RACK-APP-INVOKED-ONCE" => { "count" => 1, "category" => "rack" }
+        }
+      )
+    ]
+    html = RackProof::Report.comparison_html(summaries, versions: sample_versions, seed: 42, unanimous: unanimous)
+    assert_match(%r{<code>RACK-ENV-HTTP-FIELDS</code></a> <span class="all-fail"}, html)
+    refute_match(%r{<code>RACK-APP-INVOKED-ONCE</code></a> <span class="all-fail"}, html)
+  end
 end
