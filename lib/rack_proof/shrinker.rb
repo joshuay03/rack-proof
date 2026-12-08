@@ -14,6 +14,10 @@ module RackProof
 
     # Returns the smallest failing result found, starting from +result+.
     def shrink(result)
+      # What several connections do to one another does not survive
+      # reducing them to one input.
+      return result if result.scenario.concurrent?
+
       requirement = result.failures.first.requirement
       @kind = result.verdict.kind
       @attempts = 0

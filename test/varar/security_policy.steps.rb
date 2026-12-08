@@ -141,6 +141,18 @@ module SecurityPolicySteps
       input: "POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\nHost: evil.example\r\n\r\n"
     ),
     Rule.new(
+      id: "SEC-BODY-ERROR-NOT-COMPLETED",
+      spec: "security.md#sec-body-error-not-completed",
+      sentences: [
+        "When the application's body raises an exception after the response head has been sent, the server must not complete the response: it sends no terminating chunk and nothing further, and closes the connection.",
+        "A server that has not yet sent the head answers with a 5xx status instead."
+      ],
+      lean: [["definition", "RackProof.Rack.respond"], ["definition", "RackProof.Rack.afterHead"],
+             ["theorem", "RackProof.Rack.afterHead_after_not_next"], ["definition", "RackProof.Rack.judgeWritten"]],
+      input: "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n",
+      respond: 'The application returns a "each_raises" body.'
+    ),
+    Rule.new(
       id: "SEC-OVERSIZED-REQUEST",
       spec: "security.md#sec-oversized-request",
       sentences: [
@@ -158,6 +170,61 @@ module SecurityPolicySteps
       lean: [["definition", "RackProof.Rack.gateFacts"], ["definition", "RackProof.Rack.respond"]],
       input: "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n",
       respond: "The application returns a \"gated\" body."
+    ),
+    Rule.new(
+      id: "SEC-RESPONSE-LENGTH-MISMATCH",
+      spec: "security.md#sec-response-length-mismatch",
+      sentences: [
+        "When the content-length the application returns is not the length of the body it returns, the server must not leave the client to misframe what follows on the connection.",
+        "It answers with a 5xx of its own, corrects the framing and sends the whole body, sends exactly the declared number of octets of a longer body and nothing beyond them, or sends fewer octets than declared and then closes the connection, leaving the response incomplete."
+      ],
+      lean: [["definition", "RackProof.Rack.ResponseSpec.lengthMismatch"], ["definition", "RackProof.Rack.lengthMismatched"],
+             ["theorem", "RackProof.Rack.lengthMismatched_connect"], ["definition", "RackProof.Rack.respond"]],
+      input: "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n",
+      respond: "The application declares a content-length of 10 and returns 5 octets."
+    ),
+    Rule.new(
+      id: "SEC-RESPONSE-FIELD-INJECTION",
+      spec: "security.md#sec-response-field-injection",
+      sentences: [
+        "A response field the application returns whose name is not a token, or whose value contains CR, LF or NUL, must not reach the client as given.",
+        "The server answers with a 5xx status, leaves the field out, or replaces the offending octets, and never writes a field line that the application's value smuggled in."
+      ],
+      lean: [["definition", "RackProof.Rack.invalidField"], ["definition", "RackProof.Rack.writable"],
+             ["definition", "RackProof.Rack.injectionViolations"], ["theorem", "RackProof.Rack.responseFor_headers_no_invalid"]],
+      input: "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n",
+      respond: "The application returns a field whose value contains a line break."
+    ),
+    Rule.new(
+      id: "SEC-RESPONSE-STATUS-INVALID",
+      spec: "security.md#sec-response-status-invalid",
+      sentences: [
+        "A status the application returns that is not a three-digit status code of at least 100 must not be written as a status line.",
+        "The server answers with a 5xx status instead."
+      ],
+      lean: [["definition", "RackProof.Rack.ResponseSpec.invalidStatus"], ["definition", "RackProof.Rack.writable"]],
+      input: "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n",
+      respond: "The application answers with status 99 and no content."
+    ),
+    Rule.new(
+      id: "SEC-CLIENT-ABORT-STOPS-BODY",
+      spec: "security.md#sec-client-abort-stops-body",
+      sentences: [
+        "When the client goes away before a response is complete, the server stops consuming the application's body rather than run it to its end for nobody, and still closes the body and runs the `rack.response_finished` callables."
+      ],
+      lean: [["definition", "RackProof.Rack.abandon"], ["definition", "RackProof.Rack.bodyFacts"]],
+      input: "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n",
+      respond: "The application returns a \"endless\" body."
+    ),
+    Rule.new(
+      id: "SEC-CONNECTION-ISOLATION",
+      spec: "security.md#sec-connection-isolation",
+      sentences: [
+        "What a server delivers to the application and writes to a client on one connection is that connection's alone.",
+        "While other connections are open, no request, environment value, request body or response octet of one connection may reach the application or the client of another."
+      ],
+      lean: [["definition", "RackProof.Rack.isolationRule"], ["definition", "RackProof.Rack.judgeConnection"]],
+      input: "GET /rpc00x HTTP/1.1\r\nHost: example.com\r\nX-Rack-Proof-Connection: rpc00x\r\n\r\n"
     )
   ].each_with_object({}) { |rule, map| map[rule.id] = rule }.freeze
 end

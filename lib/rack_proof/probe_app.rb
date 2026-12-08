@@ -59,6 +59,27 @@ module RackProof
       end
     end
 
+    # An Enumerable Body that keeps yielding for longer than a client that
+    # goes away waits: small parts with short pauses, up to CAP seconds. It
+    # reports whether each ran to that end (body.exhausted "true") or was cut
+    # short, as a server does that notices the client is gone ("false").
+    class EndlessBody < RecordingBody
+      CAP = 1.5
+      PART = "#{"x" * 1023}\n".b.freeze
+      PAUSE = 0.005
+
+      def each
+        record("each")
+        @late.call("body.exhausted" => "false")
+        deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + CAP
+        while Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
+          yield PART
+          sleep PAUSE
+        end
+        @late.call("body.exhausted" => "true")
+      end
+    end
+
     # A body that responds to both each and call: the server must use each.
     class EachAndCallBody < EnumerableBody
       def call(stream)
@@ -156,6 +177,29 @@ module RackProof
       end
     end
 
+    # An Enumerable Body whose each yields its content and then raises, as a
+    # body does whose source fails part of the way through.
+    class EachRaisesBody < RecordingBody
+      def each
+        record("each")
+        yield @content unless @content.empty?
+        raise "rack-proof probe body error"
+      end
+    end
+
+    # A Streaming Body whose call writes its content and then raises.
+    class CallRaisesBody < RecordingBody
+      def call(*args)
+        record("call")
+        stream = args.first
+        @late.call("call.args" => args.length.to_s,
+                   "stream.responds" => STREAM_METHODS.select { |m| stream.respond_to?(m) }.join(","))
+        stream.write(@content) unless @content.empty?
+        stream.flush if stream.respond_to?(:flush)
+        raise "rack-proof probe body error"
+      end
+    end
+
     # A body responding to each, close, and to_path (pointing to a real file
     # with the response content). The server may read via to_path or each,
     # and must still call close.
@@ -250,6 +294,9 @@ module RackProof
 
       raise RuntimeError, "rack-proof probe error" if directive["raise_error"]
 
+      # Hold the invocation, so that those on other connections overlap it.
+      sleep(directive["delay_ms"] / 1000.0) if directive["delay_ms"].to_i.positive?
+
       # Early hints go through the server, one call per field list, before
       # the response (Rack SPEC, rack.early_hints).
       if (hints = directive["early_hints"]) && env["rack.early_hints"].respond_to?(:call)
@@ -300,6 +347,9 @@ module RackProof
              when "to_path" then ToPathBody.new(content, late)
              when "gated" then GatedBody.new(content, late, Gate.new(directive["gate"]))
              when "gated_stream" then GatedStreamBody.new(content, late, Gate.new(directive["gate"]))
+             when "each_raises" then EachRaisesBody.new(content, late)
+             when "call_raises" then CallRaisesBody.new(content, late)
+             when "endless" then EndlessBody.new(content, late)
              else content.empty? ? [] : [content]
              end
       [status, headers, body]

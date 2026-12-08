@@ -680,7 +680,7 @@ theorem responseFor_headers_no_removable (spec : ResponseSpec) (req : Request) (
   have hrem : removable spec n = false := by
     cases h : removable spec n
     · rfl
-    · exact absurd h hmem.2
+    · exact absurd h hmem.2.1
   unfold removable at hrem
   simp only [Bool.or_eq_false_iff] at hrem
   rcases hrem with ⟨⟨hfields, hcgi⟩, hrack⟩
@@ -691,6 +691,18 @@ theorem responseFor_headers_no_removable (spec : ResponseSpec) (req : Request) (
     contradiction
   exact ⟨by unfold removable; simp [hcgi, hrack, hnotmem],
     by simp [hrack], by simp [hcgi], hnotmem⟩
+
+/-- **Unwritable fields are never expected:** no field of the application's
+whose name is not a token, or whose value contains CR, LF or NUL, is present in
+`(responseFor spec req after).headers`. -/
+theorem responseFor_headers_no_invalid (spec : ResponseSpec) (req : Request) (after : After)
+    {n v : Bytes} (hmem : (n, v) ∈ (responseFor spec req after).headers) :
+    invalidField (n, v) = false := by
+  unfold responseFor at hmem
+  simp only [List.mem_filter, decide_eq_true_eq] at hmem
+  cases h : invalidField (n, v)
+  · rfl
+  · exact absurd h hmem.2.2
 
 /-! ## `imfFixdate` and `strictMediaType` -/
 
