@@ -209,35 +209,53 @@ module RackProof
         <head>
           <meta charset="utf-8">
           <meta name="viewport" content="width=device-width, initial-scale=1">
-          <title>Rack Proof — Verbatim Spec to Lean 4 Viewer</title>
-          <link rel="preconnect" href="https://fonts.googleapis.com">
-          <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-          <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
+          <title>Rack Proof — Specification</title>
           <style>
             :root {
-              --paper: #ffffff;
-              --rail: #f5f7fa;
-              --ink: #111827;
-              --ink-muted: #4b5563;
-              --ink-faint: #6b7280;
-              --border: #e5e7eb;
-              --border-strong: #d1d5db;
-              --must: #0f4c81;
-              --must-bg: #e6f0fa;
-              --must-underline: rgba(15, 76, 129, 0.42);
-              --should: #6d28d9;
-              --should-bg: #f3e8ff;
-              --should-underline: rgba(109, 40, 217, 0.38);
-              --verified: #065f46;
-              --verified-bg: #ecfdf5;
-              --fail: #991b1b;
-              --fail-bg: #fef2f2;
-              --warn: #92400e;
-              --warn-bg: #fffbeb;
-              --code-bg: #f8fafc;
-              --font-serif: "Newsreader", "Iowan Old Style", Georgia, serif;
-              --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-              --font-mono: "JetBrains Mono", "SFMono-Regular", ui-monospace, monospace;
+              color-scheme: light dark;
+              --bg: #ffffff;
+              --surface: #f6f8fa;
+              --fg: #1f2328;
+              --muted: #59636e;
+              --faint: #6e7781;
+              --border: #d1d9e0;
+              --border-subtle: #e5e9ee;
+              --must: #0969da;
+              --must-bg: #ddf4ff;
+              --must-underline: rgba(9, 105, 218, 0.45);
+              --should: #9a6700;
+              --should-bg: #fff8c5;
+              --should-underline: rgba(154, 103, 0, 0.45);
+              --pass-fg: #116329;
+              --fail-fg: #82071e;
+              --fail-bg: #ffebe9;
+              --warn-fg: #9a6700;
+              --warn-bg: #fff8c5;
+              --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+              --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            }
+
+            @media (prefers-color-scheme: dark) {
+              :root {
+                --bg: #0d1117;
+                --surface: #161b22;
+                --fg: #e6edf3;
+                --muted: #8b949e;
+                --faint: #6e7681;
+                --border: #30363d;
+                --border-subtle: #21262d;
+                --must: #58a6ff;
+                --must-bg: rgba(56, 139, 253, 0.16);
+                --must-underline: rgba(88, 166, 255, 0.5);
+                --should: #d29922;
+                --should-bg: rgba(187, 128, 9, 0.16);
+                --should-underline: rgba(210, 153, 34, 0.5);
+                --pass-fg: #3fb950;
+                --fail-fg: #f85149;
+                --fail-bg: #2c1619;
+                --warn-fg: #d29922;
+                --warn-bg: rgba(187, 128, 9, 0.16);
+              }
             }
 
             * { box-sizing: border-box; }
@@ -246,8 +264,8 @@ module RackProof
               margin: 0;
               padding: 0;
               height: 100%;
-              background: var(--paper);
-              color: var(--ink);
+              background: var(--bg);
+              color: var(--fg);
               font-family: var(--font-sans);
               -webkit-font-smoothing: antialiased;
             }
@@ -262,9 +280,9 @@ module RackProof
             .topbar {
               display: flex;
               align-items: center;
-              gap: 0.9rem;
-              padding: 0.65rem 1.15rem;
-              background: var(--paper);
+              gap: 1rem;
+              padding: 0.6rem 1.15rem;
+              background: var(--bg);
               border-bottom: 1px solid var(--border);
               flex-wrap: wrap;
               z-index: 20;
@@ -280,66 +298,32 @@ module RackProof
             .brand-name {
               font-weight: 600;
               font-size: 0.95rem;
-              letter-spacing: -0.01em;
-              color: var(--ink);
+              color: var(--fg);
             }
 
             .brand-sub {
-              font-size: 0.8rem;
-              color: var(--ink-faint);
+              font-size: 0.82rem;
+              color: var(--muted);
             }
 
             .mobile-nav-btn {
               display: none;
               appearance: none;
-              border: 1px solid var(--border-strong);
-              background: var(--paper);
-              color: var(--ink);
+              border: 1px solid var(--border);
+              background: var(--bg);
+              color: var(--fg);
               font-family: var(--font-sans);
               font-size: 0.8rem;
               font-weight: 500;
-              padding: 0.3rem 0.6rem;
+              padding: 0.28rem 0.6rem;
               border-radius: 5px;
               cursor: pointer;
             }
 
-            .active-crumb {
-              display: inline-flex;
-              align-items: center;
-              gap: 0.4rem;
-              font-size: 0.82rem;
-              color: var(--ink-muted);
-              background: var(--rail);
-              border: 1px solid var(--border);
-              border-radius: 6px;
-              padding: 0.28rem 0.6rem;
-              min-width: 0;
-              max-width: 380px;
-            }
-
-            .active-crumb-group {
-              font-weight: 600;
-              color: var(--ink);
-              flex-shrink: 0;
-            }
-
-            .active-crumb-sep { color: var(--ink-faint); }
-
-            .active-crumb-doc {
-              overflow: hidden;
-              text-overflow: ellipsis;
-              white-space: nowrap;
-            }
-
             .results-link {
-              font-size: 0.8rem;
-              font-weight: 500;
+              font-size: 0.82rem;
               color: var(--must);
               text-decoration: none;
-              padding: 0.28rem 0.55rem;
-              border-radius: 5px;
-              border: 1px solid rgba(15, 76, 129, 0.2);
-              background: var(--must-bg);
               white-space: nowrap;
             }
 
@@ -351,33 +335,7 @@ module RackProof
               margin-left: auto;
               display: flex;
               align-items: center;
-              gap: 0.7rem;
-            }
-
-            .stepper {
-              display: inline-flex;
-              align-items: center;
-              gap: 0.25rem;
-              font-size: 0.78rem;
-              color: var(--ink-faint);
-              font-variant-numeric: tabular-nums;
-            }
-
-            .step-btn {
-              appearance: none;
-              border: 1px solid var(--border-strong);
-              background: var(--paper);
-              color: var(--ink-muted);
-              font-family: var(--font-sans);
-              font-size: 0.78rem;
-              padding: 0.26rem 0.52rem;
-              border-radius: 5px;
-              cursor: pointer;
-            }
-
-            .step-btn:hover {
-              background: var(--rail);
-              color: var(--ink);
+              gap: 0.75rem;
             }
 
             .search-box {
@@ -385,19 +343,19 @@ module RackProof
             }
 
             .search-input {
-              width: 260px;
+              width: 240px;
               font-family: var(--font-sans);
               font-size: 0.82rem;
-              padding: 0.36rem 0.65rem;
-              border: 1px solid var(--border-strong);
-              border-radius: 6px;
-              background: var(--paper);
-              color: var(--ink);
+              padding: 0.34rem 0.6rem;
+              border: 1px solid var(--border);
+              border-radius: 5px;
+              background: var(--bg);
+              color: var(--fg);
             }
 
             .search-input:focus {
               outline: 2px solid var(--must);
-              outline-offset: 1px;
+              outline-offset: -1px;
               border-color: var(--must);
             }
 
@@ -409,10 +367,10 @@ module RackProof
               max-width: 92vw;
               max-height: 380px;
               overflow-y: auto;
-              background: var(--paper);
-              border: 1px solid var(--border-strong);
-              border-radius: 8px;
-              box-shadow: 0 12px 28px rgba(17, 24, 39, 0.14);
+              background: var(--bg);
+              border: 1px solid var(--border);
+              border-radius: 6px;
+              box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
               z-index: 40;
             }
 
@@ -423,14 +381,14 @@ module RackProof
               border: 0;
               background: transparent;
               padding: 0.55rem 0.75rem;
-              border-bottom: 1px solid var(--border);
+              border-bottom: 1px solid var(--border-subtle);
               cursor: pointer;
               font-family: var(--font-sans);
             }
 
             .search-item:last-child { border-bottom: 0; }
             .search-item:hover,
-            .search-item.is-focused { background: var(--rail); }
+            .search-item.is-focused { background: var(--surface); }
 
             .search-item-head {
               display: flex;
@@ -448,7 +406,7 @@ module RackProof
 
             .search-item-doc {
               font-size: 0.72rem;
-              color: var(--ink-faint);
+              color: var(--faint);
               white-space: nowrap;
               overflow: hidden;
               text-overflow: ellipsis;
@@ -457,7 +415,7 @@ module RackProof
             .search-item-text {
               display: block;
               font-size: 0.78rem;
-              color: var(--ink-muted);
+              color: var(--muted);
               margin-top: 0.15rem;
               white-space: nowrap;
               overflow: hidden;
@@ -467,38 +425,33 @@ module RackProof
             /* Three-pane workbench */
             .workbench {
               display: grid;
-              grid-template-columns: 280px minmax(0, 1fr) 440px;
+              grid-template-columns: 268px minmax(0, 1fr) 440px;
               min-height: 0;
               height: 100%;
             }
 
             /* Left outline */
             .outline {
-              background: var(--rail);
+              background: var(--surface);
               border-right: 1px solid var(--border);
               overflow-y: auto;
-              padding: 0.95rem 0.75rem 2.5rem;
+              padding: 0.85rem 0.7rem 2.5rem;
             }
 
             .outline-summary {
-              padding: 0 0.45rem 0.8rem;
-              margin-bottom: 0.75rem;
-              border-bottom: 1px solid var(--border);
+              padding: 0 0.45rem 0.75rem;
+              margin-bottom: 0.65rem;
+              border-bottom: 1px solid var(--border-subtle);
               font-size: 0.78rem;
-              color: var(--ink-muted);
+              color: var(--muted);
               line-height: 1.5;
-            }
-
-            .outline-summary strong {
-              color: var(--ink);
-              font-weight: 600;
             }
 
             .legend {
               display: flex;
-              gap: 0.75rem;
-              margin-top: 0.4rem;
-              font-size: 0.74rem;
+              gap: 0.85rem;
+              margin-top: 0.35rem;
+              font-size: 0.75rem;
             }
 
             .legend-item {
@@ -508,25 +461,25 @@ module RackProof
             }
 
             .swatch {
-              width: 10px;
-              height: 3px;
-              border-radius: 2px;
+              width: 12px;
+              height: 2px;
             }
 
             .swatch-must { background: var(--must); }
-            .swatch-should { background: var(--should); }
+            .swatch-should {
+              border-bottom: 2px dashed var(--should);
+              height: 0;
+            }
 
-            .outline-section-label {
-              font-size: 0.7rem;
+            .outline-heading {
+              font-size: 0.75rem;
               font-weight: 600;
-              text-transform: uppercase;
-              letter-spacing: 0.05em;
-              color: var(--ink-faint);
-              padding: 0.35rem 0.45rem 0.3rem;
+              color: var(--muted);
+              padding: 0.25rem 0.45rem 0.3rem;
             }
 
             .nav-group {
-              margin-bottom: 0.25rem;
+              margin-bottom: 0.15rem;
             }
 
             .nav-group-summary {
@@ -535,19 +488,19 @@ module RackProof
               align-items: center;
               justify-content: space-between;
               gap: 0.4rem;
-              padding: 0.38rem 0.45rem;
-              border-radius: 6px;
+              padding: 0.34rem 0.45rem;
+              border-radius: 5px;
               cursor: pointer;
               font-size: 0.81rem;
               font-weight: 600;
-              color: var(--ink);
+              color: var(--fg);
               user-select: none;
             }
 
             .nav-group-summary::-webkit-details-marker { display: none; }
 
             .nav-group-summary:hover {
-              background: rgba(17, 24, 39, 0.05);
+              background: rgba(128, 128, 128, 0.1);
             }
 
             .nav-group-title {
@@ -563,7 +516,7 @@ module RackProof
             .nav-caret {
               display: inline-block;
               font-size: 0.65rem;
-              color: var(--ink-faint);
+              color: var(--faint);
               transition: transform 120ms ease;
               width: 0.7rem;
               flex-shrink: 0;
@@ -576,24 +529,21 @@ module RackProof
             .nav-group-sub {
               font-weight: 400;
               font-size: 0.74rem;
-              color: var(--ink-faint);
+              color: var(--muted);
               overflow: hidden;
               text-overflow: ellipsis;
             }
 
             .nav-count {
-              font-size: 0.7rem;
-              font-weight: 500;
+              font-size: 0.72rem;
+              font-weight: 400;
               font-variant-numeric: tabular-nums;
-              color: var(--ink-faint);
-              background: rgba(17, 24, 39, 0.06);
-              padding: 0.08rem 0.4rem;
-              border-radius: 999px;
+              color: var(--faint);
               flex-shrink: 0;
             }
 
             .nav-group-list {
-              padding: 0.15rem 0 0.35rem 0.55rem;
+              padding: 0.1rem 0 0.3rem 0.6rem;
             }
 
             .nav-doc-btn {
@@ -607,17 +557,17 @@ module RackProof
               gap: 0.45rem;
               text-align: left;
               font-family: var(--font-sans);
-              font-size: 0.78rem;
-              color: var(--ink-muted);
-              padding: 0.3rem 0.48rem;
+              font-size: 0.79rem;
+              color: var(--muted);
+              padding: 0.28rem 0.48rem;
               border-radius: 5px;
               cursor: pointer;
               line-height: 1.35;
             }
 
             .nav-doc-btn:hover {
-              background: rgba(17, 24, 39, 0.05);
-              color: var(--ink);
+              background: rgba(128, 128, 128, 0.1);
+              color: var(--fg);
             }
 
             .nav-doc-btn.is-active {
@@ -627,7 +577,6 @@ module RackProof
             }
 
             .nav-doc-btn.is-active .nav-count {
-              background: rgba(15, 76, 129, 0.14);
               color: var(--must);
             }
 
@@ -639,16 +588,16 @@ module RackProof
 
             .toc-block {
               margin-top: 0.85rem;
-              padding-top: 0.75rem;
-              border-top: 1px solid var(--border);
+              padding-top: 0.7rem;
+              border-top: 1px solid var(--border-subtle);
             }
 
             .toc-link {
               display: block;
               text-decoration: none;
-              color: var(--ink-muted);
+              color: var(--muted);
               font-size: 0.78rem;
-              padding: 0.22rem 0.48rem;
+              padding: 0.2rem 0.48rem;
               border-radius: 5px;
               line-height: 1.35;
               overflow: hidden;
@@ -657,49 +606,40 @@ module RackProof
             }
 
             .toc-link:hover {
-              background: rgba(17, 24, 39, 0.05);
-              color: var(--ink);
+              background: rgba(128, 128, 128, 0.1);
+              color: var(--fg);
             }
 
-            .toc-l1 { font-weight: 600; color: var(--ink); margin-bottom: 0.2rem; }
-            .toc-l2 { font-weight: 600; margin-top: 0.45rem; color: var(--ink); }
+            .toc-l1 { font-weight: 600; color: var(--fg); margin-bottom: 0.2rem; }
+            .toc-l2 { font-weight: 600; margin-top: 0.45rem; color: var(--fg); }
             .toc-l3 { padding-left: 0.95rem; margin-top: 0.15rem; }
             .toc-l4 { padding-left: 1.45rem; font-size: 0.74rem; }
-            .toc-link.is-code { font-family: var(--font-mono); font-size: 0.72rem; }
+            .toc-link.is-code { font-family: var(--font-mono); font-size: 0.73rem; }
 
             /* Center reading pane */
             .reader {
               overflow-y: auto;
-              padding: 2rem 2.75rem 5rem;
-              background: var(--paper);
+              padding: 1.75rem 2.5rem 5rem;
+              background: var(--bg);
             }
 
             .spec-doc {
-              max-width: 68ch;
+              max-width: 70ch;
               margin: 0 auto;
-              font-family: var(--font-serif);
-              font-size: 1.07rem;
-              line-height: 1.72;
-              color: var(--ink);
+              font-family: var(--font-sans);
+              font-size: 0.97rem;
+              line-height: 1.65;
+              color: var(--fg);
             }
 
             .doc-meta-bar {
               display: flex;
               align-items: center;
               flex-wrap: wrap;
-              gap: 0.5rem 0.85rem;
-              font-family: var(--font-sans);
-              font-size: 0.77rem;
-              color: var(--ink-faint);
-              padding-bottom: 0.75rem;
-              margin-bottom: 1.25rem;
-              border-bottom: 1px solid var(--border);
-            }
-
-            .doc-meta-path {
-              font-family: var(--font-mono);
-              font-size: 0.74rem;
-              color: var(--ink-muted);
+              gap: 0.5rem 0.9rem;
+              font-size: 0.8rem;
+              color: var(--muted);
+              margin-bottom: 0.9rem;
             }
 
             .doc-meta-link {
@@ -710,62 +650,57 @@ module RackProof
             .doc-meta-link:hover { text-decoration: underline; }
 
             .spec-doc h1 {
-              font-family: var(--font-serif);
-              font-size: 1.9rem;
+              font-size: 1.65rem;
               font-weight: 600;
-              letter-spacing: -0.02em;
-              line-height: 1.22;
-              margin: 0 0 1rem;
+              letter-spacing: -0.015em;
+              line-height: 1.25;
+              margin: 0 0 0.85rem;
             }
 
             .spec-doc h2 {
-              font-family: var(--font-serif);
-              font-size: 1.4rem;
+              font-size: 1.25rem;
               font-weight: 600;
-              margin: 2.2rem 0 0.75rem;
-              padding-bottom: 0.28rem;
-              border-bottom: 1px solid var(--border);
+              margin: 2rem 0 0.7rem;
+              padding-bottom: 0.3rem;
+              border-bottom: 1px solid var(--border-subtle);
             }
 
             .spec-doc h3 {
-              font-family: var(--font-serif);
-              font-size: 1.18rem;
+              font-size: 1.05rem;
               font-weight: 600;
-              margin: 1.8rem 0 0.5rem;
+              margin: 1.6rem 0 0.45rem;
             }
 
             .spec-doc h4 {
-              font-family: var(--font-sans);
               font-size: 0.95rem;
               font-weight: 600;
-              margin: 1.5rem 0 0.4rem;
-              color: var(--ink);
+              margin: 1.35rem 0 0.35rem;
+              color: var(--fg);
             }
 
-            .spec-doc p { margin: 0 0 1rem; }
+            .spec-doc p { margin: 0 0 0.95rem; }
 
             .spec-doc ul,
             .spec-doc ol {
-              margin: 0 0 1rem;
+              margin: 0 0 0.95rem;
               padding-left: 1.4rem;
             }
 
-            .spec-doc li { margin-bottom: 0.4rem; }
+            .spec-doc li { margin-bottom: 0.35rem; }
 
             .spec-doc blockquote {
-              margin: 0 0 1rem;
-              padding: 0.4rem 0 0.4rem 1rem;
-              border-left: 3px solid var(--border-strong);
-              color: var(--ink-muted);
+              margin: 0 0 0.95rem;
+              padding: 0.25rem 0 0.25rem 0.95rem;
+              border-left: 3px solid var(--border);
+              color: var(--muted);
             }
 
             .spec-doc code {
               font-family: var(--font-mono);
-              font-size: 0.84em;
-              background: var(--code-bg);
-              padding: 0.08em 0.32em;
+              font-size: 0.86em;
+              background: var(--surface);
+              padding: 0.1em 0.32em;
               border-radius: 4px;
-              border: 1px solid var(--border);
             }
 
             .spec-doc a {
@@ -775,10 +710,10 @@ module RackProof
             }
 
             .spec-code {
-              background: var(--code-bg);
-              border: 1px solid var(--border);
+              background: var(--surface);
+              border: 1px solid var(--border-subtle);
               border-radius: 6px;
-              padding: 0.85rem 1rem;
+              padding: 0.8rem 1rem;
               overflow-x: auto;
               font-family: var(--font-mono);
               font-size: 0.82rem;
@@ -788,7 +723,6 @@ module RackProof
 
             .spec-code code {
               background: transparent;
-              border: 0;
               padding: 0;
             }
 
@@ -797,7 +731,7 @@ module RackProof
               appearance: none;
               display: inline;
               border: 0;
-              padding: 0.06em 0.12em;
+              padding: 0.05em 0.12em;
               margin: 0 -0.12em;
               background: transparent;
               font: inherit;
@@ -808,22 +742,16 @@ module RackProof
               text-decoration-line: underline;
               text-decoration-thickness: 2px;
               text-underline-offset: 3px;
-              transition: background 120ms ease;
             }
 
             .spec-sentence.level-must {
               text-decoration-color: var(--must-underline);
             }
 
-            .spec-sentence.level-must:hover {
-              background: var(--must-bg);
-              text-decoration-color: var(--must);
-            }
-
+            .spec-sentence.level-must:hover,
             .spec-sentence.level-must.is-selected {
               background: var(--must-bg);
               text-decoration-color: var(--must);
-              box-shadow: inset 0 0 0 1px rgba(15, 76, 129, 0.25);
             }
 
             .spec-sentence.level-should {
@@ -844,24 +772,24 @@ module RackProof
 
             /* Right inspector */
             .inspector {
-              background: var(--rail);
+              background: var(--bg);
               border-left: 1px solid var(--border);
               overflow-y: auto;
-              padding: 1.25rem 1.3rem 3rem;
+              padding: 1.25rem 1.35rem 3rem;
             }
 
             .inspector-empty {
-              padding: 2rem 0.5rem;
-              color: var(--ink-muted);
-              font-size: 0.9rem;
-              line-height: 1.6;
+              padding: 1.5rem 0;
+              color: var(--muted);
+              font-size: 0.88rem;
+              line-height: 1.55;
             }
 
             .inspector-empty h2 {
-              font-size: 1rem;
+              font-size: 0.98rem;
               font-weight: 600;
-              color: var(--ink);
-              margin: 0 0 0.5rem;
+              color: var(--fg);
+              margin: 0 0 0.4rem;
             }
 
             .rule-switcher {
@@ -873,13 +801,13 @@ module RackProof
 
             .rule-chip {
               appearance: none;
-              border: 1px solid var(--border-strong);
-              background: var(--paper);
-              color: var(--ink-muted);
+              border: 1px solid var(--border);
+              background: var(--bg);
+              color: var(--muted);
               font-family: var(--font-mono);
               font-size: 0.73rem;
-              padding: 0.24rem 0.48rem;
-              border-radius: 5px;
+              padding: 0.22rem 0.48rem;
+              border-radius: 4px;
               cursor: pointer;
             }
 
@@ -891,177 +819,143 @@ module RackProof
 
             .inspector-header {
               display: flex;
-              align-items: flex-start;
+              align-items: baseline;
               justify-content: space-between;
               gap: 0.5rem;
-              margin-bottom: 0.55rem;
+              margin-bottom: 0.5rem;
             }
 
             .req-id {
               font-family: var(--font-mono);
-              font-size: 0.94rem;
+              font-size: 0.9rem;
               font-weight: 600;
-              color: var(--ink);
+              color: var(--fg);
               word-break: break-word;
             }
 
-            .header-pills {
-              display: inline-flex;
-              align-items: center;
-              gap: 0.35rem;
+            .req-anchor {
+              color: var(--faint);
+              text-decoration: none;
+              margin-left: 0.35rem;
+              font-weight: 400;
+            }
+
+            .req-anchor:hover {
+              color: var(--must);
+              text-decoration: underline;
+            }
+
+            .level-tag {
+              font-size: 0.74rem;
+              font-weight: 600;
               flex-shrink: 0;
             }
 
-            .level-pill {
-              font-size: 0.72rem;
-              font-weight: 600;
-              padding: 0.16rem 0.5rem;
-              border-radius: 999px;
-            }
-
-            .level-pill.must { background: var(--must-bg); color: var(--must); }
-            .level-pill.should { background: var(--should-bg); color: var(--should); }
-
-            .copy-link-btn {
-              appearance: none;
-              border: 1px solid var(--border-strong);
-              background: var(--paper);
-              color: var(--ink-muted);
-              font-family: var(--font-sans);
-              font-size: 0.72rem;
-              padding: 0.16rem 0.45rem;
-              border-radius: 5px;
-              cursor: pointer;
-            }
-
-            .copy-link-btn:hover {
-              color: var(--ink);
-              background: var(--code-bg);
-            }
+            .level-tag.must { color: var(--must); }
+            .level-tag.should { color: var(--should); }
 
             .req-summary {
               font-size: 0.88rem;
               line-height: 1.55;
-              color: var(--ink);
-              margin: 0 0 0.65rem;
+              color: var(--fg);
+              margin: 0 0 0.45rem;
             }
 
             .req-source {
-              font-size: 0.76rem;
-              color: var(--ink-faint);
-              margin: 0 0 1.15rem;
+              font-size: 0.78rem;
+              color: var(--muted);
+              margin: 0 0 1.1rem;
               line-height: 1.45;
             }
 
-            .inspector-block {
-              margin-bottom: 1.2rem;
+            .inspector-section {
+              padding-top: 0.95rem;
+              margin-top: 0.95rem;
+              border-top: 1px solid var(--border-subtle);
             }
 
-            .block-head {
-              display: flex;
-              align-items: center;
-              justify-content: space-between;
-              margin-bottom: 0.45rem;
-            }
-
-            .block-title {
-              font-size: 0.79rem;
+            .section-title {
+              font-size: 0.8rem;
               font-weight: 600;
-              color: var(--ink);
+              color: var(--fg);
+              margin: 0 0 0.55rem;
             }
 
-            .verified-badge {
-              font-size: 0.71rem;
-              font-weight: 500;
-              color: var(--verified);
-              background: var(--verified-bg);
-              padding: 0.12rem 0.45rem;
-              border-radius: 999px;
-            }
-
-            .conformance-row {
+            .conformance-list {
               display: flex;
               flex-wrap: wrap;
-              gap: 0.45rem;
+              gap: 0.45rem 0.9rem;
+              font-size: 0.8rem;
             }
 
-            .server-badge {
+            .server-result {
               display: inline-flex;
-              align-items: center;
-              gap: 0.35rem;
-              font-size: 0.75rem;
-              font-weight: 500;
-              padding: 0.25rem 0.58rem;
-              border-radius: 6px;
-              border: 1px solid transparent;
+              align-items: baseline;
+              gap: 0.3rem;
             }
 
-            .server-badge.pass {
-              background: var(--verified-bg);
-              color: var(--verified);
-              border-color: rgba(6, 95, 70, 0.2);
-            }
-
-            .server-badge.fail {
-              background: var(--fail-bg);
-              color: var(--fail);
-              border-color: rgba(153, 27, 27, 0.22);
-            }
-
-            .server-badge.warn {
-              background: var(--warn-bg);
-              color: var(--warn);
-              border-color: rgba(146, 64, 14, 0.22);
-            }
-
-            .server-badge-name {
+            .server-name {
               font-weight: 600;
+              color: var(--fg);
             }
 
-            .lean-card {
-              background: var(--paper);
-              border: 1px solid var(--border);
-              border-radius: 7px;
-              margin-bottom: 0.65rem;
-              overflow: hidden;
+            .server-status.pass {
+              color: var(--muted);
             }
 
-            .lean-card-head {
+            .server-status.fail {
+              color: var(--fail-fg);
+              background: var(--fail-bg);
+              padding: 0.08rem 0.38rem;
+              border-radius: 4px;
+              font-weight: 500;
+            }
+
+            .server-status.warn {
+              color: var(--warn-fg);
+              background: var(--warn-bg);
+              padding: 0.08rem 0.38rem;
+              border-radius: 4px;
+              font-weight: 500;
+            }
+
+            .lean-decl {
+              margin-bottom: 0.95rem;
+            }
+
+            .lean-decl:last-child {
+              margin-bottom: 0;
+            }
+
+            .lean-decl-head {
               display: flex;
-              align-items: center;
+              align-items: baseline;
               justify-content: space-between;
               gap: 0.5rem;
-              padding: 0.48rem 0.7rem;
-              background: var(--code-bg);
-              border-bottom: 1px solid var(--border);
-              font-size: 0.75rem;
+              margin-bottom: 0.35rem;
+              font-size: 0.76rem;
             }
 
             .lean-symbol {
               font-family: var(--font-mono);
               font-weight: 500;
-              color: var(--ink);
+              color: var(--fg);
               overflow: hidden;
               text-overflow: ellipsis;
               white-space: nowrap;
             }
 
             .lean-kind {
-              font-size: 0.69rem;
-              color: var(--ink-faint);
+              color: var(--muted);
+              font-weight: 400;
               margin-right: 0.35rem;
-            }
-
-            .lean-kind.theorem {
-              color: var(--verified);
-              font-weight: 600;
             }
 
             .lean-link {
               color: var(--must);
               text-decoration: none;
               font-family: var(--font-mono);
-              font-size: 0.71rem;
+              font-size: 0.72rem;
               flex-shrink: 0;
             }
 
@@ -1072,47 +966,30 @@ module RackProof
               padding: 0.65rem 0.75rem;
               overflow-x: auto;
               font-family: var(--font-mono);
-              font-size: 0.74rem;
+              font-size: 0.75rem;
               line-height: 1.5;
-              color: var(--ink);
-              background: var(--paper);
+              color: var(--fg);
+              background: var(--surface);
+              border-radius: 5px;
             }
 
             .wire-box {
-              background: var(--paper);
-              border: 1px solid var(--border);
-              border-radius: 7px;
+              background: var(--surface);
+              border-radius: 5px;
               padding: 0.65rem 0.75rem;
               font-family: var(--font-mono);
               font-size: 0.75rem;
               line-height: 1.55;
               white-space: pre-wrap;
               word-break: break-all;
-              color: var(--ink);
+              color: var(--fg);
               margin: 0;
             }
 
             .respond-note {
-              font-size: 0.78rem;
-              color: var(--ink-muted);
+              font-size: 0.79rem;
+              color: var(--muted);
               margin: 0.45rem 0 0;
-            }
-
-            .kbd-hint {
-              font-size: 0.74rem;
-              color: var(--ink-faint);
-              margin-top: 1.25rem;
-              padding-top: 0.75rem;
-              border-top: 1px solid var(--border);
-            }
-
-            .kbd-hint kbd {
-              font-family: var(--font-mono);
-              font-size: 0.7rem;
-              background: var(--paper);
-              border: 1px solid var(--border-strong);
-              border-radius: 4px;
-              padding: 0.06rem 0.3rem;
             }
 
             @media (max-width: 1160px) {
@@ -1129,7 +1006,7 @@ module RackProof
                 bottom: 0;
                 width: min(320px, 86vw);
                 z-index: 50;
-                box-shadow: 8px 0 30px rgba(17, 24, 39, 0.2);
+                box-shadow: 8px 0 30px rgba(0, 0, 0, 0.22);
               }
               .outline.is-open { display: block; }
             }
@@ -1140,7 +1017,6 @@ module RackProof
                 grid-template-columns: 1fr;
                 height: auto;
               }
-              .active-crumb { display: none; }
               .search-input { width: 180px; }
               .reader { padding: 1.4rem 1.15rem 2rem; }
               .inspector {
@@ -1156,26 +1032,14 @@ module RackProof
 
             <div class="brand">
               <span class="brand-name">Rack Proof</span>
-              <span class="brand-sub">Verbatim spec to Lean 4</span>
-            </div>
-
-            <div class="active-crumb" id="active-crumb" aria-label="Active document">
-              <span class="active-crumb-group" id="crumb-group"></span>
-              <span class="active-crumb-sep">/</span>
-              <span class="active-crumb-doc" id="crumb-doc"></span>
+              <span class="brand-sub">Specification</span>
             </div>
 
             #{results_link_html}
 
             <div class="topbar-right">
-              <div class="stepper" aria-label="Step through bound rules">
-                <button type="button" class="step-btn" id="prev-rule" title="Previous rule (k)">Prev</button>
-                <span id="rule-pos">1 / #{stats[:rule_count]}</span>
-                <button type="button" class="step-btn" id="next-rule" title="Next rule (j)">Next</button>
-              </div>
-
               <div class="search-box">
-                <input type="search" id="rule-search" class="search-input" placeholder="Search ID, spec, or Lean symbol (/)" autocomplete="off">
+                <input type="search" id="rule-search" class="search-input" placeholder="Search (/)" autocomplete="off">
                 <div id="search-results" class="search-results" hidden></div>
               </div>
             </div>
@@ -1184,20 +1048,19 @@ module RackProof
           <div class="workbench">
             <aside class="outline" id="outline" aria-label="Specification documents">
               <div class="outline-summary">
-                <strong>#{stats[:rule_count]}</strong> bound requirements across <strong>#{stats[:document_count]}</strong> verbatim spec documents.
+                #{stats[:rule_count]} requirements &middot; #{stats[:document_count]} documents
                 <div class="legend">
                   <span class="legend-item"><span class="swatch swatch-must"></span> Must (#{stats[:must_count]})</span>
                   <span class="legend-item"><span class="swatch swatch-should"></span> Should (#{stats[:should_count]})</span>
                 </div>
               </div>
 
-              <div class="outline-section-label">Specifications</div>
               <nav class="doc-tree" aria-label="Specification documents">
                 #{groups_html}
               </nav>
 
               <div class="toc-block" id="toc-block">
-                <div class="outline-section-label">On this page</div>
+                <div class="outline-heading">On this page</div>
                 #{toc_panels_html}
               </div>
             </aside>
@@ -1208,8 +1071,8 @@ module RackProof
 
             <aside class="inspector" id="inspector" aria-live="polite">
               <div class="inspector-empty">
-                <h2>Select any underlined sentence</h2>
-                <p>Every underlined sentence in the specification is bound directly to Lean 4 via Varar. Click a sentence — or press <code>j</code> / <code>k</code> — to inspect its stable requirement ID, formalization, and executable HTTP probe.</p>
+                <h2>Select an underlined sentence</h2>
+                <p>Click any underlined sentence in the specification to see its Lean 4 definition and test request.</p>
               </div>
             </aside>
           </div>
@@ -1260,11 +1123,6 @@ module RackProof
               const tocBlock = document.getElementById("toc-block");
               if (tocBlock) tocBlock.hidden = !meta.has_toc;
 
-              const crumbGroup = document.getElementById("crumb-group");
-              const crumbDoc = document.getElementById("crumb-doc");
-              if (crumbGroup) crumbGroup.textContent = meta.group_title;
-              if (crumbDoc) crumbDoc.textContent = meta.short_title;
-
               if (scrollTop) {
                 const reader = document.getElementById("reader");
                 if (reader) reader.scrollTop = 0;
@@ -1275,21 +1133,19 @@ module RackProof
               if (!CONFORMANCE.servers || CONFORMANCE.servers.length === 0 || !rule.conformance) {
                 return "";
               }
-              const badges = CONFORMANCE.servers.map((server) => {
+              const items = CONFORMANCE.servers.map((server) => {
                 const res = rule.conformance[server];
                 if (!res) return "";
                 let label = "pass";
                 if (res.status === "fail") label = `${res.count} fail`;
                 if (res.status === "warn") label = `${res.count} not followed`;
-                return `<span class="server-badge ${escapeHtml(res.status)}"><span class="server-badge-name">${escapeHtml(server)}</span><span>${escapeHtml(label)}</span></span>`;
+                return `<span class="server-result"><span class="server-name">${escapeHtml(server)}</span><span class="server-status ${escapeHtml(res.status)}">${escapeHtml(label)}</span></span>`;
               }).join("");
 
               return `
-                <div class="inspector-block">
-                  <div class="block-head">
-                    <span class="block-title">Server conformance</span>
-                  </div>
-                  <div class="conformance-row">${badges}</div>
+                <div class="inspector-section">
+                  <div class="section-title">Conformance</div>
+                  <div class="conformance-list">${items}</div>
                 </div>
               `;
             }
@@ -1298,9 +1154,6 @@ module RackProof
               const rule = RULES[ruleId];
               if (!rule) return;
               activeRuleId = ruleId;
-
-              const idx = RULE_ORDER.indexOf(ruleId);
-              document.getElementById("rule-pos").textContent = `${idx + 1} / ${RULE_ORDER.length}`;
 
               document.querySelectorAll(".spec-sentence").forEach((el) => {
                 const ids = el.dataset.rules.split(",");
@@ -1318,9 +1171,9 @@ module RackProof
                 const loc = d.file ? `${d.file.replace("formal/", "")}:${d.start_line}` : "";
                 const kindLabel = d.kind === "theorem" ? "theorem" : "def";
                 return `
-                  <div class="lean-card">
-                    <div class="lean-card-head">
-                      <span class="lean-symbol"><span class="lean-kind ${escapeHtml(d.kind)}">${kindLabel}</span>${escapeHtml(d.name)}</span>
+                  <div class="lean-decl">
+                    <div class="lean-decl-head">
+                      <span class="lean-symbol"><span class="lean-kind">${kindLabel}</span>${escapeHtml(d.name)}</span>
                       ${d.url ? `<a class="lean-link" href="${escapeHtml(d.url)}" target="_blank" rel="noopener">${escapeHtml(loc)}</a>` : ""}
                     </div>
                     <pre class="lean-code"><code>${escapeHtml(d.code)}</code></pre>
@@ -1329,64 +1182,37 @@ module RackProof
               }).join("");
 
               const respondHtml = rule.respond
-                ? `<p class="respond-note">App behavior: ${escapeHtml(rule.respond)}</p>`
+                ? `<p class="respond-note">App returns: ${escapeHtml(rule.respond)}</p>`
                 : "";
 
-              const hasTheorem = rule.lean.some((d) => d.kind === "theorem");
-              const badgeText = hasTheorem ? "Machine-checked theorem" : "Verified Lean definition";
               const conformanceHtml = renderConformanceHtml(rule);
 
               document.getElementById("inspector").innerHTML = `
                 ${switcherHtml}
                 <div class="inspector-header">
-                  <span class="req-id">${escapeHtml(rule.id)}</span>
-                  <span class="header-pills">
-                    <span class="level-pill ${escapeHtml(rule.level)}">${rule.level === "must" ? "Must" : "Should"}</span>
-                    <button type="button" class="copy-link-btn" id="copy-permalink" title="Copy permalink">Link</button>
-                  </span>
+                  <span class="req-id">${escapeHtml(rule.id)}<a class="req-anchor" href="#${escapeHtml(rule.id)}" aria-label="Permalink">#</a></span>
+                  <span class="level-tag ${escapeHtml(rule.level)}">${rule.level === "must" ? "Must" : "Should"}</span>
                 </div>
                 <p class="req-summary">${escapeHtml(rule.text)}</p>
                 <p class="req-source">${escapeHtml(rule.source)}</p>
 
                 ${conformanceHtml}
 
-                <div class="inspector-block">
-                  <div class="block-head">
-                    <span class="block-title">Lean 4 formalization</span>
-                    <span class="verified-badge">${badgeText}</span>
-                  </div>
+                <div class="inspector-section">
+                  <div class="section-title">Lean 4</div>
                   ${leanHtml}
                 </div>
 
-                <div class="inspector-block">
-                  <div class="block-head">
-                    <span class="block-title">Executable HTTP probe</span>
-                  </div>
+                <div class="inspector-section">
+                  <div class="section-title">HTTP request</div>
                   <pre class="wire-box">${escapeHtml(rule.input)}</pre>
                   ${respondHtml}
-                </div>
-
-                <div class="kbd-hint">
-                  Shortcuts: <kbd>j</kbd> / <kbd>k</kbd> next/prev &middot; <kbd>/</kbd> search &middot; <kbd>Esc</kbd> close
                 </div>
               `;
 
               document.querySelectorAll("[data-pick-rule]").forEach((btn) => {
                 btn.addEventListener("click", () => selectRule(btn.dataset.pickRule, ids, false));
               });
-
-              const copyBtn = document.getElementById("copy-permalink");
-              if (copyBtn) {
-                copyBtn.addEventListener("click", () => {
-                  const url = `${window.location.origin}${window.location.pathname}#${ruleId}`;
-                  if (navigator.clipboard && navigator.clipboard.writeText) {
-                    navigator.clipboard.writeText(url).then(() => {
-                      copyBtn.textContent = "Copied";
-                      setTimeout(() => { copyBtn.textContent = "Link"; }, 1200);
-                    }).catch(() => {});
-                  }
-                });
-              }
 
               if (window.location.hash !== `#${ruleId}`) {
                 history.replaceState(null, "", `#${ruleId}`);
@@ -1444,16 +1270,13 @@ module RackProof
               });
             }
 
-            // Prev / Next stepping + keyboard shortcuts
+            // Keyboard stepping (j / k)
             function stepRule(delta) {
               if (RULE_ORDER.length === 0) return;
               const cur = activeRuleId ? RULE_ORDER.indexOf(activeRuleId) : -1;
               const next = (cur + delta + RULE_ORDER.length) % RULE_ORDER.length;
               selectRule(RULE_ORDER[next], null, true);
             }
-
-            document.getElementById("prev-rule").addEventListener("click", () => stepRule(-1));
-            document.getElementById("next-rule").addEventListener("click", () => stepRule(1));
 
             const searchInput = document.getElementById("rule-search");
             const searchResults = document.getElementById("search-results");
@@ -1475,7 +1298,7 @@ module RackProof
 
               searchFocusIdx = -1;
               if (hits.length === 0) {
-                searchResults.innerHTML = `<div class="search-item"><span class="search-item-text">No matching requirement, spec text, or Lean symbol.</span></div>`;
+                searchResults.innerHTML = `<div class="search-item"><span class="search-item-text">No matches.</span></div>`;
               } else {
                 searchResults.innerHTML = hits.map((r) => `
                   <button type="button" class="search-item" data-jump="${escapeHtml(r.id)}">
@@ -2080,13 +1903,15 @@ module RackProof
             ""
           end
 
-        meta_bar = <<~META.chomp
-          <div class="doc-meta-bar">
-            <span class="doc-meta-path">#{CGI.escapeHTML(d[:path])}</span>
-            <span>#{d[:rule_count]} bound requirement#{"s" unless d[:rule_count] == 1} (#{d[:must_count]} Must, #{d[:should_count]} Should)</span>
-            #{source_link}
-          </div>
-        META
+        meta_parts = []
+        meta_parts << "#{d[:rule_count]} requirement#{"s" unless d[:rule_count] == 1}" if d[:rule_count].positive?
+        meta_parts << source_link unless source_link.empty?
+        meta_bar =
+          if meta_parts.empty?
+            ""
+          else
+            %(<div class="doc-meta-bar">#{meta_parts.join(" &middot; ")}</div>)
+          end
 
         %(<article class="spec-doc" data-doc-panel="#{CGI.escapeHTML(d[:id])}"#{hidden}>\n#{meta_bar}\n#{d[:html]}\n</article>)
       end.join("\n")
