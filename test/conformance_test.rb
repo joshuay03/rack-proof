@@ -199,7 +199,10 @@ class ConformanceTest < Minitest::Test
     "own-301-no-location" => "HTTP-RESPONSE-301-LOCATION",
     "own-trace-bad-type" => "HTTP-TRACE-LOOPBACK",
     "own-trace-leaks-credentials" => "HTTP-TRACE-LOOPBACK",
-    "408-no-close" => "HTTP-RESPONSE-408-CLOSE"
+    "408-no-close" => "HTTP-RESPONSE-408-CLOSE",
+    "ignore-client-abort" => "SEC-CLIENT-ABORT-STOPS-BODY",
+    "abort-no-body-close" => "RACK-BODY-CLOSED",
+    "abort-skips-finished" => "RACK-RESPONSE-FINISHED"
   }.freeze
 
   def test_every_mutation_has_an_expected_requirement

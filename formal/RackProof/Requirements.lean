@@ -790,6 +790,13 @@ def secOversizedRequest : Requirement :=
       [Quote.mk "RFC 9110" "5.4" "A server that receives a request header field line, field value, or set of fields larger than it wishes to process MUST respond with an appropriate 4xx (Client Error) status code."],
     text := "A request exceeding the security policy's size limits (request line over 8000 octets, method over 64 octets, field name over 256 octets, field line over 8000 octets, more than 100 field lines, field section over 16000 octets, or chunk extensions over 4096 octets) must be rejected rather than delivered to the application." }
 
+def secClientAbortStopsBody : Requirement :=
+  { id := "SEC-CLIENT-ABORT-STOPS-BODY", category := .security, level := .must, policy := some "17",
+    quotes :=
+      [Quote.mk "Rack SPEC" "The Body" "Then, if the Body responds to close, it must be called to release any resources associated with the generation of the body.",
+       Quote.mk "RFC 9112" "9.5" "A client, server, or proxy MAY close the transport connection at any time."],
+    text := "When the client goes away before a response is complete, the server stops consuming the application's body rather than run it to its end for nobody, and still closes the body and runs the rack.response_finished callables." }
+
 def malformedClose : Requirement :=
   { id := "HTTP-MALFORMED-CLOSE", category := .http, level := .should,
     quotes :=
@@ -1738,7 +1745,8 @@ def all : List Requirement :=
    secAbsoluteHostMismatch,
    secMethodContent,
    secTrailerForbidden,
-   secOversizedRequest]
+   secOversizedRequest,
+   secClientAbortStopsBody]
 
 end Req
 

@@ -1646,7 +1646,7 @@
       ]
     },
     "docs/security.md": {
-      "sourceHash": "fnv1a:291e4c44",
+      "sourceHash": "fnv1a:198a8296",
       "examples": [
         {
           "name": "A message whose first line is not a request line, even under the lenient whitespace parsing RFC 9112 permits, must not be delivered to the application",
@@ -1707,6 +1707,10 @@
         {
           "name": "A request exceeding the security policy's size limits (request line over 8000 octets, method over 64 octets, field name over 256 octets, field line over 8000 octets, more than 100 field lines, field section over 16000 octets, or chunk extensions over 4096 octets) must be rejected rather than delivered to the application",
           "line": 63
+        },
+        {
+          "name": "When the client goes away before a response is complete, the server stops consuming the application's body rather than run it to its end for nobody, and still closes the body and runs the `rack.response_finished` callables",
+          "line": 67
         }
       ]
     }

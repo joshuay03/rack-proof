@@ -16,10 +16,12 @@ module RackProof
     # +waits+ lists, for each step after which the client waited for an
     # answer, how many octets it had sent and the exact octets received before
     # it went on. +half_closed+ says the client shut down its sending side after
-    # its last step; +reset+ that the server reset the connection.
-    Exchange = Data.define(:raw, :closed, :timed_out, :write_error, :from, :to, :waits, :half_closed, :reset) do
+    # its last step; +reset+ that the server reset the connection; +aborted+
+    # that the client itself reset it, without waiting for the exchange to end.
+    Exchange = Data.define(:raw, :closed, :timed_out, :write_error, :from, :to, :waits, :half_closed, :reset,
+                           :aborted) do
       def initialize(raw:, closed:, timed_out:, write_error:, from: Time.now.to_i, to: Time.now.to_i, waits: [],
-                     half_closed: false, reset: false) = super
+                     half_closed: false, reset: false, aborted: false) = super
     end
 
     # What the client should wait for. +responses+ is the most responses any
@@ -33,7 +35,9 @@ module RackProof
     # read until the expected responses have arrived, the server closes, or
     # +timeout+ passes. +quiet+ is how long to wait when no response is
     # expected; +close_wait+ how long to wait for the server to close.
-    def exchange(host, port, plan, expect:, timeout:, quiet:, close_wait: 0.5, half_close: false)
+    # With +abort_after+, the client instead resets the connection once it
+    # has received that many octets (or +timeout+ has passed).
+    def exchange(host, port, plan, expect:, timeout:, quiet:, close_wait: 0.5, half_close: false, abort_after: nil)
       from = Time.now.to_i
       socket = Socket.tcp(host, port, connect_timeout: 5)
       socket.setsockopt(Socket::IPPROTO_TCP, Socket::TCP_NODELAY, 1)
@@ -72,6 +76,12 @@ module RackProof
           nil
         end
       end
+      if abort_after
+        reader.read_until(deadline(timeout)) { reader.raw.bytesize >= abort_after } unless write_error
+        abort(socket)
+        return Exchange.new(raw: reader.raw, closed: true, timed_out: reader.timed_out, write_error: write_error,
+                            from: from, to: Time.now.to_i, waits: waits, reset: reader.reset, aborted: true)
+      end
       if expect.responses.zero?
         reader.read_until(deadline(quiet)) { false }
       else
@@ -88,7 +98,15 @@ module RackProof
       Exchange.new(raw: reader&.raw || "".b, closed: true, timed_out: false, write_error: e.class.name,
                    from: from || Time.now.to_i, to: Time.now.to_i)
     ensure
-      socket&.close
+      socket&.close unless socket.nil? || socket.closed?
+    end
+
+    # Reset the connection: with no linger time, closing sends RST, not FIN.
+    def abort(socket)
+      socket.setsockopt(Socket::SOL_SOCKET, Socket::SO_LINGER, [1, 0].pack("ii"))
+      socket.close
+    rescue SystemCallError, IOError
+      nil
     end
 
     def deadline(seconds)

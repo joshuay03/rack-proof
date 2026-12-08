@@ -61,3 +61,7 @@ A chunked request whose trailer section contains a forbidden framing, routing, a
 ## SEC-OVERSIZED-REQUEST
 
 A request exceeding the security policy's size limits (request line over 8000 octets, method over 64 octets, field name over 256 octets, field line over 8000 octets, more than 100 field lines, field section over 16000 octets, or chunk extensions over 4096 octets) must be rejected rather than delivered to the application.
+
+## SEC-CLIENT-ABORT-STOPS-BODY
+
+When the client goes away before a response is complete, the server stops consuming the application's body rather than run it to its end for nobody, and still closes the body and runs the `rack.response_finished` callables.

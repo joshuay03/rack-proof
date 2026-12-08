@@ -1,0 +1,12 @@
+{
+  "scenarios": [
+    {"id":"abort/reset-during-response","expect":"accept","description":"a client that resets the connection while the body is still yielding: the server stops consuming the body, and closes it","input":"GET /stream HTTP/1.1\r\nHost: example.com\r\n\r\n","abort_after":2048,"respond":{"status":200,"headers":[["content-type","text/plain"]],"body_kind":"endless"}},
+    {"id":"abort/reset-during-response-finished","expect":"accept","description":"the rack.response_finished callables still run, in reverse order, when the client resets the connection during the response","input":"GET /stream HTTP/1.1\r\nHost: example.com\r\n\r\n","abort_after":2048,"respond":{"status":200,"headers":[["content-type","text/plain"]],"body_kind":"endless","response_finished":true}},
+    {"id":"abort/reset-at-first-octet","expect":"accept","description":"a client that resets the connection as soon as the response begins","input":"GET /stream HTTP/1.1\r\nHost: example.com\r\n\r\n","abort_after":1,"respond":{"status":200,"headers":[["content-type","text/plain"]],"body_kind":"endless"}},
+    {"id":"abort/reset-during-response-http10","expect":"choice","description":"an HTTP/1.0 client that resets the connection during a response delimited by the close","input":"GET /stream HTTP/1.0\r\n\r\n","abort_after":2048,"respond":{"status":200,"headers":[["content-type","text/plain"]],"body_kind":"endless"}},
+    {"id":"abort/reset-after-post","expect":"choice","description":"a client that resets the connection during the response to a request with content","input":"POST /upload HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhello","abort_after":2048,"respond":{"status":200,"headers":[["content-type","text/plain"]],"body_kind":"endless"}},
+    {"id":"abort/reset-mid-request-body","expect":"incomplete","description":"a client that resets the connection before its request body is complete: the application completes no invocation","input":"POST /upload HTTP/1.1\r\nHost: example.com\r\nContent-Length: 100\r\n\r\nhello","abort_after":0},
+    {"id":"abort/reset-mid-chunked-body","expect":"incomplete","description":"a client that resets the connection in the middle of a chunk","input":"POST /upload HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n10\r\nhello","abort_after":0},
+    {"id":"abort/reset-mid-head","expect":"incomplete","description":"a client that resets the connection before its request head is complete","input":"GET / HTTP/1.1\r\nHost: example.com\r\n","abort_after":0}
+  ]
+}

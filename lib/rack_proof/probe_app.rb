@@ -59,6 +59,27 @@ module RackProof
       end
     end
 
+    # An Enumerable Body that keeps yielding for longer than a client that
+    # goes away waits: small parts with short pauses, up to CAP seconds. It
+    # reports whether each ran to that end (body.exhausted "true") or was cut
+    # short, as a server does that notices the client is gone ("false").
+    class EndlessBody < RecordingBody
+      CAP = 1.5
+      PART = "#{"x" * 1023}\n".b.freeze
+      PAUSE = 0.005
+
+      def each
+        record("each")
+        @late.call("body.exhausted" => "false")
+        deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + CAP
+        while Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
+          yield PART
+          sleep PAUSE
+        end
+        @late.call("body.exhausted" => "true")
+      end
+    end
+
     # A body that responds to both each and call: the server must use each.
     class EachAndCallBody < EnumerableBody
       def call(stream)
@@ -224,6 +245,7 @@ module RackProof
              when "each_and_call" then EachAndCallBody.new(content, late)
              when "streaming" then StreamingBody.new(content, late)
              when "to_path" then ToPathBody.new(content, late)
+             when "endless" then EndlessBody.new(content, late)
              else content.empty? ? [] : [content]
              end
       [status, headers, body]

@@ -75,7 +75,8 @@ module RackProof
       plan = scenario.steps || [Step.new(parts: scenario.chunks.map { |c| [c, @gap] }, wait_for_response: false)]
       exchange = Client.exchange(@server.host, @server.port, plan, expect: expectation(verdict, scenario.input),
                                  timeout: timeout_for(verdict), quiet: @timeouts.quiet,
-                                 half_close: scenario.half_close)
+                                 half_close: scenario.half_close, abort_after: scenario.abort_after)
+      await_body_settled(scenario.respond) if exchange.aborted
       records = drain_observations
       checker = Checker.new(method(:mandatory?), input: scenario.input, respond: scenario.respond,
                             judge_response: @oracle.method(:check_response))
@@ -139,6 +140,41 @@ module RackProof
         rest.map { |count, heads, close| [count + 1, [head, *heads], close] }
       else
         [[0, [], false]]
+      end
+    end
+
+    # After the client has reset the connection, the server is still finding
+    # out. Wait until the application's body reports that the server closed
+    # it (and, where the application asked, that rack.response_finished ran),
+    # or that the body ran to its end, so that what the server did with it
+    # belongs to this scenario. A body that reports nothing is not waited for.
+    def await_body_settled(respond)
+      responses = Array(respond)
+      return unless responses.any? { |r| r.body_kind != "array" && !r.body_kind.start_with?("hijack") }
+
+      finished = responses.any?(&:response_finished)
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + ProbeApp::EndlessBody::CAP + @timeouts.accept
+      closed_at = nil
+      loop do
+        now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        facts = late_facts
+        done = facts.fetch("body.calls", "").split(",").include?("close") || facts["body.exhausted"] == "true"
+        closed_at ||= now if done
+        return if done && (!finished || facts["response_finished.calls"] == "2")
+        return if now > deadline || (closed_at && now > closed_at + @timeouts.quiet + 0.5)
+
+        sleep 0.01
+      end
+    end
+
+    # The facts reported late since the previous scenario, the last report
+    # of each winning.
+    def late_facts
+      data = File.binread(@server.observation_log).byteslice(@offset..).to_s
+      lines = data.byteslice(0, (data.rindex("\n") || -1) + 1).lines(chomp: true)
+      lines.each_with_object({}) do |line, facts|
+        record = JSON.parse(line)
+        facts.merge!(record.fetch("facts").transform_values { |hex| Bytes.unhex(hex) }) if record.key?("late")
       end
     end
 

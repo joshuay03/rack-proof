@@ -10,7 +10,8 @@ module RackProof
   # returns (nil means its default body), and +reads_body+ says whether it
   # reads the request body before answering.
   # +body_kind+ is "array" (the default), "enumerable", "each_and_call",
-  # "streaming", "to_path", "hijack_full" or "hijack_partial";
+  # "streaming", "to_path", "hijack_full", "hijack_partial" or "endless" (an
+  # Enumerable Body that keeps yielding, for a client that goes away);
   # +response_finished+ makes the application append callables to
   # rack.response_finished; +raise_error+ makes it raise RuntimeError;
   # +write_errors+ exercises puts/write/flush on rack.errors; +input_mode+
@@ -58,16 +59,19 @@ module RackProof
   # used only to notice when the specification changes its mind.
   # +half_close+ makes the client shut down its sending side after the last
   # step, as a client does when it has nothing more to send.
-  Scenario = Data.define(:id, :input, :splits, :description, :expect, :steps, :respond, :half_close) do
+  # +abort_after+, when set, makes the client reset the connection once it
+  # has sent everything and received at least that many octets (0: at once),
+  # as a client does that goes away in the middle of an exchange.
+  Scenario = Data.define(:id, :input, :splits, :description, :expect, :steps, :respond, :half_close, :abort_after) do
     def initialize(id:, input: nil, splits: [], description: nil, expect: nil, steps: nil, respond: nil,
-                   half_close: false)
+                   half_close: false, abort_after: nil)
       steps = steps&.map do |s|
         s.is_a?(Step) ? s : Step.new(parts: s.fetch(:parts), wait_for_response: s.fetch(:wait_for_response, false), stop_on_final: s.fetch(:stop_on_final, false))
       end
       input = steps ? steps.map(&:octets).join.b : input.b
       splits = steps ? [] : splits.map(&:to_i).select { |i| i.positive? && i < input.bytesize }.uniq.sort
       super(id: id, input: input, splits: splits, description: description, expect: expect, steps: steps,
-            respond: respond, half_close: half_close)
+            respond: respond, half_close: half_close, abort_after: abort_after&.to_i)
     end
 
     # The fragments written to the socket, in order, when there are no steps.
@@ -90,14 +94,15 @@ module RackProof
     # escape CRLF as \r\n), "input_hex" for octets that are not valid UTF-8,
     # or "steps": [{"send" | "send_hex", "wait_for_response", "parts":
     # [{"send" | "send_hex", "pause_ms"}]}]. "respond" is {"status",
-    # "headers": [[name, value]], "body", "reads_body"}.
+    # "headers": [[name, value]], "body", "reads_body"}. "half_close" and
+    # "abort_after" say how the client leaves (see Scenario).
     def self.load_file(path)
       data = JSON.parse(File.read(path, encoding: "UTF-8"))
       data.fetch("scenarios").map do |s|
         new(id: s.fetch("id"), input: s.key?("steps") ? nil : octets(s), splits: s.fetch("splits", []),
             steps: s["steps"]&.map { |step| step_from(step) }, respond: responses_from(s["respond"]),
             description: s["description"], expect: s["expect"]&.to_sym,
-            half_close: s.fetch("half_close", false))
+            half_close: s.fetch("half_close", false), abort_after: s["abort_after"])
       end
     end
 
