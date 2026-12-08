@@ -28,6 +28,9 @@ open RackProof RackProof.HTTP
 it takes over the connection instead (Hijacking). -/
 inductive BodyKind where
   | array | enumerable | eachAndCall | streaming | toPath | hijackFull | hijackPartial
+  /-- An Enumerable Body that goes on yielding for longer than a client that
+  abandons the response waits. -/
+  | endless
   deriving DecidableEq
 
 /-- How the probe application exercises `rack.input` (Rack SPEC, The Input Stream). -/
@@ -61,6 +64,19 @@ structure ResponseSpec where
   protocol : Option Bytes := none
   /-- The length of the body the application returns, when given. -/
   bodyLength : Option Nat := none
+
+/-- A field the application returns that cannot be written as a field line:
+its name is not a token, or its value contains CR, LF or NUL. -/
+def invalidField (f : Bytes × Bytes) : Bool :=
+  f.1.isEmpty || !f.1.all isTchar || f.2.any fun b => b == 13 || b == 10 || b == 0
+
+/-- The fields of the application's response that cannot be written. -/
+def ResponseSpec.invalidFields (spec : ResponseSpec) : List (Bytes × Bytes) :=
+  spec.headers.filter invalidField
+
+/-- The application's status is not a three-digit status code of at least 100. -/
+def ResponseSpec.invalidStatus (spec : ResponseSpec) : Bool :=
+  spec.status < 100 || spec.status > 999
 
 /-- Whether the body is an Array, whose size is known before the head is
 sent. -/
@@ -97,7 +113,9 @@ def responseFor (spec : ResponseSpec) (req : Request) (after : After) : Response
   let isHead := req.line.method = ascii "HEAD"
   let is10 := req.line.minor = 48
   let tunnel := req.line.method = ascii "CONNECT" ∧ 200 ≤ spec.status ∧ spec.status < 300
-  let kept := spec.headers.filter fun (n, _) => ¬ removable spec n
+  -- A field that cannot be written is not expected: a server leaves it out
+  -- or replaces its offending octets.
+  let kept := spec.headers.filter fun f => ¬ removable spec f.1 ∧ ¬ invalidField f
   let joinable := ((kept.map (·.1)).eraseDups).filter fun n =>
     n ≠ ascii "set-cookie" ∧ (kept.filter (·.1 = n)).length > 1
   let hints := spec.earlyHints.map fun hs => hs.filter fun (n, _) => ¬ (ascii "rack.").isPrefixOf n
@@ -175,9 +193,21 @@ def bodyFacts (spec : ResponseSpec) : List EnvExpect :=
         Req.streamingBodyStream, .optional, none⟩]
    | .toPath =>
      [closed, ⟨"body.calls", [], Req.bodyToPath, .required, some "close"⟩, notAfterClose]
+   | .endless =>
+     -- The client leaves while the body is still yielding: the server must
+     -- not run it to its end, and must still close it.
+     [closed, calls Req.bodyEachOnce "\\Aeach(?:,close)+\\z", notAfterClose,
+      ⟨"body.exhausted", [[ascii "false"]], Req.secClientAbortStopsBody, .required, none⟩]
    | _ => []) ++
   (if spec.responseFinished then
-     if spec.raiseError then
+     if spec.bodyKind = .endless then
+       -- The response was not sent in full: the error may be nil or an exception.
+       [⟨"response_finished.calls", [[ascii "2"]], Req.responseFinished, .optional, none⟩,
+        ⟨"response_finished.args", [[ascii "4,4"]], Req.responseFinished, .optional, none⟩,
+        ⟨"response_finished.error", [[ascii "nil,nil"], [ascii "exception,exception"]], Req.responseFinished,
+          .optional, none⟩,
+        ⟨"response_finished.order", [[ascii "second,first"]], Req.responseFinishedOrder, .optional, none⟩]
+     else if spec.raiseError then
        [⟨"response_finished.calls", [[ascii "2"]], Req.responseFinishedError, .optional, none⟩,
         ⟨"response_finished.args", [[ascii "4,4"]], Req.responseFinishedError, .optional, none⟩,
         ⟨"response_finished.error", [[ascii "exception,exception"]], Req.responseFinishedError, .optional, none⟩,
@@ -256,6 +286,40 @@ theorem lengthMismatched_connect (spec : ResponseSpec) (r : Request) (n : Nat) (
   · simp [h]
   · rfl
 
+/-- The delivery `a` answered by the server with a 5xx of its own, because
+the application's response cannot be written; `r` is the requirement that
+forbids writing it. Whether the server counts this as an error of the
+application's is left open, so no error argument is expected of
+`rack.response_finished`. -/
+def refusedResponse (r : Requirement) (a : Accept) : Accept :=
+  { a with
+    response := { a.response with
+      status := 500
+      content := .serverError
+      contentRequirement := r
+      headers := []
+      joinableHeaders := []
+      multiHeaderRequirement := none
+      earlyHints := []
+      earlyHintsRequirement := none
+      forbidden := []
+      lengthOfApplicationBody := none }
+    responseRequirement := r
+    facts := a.facts.filter (·.key ≠ "response_finished.error") }
+
+/-- What a server may do with a response of the application's that cannot be
+written. An invalid status is answered with a 5xx; an invalid field is
+answered with a 5xx, or the response is delivered without the field as given
+(`responseFor` does not expect it, and `judgeWritten` checks that nothing of
+it reached the client). -/
+def writable (spec : ResponseSpec) (r : Request) (n : Nat) (a : Accept) : Outcome :=
+  if spec.raiseError then .accept r n a
+  else if spec.invalidStatus then .accept r n (refusedResponse Req.secResponseStatusInvalid a)
+  else if spec.invalidFields ≠ [] then
+    .choice Req.secResponseFieldInjection "the application returns a field that cannot be written as a field line"
+      [.accept r n (refusedResponse Req.secResponseFieldInjection a), .accept r n a]
+  else .accept r n a
+
 /-- Fill in the response every delivery must produce. An application that does
 not read the body observes none. -/
 def respond (spec : ResponseSpec) : Outcome → Outcome
@@ -332,8 +396,8 @@ def respond (spec : ResponseSpec) : Outcome → Outcome
            .discouraged Req.protocolUpgrade "answering with the application's status instead of switching"
              (.accept r n { base with facts := base.facts ++ [fact "protocol" "offered" Req.protocolUpgrade] }),
            .accept r n { base with facts := base.facts ++ [fact "protocol" "not-offered" Req.protocolUpgrade] }]
-      else .accept r n base
-    | _, _ => .accept r n base
+      else writable spec r n base
+    | _, _ => writable spec r n base
   | .choice r d alts => .choice r d (alts.attach.map fun ⟨o, _⟩ => respond spec o)
   | .discouraged r d o => .discouraged r d (respond spec o)
   | o => o
@@ -433,6 +497,16 @@ def mapAccepts (f : Accept → Accept) : Outcome → Outcome
   | .discouraged q d o => .discouraged q d (mapAccepts f o)
   | o => o
 
+/-- The client abandons the response to an endless body while the body is
+still yielding: nothing about the response's completion is checked, and
+nothing follows on the connection. -/
+def abandon (spec : ResponseSpec) : Outcome → Outcome :=
+  if spec.bodyKind = .endless then
+    mapAccepts fun a => { a with
+      response := { a.response with content := .abandoned, contentRequirement := Req.secClientAbortStopsBody }
+      after := .stop Req.secClientAbortStopsBody }
+  else id
+
 /-- Fields a 304 must repeat from the 200 to the same request (RFC 9110
 §15.4.5), and Date (RFC 9110 §6.6.1). -/
 def validatorFields : List Bytes :=
@@ -488,11 +562,11 @@ def judgeConnectionFuel (specs : List ResponseSpec) (index : Nat) (label : Optio
   | 0, bs =>
     let spec := specs.headD {}
     .node (indexed index (partialContent spec oks (notModified spec oks (sameFields gets (noCarryover earlier
-      (labelled label (respond spec (judgeHere bs)))))))) []
+      (labelled label (abandon spec (respond spec (judgeHere bs))))))))) []
   | fuel + 1, bs =>
     let spec := specs.headD {}
     let first := indexed index (partialContent spec oks (notModified spec oks (sameFields gets (noCarryover earlier
-      (ordered later (labelled label (respond spec (judgeHere bs))))))))
+      (ordered later (labelled label (abandon spec (respond spec (judgeHere bs)))))))))
     let offsets := (nextOffsets first).eraseDups.filter fun k => 0 < k ∧ k ≤ bs.length
     let unread := if spec.readsBody then [] else offsetsAfterBodies first
     let seen := (earlier ++ deliveredKeys first).eraseDups
@@ -537,6 +611,12 @@ def afterRules : AfterRules := {}
 answered by a close, and a close loses no response to a reset. -/
 def clientCloseRule : Requirement := Req.clientCloseHonored
 def resetRule : Requirement := Req.lingeringClose
+
+/-- A rule about several connections open at once: each is judged as if it
+were alone, and none may show anything of another. The harness reports under
+it what one connection's client or application invocations hold of another
+connection's request. -/
+def isolationRule : Requirement := Req.secConnectionIsolation
 
 /-- The outcome tree for a connection carrying `bs`. -/
 def judgeConnection (specs : List ResponseSpec) (bs : Bytes) : Conn :=

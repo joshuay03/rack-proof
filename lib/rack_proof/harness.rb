@@ -65,6 +65,8 @@ module RackProof
     end
 
     def run_one(scenario)
+      return run_concurrent(scenario) if scenario.concurrent?
+
       verdict = @oracle.judge(scenario.input, respond: scenario.respond)
       if verdict.unsupported?
         return Result.new(scenario: scenario, verdict: verdict, status: :unsupported,
@@ -75,7 +77,8 @@ module RackProof
       plan = scenario.steps || [Step.new(parts: scenario.chunks.map { |c| [c, @gap] }, wait_for_response: false)]
       exchange = Client.exchange(@server.host, @server.port, plan, expect: expectation(verdict, scenario.input),
                                  timeout: timeout_for(verdict), quiet: @timeouts.quiet,
-                                 half_close: scenario.half_close)
+                                 half_close: scenario.half_close, abort_after: scenario.abort_after)
+      await_body_settled(scenario.respond) if exchange.aborted
       records = drain_observations
       checker = Checker.new(method(:mandatory?), input: scenario.input, respond: scenario.respond,
                             judge_response: @oracle.method(:check_response))
@@ -91,7 +94,96 @@ module RackProof
       @server.respond_with(nil)
     end
 
-        private
+    # The environment key of the request header field that says which
+    # connection of a scenario with several a request was sent on.
+    CONNECTION_KEY = "HTTP_X_RACK_PROOF_CONNECTION"
+
+    # The connection each record belongs to: the one whose token its
+    # connection field carries. A record that names no connection is given to
+    # the first, which then has an invocation nothing accounts for.
+    def self.attribute(records, tokens)
+      shares = tokens.map { [] }
+      records.each do |record|
+        named = JSON.parse(record).dig("env", CONNECTION_KEY)
+        shares[tokens.index(named && Bytes.unhex(named)) || 0] << record
+      end
+      shares
+    end
+
+    # Where a connection saw what belongs to another: for each connection,
+    # [what holds it, the other connection's index] for every other
+    # connection's token found in the octets it received or in the records of
+    # its own requests. A token counts written out or in hexadecimal, as the
+    # probe application reports values.
+    def self.cross_talk(tokens, raws, shares)
+      tokens.each_index.map do |i|
+        held = { "the octets it received" => raws[i].b,
+                 "what the application observed for it" => shares[i].join("\n").b }
+        held.flat_map do |what, octets|
+          tokens.each_index.reject { |j| j == i }
+                .select { |j| octets.include?(tokens[j].b) || octets.include?(Bytes.hex(tokens[j]).b) }
+                .map { |j| [what, j] }
+        end
+      end
+    end
+
+    private
+
+    # A scenario with several connections open at once. Each is judged as if
+    # it were alone, since what a connection carries decides what is
+    # permitted on it; what one connection shows of another is reported under
+    # the requirement the oracle names for it.
+    def run_concurrent(scenario)
+      inputs = scenario.inputs
+      verdicts = inputs.map { |input| @oracle.judge(input, respond: scenario.respond) }
+      if verdicts.any?(&:unsupported?)
+        return Result.new(scenario: scenario, verdict: verdicts.find(&:unsupported?), status: :unsupported,
+                          failures: [], recommendations: [])
+      end
+
+      @server.respond_with(scenario.respond)
+      bounds = [0, *scenario.splits, scenario.input.bytesize]
+      exchanges = inputs.zip(verdicts).map do |input, verdict|
+        # Every connection is split where the scenario says, as far as its
+        # own input reaches.
+        cuts = bounds.map { |b| [b, input.bytesize].min }.uniq
+        parts = cuts.each_cons(2).map { |a, b| [input.byteslice(a, b - a), @gap] }
+        Thread.new do
+          Client.exchange(@server.host, @server.port, [Step.new(parts: parts, wait_for_response: false)],
+                          expect: expectation(verdict, input), timeout: timeout_for(verdict), quiet: @timeouts.quiet)
+        end
+      end.map(&:value)
+      tokens = scenario.tokens
+      shares = Harness.attribute(drain_observations, tokens)
+      findings = []
+      unsupported = false
+      inputs.each_index do |i|
+        checker = Checker.new(method(:mandatory?), input: inputs[i], respond: scenario.respond,
+                              judge_response: @oracle.method(:check_response))
+        found, unknown = checker.check(verdicts[i], exchanges[i], shares[i])
+        unsupported ||= unknown
+        findings.concat(found.map { |f| f.with(message: "connection #{i + 1} of #{inputs.length}: #{f.message}") })
+      end
+      if unsupported
+        return Result.new(scenario: scenario, verdict: verdicts.first, status: :unsupported, failures: [],
+                          recommendations: [])
+      end
+
+      isolation = verdicts.first.raw.fetch("isolation")
+      Harness.cross_talk(tokens, exchanges.map(&:raw), shares).each_with_index do |seen, i|
+        seen.each do |what, j|
+          findings << Finding.new(requirement: isolation,
+                                  message: "connection #{i + 1} of #{inputs.length}: #{what} " \
+                                           "#{what.start_with?("what") ? "holds" : "hold"} what connection #{j + 1} sent",
+                                  expected: "nothing of another connection", observed: "\"#{tokens[j]}\"")
+        end
+      end
+      failures, recommendations = findings.partition { |f| mandatory?(f.requirement) }
+      Result.new(scenario: scenario, verdict: verdicts.first, status: failures.empty? ? :pass : :fail,
+                 failures: failures, recommendations: recommendations)
+    ensure
+      @server.respond_with(nil)
+    end
 
     def mandatory?(requirement_id)
       @oracle.requirements.fetch(requirement_id).level == :must
@@ -139,6 +231,41 @@ module RackProof
         rest.map { |count, heads, close| [count + 1, [head, *heads], close] }
       else
         [[0, [], false]]
+      end
+    end
+
+    # After the client has reset the connection, the server is still finding
+    # out. Wait until the application's body reports that the server closed
+    # it (and, where the application asked, that rack.response_finished ran),
+    # or that the body ran to its end, so that what the server did with it
+    # belongs to this scenario. A body that reports nothing is not waited for.
+    def await_body_settled(respond)
+      responses = Array(respond)
+      return unless responses.any? { |r| r.body_kind != "array" && !r.body_kind.start_with?("hijack") }
+
+      finished = responses.any?(&:response_finished)
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + ProbeApp::EndlessBody::CAP + @timeouts.accept
+      closed_at = nil
+      loop do
+        now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        facts = late_facts
+        done = facts.fetch("body.calls", "").split(",").include?("close") || facts["body.exhausted"] == "true"
+        closed_at ||= now if done
+        return if done && (!finished || facts["response_finished.calls"] == "2")
+        return if now > deadline || (closed_at && now > closed_at + @timeouts.quiet + 0.5)
+
+        sleep 0.01
+      end
+    end
+
+    # The facts reported late since the previous scenario, the last report
+    # of each winning.
+    def late_facts
+      data = File.binread(@server.observation_log).byteslice(@offset..).to_s
+      lines = data.byteslice(0, (data.rindex("\n") || -1) + 1).lines(chomp: true)
+      lines.each_with_object({}) do |line, facts|
+        record = JSON.parse(line)
+        facts.merge!(record.fetch("facts").transform_values { |hex| Bytes.unhex(hex) }) if record.key?("late")
       end
     end
 

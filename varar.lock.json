@@ -1013,7 +1013,7 @@
       ]
     },
     "docs/proofs.md": {
-      "sourceHash": "fnv1a:0e44f62d",
+      "sourceHash": "fnv1a:460763ef",
       "examples": [
         {
           "name": "The Lean theorem \"RackProof.HTTP.scan_sound\" is machine-checked",
@@ -1410,6 +1410,22 @@
         {
           "name": "The Lean theorem \"RackProof.Rack.judgeConnection_strict_progress\" is machine-checked",
           "line": 359
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.expectations_trailers_not_merged\" is machine-checked",
+          "line": 367
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.expectations_env_values_trailer_independent\" is machine-checked",
+          "line": 371
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.judge_trailers_not_merged\" is machine-checked",
+          "line": 375
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.judgeConnection_crossRequest\" is machine-checked",
+          "line": 387
         }
       ]
     },
@@ -1646,7 +1662,7 @@
       ]
     },
     "docs/security.md": {
-      "sourceHash": "fnv1a:3076489d",
+      "sourceHash": "fnv1a:e0b6dc1d",
       "examples": [
         {
           "name": "A message whose first line is not a request line, even under the lenient whitespace parsing RFC 9112 permits, must not be delivered to the application",
@@ -1711,6 +1727,22 @@
         {
           "name": "When the content-length the application returns is not the length of the body it returns, the server must not leave the client to misframe what follows on the connection. It answers with a 5xx of its own, corrects the framing and sends the whole body, sends exactly the declared number of octets of a longer body and nothing beyond them, or sends fewer octets than declared and then closes the connection, leaving the response incomplete",
           "line": 67
+        },
+        {
+          "name": "A response field the application returns whose name is not a token, or whose value contains CR, LF or NUL, must not reach the client as given. The server answers with a 5xx status, leaves the field out, or replaces the offending octets, and never writes a field line that the application's value smuggled in",
+          "line": 71
+        },
+        {
+          "name": "A status the application returns that is not a three-digit status code of at least 100 must not be written as a status line. The server answers with a 5xx status instead",
+          "line": 75
+        },
+        {
+          "name": "When the client goes away before a response is complete, the server stops consuming the application's body rather than run it to its end for nobody, and still closes the body and runs the `rack.response_finished` callables",
+          "line": 79
+        },
+        {
+          "name": "What a server delivers to the application and writes to a client on one connection is that connection's alone. While other connections are open, no request, environment value, request body or response octet of one connection may reach the application or the client of another",
+          "line": 83
         }
       ]
     }

@@ -67,9 +67,10 @@ module RackProof
     end
 
     # What the response to a delivered request must look like. +content+ is
-    # :none, :application, :tunnel, :verbatim, :server_error or :cut_short
+    # :none, :application, :tunnel, :verbatim, :server_error, :cut_short
     # (the application's body, shorter than the Content-Length it declared:
-    # the response stays incomplete). +content_prefix+, when set, is how many
+    # the response stays incomplete) or :abandoned (the client goes away
+    # before the response ends). +content_prefix+, when set, is how many
     # leading octets of the application's body the content is.
     ResponseExpectation = Data.define(:status, :content, :content_requirement, :headers, :headers_requirement,
                                       :joinable_headers, :multi_header_requirement,

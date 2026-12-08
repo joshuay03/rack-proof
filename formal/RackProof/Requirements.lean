@@ -796,6 +796,32 @@ def secResponseLengthMismatch : Requirement :=
       [Quote.mk "RFC 9112" "6.3" "If a valid Content-Length header field is present without Transfer-Encoding, its decimal value defines the expected message body length in octets. If the sender closes the connection or the recipient times out before the indicated number of octets are received, the recipient MUST consider the message to be incomplete and close the connection."],
     text := "When the content-length the application returns is not the length of the body it returns, the server must not leave the client to misframe what follows on the connection. It answers with a 5xx of its own, corrects the framing and sends the whole body, sends exactly the declared number of octets of a longer body and nothing beyond them, or sends fewer octets than declared and then closes the connection, leaving the response incomplete." }
 
+def secResponseFieldInjection : Requirement :=
+  { id := "SEC-RESPONSE-FIELD-INJECTION", category := .security, level := .must, policy := some "18",
+    quotes :=
+      [Quote.mk "RFC 9110" "5.5" "Field values containing CR, LF, or NUL characters are invalid and dangerous, due to the varying ways that implementations might parse and interpret those characters; a recipient of CR, LF, or NUL within a field value MUST either reject the message or replace each of those characters with SP before further processing or forwarding of that message.",
+       Quote.mk "RFC 9110" "2.2" "A sender MUST NOT generate protocol elements that do not match the grammar defined by the corresponding ABNF rules."],
+    text := "A response field the application returns whose name is not a token, or whose value contains CR, LF or NUL, must not reach the client as given. The server answers with a 5xx status, leaves the field out, or replaces the offending octets, and never writes a field line that the application's value smuggled in." }
+
+def secResponseStatusInvalid : Requirement :=
+  { id := "SEC-RESPONSE-STATUS-INVALID", category := .security, level := .must, policy := some "19",
+    quotes :=
+      [Quote.mk "RFC 9110" "2.2" "A sender MUST NOT generate protocol elements that do not match the grammar defined by the corresponding ABNF rules."],
+    text := "A status the application returns that is not a three-digit status code of at least 100 must not be written as a status line. The server answers with a 5xx status instead." }
+
+def secClientAbortStopsBody : Requirement :=
+  { id := "SEC-CLIENT-ABORT-STOPS-BODY", category := .security, level := .must, policy := some "17",
+    quotes :=
+      [Quote.mk "Rack SPEC" "The Body" "Then, if the Body responds to close, it must be called to release any resources associated with the generation of the body.",
+       Quote.mk "RFC 9112" "9.5" "A client, server, or proxy MAY close the transport connection at any time."],
+    text := "When the client goes away before a response is complete, the server stops consuming the application's body rather than run it to its end for nobody, and still closes the body and runs the rack.response_finished callables." }
+
+def secConnectionIsolation : Requirement :=
+  { id := "SEC-CONNECTION-ISOLATION", category := .security, level := .must, policy := some "16",
+    quotes :=
+      [Quote.mk "RFC 9110" "3.3" "HTTP is defined as a stateless protocol, meaning that each request message's semantics can be understood in isolation, and that the relationship between connections and messages on them has no impact on the interpretation of those messages."],
+    text := "What a server delivers to the application and writes to a client on one connection is that connection's alone. While other connections are open, no request, environment value, request body or response octet of one connection may reach the application or the client of another." }
+
 def malformedClose : Requirement :=
   { id := "HTTP-MALFORMED-CLOSE", category := .http, level := .should,
     quotes :=
@@ -1745,7 +1771,11 @@ def all : List Requirement :=
    secMethodContent,
    secTrailerForbidden,
    secOversizedRequest,
-   secResponseLengthMismatch]
+   secResponseLengthMismatch,
+   secResponseFieldInjection,
+   secResponseStatusInvalid,
+   secClientAbortStopsBody,
+   secConnectionIsolation]
 
 end Req
 

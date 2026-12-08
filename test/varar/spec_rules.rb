@@ -54,6 +54,8 @@ module SpecRules
     when /\AThe application declares a content-length of (\d+) and returns (\d+) octets\.\z/
       RackProof::Response.new(status: 200, headers: [%w[content-type text/plain], ["content-length", Regexp.last_match(1)]],
                               body: "x" * Regexp.last_match(2).to_i)
+    when /\AThe application returns a field whose value contains a line break\.\z/
+      RackProof::Response.new(status: 200, headers: [%w[content-type text/plain], ["x-test", "a\r\nx-injected: 1"]], body: "ok")
     else raise "unknown response spec: #{spec}"
     end
   end

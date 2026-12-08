@@ -185,6 +185,9 @@ inductive Content where
   a longer one. The response stays incomplete, and the server closes the
   connection. -/
   | cutShort
+  /-- The client abandons the response before it ends, so nothing about its
+  completion or framing is checked: only what the application observes. -/
+  | abandoned
 
 /-- What the response to a delivered request must look like. Filled in by
 `RackProof.Rack.respond` from the response the application returns. -/
