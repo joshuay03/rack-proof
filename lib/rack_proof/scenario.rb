@@ -10,8 +10,10 @@ module RackProof
   # returns (nil means its default body), and +reads_body+ says whether it
   # reads the request body before answering.
   # +body_kind+ is "array" (the default), "enumerable", "each_and_call",
-  # "streaming", "to_path", "hijack_full", "hijack_partial" or "endless" (an
-  # Enumerable Body that keeps yielding, for a client that goes away);
+  # "streaming", "to_path", "hijack_full", "hijack_partial", "each_raises"
+  # or "call_raises" (an Enumerable or Streaming Body that produces its
+  # content and then raises), or "endless" (an Enumerable Body that keeps
+  # yielding, for a client that goes away);
   # +response_finished+ makes the application append callables to
   # rack.response_finished; +raise_error+ makes it raise RuntimeError;
   # +write_errors+ exercises puts/write/flush on rack.errors; +input_mode+

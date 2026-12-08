@@ -2609,6 +2609,25 @@ theorem nextOffsets_eq_nil_of_terminal :
     exact nextOffsets_eq_nil_of_terminal (h o ho)
 termination_by o => o
 
+/-- A body that raises after the head never lets the connection continue
+where it could not before. -/
+theorem afterHead_after_not_next (base : Accept) (h : ∀ k, base.after ≠ .next k) :
+    ∀ k, (afterHead base).after ≠ .next k := by
+  intro k
+  unfold afterHead
+  split
+  · dsimp only; split <;> simp
+  · exact h k
+
+/-- A body that raises after the head leaves a connection that must stop as
+it is. -/
+theorem afterHead_after_stop (base : Accept) (q : Requirement) (h : base.after = .stop q) :
+    (afterHead base).after = .stop q := by
+  unfold afterHead
+  split
+  · dsimp only; rw [h]
+  · exact h
+
 /-- `writable` keeps what follows on the connection: every alternative it
 offers has the delivery's own `after`. -/
 theorem writable_allAfter (P : After → Prop) (spec : ResponseSpec) (r : Request) (n : Nat) (a : Accept)
@@ -2641,6 +2660,22 @@ theorem respond_connect_no_continuation (spec : ResponseSpec) (r : Request) (n :
     rw [lengthMismatched_connect _ _ _ _ hconn]
     dsimp only
     split
+    · split
+      · simp only [Outcome.AllAfter]; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
+      · simp only [Outcome.AllAfter]; intro o ho; simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+        rcases ho with rfl | rfl
+        · simp only [Outcome.AllAfter]
+          apply afterHead_after_not_next
+          intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
+        · simp only [Outcome.AllAfter]; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
+    · split
+      · simp only [Outcome.AllAfter]; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
+      · simp only [Outcome.AllAfter]; intro o ho; simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+        rcases ho with rfl | rfl
+        · simp only [Outcome.AllAfter]
+          apply afterHead_after_not_next
+          intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
+        · simp only [Outcome.AllAfter]; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
     · simp only [Outcome.AllAfter]; intro o ho; simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
       rcases ho with rfl | rfl
       · simp only [Outcome.AllAfter]; intro k; simp
@@ -2670,6 +2705,20 @@ theorem respond_connect_2xx_tunnel (spec : ResponseSpec) (r : Request) (n : Nat)
   rw [lengthMismatched_connect _ _ _ _ hconn]
   dsimp only
   split
+  · split
+    · simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
+    · simp only [Outcome.AllAfter]; intro o ho; simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+      rcases ho with rfl | rfl
+      · simp only [Outcome.AllAfter]
+        exact ⟨Req.connectResponse, afterHead_after_stop _ _ (by simp [hconn, h2xx.1, h2xx.2])⟩
+      · simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
+  · split
+    · simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
+    · simp only [Outcome.AllAfter]; intro o ho; simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+      rcases ho with rfl | rfl
+      · simp only [Outcome.AllAfter]
+        exact ⟨Req.connectResponse, afterHead_after_stop _ _ (by simp [hconn, h2xx.1, h2xx.2])⟩
+      · simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
   · simp only [Outcome.AllAfter]; intro o ho; simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
     rcases ho with rfl | rfl
     · simp only [Outcome.AllAfter]; exact ⟨_, rfl⟩

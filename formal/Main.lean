@@ -199,7 +199,7 @@ def specOne (r : Json) : Except String ResponseSpec := do
     match (r.getObjValAs? String "body_kind").toOption.getD "array" with
     | "enumerable" => .enumerable | "each_and_call" => .eachAndCall | "streaming" => .streaming
     | "to_path" => .toPath | "hijack_full" => .hijackFull | "hijack_partial" => .hijackPartial
-    | "endless" => .endless | _ => .array
+    | "each_raises" => .eachRaises | "call_raises" => .callRaises | "endless" => .endless | _ => .array
   let inputMode : InputMode :=
     match (r.getObjValAs? String "input_mode").toOption.getD "read" with
     | "read_length" => .readLength | "gets" => .gets | "each" => .each | "close" => .close | _ => .read

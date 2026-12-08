@@ -200,6 +200,8 @@ class ConformanceTest < Minitest::Test
     "own-trace-bad-type" => "HTTP-TRACE-LOOPBACK",
     "own-trace-leaks-credentials" => "HTTP-TRACE-LOOPBACK",
     "408-no-close" => "HTTP-RESPONSE-408-CLOSE",
+    "completes-failed-body" => "SEC-BODY-ERROR-NOT-COMPLETED",
+    "500-after-head" => "SEC-BODY-ERROR-NOT-COMPLETED",
     "short-body-keep-open" => "SEC-RESPONSE-LENGTH-MISMATCH",
     "long-body-overrun" => "SEC-RESPONSE-LENGTH-MISMATCH",
     "raw-response-fields" => "SEC-RESPONSE-FIELD-INJECTION",

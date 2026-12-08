@@ -1165,6 +1165,56 @@ class HarnessTest < Minitest::Test
     assert_includes check_written(incomplete_req, no_close_408, [], closed: true), "HTTP-RESPONSE-408-CLOSE"
   end
 
+  def test_a_response_whose_body_raised_must_not_be_completed
+    requirement = "SEC-BODY-ERROR-NOT-COMPLETED"
+    respond = RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "partial",
+                                      body_kind: "each_raises")
+    good = record(GOOD_ENV, facts: GOOD_FACTS.merge("body.calls" => "each,close"))
+    head = "HTTP/1.1 200 OK\r\ndate: #{Time.now.httpdate}\r\ncontent-type: text/plain\r\n"
+    chunked = "#{head}transfer-encoding: chunked\r\n\r\n"
+    failures = ->(raw, closed: true, records: [good]) { check_written(REQUEST, raw, records, closed: closed, respond: respond) }
+
+    # Left without its terminating chunk and closed: with all the content,
+    # with some of it, or with none.
+    assert_empty failures.call("#{chunked}7\r\npartial\r\n")
+    assert_empty failures.call("#{chunked}4\r\npart\r\n")
+    assert_empty failures.call(chunked)
+    # Before the head is sent, a 5xx of the server's own.
+    error = "HTTP/1.1 500 Internal Server Error\r\ndate: #{Time.now.httpdate}\r\ncontent-type: text/plain\r\n" \
+            "content-length: 6\r\n\r\nerror\n"
+    assert_empty failures.call(error, closed: false)
+
+    # Completed as though nothing had happened.
+    assert_includes failures.call("#{chunked}7\r\npartial\r\n0\r\n\r\n"), requirement
+    assert_includes failures.call("#{head}content-length: 7\r\n\r\npartial"), requirement
+    # A second response appended to the first.
+    assert_includes failures.call("#{chunked}7\r\npartial\r\n#{error}"), requirement
+    # Left open.
+    assert_includes failures.call("#{chunked}7\r\npartial\r\n", closed: false), requirement
+    # Something other than what the body produced.
+    assert_includes failures.call("#{chunked}5\r\nother\r\n"), requirement
+    # Another status.
+    assert_includes failures.call("#{chunked}7\r\npartial\r\n".sub("200 OK", "404 Not Found")), requirement
+    # Nothing at all.
+    assert_includes failures.call(""), requirement
+    # The body is closed all the same.
+    unclosed = record(GOOD_ENV, facts: GOOD_FACTS.merge("body.calls" => "each"))
+    assert_includes failures.call("#{chunked}7\r\npartial\r\n", records: [unclosed]), "RACK-BODY-CLOSED"
+  end
+
+  def test_a_close_delimited_response_whose_body_raised_is_its_start_and_a_close
+    respond = RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "partial",
+                                      body_kind: "call_raises")
+    good = record({ "REQUEST_METHOD" => "GET", "SCRIPT_NAME" => "", "PATH_INFO" => "/p", "QUERY_STRING" => "q",
+                    "SERVER_PROTOCOL" => "HTTP/1.0" }, facts: GOOD_FACTS.merge("body.calls" => "call,close"))
+    request = "GET /p?q HTTP/1.0\n\n"
+    head = "HTTP/1.1 200 OK\r\ndate: #{Time.now.httpdate}\r\ncontent-type: text/plain\r\nconnection: close\r\n\r\n"
+
+    assert_empty check_written(request, "#{head}partial", [good], respond: respond)
+    appended = "#{head}partialHTTP/1.1 500 Internal Server Error\r\ncontent-length: 0\r\n\r\n"
+    assert_includes check_written(request, appended, [good], respond: respond), "SEC-BODY-ERROR-NOT-COMPLETED"
+  end
+
   # A field the application returns that cannot be written: a 5xx, or the
   # response without it, but never the field as given.
   def test_an_unwritable_response_field_is_refused_left_out_or_cleaned
