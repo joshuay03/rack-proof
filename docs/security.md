@@ -61,3 +61,7 @@ A chunked request whose trailer section contains a forbidden framing, routing, a
 ## SEC-OVERSIZED-REQUEST
 
 A request exceeding the security policy's size limits (request line over 8000 octets, method over 64 octets, field name over 256 octets, field line over 8000 octets, more than 100 field lines, field section over 16000 octets, or chunk extensions over 4096 octets) must be rejected rather than delivered to the application.
+
+## SEC-STREAMING-NOT-BUFFERED
+
+Output the application has produced in answer to an HTTP/1.1 request must reach the client without waiting for output the application has yet to produce: each part an Enumerable Body yields, each write to a Streaming Body's stream once the application has flushed it, and each call to `rack.early_hints`.

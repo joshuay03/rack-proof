@@ -603,4 +603,61 @@ class OracleTest < Minitest::Test
     assert_equal "HTTP-RESPONSE-206-FIELDS", same.fetch("requirement")
     assert_equal %w[cache-control content-location date etag expires vary], same.fetch("fields").sort
   end
+
+  # A gated body must report that its wait was released, where the response
+  # has content for an HTTP/1.1 client to receive.
+  def test_gated_bodies_require_the_gate_to_be_released
+    gate = lambda do |request, **respond|
+      verdict = oracle.judge(crlf(request), respond: RackProof::Response.new(**respond))
+      verdict.facts.select { |f| f.key.end_with?(".gate") }
+                   .map { |f| [f.key, f.values, f.requirement, f.presence] }
+    end
+    get = "GET / HTTP/1.1\nHost: a\n\n"
+    required = [["body.gate", ["released"], "SEC-STREAMING-NOT-BUFFERED", :required]]
+
+    assert_equal required, gate.call(get, body: "hello", body_kind: "gated")
+    assert_equal required, gate.call(get, body: "hello", body_kind: "gated_stream")
+    # The application's default body has content too.
+    assert_equal required, gate.call(get, body_kind: "gated")
+    assert_empty gate.call(get, body: "hello", body_kind: "enumerable")
+    # Nothing to receive: no content, or none for this request.
+    assert_empty gate.call(get, body: "", body_kind: "gated")
+    assert_empty gate.call(get, status: 204, body: "hello", body_kind: "gated")
+    assert_empty gate.call(get, status: 304, body: "hello", body_kind: "gated_stream")
+    assert_empty gate.call("HEAD / HTTP/1.1\nHost: a\n\n", body: "hello", body_kind: "gated")
+    # An HTTP/1.0 client may be sent a body collected whole.
+    assert_empty gate.call("GET / HTTP/1.0\n\n", body: "hello", body_kind: "gated")
+    assert_empty gate.call(get, body: "hello", body_kind: "gated", raise_error: true)
+  end
+
+  def test_gated_bodies_keep_the_rules_of_their_kind
+    get = crlf("GET / HTTP/1.1\nHost: a\n\n")
+    calls = lambda do |kind|
+      verdict = oracle.judge(get, respond: RackProof::Response.new(body: "hello", body_kind: kind))
+      [verdict.facts.reject { |f| f.key.end_with?(".gate") }.map { |f| [f.key, f.values, f.requirement] },
+       verdict.expected_response.content_requirement]
+    end
+
+    assert_equal calls.call("enumerable"), calls.call("gated")
+    assert_equal calls.call("streaming"), calls.call("gated_stream")
+  end
+
+  # A server need not offer rack.early_hints, so the fact may be absent; when
+  # the application did wait, the wait must have been released.
+  def test_gated_early_hints_must_be_released_when_offered
+    hints = [[["link", "</app.css>; rel=preload; as=style"]]]
+    gate = lambda do |request, **respond|
+      verdict = oracle.judge(crlf(request), respond: RackProof::Response.new(body: "ok", **respond))
+      verdict.facts.select { |f| f.key == "early_hints.gate" }.map { |f| [f.values, f.requirement, f.presence] }
+    end
+    get = "GET / HTTP/1.1\nHost: a\n\n"
+
+    assert_equal [[["released"], "SEC-STREAMING-NOT-BUFFERED", :optional]], gate.call(get, early_hints: hints, gate_hints: true)
+    assert_equal [[["released"], "SEC-STREAMING-NOT-BUFFERED", :optional]],
+                 gate.call("HEAD / HTTP/1.1\nHost: a\n\n", early_hints: hints, gate_hints: true)
+    assert_empty gate.call(get, early_hints: hints)
+    assert_empty gate.call(get, gate_hints: true)
+    # No 1xx response is sent to an HTTP/1.0 client.
+    assert_empty gate.call("GET / HTTP/1.0\n\n", early_hints: hints, gate_hints: true)
+  end
 end

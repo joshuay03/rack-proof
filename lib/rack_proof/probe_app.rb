@@ -85,6 +85,77 @@ module RackProof
       end
     end
 
+    # Where a gated response waits, with output produced and more to come,
+    # for the client to have received what was produced: the harness's
+    # client creates the file at +path+ when it has. A server that holds
+    # output back until there is more never lets the client see it, and the
+    # wait runs out.
+    class Gate
+      TIMEOUT = 1.0
+
+      def initialize(path, suffix = "")
+        @path = path && "#{path}#{suffix}"
+      end
+
+      # "released", "timeout", or "no-gate" when the harness named no file.
+      def wait
+        return "no-gate" unless @path
+
+        deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + TIMEOUT
+        until File.exist?(@path)
+          return "timeout" if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+
+          sleep 0.005
+        end
+        "released"
+      end
+    end
+
+    # An Enumerable Body that yields the first half of its content, waits at
+    # the gate, and yields the rest.
+    class GatedBody < RecordingBody
+      def initialize(content, late, gate)
+        super(content, late)
+        @gate = gate
+      end
+
+      def each
+        record("each")
+        half = (@content.bytesize + 1) / 2
+        return if half.zero?
+
+        yield @content.byteslice(0, half)
+        @late.call("body.gate" => @gate.wait)
+        yield @content.byteslice(half..) unless @content.byteslice(half..).empty?
+      end
+    end
+
+    # A Streaming Body that writes the first half of its content and
+    # flushes, waits at the gate, and writes the rest. The stream is to
+    # behave like an IO, and what is written to an IO may sit in a buffer
+    # until it is flushed: flushing is the application's part.
+    class GatedStreamBody < RecordingBody
+      def initialize(content, late, gate)
+        super(content, late)
+        @gate = gate
+      end
+
+      def call(*args)
+        record("call")
+        stream = args.first
+        @late.call("call.args" => args.length.to_s,
+                   "stream.responds" => STREAM_METHODS.select { |m| stream.respond_to?(m) }.join(","))
+        half = (@content.bytesize + 1) / 2
+        unless half.zero?
+          stream.write(@content.byteslice(0, half))
+          stream.flush
+          @late.call("body.gate" => @gate.wait)
+          stream << @content.byteslice(half..) unless @content.byteslice(half..).empty?
+        end
+        stream.close
+      end
+    end
+
     # A body responding to each, close, and to_path (pointing to a real file
     # with the response content). The server may read via to_path or each,
     # and must still call close.
@@ -191,6 +262,9 @@ module RackProof
           end
           env["rack.early_hints"].call(hint_headers)
         end
+        # The hints have been handed to the server: wait for the client to
+        # have them before producing the response.
+        late.call("early_hints.gate" => Gate.new(directive["gate"], ".hints").wait) if directive["gate_hints"] && !hints.empty?
       end
       headers = {}
       directive.fetch("headers").each do |name, value|
@@ -224,6 +298,8 @@ module RackProof
              when "each_and_call" then EachAndCallBody.new(content, late)
              when "streaming" then StreamingBody.new(content, late)
              when "to_path" then ToPathBody.new(content, late)
+             when "gated" then GatedBody.new(content, late, Gate.new(directive["gate"]))
+             when "gated_stream" then GatedStreamBody.new(content, late, Gate.new(directive["gate"]))
              else content.empty? ? [] : [content]
              end
       [status, headers, body]

@@ -28,6 +28,12 @@ open RackProof RackProof.HTTP
 it takes over the connection instead (Hijacking). -/
 inductive BodyKind where
   | array | enumerable | eachAndCall | streaming | toPath | hijackFull | hijackPartial
+  /-- An Enumerable Body that yields part of its content, waits until the
+  client has received it (or a time limit passes), and yields the rest. -/
+  | gated
+  /-- A Streaming Body that writes and flushes part of its content, waits
+  likewise, and writes the rest. -/
+  | gatedStream
   deriving DecidableEq
 
 /-- How the probe application exercises `rack.input` (Rack SPEC, The Input Stream). -/
@@ -61,6 +67,9 @@ structure ResponseSpec where
   protocol : Option Bytes := none
   /-- The length of the body the application returns, when given. -/
   bodyLength : Option Nat := none
+  /-- After its calls to `rack.early_hints` the application waits, before it
+  returns, until the client has received a 103 (or a time limit passes). -/
+  gateHints : Bool := false
 
 /-- Whether the body is an Array, whose size is known before the head is
 sent. -/
@@ -156,9 +165,9 @@ def bodyFacts (spec : ResponseSpec) : List EnvExpect :=
   let closed : EnvExpect := ⟨"body.calls", [], Req.bodyClosed, .required, some "close"⟩
   let notAfterClose := calls Req.bodyNotConsumedAfterClose "\\A(?!.*close.*(?:each|call))"
   (match spec.bodyKind with
-   | .enumerable => [closed, calls Req.bodyEachOnce "\\Aeach(?:,close)+\\z", notAfterClose]
+   | .enumerable | .gated => [closed, calls Req.bodyEachOnce "\\Aeach(?:,close)+\\z", notAfterClose]
    | .eachAndCall => [closed, calls Req.bodyEachPreferred "\\Aeach(?:,close)+\\z", notAfterClose]
-   | .streaming =>
+   | .streaming | .gatedStream =>
      [closed, calls Req.streamingBodyCall "\\Acall(?:,close)+\\z", notAfterClose,
       ⟨"call.args", [[ascii "1"]], Req.streamingBodyCall, .optional, none⟩,
       ⟨"stream.responds", [[ascii "<<,close,close_read,close_write,closed?,flush,read,write"]],
@@ -180,6 +189,26 @@ def bodyFacts (spec : ResponseSpec) : List EnvExpect :=
    else []) ++
   (if spec.writeErrors then
      [⟨"rack.errors.write", [[ascii "ok"]], Req.errorsWritable, .required, none⟩]
+   else [])
+
+/-- What the probe application reports about waiting, with output produced
+and more to come, for the client to receive what it has produced. The
+application reports "released" when the client received it and "timeout"
+when the wait ran out, which is what a server that holds output back until
+more is produced causes. A response without content has nothing to wait
+for. An HTTP/1.0 client is left out: a server may have to collect the whole
+body to give it a Content-Length, and is sent no 103. A server need not
+offer `rack.early_hints`. -/
+def gateFacts (spec : ResponseSpec) (req : Request) : List EnvExpect :=
+  let tunnel := req.line.method = ascii "CONNECT" ∧ 200 ≤ spec.status ∧ spec.status < 300
+  let noContent := req.line.method = ascii "HEAD" ∨ isNoContentStatus spec.status ∨ tunnel ∨
+    spec.bodyLength = some 0
+  if spec.raiseError ∨ req.line.minor ≠ 49 then [] else
+  (if (spec.bodyKind = .gated ∨ spec.bodyKind = .gatedStream) ∧ ¬ noContent then
+     [⟨"body.gate", [[ascii "released"]], Req.streamingNotBuffered, .required, none⟩]
+   else []) ++
+  (if spec.gateHints ∧ spec.earlyHints ≠ [] then
+     [⟨"early_hints.gate", [[ascii "released"]], Req.streamingNotBuffered, .optional, none⟩]
    else [])
 
 /-- Fill in the response every delivery must produce. An application that does
@@ -212,14 +241,14 @@ def respond (spec : ResponseSpec) : Outcome → Outcome
           expectContinue := if wantContinue then some Req.expectContinue else none
           expectContinueCloseAnnounced := if wantContinue then some Req.closeAnnounced else none
           contentRequirement :=
-            if spec.bodyKind = .streaming then Req.streamingBodyWrite
+            if spec.bodyKind = .streaming ∨ spec.bodyKind = .gatedStream then Req.streamingBodyWrite
             else if spec.bodyKind = .toPath then Req.bodyToPath
             else (responseFor spec r after).contentRequirement }
     let base : Accept := { a with
       response := resp
       body := if spec.readsBody then a.body else []
       after := after
-      facts := a.facts ++ inputFacts spec a.body a.bodyWire ++ bodyFacts spec }
+      facts := a.facts ++ inputFacts spec a.body a.bodyWire ++ bodyFacts spec ++ gateFacts spec r }
     let fact (key value : String) (req : Requirement) : EnvExpect := ⟨key, [[ascii value]], req, .required, none⟩
     let offered := ((fieldValues r.fields (ascii "upgrade")).flatMap members).map (·.map lower)
     match spec.bodyKind, spec.protocol with

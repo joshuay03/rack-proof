@@ -148,6 +148,16 @@ module SecurityPolicySteps
       ],
       lean: [["definition", "RackProof.Rack.sizeRefusals"], ["definition", "RackProof.Rack.limitMethod"], ["definition", "RackProof.Rack.decide"]],
       input: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA / HTTP/1.1\r\nHost: example.com\r\n\r\n"
+    ),
+    Rule.new(
+      id: "SEC-STREAMING-NOT-BUFFERED",
+      spec: "security.md#sec-streaming-not-buffered",
+      sentences: [
+        "Output the application has produced in answer to an HTTP/1.1 request must reach the client without waiting for output the application has yet to produce: each part an Enumerable Body yields, each write to a Streaming Body's stream once the application has flushed it, and each call to `rack.early_hints`."
+      ],
+      lean: [["definition", "RackProof.Rack.gateFacts"], ["definition", "RackProof.Rack.respond"]],
+      input: "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n",
+      respond: "The application returns a \"gated\" body."
     )
   ].each_with_object({}) { |rule, map| map[rule.id] = rule }.freeze
 end

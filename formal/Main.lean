@@ -194,6 +194,7 @@ def specOne (r : Json) : Except String ResponseSpec := do
   let bodyKind : BodyKind :=
     match (r.getObjValAs? String "body_kind").toOption.getD "array" with
     | "enumerable" => .enumerable | "each_and_call" => .eachAndCall | "streaming" => .streaming
+    | "gated" => .gated | "gated_stream" => .gatedStream
     | "to_path" => .toPath | "hijack_full" => .hijackFull | "hijack_partial" => .hijackPartial | _ => .array
   let inputMode : InputMode :=
     match (r.getObjValAs? String "input_mode").toOption.getD "read" with
@@ -201,6 +202,7 @@ def specOne (r : Json) : Except String ResponseSpec := do
   let responseFinished := (r.getObjValAs? Bool "response_finished").toOption.getD false
   let raiseError := (r.getObjValAs? Bool "raise_error").toOption.getD false
   let writeErrors := (r.getObjValAs? Bool "write_errors").toOption.getD false
+  let gateHints := (r.getObjValAs? Bool "gate_hints").toOption.getD false
   let protocol := ((r.getObjValAs? String "protocol").toOption.bind fromHex)
   let headers ← match r.getObjValAs? (Array (Array String)) "headers" with
     | .ok hs => hs.toList.mapM fun pair =>
@@ -228,7 +230,8 @@ def specOne (r : Json) : Except String ResponseSpec := do
   let bodyLength := ((r.getObjValAs? String "body").toOption.bind fromHex).map (·.length)
   .ok { status := status, headers := headers, readsBody := readsBody, bodyKind := bodyKind,
         responseFinished := responseFinished, raiseError := raiseError, writeErrors := writeErrors,
-        inputMode := inputMode, earlyHints := earlyHints, protocol := protocol, bodyLength := bodyLength }
+        inputMode := inputMode, earlyHints := earlyHints, protocol := protocol, bodyLength := bodyLength,
+        gateHints := gateHints }
 
 /-- Read the optional response directive: one response, or a list the
 application gives the requests on the connection in turn. -/

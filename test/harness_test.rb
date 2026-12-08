@@ -1090,4 +1090,183 @@ class HarnessTest < Minitest::Test
     no_close_408 = good_408.sub("connection: close\r\n", "")
     assert_includes check_written(incomplete_req, no_close_408, [], closed: true), "HTTP-RESPONSE-408-CLOSE"
   end
+
+  GATED = RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "first second",
+                                  body_kind: "gated")
+
+  def test_a_gate_that_was_not_released_is_a_finding
+    answer = dated(response(200, "first second", "content-type" => "text/plain"))
+    facts = GOOD_FACTS.merge("body.calls" => "each,close")
+
+    assert_empty check(REQUEST, answer, [record(GOOD_ENV, facts: facts.merge("body.gate" => "released"))], respond: GATED)
+    held = check(REQUEST, answer, [record(GOOD_ENV, facts: facts.merge("body.gate" => "timeout"))], respond: GATED)
+    assert_equal ["SEC-STREAMING-NOT-BUFFERED"], held.map(&:requirement)
+    assert_equal ["\"timeout\""], held.map(&:observed)
+    # A server that never consumed the body did not deliver its parts either.
+    assert_includes check(REQUEST, answer, [record(GOOD_ENV, facts: facts)], respond: GATED).map(&:requirement),
+                    "SEC-STREAMING-NOT-BUFFERED"
+
+    hinted = RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "ok",
+                                     early_hints: [[%w[link </a.css>]]], gate_hints: true)
+    ok = dated(response(200, "ok", "content-type" => "text/plain"))
+    assert_empty check(REQUEST, ok, [record(GOOD_ENV)], respond: hinted)
+    assert_empty check(REQUEST, ok, [record(GOOD_ENV, facts: GOOD_FACTS.merge("early_hints.gate" => "released"))], respond: hinted)
+    assert_equal ["SEC-STREAMING-NOT-BUFFERED"],
+                 check(REQUEST, ok, [record(GOOD_ENV, facts: GOOD_FACTS.merge("early_hints.gate" => "timeout"))],
+                       respond: hinted).map(&:requirement)
+  end
+
+  def test_the_gate_opens_only_when_the_first_part_has_arrived
+    Dir.mktmpdir do |dir|
+      gate = File.join(dir, "gate")
+      keeper = RackProof::Harness.gate_keeper(gate, GATED)
+      head = "HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n"
+
+      keeper.call(head[0, 20])
+      keeper.call(head)
+      keeper.call("#{head}3\r\nfir")
+      refute_path_exists gate
+      keeper.call("#{head}3\r\nfir\r\n3\r\nst \r\n")
+      assert_path_exists gate
+      refute_path_exists "#{gate}.hints"
+    end
+  end
+
+  def test_the_gate_stays_shut_for_a_response_collected_whole_only_until_it_arrives
+    Dir.mktmpdir do |dir|
+      gate = File.join(dir, "gate")
+      keeper = RackProof::Harness.gate_keeper(gate, GATED)
+
+      # The first part is there, however the rest is framed.
+      keeper.call("HTTP/1.1 200 OK\r\ncontent-length: 12\r\n\r\nfirst second")
+      assert_path_exists gate
+    end
+    Dir.mktmpdir do |dir|
+      gate = File.join(dir, "gate")
+      # Without a body of its own, the application answers with its record:
+      # any content at all is its first part.
+      keeper = RackProof::Harness.gate_keeper(gate, RackProof::Response.new(body_kind: "gated"))
+
+      keeper.call("HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n")
+      refute_path_exists gate
+      keeper.call("HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n2\r\n{\"\r\n")
+      assert_path_exists gate
+    end
+    Dir.mktmpdir do |dir|
+      gate = File.join(dir, "gate")
+      # A response to HEAD has no content to wait for.
+      keeper = RackProof::Harness.gate_keeper(gate, GATED, head: true)
+
+      keeper.call("HTTP/1.1 200 OK\r\ncontent-length: 12\r\n\r\n")
+      refute_path_exists gate
+    end
+  end
+
+  def test_the_hints_gate_opens_when_a_103_has_arrived
+    Dir.mktmpdir do |dir|
+      gate = File.join(dir, "gate")
+      hinted = RackProof::Response.new(body: "ok", early_hints: [[%w[link </a.css>]]], gate_hints: true)
+      keeper = RackProof::Harness.gate_keeper(gate, hinted)
+
+      keeper.call("HTTP/1.1 103 Early Hints\r\nlink: </a.css>\r\n")
+      refute_path_exists "#{gate}.hints"
+      keeper.call("HTTP/1.1 100 Continue\r\n\r\n")
+      refute_path_exists "#{gate}.hints"
+      keeper.call("HTTP/1.1 103 Early Hints\r\nlink: </a.css>\r\n\r\n")
+      assert_path_exists "#{gate}.hints"
+      refute_path_exists gate
+    end
+  end
+
+  def test_the_client_reports_every_read
+    server = TCPServer.new("127.0.0.1", 0)
+    writer = Thread.new do
+      client = server.accept
+      client.readpartial(100)
+      client.write("HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n1\r\na\r\n")
+      sleep 0.1
+      client.write("1\r\nb\r\n0\r\n\r\n")
+      client.close
+    end
+    seen = []
+    step = RackProof::Step.new(parts: [["GET / HTTP/1.1\r\nHost: h\r\n\r\n".b, 0]])
+    result = RackProof::Client.exchange("127.0.0.1", server.addr[1], [step],
+                                        expect: RackProof::Client::Expectation.new(responses: 1, head: [false], close: false),
+                                        timeout: 2, quiet: 0.1, on_read: ->(raw) { seen << raw.dup })
+    writer.join
+
+    assert_operator seen.length, :>=, 2
+    assert_equal result.raw, seen.last
+    assert(seen.each_cons(2).all? { |a, b| b.start_with?(a) })
+  ensure
+    server&.close
+  end
+
+  def test_a_gated_body_waits_for_the_gate_between_its_parts
+    Dir.mktmpdir do |dir|
+      gate = File.join(dir, "gate")
+      late = {}
+      body = RackProof::ProbeApp::GatedBody.new("first second".b, ->(more) { late.merge!(more) },
+                                                 RackProof::ProbeApp::Gate.new(gate))
+      parts = []
+      body.each do |part|
+        parts << part
+        File.write(gate, "") if parts.length == 1
+      end
+      body.close
+
+      assert_equal ["first ", "second"], parts
+      assert_equal "released", late["body.gate"]
+      assert_equal "each,close", late["body.calls"]
+    end
+  end
+
+  def test_a_gated_stream_flushes_before_it_waits
+    Dir.mktmpdir do |dir|
+      gate = File.join(dir, "gate")
+      late = {}
+      events = []
+      stream = RackProof::ToyServer::LiveStream.new { |octets| events << octets }
+      stream.define_singleton_method(:flush) do
+        events << :flush
+        File.write(gate, "")
+        self
+      end
+      body = RackProof::ProbeApp::GatedStreamBody.new("first second".b, ->(more) { late.merge!(more) },
+                                                       RackProof::ProbeApp::Gate.new(gate))
+      body.call(stream)
+
+      assert_equal ["first ", :flush, "second"], events
+      assert_equal "released", late["body.gate"]
+      assert_predicate stream, :closed?
+    end
+  end
+
+  def test_a_gate_nobody_opens_times_out
+    Dir.mktmpdir do |dir|
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+      assert_equal "timeout", RackProof::ProbeApp::Gate.new(File.join(dir, "gate")).wait
+      assert_in_delta RackProof::ProbeApp::Gate::TIMEOUT, Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, 0.5
+      assert_equal "no-gate", RackProof::ProbeApp::Gate.new(nil).wait
+    end
+  end
+
+  def test_a_scenario_file_can_ask_for_gated_responses
+    file = Tempfile.new(["gated", ".json"])
+    file.write(JSON.generate("scenarios" => [
+      { "id" => "g", "input" => "GET / HTTP/1.1\r\nHost: h\r\n\r\n",
+        "respond" => { "body" => "abc", "body_kind" => "gated_stream", "gate_hints" => true } }
+    ]))
+    file.close
+    respond = RackProof::Scenario.load_file(file.path).first.respond
+
+    assert_predicate respond, :gated?
+    assert_equal "ab", respond.first_part
+    assert respond.to_h_for_app.fetch("gate_hints")
+    refute_predicate RackProof::Response.new(body_kind: "streaming"), :gated?
+    assert_nil RackProof::Response.new(body_kind: "gated").first_part
+  ensure
+    file&.unlink
+  end
 end

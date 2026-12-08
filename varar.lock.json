@@ -1646,7 +1646,7 @@
       ]
     },
     "docs/security.md": {
-      "sourceHash": "fnv1a:291e4c44",
+      "sourceHash": "fnv1a:35f378bd",
       "examples": [
         {
           "name": "A message whose first line is not a request line, even under the lenient whitespace parsing RFC 9112 permits, must not be delivered to the application",
@@ -1707,6 +1707,10 @@
         {
           "name": "A request exceeding the security policy's size limits (request line over 8000 octets, method over 64 octets, field name over 256 octets, field line over 8000 octets, more than 100 field lines, field section over 16000 octets, or chunk extensions over 4096 octets) must be rejected rather than delivered to the application",
           "line": 63
+        },
+        {
+          "name": "Output the application has produced in answer to an HTTP/1.1 request must reach the client without waiting for output the application has yet to produce: each part an Enumerable Body yields, each write to a Streaming Body's stream once the application has flushed it, and each call to `rack.early_hints`",
+          "line": 67
         }
       ]
     }

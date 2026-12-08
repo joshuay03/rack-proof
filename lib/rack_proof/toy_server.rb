@@ -180,6 +180,8 @@ module RackProof
       "own-trace-bad-type" => "handles TRACE itself with 200 and Content-Type: text/plain instead of message/http",
       "own-trace-leaks-credentials" => "handles TRACE itself with 200 and echoes Cookie or Authorization or sends Set-Cookie",
       "408-no-close" => "answers an incomplete head with a 408 that omits Connection: close",
+      "buffers-body" => "collects the whole body before writing any of it",
+      "holds-early-hints" => "holds 103 (Early Hints) responses until the final response is ready",
     }.freeze
 
     # The stream a Streaming Body writes to.
@@ -445,6 +447,7 @@ module RackProof
         client
       end
       finished = env["rack.response_finished"] = []
+      held_hints = String.new(encoding: Encoding::BINARY)
       # A 103 for each call, never to an HTTP/1.0 client (RFC 9110 §15.2).
       env["rack.early_hints"] = lambda do |hints|
         next if env["SERVER_PROTOCOL"] != "HTTP/1.1" && !mutant?("early-hints-to-1.0")
@@ -452,7 +455,11 @@ module RackProof
         lines = mutant?("early-hints-drops-header") ? "" : hints.flat_map { |name, value| Array(value).map { |v| "#{name}: #{v}\r\n" } }.join
         lines += "content-length: 0\r\n" if mutant?("early-hints-length")
         status_line = mutant?("early-hints-no-reason-space") ? "HTTP/1.1 103" : "HTTP/1.1 103 Early Hints"
-        client.write("#{status_line}\r\n#{lines}\r\n")
+        if mutant?("holds-early-hints")
+          held_hints << "#{status_line}\r\n#{lines}\r\n"
+        else
+          client.write("#{status_line}\r\n#{lines}\r\n")
+        end
       end
       @hijacked = false
       @response_started = false
@@ -479,6 +486,7 @@ module RackProof
         return false if hijack_partially(client, status, headers, response_body)
         return false if switch_protocols(client, env, headers, response_body)
 
+        client.write(held_hints) unless held_hints.empty?
         write_response(client, env, status, headers, response_body, persist)
         persist
       rescue StandardError => e
@@ -557,7 +565,7 @@ module RackProof
     end
 
     # Mutations that keep the streamed way of writing a response.
-    STREAMING_MUTANTS = [].freeze
+    STREAMING_MUTANTS = %w[holds-early-hints].freeze
 
     # Whether the response is written as the body produces it: an HTTP/1.1
     # response with content, whose body is not an Array or a file and whose
