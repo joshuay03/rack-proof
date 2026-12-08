@@ -6,6 +6,8 @@ name: Conformance results
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: "17 6 * * *"
   workflow_dispatch:
 
 permissions:
@@ -46,6 +48,9 @@ jobs:
           key: gems-${{ runner.os }}-${{ hashFiles('mise.toml', 'Gemfile.lock') }}
       - name: Install gems
         run: bundle install --jobs 4
+
+      - name: Update ${{ matrix.server }} to latest release
+        run: bundle update --conservative ${{ matrix.server }}
 
       - name: Run conformance suite against ${{ matrix.server }}
         run: bundle exec rake report:${{ matrix.server }}

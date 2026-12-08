@@ -76,7 +76,8 @@ module RackProof
       oracle = Oracle.new
       servers = []
       begin
-        [options.fetch(:jobs, 1), 1].max.times { servers << Server.new(Adapters.fetch(options[:server])).start }
+        adapter = Adapters.fetch(options[:server])
+        [options.fetch(:jobs, 1), 1].max.times { servers << Server.new(adapter).start }
         harnesses = servers.map do |server|
           Harness.new(oracle: oracle, server: server, timeouts: Harness::Timeouts.new(quiet: options[:quiet]))
         end
@@ -84,11 +85,13 @@ module RackProof
         results = Harness.side_by_side(harnesses, scenarios)
         baseline = options[:baseline] && !options[:update_baseline] ? Baseline.load(options[:baseline]) : nil
         report = Report.new(results: results, requirements: oracle.requirements, server: options[:server],
+                            server_version: adapter.version,
                             seed: options[:generated] && !options[:input] ? seed : nil, baseline: baseline)
         if options[:update_baseline]
           count = Baseline.write(options[:baseline], server: options[:server], results: results)
           @err.puts "rack-proof: recorded #{count} known failure#{"s" unless count == 1} in #{options[:baseline]}"
           report = Report.new(results: results, requirements: oracle.requirements, server: options[:server],
+                              server_version: adapter.version,
                               seed: report.seed, baseline: Baseline.load(options[:baseline]))
         end
         shrunk = {}
@@ -119,7 +122,7 @@ module RackProof
         o.on("--commit SHA", "git commit SHA to record in json and html outputs") { |v| options[:commit] = v }
       end.parse!(@argv)
       summaries = options[:reports] ? summaries_from(options[:reports]) : summaries_of(options)
-      versions = summaries.to_h { |s| [s["server"], Adapters.fetch(s["server"]).version] }
+      versions = summaries.to_h { |s| [s["server"], s["server_version"] || Adapters.fetch(s["server"]).version] }
       seed = options[:reports] ? JSON.parse(File.read(options[:reports].first, encoding: "UTF-8"))["seed"] : options[:seed]
       output =
         case options[:format]
@@ -139,10 +142,12 @@ module RackProof
       scenarios = collect_scenarios(options, options[:seed])
       oracle = Oracle.new
       options[:servers].map do |spec|
-        servers = Array.new([options.fetch(:jobs, 1), 1].max) { Server.new(Adapters.fetch(spec)).start }
+        adapter = Adapters.fetch(spec)
+        servers = Array.new([options.fetch(:jobs, 1), 1].max) { Server.new(adapter).start }
         begin
           results = Harness.side_by_side(servers.map { |s| Harness.new(oracle: oracle, server: s) }, scenarios)
-          Report.new(results: results, requirements: oracle.requirements, server: spec).summary
+          Report.new(results: results, requirements: oracle.requirements, server: spec,
+                     server_version: adapter.version).summary
         ensure
           servers.each(&:stop)
         end

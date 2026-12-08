@@ -16,12 +16,13 @@ module RackProof
     DOCS_ROOT = File.expand_path("../../docs", __dir__)
     DOC_GLOBS = %w[http/*.md rack/*.md security.md].freeze
 
-    attr_reader :results, :server, :seed
+    attr_reader :results, :server, :server_version, :seed
 
-    def initialize(results:, requirements:, server:, seed: nil, baseline: nil)
+    def initialize(results:, requirements:, server:, server_version: nil, seed: nil, baseline: nil)
       @results = results
       @requirements = requirements
       @server = server
+      @server_version = server_version
       @seed = seed
       @baseline = baseline
     end
@@ -113,7 +114,8 @@ module RackProof
     def summary
       in_category = ->(category) { failed.count { |r| r.failures.any? { |f| @requirements.fetch(f.requirement).category == category } } }
       reqs = requirement_summary
-      { "server" => @server, "scenarios" => @results.length, "passed" => passed.length, "failed" => failed.length,
+      { "server" => @server, "server_version" => @server_version, "scenarios" => @results.length,
+        "passed" => passed.length, "failed" => failed.length,
         "unsupported" => unsupported.length,
         "requirements" => {
           "total" => reqs[:total], "passed" => reqs[:passed], "violated" => reqs[:violated],
@@ -123,7 +125,7 @@ module RackProof
         },
         "category_failures" => CATEGORIES.keys.to_h { |c| [c.to_s, in_category.call(c)] },
         "violated" => violated.to_h { |id, count| [id, { "count" => count, "category" => @requirements.fetch(id).category.to_s }] },
-        "recommended" => @results.flat_map { |x| x.recommendations.map(&:requirement).uniq }.tally.sort.to_h }
+        "recommended" => @results.flat_map { |x| x.recommendations.map(&:requirement).uniq }.tally.sort.to_h }.compact
     end
 
     # Requirement-level stats for a server summary, falling back to counting
