@@ -203,6 +203,24 @@ module RackProof
       def closed? = @closed
     end
 
+    # The stream a Streaming Body writes to when the response is streamed:
+    # every write goes to the client as it is made.
+    class LiveStream
+      def initialize(&sink)
+        @sink = sink
+        @closed = false
+      end
+
+      def read(*) = nil
+      def write(octets) = @sink.call(octets.b).then { octets.bytesize }
+      def <<(octets) = write(octets).then { self }
+      def flush = self
+      def close = (@closed = true)
+      def close_read = nil
+      def close_write = (@closed = true)
+      def closed? = @closed
+    end
+
     # A rack.input whose read(length) at end of input wrongly returns "".
     class EmptyAtEofInput < StringIO
       def read(length = nil, buffer = nil)
@@ -437,6 +455,7 @@ module RackProof
         client.write("#{status_line}\r\n#{lines}\r\n")
       end
       @hijacked = false
+      @response_started = false
       env.freeze if mutant?("frozen-env")
       if (refused = refusal(env))
         client.write(refused)
@@ -464,7 +483,9 @@ module RackProof
         persist
       rescue StandardError => e
         app_error = e
-        client.write(error_response(500, "Internal Server Error"))
+        # Once the head is on the wire the response cannot become a 500: it
+        # is left incomplete, and the connection closed (RFC 9112 §8).
+        client.write(error_response(500, "Internal Server Error")) unless @response_started
         false
       ensure
         unless @hijacked || mutant?("finished-not-called") || (app_error && mutant?("finished-not-called-on-error"))
@@ -535,7 +556,46 @@ module RackProof
       env["SERVER_PROTOCOL"] != "HTTP/1.0" || options.include?("keep-alive")
     end
 
+    # Mutations that keep the streamed way of writing a response.
+    STREAMING_MUTANTS = [].freeze
+
+    # Whether the response is written as the body produces it: an HTTP/1.1
+    # response with content, whose body is not an Array or a file and whose
+    # length the application did not give. Most mutants write a response
+    # they have collected whole.
+    def streamed?(env, status, headers, response_body)
+      return false unless @mutation.nil? || STREAMING_MUTANTS.include?(@mutation)
+      return false if response_body.respond_to?(:to_ary) || response_body.respond_to?(:to_path)
+      return false unless response_body.respond_to?(:each) || response_body.respond_to?(:call)
+      return false if env["SERVER_PROTOCOL"] != "HTTP/1.1" || %w[HEAD CONNECT].include?(env["REQUEST_METHOD"])
+      return false if status == 204 || status == 304 || status < 200
+
+      headers.keys.none? { |name| name.casecmp?("content-length") }
+    end
+
+    # Write the head, then each part of the body as a chunk as soon as the
+    # body produces it. The body is closed whether or not that succeeds.
+    def stream_response(client, status, headers, response_body, persist)
+      lines = headers.reject { |name, _| name.downcase.start_with?("rack.") }
+                     .flat_map { |name, value| Array(value).map { |v| "#{name}: #{v}\r\n" } }.join
+      lines = "#{date_line}#{lines}" unless headers.keys.any? { |k| k.casecmp?("date") }
+      connection = persist ? "" : "connection: close\r\n"
+      @response_started = true
+      client.write("HTTP/1.1 #{status} OK\r\n#{lines}transfer-encoding: chunked\r\n#{connection}\r\n")
+      chunk = ->(part) { client.write("#{part.bytesize.to_s(16)}\r\n#{part}\r\n") unless part.empty? }
+      if response_body.respond_to?(:each)
+        response_body.each { |part| chunk.call(part.b) }
+      else
+        response_body.call(LiveStream.new(&chunk))
+      end
+      client.write("0\r\n\r\n")
+    ensure
+      response_body.close if response_body.respond_to?(:close)
+    end
+
     def write_response(client, env, status, headers, response_body, persist)
+      return stream_response(client, status, headers, response_body, persist) if streamed?(env, status, headers, response_body)
+
       content = String.new(encoding: Encoding::BINARY)
       used_to_path = false
       if response_body.respond_to?(:to_path) && (path = response_body.to_path)
