@@ -43,18 +43,21 @@ module RackProof
     # rendering and for automated coverage assertions in tests.
     def build_data
       rules = load_rules
-      oracle_reqs, verdicts = with_oracle do |o|
+      curated = load_curated_scenarios
+      scenario_urls = curated.each_with_object({}) { |s, h| h[s[:id]] ||= s[:url] }
+      oracle_reqs, verdicts, examples_by_req = with_oracle do |o|
         reqs = o.requirements
         vmap = rules.each_with_object({}) do |(id, rule), h|
           verdict = o.judge(rule.input, respond: SpecRules.response_for(rule.respond))
           h[id] = summarize_verdict(verdict)
         end
-        [reqs, vmap]
+        ex_map = index_boundary_examples(o, curated, rules)
+        [reqs, vmap, ex_map]
       end
       documents = load_documents
       lean_names = rules.values.flat_map { |r| r.lean.map(&:last) }.uniq
       lean_decls = extract_lean_declarations(lean_names)
-      conformance = load_conformance_reports
+      conformance = load_conformance_reports(scenario_urls)
 
       # Scope bound sentences to each document so matches are exact per file.
       sentences_by_doc = Hash.new { |h, k| h[k] = Hash.new { |h2, k2| h2[k2] = [] } }
@@ -110,6 +113,7 @@ module RackProof
           input: format_wire(rule.input),
           respond: rule.respond,
           verdict: verdicts[id],
+          examples: examples_by_req[id] || [],
           lean: rule.lean.map do |kind, name|
             decl = lean_decls[name]
             {
@@ -211,6 +215,7 @@ module RackProof
         end
       )
       conformance_json = safe_json_for_script(servers: conformance[:servers])
+      repo_url_json = safe_json_for_script(@repo_url)
 
       <<~HTML
         <!DOCTYPE html>
@@ -863,6 +868,24 @@ module RackProof
               text-decoration: underline;
             }
 
+            .header-meta {
+              display: inline-flex;
+              align-items: baseline;
+              gap: 0.6rem;
+              flex-shrink: 0;
+            }
+
+            .dispute-link {
+              font-size: 0.74rem;
+              color: var(--muted);
+              text-decoration: none;
+            }
+
+            .dispute-link:hover {
+              color: var(--fg);
+              text-decoration: underline;
+            }
+
             .level-tag {
               font-size: 0.74rem;
               font-weight: 600;
@@ -1079,6 +1102,71 @@ module RackProof
               color: var(--fg);
             }
 
+            .unanimous-note {
+              margin: 0.55rem 0 0;
+              padding: 0.45rem 0.65rem;
+              border-left: 2px solid var(--warn-fg);
+              background: var(--warn-bg);
+              color: var(--fg);
+              font-size: 0.77rem;
+              line-height: 1.45;
+              border-radius: 0 4px 4px 0;
+            }
+
+            .examples-details {
+              margin-top: 0.65rem;
+            }
+
+            .examples-details summary {
+              cursor: pointer;
+              font-size: 0.77rem;
+              color: var(--must);
+              user-select: none;
+            }
+
+            .example-list {
+              margin-top: 0.55rem;
+              display: flex;
+              flex-direction: column;
+              gap: 0.65rem;
+            }
+
+            .example-item {
+              padding-left: 0.65rem;
+              border-left: 2px solid var(--border);
+              font-size: 0.77rem;
+              line-height: 1.45;
+            }
+
+            .example-head {
+              margin-bottom: 0.25rem;
+            }
+
+            .example-head a {
+              color: var(--must);
+              text-decoration: none;
+              font-family: var(--font-mono);
+              font-size: 0.72rem;
+            }
+
+            .example-head a:hover { text-decoration: underline; }
+
+            .example-desc {
+              color: var(--muted);
+              margin: 0 0 0.3rem;
+            }
+
+            .example-item .wire-box {
+              font-size: 0.72rem;
+              margin-bottom: 0.25rem;
+            }
+
+            .example-verdict {
+              margin: 0;
+              color: var(--muted);
+              font-size: 0.74rem;
+            }
+
             .repro-details {
               margin-top: 0.35rem;
             }
@@ -1178,6 +1266,7 @@ module RackProof
             const RULES = #{rules_json};
             const DOCS = #{docs_meta_json};
             const CONFORMANCE = #{conformance_json};
+            const REPO_URL = #{repo_url_json};
             const RULE_ORDER = Object.keys(RULES);
 
             let activeDoc = #{safe_json_for_script(first_doc_id)};
@@ -1342,6 +1431,41 @@ module RackProof
               }
             }
 
+            function isAllServersFail(rule) {
+              if (!CONFORMANCE.servers || CONFORMANCE.servers.length < 2 || !rule.conformance) return false;
+              return CONFORMANCE.servers.every((s) => rule.conformance[s] && rule.conformance[s].status === "fail");
+            }
+
+            function buildDisputeUrl(rule) {
+              const title = `Dispute expectation: ${rule.id}`;
+              const leanLinks = rule.lean.map((d) => `- ${d.name}${d.url ? ` (${d.url})` : ""}`).join("\\n");
+              const failLines = (CONFORMANCE.servers || []).map((s) => {
+                const res = rule.conformance && rule.conformance[s];
+                if (!res || res.status === "pass") return null;
+                const sc = res.sample && res.sample.scenario ? ` (${res.sample.scenario})` : "";
+                return `- ${s}: ${res.status} x${res.count}${sc}`;
+              }).filter(Boolean).join("\\n");
+              const body = [
+                "Requirement: `" + rule.id + "` (" + rule.level + ")",
+                `Spec: ${rule.doc_title}`,
+                "",
+                rule.text,
+                "",
+                "Probe request:",
+                "```",
+                rule.input,
+                "```",
+                rule.verdict ? `Oracle verdict: ${rule.verdict}` : "",
+                "",
+                "Lean declarations:",
+                leanLinks,
+                failLines ? `\\nServer failures:\\n${failLines}` : "",
+                "",
+                "Why this expectation seems wrong:"
+              ].filter((l) => l !== null).join("\\n");
+              return `${REPO_URL}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+            }
+
             function renderConformanceHtml(rule) {
               if (!CONFORMANCE.servers || CONFORMANCE.servers.length === 0 || !rule.conformance) {
                 return "";
@@ -1354,6 +1478,10 @@ module RackProof
                 if (res.status === "warn") label = `${res.count} not followed`;
                 return `<span class="server-result"><span class="server-name">${escapeHtml(server)}</span><span class="server-status ${escapeHtml(res.status)}">${escapeHtml(label)}</span></span>`;
               }).join("");
+
+              const unanimousHtml = isAllServersFail(rule)
+                ? `<p class="unanimous-note">All ${CONFORMANCE.servers.length} servers fail this requirement — check whether this is a shared server gap or an oracle expectation to audit.</p>`
+                : "";
 
               const samples = CONFORMANCE.servers.map((server) => {
                 const res = rule.conformance[server];
@@ -1394,6 +1522,7 @@ module RackProof
                 <div class="inspector-section">
                   <div class="section-title">Conformance</div>
                   <div class="conformance-list">${items}</div>
+                  ${unanimousHtml}
                   ${samples ? `<div class="failure-samples">${samples}</div>` : ""}
                 </div>
               `;
@@ -1438,13 +1567,31 @@ module RackProof
                 ? `<p class="verdict-note"><strong>Oracle:</strong> ${escapeHtml(rule.verdict)}</p>`
                 : "";
 
+              const examplesHtml = rule.examples && rule.examples.length > 0
+                ? `<details class="examples-details">
+                    <summary>Boundary examples (${rule.examples.length})</summary>
+                    <div class="example-list">${rule.examples.map((ex) => `
+                      <div class="example-item">
+                        <div class="example-head"><a href="${escapeHtml(ex.url)}" target="_blank" rel="noopener">${escapeHtml(ex.id)}</a></div>
+                        ${ex.description ? `<p class="example-desc">${escapeHtml(ex.description)}</p>` : ""}
+                        <pre class="wire-box">${escapeHtml(ex.input)}</pre>
+                        <p class="example-verdict"><strong>Oracle:</strong> ${escapeHtml(ex.verdict)}</p>
+                      </div>
+                    `).join("")}</div>
+                  </details>`
+                : "";
+
               const conformanceHtml = renderConformanceHtml(rule);
+              const disputeUrl = buildDisputeUrl(rule);
 
               document.getElementById("inspector").innerHTML = `
                 ${switcherHtml}
                 <div class="inspector-header">
                   <span class="req-id">${escapeHtml(rule.id)}<a class="req-anchor" href="#${escapeHtml(rule.id)}" aria-label="Permalink">#</a></span>
-                  <span class="level-tag ${escapeHtml(rule.level)}">${rule.level === "must" ? "Must" : "Should"}</span>
+                  <span class="header-meta">
+                    <span class="level-tag ${escapeHtml(rule.level)}">${rule.level === "must" ? "Must" : "Should"}</span>
+                    <a class="dispute-link" href="${escapeHtml(disputeUrl)}" target="_blank" rel="noopener" title="Report a suspected oracle or formalization bug">Dispute</a>
+                  </span>
                 </div>
                 <p class="req-summary">${escapeHtml(rule.text)}</p>
 
@@ -1460,6 +1607,7 @@ module RackProof
                   <pre class="wire-box">${escapeHtml(rule.input)}</pre>
                   ${respondHtml}
                   ${verdictHtml}
+                  ${examplesHtml}
                 </div>
               `;
 
@@ -1542,6 +1690,7 @@ module RackProof
 
             function renderSearchResults(q) {
               const hits = RULE_ORDER.map((id) => RULES[id]).filter((r) =>
+                (q === "all-fail" && isAllServersFail(r)) ||
                 r.id.toLowerCase().includes(q) ||
                 r.text.toLowerCase().includes(q) ||
                 r.doc_title.toLowerCase().includes(q) ||
@@ -1970,10 +2119,9 @@ module RackProof
       found
     end
 
-    def load_conformance_reports
+    def load_conformance_reports(scenario_urls = {})
       return { servers: [], by_server: {} } unless Dir.exist?(@reports_dir)
 
-      scenario_urls = index_scenario_urls
       by_server = {}
       Dir.glob(File.join(@reports_dir, "*.json")).sort.each do |path|
         data = JSON.parse(File.read(path, encoding: "UTF-8"))
@@ -1999,17 +2147,91 @@ module RackProof
       { servers: servers, by_server: by_server }
     end
 
-    def index_scenario_urls
-      urls = {}
+    def load_curated_scenarios
+      list = []
       Dir.glob(File.join(@root, "scenarios/**/*.json")).sort.each do |path|
         rel = path.delete_prefix("#{@root}/")
+        line_by_id = {}
         File.readlines(path, chomp: true, encoding: "UTF-8").each_with_index do |line, idx|
-          next unless line =~ /"id"\s*:\s*"([^"]+)"/
+          line_by_id[Regexp.last_match(1)] ||= idx + 1 if line =~ /"id"\s*:\s*"([^"]+)"/
+        end
 
-          urls[Regexp.last_match(1)] ||= "#{@repo_url}/blob/#{@ref}/#{rel}#L#{idx + 1}"
+        data = JSON.parse(File.read(path, encoding: "UTF-8"))
+        (data["scenarios"] || []).each do |sc|
+          next unless sc.is_a?(Hash) && sc["id"]
+
+          id = sc["id"].to_s
+          raw_input =
+            if sc["input_hex"]
+              RackProof::Bytes.unhex(sc["input_hex"])
+            elsif sc["input"]
+              sc["input"].b
+            end
+          line_no = line_by_id[id]
+          list << {
+            id: id,
+            url: line_no ? "#{@repo_url}/blob/#{@ref}/#{rel}#L#{line_no}" : "#{@repo_url}/blob/#{@ref}/#{rel}",
+            description: sc["description"],
+            raw_input: raw_input,
+            skip_judge: sc["connections"].to_i > 1 || sc["respond"] || sc["client_abort"] || sc["streaming"]
+          }
+        end
+      rescue JSON::ParserError, ArgumentError
+        next
+      end
+      list
+    end
+
+    def index_boundary_examples(oracle, curated, rules)
+      by_req = Hash.new { |h, k| h[k] = [] }
+      rule_inputs = rules.transform_values { |r| format_wire(r.input) }
+
+      curated.each do |sc|
+        next if sc[:skip_judge] || sc[:raw_input].nil? || sc[:raw_input].bytesize > 1024
+
+        verdict = oracle.judge(sc[:raw_input])
+        req_ids = extract_verdict_req_ids(verdict)
+        next if req_ids.empty?
+
+        formatted_input = truncate_sample(format_wire(sc[:raw_input]), 400)
+        summary = summarize_verdict(verdict)
+
+        req_ids.each do |req_id|
+          next unless rules.key?(req_id)
+          next if formatted_input == rule_inputs[req_id]
+
+          bucket = by_req[req_id]
+          next if bucket.size >= 3
+          next if bucket.any? { |e| e[:id] == sc[:id] }
+
+          bucket << {
+            id: sc[:id],
+            url: sc[:url],
+            description: sc[:description],
+            input: formatted_input,
+            verdict: summary,
+            kind: verdict.kind.to_s
+          }.compact
         end
       end
-      urls
+
+      by_req
+    end
+
+    def extract_verdict_req_ids(verdict)
+      ids = []
+      verdict.flatten.each do |v|
+        ids << v.requirement if v.requirement
+        ids << v.invoke_requirement if v.accept? && v.invoke_requirement
+        ids << v.response_requirement if v.accept? && v.response_requirement
+        ids << v.body_requirement if v.accept? && v.body_requirement
+        ids << v.http_keys_requirement if v.accept? && v.http_keys_requirement
+        if v.accept?
+          v.env.each { |e| ids << e.requirement if e.requirement }
+          v.facts.each { |e| ids << e.requirement if e.requirement }
+        end
+      end
+      ids.compact.uniq
     end
 
     def extract_failure_samples(data, scenario_urls)

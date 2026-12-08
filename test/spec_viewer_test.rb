@@ -28,7 +28,9 @@ class SpecViewerTest < Minitest::Test
       refute_empty rule[:sentences], "#{id} must bind at least one verbatim sentence"
       refute_empty rule[:lean], "#{id} must reference at least one Lean symbol"
       refute_empty rule[:verdict].to_s, "#{id} must include an oracle verdict summary"
+      assert_kind_of Array, rule[:examples], "#{id} must include an examples array"
     end
+    refute_empty data[:rules].values.flat_map { |r| r[:examples] }, "curated scenarios must populate boundary examples"
   end
 
   def test_highlights_100_percent_of_bound_sentences
@@ -160,6 +162,8 @@ class SpecViewerTest < Minitest::Test
       assert_includes html, "<title>Rack Proof — Specification</title>"
       assert_includes html, "const RULES ="
       assert_includes html, "function highlightLean("
+      assert_includes html, "function buildDisputeUrl("
+      assert_includes html, "function isAllServersFail("
       assert_includes html, 'id="splitter"'
       assert_includes html, "HTTP-HOST-DUPLICATE"
       assert_includes html, "RACK-ENV-PATH-INFO"

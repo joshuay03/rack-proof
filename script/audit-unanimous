@@ -1,0 +1,72 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+$LOAD_PATH.unshift(File.expand_path("../lib", __dir__))
+
+require "json"
+require "optparse"
+require "rack_proof"
+
+reports_dir = File.join(RackProof::ROOT, "tmp/reports")
+include_universal = false
+
+OptionParser.new do |opts|
+  opts.banner = "Usage: script/audit-unanimous [options]"
+  opts.on("-r", "--reports-dir DIR", "Directory with per-server JSON reports (default: tmp/reports)") { |v| reports_dir = v }
+  opts.on("--all", "Include ubiquitous Ruby server failures (HTTP-DATE-ORIGIN, RACK-ENV-OWN-KEYS-DOTTED)") { include_universal = true }
+end.parse!
+
+paths = Dir.glob(File.join(reports_dir, "*.json")).sort
+if paths.size < 2
+  abort "Need at least 2 server reports in #{reports_dir} (found #{paths.size}). Run `rake report` first."
+end
+
+reports = {}
+paths.each do |path|
+  data = JSON.parse(File.read(path, encoding: "UTF-8"))
+  server = data.dig("summary", "server") || data["server"]
+  next unless server
+
+  reports[server.to_s] = data
+end
+
+servers = reports.keys.sort
+skip = include_universal ? [] : %w[HTTP-DATE-ORIGIN RACK-ENV-OWN-KEYS-DOTTED]
+
+by_pair = Hash.new { |h, k| h[k] = {} }
+reports.each do |server, data|
+  (data["failures"] || []).each do |failure|
+    (failure["findings"] || []).each do |finding|
+      req = finding["requirement"]
+      next if skip.include?(req)
+
+      by_pair[[req, failure["scenario"]]][server] ||= [failure, finding]
+    end
+  end
+end
+
+unanimous = by_pair.select { |_, map| map.size == servers.size }
+
+puts "Unanimous (requirement, scenario) failures across #{servers.join(", ")}: #{unanimous.size}"
+puts "(Excluding #{skip.join(", ")}; pass --all to include them)" unless skip.empty?
+
+viewer = RackProof::SpecViewer.new
+unanimous.group_by { |(req, _), _| req }.sort.each do |req, entries|
+  puts "\n#{req} (#{entries.size} scenario#{"s" unless entries.size == 1}):"
+  entries.sort_by { |(_, sc), _| sc }.each do |(_, sc), map|
+    failure, finding = map[servers.first]
+    wire =
+      if failure["input_hex"]
+        viewer.send(:format_wire, RackProof::Bytes.unhex(failure["input_hex"])).gsub("\n", " ")
+      else
+        "(no input)"
+      end
+    wire = "#{wire[0, 99]}…" if wire.length > 100
+    obs = servers.map { |s| "#{s}=#{map[s][1]["observed"]}" }.join(" | ")
+    obs = "#{obs[0, 149]}…" if obs.length > 150
+    puts "  - #{sc}"
+    puts "    wire: #{wire}"
+    puts "    exp:  #{finding["expected"]}"
+    puts "    obs:  #{obs}"
+  end
+end
