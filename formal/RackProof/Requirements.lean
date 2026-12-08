@@ -790,6 +790,19 @@ def secOversizedRequest : Requirement :=
       [Quote.mk "RFC 9110" "5.4" "A server that receives a request header field line, field value, or set of fields larger than it wishes to process MUST respond with an appropriate 4xx (Client Error) status code."],
     text := "A request exceeding the security policy's size limits (request line over 8000 octets, method over 64 octets, field name over 256 octets, field line over 8000 octets, more than 100 field lines, field section over 16000 octets, or chunk extensions over 4096 octets) must be rejected rather than delivered to the application." }
 
+def secResponseFieldInjection : Requirement :=
+  { id := "SEC-RESPONSE-FIELD-INJECTION", category := .security, level := .must, policy := some "18",
+    quotes :=
+      [Quote.mk "RFC 9110" "5.5" "Field values containing CR, LF, or NUL characters are invalid and dangerous, due to the varying ways that implementations might parse and interpret those characters; a recipient of CR, LF, or NUL within a field value MUST either reject the message or replace each of those characters with SP before further processing or forwarding of that message.",
+       Quote.mk "RFC 9110" "2.2" "A sender MUST NOT generate protocol elements that do not match the grammar defined by the corresponding ABNF rules."],
+    text := "A response field the application returns whose name is not a token, or whose value contains CR, LF or NUL, must not reach the client as given. The server answers with a 5xx status, leaves the field out, or replaces the offending octets, and never writes a field line that the application's value smuggled in." }
+
+def secResponseStatusInvalid : Requirement :=
+  { id := "SEC-RESPONSE-STATUS-INVALID", category := .security, level := .must, policy := some "19",
+    quotes :=
+      [Quote.mk "RFC 9110" "2.2" "A sender MUST NOT generate protocol elements that do not match the grammar defined by the corresponding ABNF rules."],
+    text := "A status the application returns that is not a three-digit status code of at least 100 must not be written as a status line. The server answers with a 5xx status instead." }
+
 def malformedClose : Requirement :=
   { id := "HTTP-MALFORMED-CLOSE", category := .http, level := .should,
     quotes :=
@@ -1738,7 +1751,9 @@ def all : List Requirement :=
    secAbsoluteHostMismatch,
    secMethodContent,
    secTrailerForbidden,
-   secOversizedRequest]
+   secOversizedRequest,
+   secResponseFieldInjection,
+   secResponseStatusInvalid]
 
 end Req
 

@@ -2603,6 +2603,24 @@ theorem nextOffsets_eq_nil_of_terminal :
     exact nextOffsets_eq_nil_of_terminal (h o ho)
 termination_by o => o
 
+/-- `writable` keeps what follows on the connection: every alternative it
+offers has the delivery's own `after`. -/
+theorem writable_allAfter (P : After → Prop) (spec : ResponseSpec) (r : Request) (n : Nat) (a : Accept)
+    (h : P a.after) : (writable spec r n a).AllAfter P := by
+  unfold writable
+  split
+  · simpa only [Outcome.AllAfter] using h
+  · split
+    · simpa only [Outcome.AllAfter, refusedResponse] using h
+    · split
+      · simp only [Outcome.AllAfter]
+        intro o ho
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+        rcases ho with rfl | rfl
+        · simpa only [Outcome.AllAfter, refusedResponse] using h
+        · simpa only [Outcome.AllAfter] using h
+      · simpa only [Outcome.AllAfter] using h
+
 /-- **CONNECT never continues on the connection:** For any `CONNECT` request
 (including a `2xx CONNECT` tunnel), `respond` replaces `after` with `.stop`
 (on `2xx`) or `.close` (on non-`2xx`), so no `.next` continuation is ever
@@ -2629,8 +2647,8 @@ theorem respond_connect_no_continuation (spec : ResponseSpec) (r : Request) (n :
         · simp only [Outcome.AllAfter]; intro k; simp
         · simp only [Outcome.AllAfter]; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
         · simp only [Outcome.AllAfter]; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
-      · simp only [Outcome.AllAfter]; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
-    · simp only [Outcome.AllAfter]; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
+      · apply writable_allAfter; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
+    · apply writable_allAfter; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
   exact ⟨hall, nextOffsets_eq_nil_of_terminal hall⟩
 
 /-- **2xx CONNECT tunnel:** A `2xx` response to a `CONNECT` request always ends
@@ -2656,8 +2674,8 @@ theorem respond_connect_2xx_tunnel (spec : ResponseSpec) (r : Request) (n : Nat)
       · simp only [Outcome.AllAfter]; exact ⟨_, rfl⟩
       · simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
       · simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
-    · simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
-  · simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
+    · apply writable_allAfter; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
+  · apply writable_allAfter; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
 
 /-- Every continuation edge `(k, child)` in a connection tree satisfies `P k`
 (strict forward progress and slice bounds). -/

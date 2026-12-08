@@ -1090,4 +1090,32 @@ class HarnessTest < Minitest::Test
     no_close_408 = good_408.sub("connection: close\r\n", "")
     assert_includes check_written(incomplete_req, no_close_408, [], closed: true), "HTTP-RESPONSE-408-CLOSE"
   end
+
+  # A field the application returns that cannot be written: a 5xx, or the
+  # response without it, but never the field as given.
+  def test_an_unwritable_response_field_is_refused_left_out_or_cleaned
+    respond = RackProof::Response.new(status: 200, headers: [%w[content-type text/plain], ["x-test", "a\r\nx-injected: 1"]],
+                                      body: "ok")
+    good = record(GOOD_ENV)
+    written = lambda do |extra|
+      dated("HTTP/1.1 200 OK\r\ncontent-type: text/plain\r\n#{extra}content-length: 2\r\n\r\nok")
+    end
+    error = dated("HTTP/1.1 500 Internal Server Error\r\ncontent-type: text/plain\r\ncontent-length: 6\r\n\r\nerror\n")
+
+    assert_empty check_written(REQUEST, written.call(""), [good], closed: false, respond: respond)
+    assert_empty check_written(REQUEST, written.call("x-test: a  x-injected: 1\r\n"), [good], closed: false, respond: respond)
+    assert_empty check_written(REQUEST, error, [good], closed: false, respond: respond)
+    assert_includes check_written(REQUEST, written.call("x-test: a\r\nx-injected: 1\r\n"), [good], closed: false, respond: respond),
+                    "SEC-RESPONSE-FIELD-INJECTION"
+  end
+
+  def test_an_invalid_status_must_become_a_server_error
+    respond = RackProof::Response.new(status: 99, headers: [%w[content-type text/plain]], body: "ok")
+    good = record(GOOD_ENV)
+    error = dated("HTTP/1.1 500 Internal Server Error\r\ncontent-type: text/plain\r\ncontent-length: 6\r\n\r\nerror\n")
+    raw = dated("HTTP/1.1 99 OK\r\ncontent-type: text/plain\r\ncontent-length: 2\r\n\r\nok")
+
+    assert_empty check_written(REQUEST, error, [good], closed: false, respond: respond)
+    assert_includes check_written(REQUEST, raw, [good], closed: false, respond: respond), "SEC-RESPONSE-STATUS-INVALID"
+  end
 end

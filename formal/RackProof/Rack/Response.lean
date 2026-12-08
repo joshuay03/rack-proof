@@ -743,6 +743,42 @@ def judgeWritten (ctx : ResponseContext) (interim : List Written) (w : Written) 
   syntaxV ++ version ++ dates ++ repeated ++ framing ++ partialAndRange ++ own ++ lists ++ commonForm ++ hop ++ roles ++
     upgrade ++ websocket ++ cookies ++ rack ++ trailers ++ notModified ++ interims ++ interimTo10
 
+/-- The pieces of `v` between its line breaks (CR or LF). -/
+def breakPieces (v : Bytes) : List Bytes :=
+  (v.splitOn 10).flatMap fun l => l.splitOn 13
+
+/-- Whether `bs` holds a CR that no LF follows. -/
+def hasBareCR : Bytes → Bool
+  | 13 :: 10 :: rest => hasBareCR rest
+  | 13 :: _ => true
+  | _ :: rest => hasBareCR rest
+  | [] => false
+
+/-- How a response the server serialized from the application's lets through a
+field that cannot be written (`invalidField`). `message` is every octet of
+the response and `head` those of its head. The field reached the client if
+its value is there as given, if a piece of the value after a line break
+starts a line, if a line starts with a name that is not a token, or if the
+head holds a NUL or bare CR the value brought. -/
+def injectionViolations (ctx : ResponseContext) (message head : Bytes) : List Violation :=
+  if ctx.own then [] else
+  ctx.spec.invalidFields.filterMap fun (n, v) =>
+    let breaks := v.any fun b => b == 13 || b == 10 || b == 0
+    let smuggled := ((breakPieces v).drop 1).filter (· ≠ [])
+    let reason : Option String :=
+      if breaks ∧ containsBytes message v then some "the application's field value was written as given"
+      else if smuggled.any fun p => containsBytes message (10 :: p) then
+        some "a line of the response is a piece of the application's field value"
+      else if (n.isEmpty ∨ ¬ n.all isTchar) ∧ containsBytes head (10 :: n ++ [58]) then
+        some "a field line was written under a name that is not a token"
+      else if v.contains 0 ∧ head.contains 0 then some "the head holds a NUL from the application's field value"
+      else if v.contains 13 ∧ hasBareCR head then some "the head holds a bare CR from the application's field value"
+      else none
+    reason.map fun message =>
+      violation Req.secResponseFieldInjection message
+        "a 5xx response, the field left out, or its offending octets replaced"
+        (showBytes (n ++ ascii ": " ++ v))
+
 /-- Every requirement `judgeWritten` can report. -/
 def responseRules : List Requirement :=
   [Req.respSyntax, Req.respVersionConformant, Req.dateOrigin, Req.dateFormat, Req.dateAccurate,
@@ -755,7 +791,7 @@ def responseRules : List Requirement :=
    Req.respRoleElements, Req.upgrade101Header, Req.upgradeIgnored10, Req.upgradeOnlyOffered,
    Req.upgradeExpectContinue, Req.websocketExtensions, Req.rackHeadersHidden, Req.contentTypeNotAdded,
    Req.respTrailerFields, Req.respTrailerDeclared, Req.resp304NoAddedMetadata, Req.setCookieNotFolded,
-   Req.websocketSubprotocol, Req.noInterimTo10]
+   Req.websocketSubprotocol, Req.noInterimTo10, Req.secResponseFieldInjection]
 
 /-- Read the responses in `bs` (the octets the server wrote for one request:
 any 1xx responses, then the final one and its content) and judge them. -/
@@ -766,7 +802,9 @@ where
     | 0, _, _ => []
     | fuel + 1, interim, bs =>
       match readHead bs with
-      | none => [violation Req.respSyntax "the response head is incomplete" "a complete head" (showBytes (bs.take 60))]
+      | none =>
+        injectionViolations ctx bs bs ++
+          [violation Req.respSyntax "the response head is incomplete" "a complete head" (showBytes (bs.take 60))]
       | some w =>
         let rest := bs.drop w.headLength
         if 100 ≤ w.status ∧ w.status < 200 ∧ w.status ≠ 101 then go fuel (interim ++ [w]) rest
@@ -789,6 +827,6 @@ where
               match (w.get "content-length").head? >>= decimal? with
               | some n => (rest.take n, none, rest.drop n)
               | none => (rest, none, [])
-          judgeWritten ctx interim w content chunked trailing
+          injectionViolations ctx bs (bs.take w.headLength) ++ judgeWritten ctx interim w content chunked trailing
 
 end RackProof.Rack
