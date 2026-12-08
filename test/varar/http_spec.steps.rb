@@ -137,7 +137,7 @@ module HttpSpecSteps
       sentences: [
         "As a result, a server MUST NOT assume that two requests on the same connection are from the same user agent unless the connection is secured and specific to that agent."
       ],
-      lean: [["definition", "RackProof.Rack.noCarryover"], ["definition", "RackProof.Rack.judgeConnectionFuel"]],
+      lean: [["definition", "RackProof.Rack.noCarryover"], ["definition", "RackProof.Rack.judgeConnectionFuel"], ["theorem", "RackProof.Rack.judgeConnection_crossRequest"]],
       input: "GET /one HTTP/1.1\r\nHost: example.com\r\nX-First: one\r\n\r\nGET /two HTTP/1.1\r\nHost: example.com\r\n\r\n"
     ),
 
@@ -326,7 +326,7 @@ module HttpSpecSteps
       sentences: [
         "A recipient MUST NOT merge a trailer field into a header section unless the recipient understands the corresponding header field definition and that definition explicitly permits and defines how trailer field values can be safely merged."
       ],
-      lean: [["definition", "RackProof.HTTP.trailerSection"], ["definition", "RackProof.Rack.expectations"]],
+      lean: [["definition", "RackProof.HTTP.trailerSection"], ["definition", "RackProof.Rack.expectations"], ["theorem", "RackProof.Rack.judge_trailers_not_merged"]],
       input: "POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\nX-Trailer: t\r\nHost: evil.example\r\n\r\n"
     ),
 
@@ -522,7 +522,7 @@ module HttpSpecSteps
       sentences: [
         "The server SHOULD send the same header fields in response to a HEAD request as it would have sent if the request method had been GET."
       ],
-      lean: [["definition", "RackProof.Rack.sameFields"], ["definition", "RackProof.Rack.judgeConnectionFuel"]],
+      lean: [["definition", "RackProof.Rack.sameFields"], ["definition", "RackProof.Rack.judgeConnectionFuel"], ["theorem", "RackProof.Rack.judgeConnection_crossRequest"]],
       input: "GET /page HTTP/1.1\r\nHost: example.com\r\n\r\nHEAD /page HTTP/1.1\r\nHost: example.com\r\n\r\n"
     ),
 
@@ -651,7 +651,7 @@ module HttpSpecSteps
       sentences: [
         "A server that generates a 206 response MUST generate the following header fields, in addition to those required in the subsections below, if the field would have been sent in a 200 (OK) response to the same request: Date, Cache-Control, ETag, Expires, Content-Location, and Vary."
       ],
-      lean: [["definition", "RackProof.Rack.partialContent"], ["definition", "RackProof.Rack.responseFor"]],
+      lean: [["definition", "RackProof.Rack.partialContent"], ["definition", "RackProof.Rack.responseFor"], ["theorem", "RackProof.Rack.judgeConnection_crossRequest"]],
       input: "GET / HTTP/1.1\r\nHost: example.com\r\n\r\nGET / HTTP/1.1\r\nHost: example.com\r\nRange: bytes=0-1\r\n\r\n",
       respond: "The application answers with status 200 and then with status 206."
     ),
@@ -1095,7 +1095,7 @@ module HttpSpecSteps
       sentences: [
         "A server MUST read the entire request message body or close the connection after sending its response; otherwise, the remaining data on a persistent connection would be misinterpreted as the next request."
       ],
-      lean: [["definition", "RackProof.Rack.judgeConnectionFuel"], ["definition", "RackProof.Rack.relabel"]],
+      lean: [["definition", "RackProof.Rack.judgeConnectionFuel"], ["definition", "RackProof.Rack.relabel"], ["theorem", "RackProof.Rack.judgeConnection_crossRequest"]],
       input: "POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhelloGET /next HTTP/1.1\r\nHost: example.com\r\n\r\n",
       respond: "The application does not read the request body."
     ),
@@ -1107,7 +1107,7 @@ module HttpSpecSteps
       sentences: [
         "A server MAY process a sequence of pipelined requests in parallel if they all have safe methods (Section 9.2.1 of [HTTP]), but it MUST send the corresponding responses in the same order that the requests were received."
       ],
-      lean: [["definition", "RackProof.Rack.inOrder"], ["definition", "RackProof.Rack.judgeConnection"]],
+      lean: [["definition", "RackProof.Rack.inOrder"], ["definition", "RackProof.Rack.judgeConnection"], ["theorem", "RackProof.Rack.judgeConnection_crossRequest"]],
       input: "GET /one HTTP/1.1\r\nHost: example.com\r\n\r\nGET /two HTTP/1.1\r\nHost: example.com\r\n\r\n"
     ),
 
