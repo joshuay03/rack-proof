@@ -180,6 +180,9 @@ module RackProof
       "own-trace-bad-type" => "handles TRACE itself with 200 and Content-Type: text/plain instead of message/http",
       "own-trace-leaks-credentials" => "handles TRACE itself with 200 and echoes Cookie or Authorization or sends Set-Cookie",
       "408-no-close" => "answers an incomplete head with a 408 that omits Connection: close",
+      "ignore-client-abort" => "goes on consuming the body after the client has reset the connection",
+      "abort-no-body-close" => "does not close the body when the client resets the connection during the response",
+      "abort-skips-finished" => "does not call rack.response_finished callables when the client resets the connection during the response",
       "shared-response" => "keeps the response it is about to write where every connection's thread finds it, and writes the latest",
     }.freeze
 
@@ -197,6 +200,24 @@ module RackProof
       def read(*) = nil
       def write(octets) = (@out << octets.b).then { octets.bytesize }
       def <<(octets) = (write(octets) unless @drop_append).then { self }
+      def flush = self
+      def close = (@closed = true)
+      def close_read = nil
+      def close_write = (@closed = true)
+      def closed? = @closed
+    end
+
+    # The stream a Streaming Body writes to when the response is streamed:
+    # every write goes to the client as it is made.
+    class LiveStream
+      def initialize(&sink)
+        @sink = sink
+        @closed = false
+      end
+
+      def read(*) = nil
+      def write(octets) = @sink.call(octets.b).then { octets.bytesize }
+      def <<(octets) = write(octets).then { self }
       def flush = self
       def close = (@closed = true)
       def close_read = nil
@@ -442,6 +463,7 @@ module RackProof
         client.write("#{status_line}\r\n#{lines}\r\n")
       end
       @hijacked = false
+      @response_started = false
       env.freeze if mutant?("frozen-env")
       if (refused = refusal(env))
         client.write(refused)
@@ -474,10 +496,13 @@ module RackProof
         persist
       rescue StandardError => e
         app_error = e
-        client.write(error_response(500, "Internal Server Error"))
+        # Once the head is on the wire the response cannot become a 500: it
+        # is left incomplete, and the connection closed (RFC 9112 §8).
+        client.write(error_response(500, "Internal Server Error")) unless @response_started
         false
       ensure
-        unless @hijacked || mutant?("finished-not-called") || (app_error && mutant?("finished-not-called-on-error"))
+        unless @hijacked || mutant?("finished-not-called") || (app_error && mutant?("finished-not-called-on-error")) ||
+               (app_error && @response_started && mutant?("abort-skips-finished"))
           iter = mutant?("finished-fifo") ? :each : :reverse_each
           finished.public_send(iter) { |callable| callable.call(env, status, headers, app_error) }
         end
@@ -545,7 +570,58 @@ module RackProof
       env["SERVER_PROTOCOL"] != "HTTP/1.0" || options.include?("keep-alive")
     end
 
+    # Mutations that keep the streamed way of writing a response.
+    STREAMING_MUTANTS = %w[ignore-client-abort abort-no-body-close abort-skips-finished].freeze
+
+    # Whether the response is written as the body produces it: a response
+    # with content, whose body is not an Array or a file and whose length the
+    # application did not give. To an HTTP/1.0 client it is delimited by
+    # closing the connection, so one that is to stay open is collected whole.
+    # Most mutants write a response they have collected whole.
+    def streamed?(env, status, headers, response_body, persist)
+      return false unless @mutation.nil? || STREAMING_MUTANTS.include?(@mutation)
+      return false if response_body.respond_to?(:to_ary) || response_body.respond_to?(:to_path)
+      return false unless response_body.respond_to?(:each) || response_body.respond_to?(:call)
+      return false if %w[HEAD CONNECT].include?(env["REQUEST_METHOD"])
+      return false if env["SERVER_PROTOCOL"] == "HTTP/1.0" && persist
+      return false if status == 204 || status == 304 || status < 200
+
+      headers.keys.none? { |name| name.casecmp?("content-length") }
+    end
+
+    # Write the head, then each part of the body as a chunk as soon as the
+    # body produces it. The body is closed whether or not that succeeds.
+    def stream_response(client, env, status, headers, response_body, persist)
+      chunked = env["SERVER_PROTOCOL"] != "HTTP/1.0"
+      lines = headers.reject { |name, _| name.downcase.start_with?("rack.") }
+                     .flat_map { |name, value| Array(value).map { |v| "#{name}: #{v}\r\n" } }.join
+      lines = "#{date_line}#{lines}" unless headers.keys.any? { |k| k.casecmp?("date") }
+      connection = persist ? "" : "connection: close\r\n"
+      @response_started = true
+      framing = chunked ? "transfer-encoding: chunked\r\n" : ""
+      client.write("HTTP/1.1 #{status} OK\r\n#{lines}#{framing}#{connection}\r\n")
+      chunk = lambda do |part|
+        client.write(chunked ? "#{part.bytesize.to_s(16)}\r\n#{part}\r\n" : part) unless part.empty?
+      rescue SystemCallError, IOError
+        # The client is gone: a write that fails ends the response.
+        raise unless mutant?("ignore-client-abort")
+      end
+      if response_body.respond_to?(:each)
+        response_body.each { |part| chunk.call(part.b) }
+      else
+        response_body.call(LiveStream.new(&chunk))
+      end
+      client.write("0\r\n\r\n") if chunked
+    ensure
+      # $! is the failed write, when the client went away.
+      response_body.close if response_body.respond_to?(:close) && !(mutant?("abort-no-body-close") && $!)
+    end
+
     def write_response(client, env, status, headers, response_body, persist)
+      if streamed?(env, status, headers, response_body, persist)
+        return stream_response(client, env, status, headers, response_body, persist)
+      end
+
       content = String.new(encoding: Encoding::BINARY)
       used_to_path = false
       if response_body.respond_to?(:to_path) && (path = response_body.to_path)

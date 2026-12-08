@@ -200,6 +200,9 @@ class ConformanceTest < Minitest::Test
     "own-trace-bad-type" => "HTTP-TRACE-LOOPBACK",
     "own-trace-leaks-credentials" => "HTTP-TRACE-LOOPBACK",
     "408-no-close" => "HTTP-RESPONSE-408-CLOSE",
+    "ignore-client-abort" => "SEC-CLIENT-ABORT-STOPS-BODY",
+    "abort-no-body-close" => "RACK-BODY-CLOSED",
+    "abort-skips-finished" => "RACK-RESPONSE-FINISHED",
     "shared-response" => "SEC-CONNECTION-ISOLATION"
   }.freeze
 

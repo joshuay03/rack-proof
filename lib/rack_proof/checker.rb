@@ -126,6 +126,12 @@ module RackProof
       end
 
       findings = environment(verdict, record)
+      if verdict.expected_response.content == :abandoned
+        # The client left before the response ended: only what the
+        # application observed is judged, and nothing follows.
+        return after(verdict, verdict.after, offset,
+                     State.new(records: state.records.drop(1), pos: @exchange.raw.bytesize), findings)
+      end
       response, pos = parse(state.pos, head: head_kind(verdict.request.method))
       @responses[offset] = response
       @current_respond = respond_for(verdict)

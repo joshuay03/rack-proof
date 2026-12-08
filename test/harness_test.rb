@@ -1091,6 +1091,125 @@ class HarnessTest < Minitest::Test
     assert_includes check_written(incomplete_req, no_close_408, [], closed: true), "HTTP-RESPONSE-408-CLOSE"
   end
 
+  ENDLESS = RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body_kind: "endless")
+
+  # What the client saw when it reset the connection during the response.
+  def aborted(raw)
+    Exchange.new(raw: raw.b, closed: true, timed_out: false, write_error: nil, aborted: true)
+  end
+
+  def check_aborted(records, respond: ENDLESS, raw: "HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n400\r\nxxxx")
+    input = crlf(REQUEST)
+    verdict = oracle.judge(input, respond: respond)
+    checker = RackProof::Checker.new(->(id) { oracle.requirements.fetch(id).level == :must }, input: input,
+                                     respond: respond, judge_response: oracle.method(:check_response))
+    checker.check(verdict, aborted(raw), records).first.map(&:requirement)
+  end
+
+  def test_an_abandoned_response_is_judged_by_what_the_application_observed
+    verdict = oracle.judge(crlf(REQUEST), respond: ENDLESS)
+    assert_equal :abandoned, verdict.expected_response.content
+    assert_equal :stop, verdict.after.kind
+    assert_equal "SEC-CLIENT-ABORT-STOPS-BODY", verdict.after.requirement
+
+    stopped = GOOD_FACTS.merge("body.calls" => "each,close", "body.exhausted" => "false")
+    # An incomplete, undated response breaks no rule: the client left.
+    assert_empty check_aborted([record(GOOD_ENV, facts: stopped)])
+    assert_empty check_aborted([record(GOOD_ENV, facts: stopped)], raw: "")
+
+    assert_equal ["SEC-CLIENT-ABORT-STOPS-BODY"],
+                 check_aborted([record(GOOD_ENV, facts: stopped.merge("body.exhausted" => "true"))])
+    assert_includes check_aborted([record(GOOD_ENV, facts: stopped.merge("body.calls" => "each"))]), "RACK-BODY-CLOSED"
+    assert_includes check_aborted([record(GOOD_ENV, facts: stopped.merge("body.calls" => "each,close,each"))]),
+                    "RACK-BODY-NOT-CONSUMED-AFTER-CLOSE"
+    # The environment is still judged, and an invocation is still required.
+    assert_includes check_aborted([record(GOOD_ENV.merge("PATH_INFO" => "/other"), facts: stopped)]), "RACK-ENV-PATH-INFO"
+    assert_includes check_aborted([]), "RACK-APP-INVOKED-ONCE"
+  end
+
+  def test_response_finished_still_runs_when_the_client_goes_away
+    respond = ENDLESS.with(response_finished: true)
+    facts = GOOD_FACTS.merge("body.calls" => "each,close", "body.exhausted" => "false", "rack.response_finished.callables" => "true",
+                             "response_finished.calls" => "2", "response_finished.args" => "4,4",
+                             "response_finished.order" => "second,first")
+
+    # The error may be the failed write, or nil.
+    assert_empty check_aborted([record(GOOD_ENV, facts: facts.merge("response_finished.error" => "exception,exception"))], respond: respond)
+    assert_empty check_aborted([record(GOOD_ENV, facts: facts.merge("response_finished.error" => "nil,nil"))], respond: respond)
+    assert_includes check_aborted([record(GOOD_ENV, facts: facts.merge("response_finished.calls" => "0"))], respond: respond),
+                    "RACK-RESPONSE-FINISHED"
+    assert_includes check_aborted([record(GOOD_ENV, facts: facts.merge("response_finished.order" => "first,second",
+                                                                        "response_finished.error" => "nil,nil"))], respond: respond),
+                    "RACK-RESPONSE-FINISHED-ORDER"
+  end
+
+  def test_an_aborted_request_body_completes_no_invocation
+    input = "POST /p HTTP/1.1\r\nHost: h\r\nContent-Length: 100\r\n\r\nhello"
+    verdict = oracle.judge(input)
+    assert_predicate verdict, :incomplete?
+    assert_empty checker(input).check(verdict, aborted(""), []).first
+    partial = record(GOOD_ENV.merge("REQUEST_METHOD" => "POST", "PATH_INFO" => "/p", "QUERY_STRING" => ""), "hello")
+    assert_equal ["HTTP-BODY-INCOMPLETE"], checker(input).check(verdict, aborted(""), [partial]).first.map(&:requirement)
+  end
+
+  def test_the_client_resets_the_connection_once_it_has_received_enough
+    server = TCPServer.new("127.0.0.1", 0)
+    seen = Queue.new
+    thread = Thread.new do
+      peer = server.accept
+      peer.readpartial(1024)
+      peer.write("HTTP/1.1 200 OK\r\n")
+      begin
+        loop do
+          peer.write("x" * 1024)
+          sleep 0.005
+        end
+      rescue SystemCallError => e
+        seen << e.class
+      ensure
+        peer.close
+      end
+    end
+    plan = [RackProof::Step.new(parts: [["GET / HTTP/1.1\r\nHost: h\r\n\r\n".b, 0]])]
+    result = RackProof::Client.exchange("127.0.0.1", server.addr[1], plan,
+                                        expect: RackProof::Client::Expectation.new(responses: 1, head: [false], close: false),
+                                        timeout: 2, quiet: 0.1, abort_after: 2048)
+
+    assert result.aborted
+    assert result.closed
+    refute result.reset
+    assert_operator result.raw.bytesize, :>=, 2048
+    assert_includes [Errno::ECONNRESET, Errno::EPIPE], seen.pop(timeout: 2)
+  ensure
+    thread&.kill
+    server&.close
+  end
+
+  def test_abort_after_is_loaded_from_a_scenario_file
+    Tempfile.create(["abort", ".json"]) do |file|
+      file.write(JSON.generate("scenarios" => [{ "id" => "a", "input" => "GET / HTTP/1.1\r\n\r\n", "abort_after" => 0 },
+                                               { "id" => "b", "input" => "GET / HTTP/1.1\r\n\r\n" }]))
+      file.flush
+      first, second = RackProof::Scenario.load_file(file.path)
+
+      assert_equal 0, first.abort_after
+      assert_nil second.abort_after
+      assert_equal 0, first.with(input: "GET /x HTTP/1.1\r\n\r\n").abort_after
+    end
+  end
+
+  def test_the_endless_body_reports_whether_it_ran_to_its_end
+    reports = []
+    body = RackProof::ProbeApp::EndlessBody.new("".b, ->(more) { reports << more })
+    yielded = 0
+    assert_raises(Errno::EPIPE) { body.each { (yielded += 1) == 3 and raise Errno::EPIPE } }
+    body.close
+
+    assert_equal 3, yielded
+    assert_equal "false", reports.filter_map { |r| r["body.exhausted"] }.last
+    assert_equal "each,close", reports.filter_map { |r| r["body.calls"] }.last
+  end
+
   def test_a_scenario_with_several_connections_gives_each_a_token_of_its_own
     scenario = RackProof::Scenario.new(id: "t", connections: 3,
                                        input: "GET /{conn}?{conn} HTTP/1.1\r\nHost: h\r\nX-Rack-Proof-Connection: {conn}\r\n\r\n")

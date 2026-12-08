@@ -1662,7 +1662,7 @@
       ]
     },
     "docs/security.md": {
-      "sourceHash": "fnv1a:1f1c712c",
+      "sourceHash": "fnv1a:2df03766",
       "examples": [
         {
           "name": "A message whose first line is not a request line, even under the lenient whitespace parsing RFC 9112 permits, must not be delivered to the application",
@@ -1725,8 +1725,12 @@
           "line": 63
         },
         {
-          "name": "What a server delivers to the application and writes to a client on one connection is that connection's alone. While other connections are open, no request, environment value, request body or response octet of one connection may reach the application or the client of another",
+          "name": "When the client goes away before a response is complete, the server stops consuming the application's body rather than run it to its end for nobody, and still closes the body and runs the `rack.response_finished` callables",
           "line": 67
+        },
+        {
+          "name": "What a server delivers to the application and writes to a client on one connection is that connection's alone. While other connections are open, no request, environment value, request body or response octet of one connection may reach the application or the client of another",
+          "line": 71
         }
       ]
     }
