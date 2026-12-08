@@ -1090,4 +1090,83 @@ class HarnessTest < Minitest::Test
     no_close_408 = good_408.sub("connection: close\r\n", "")
     assert_includes check_written(incomplete_req, no_close_408, [], closed: true), "HTTP-RESPONSE-408-CLOSE"
   end
+
+  def test_a_scenario_with_several_connections_gives_each_a_token_of_its_own
+    scenario = RackProof::Scenario.new(id: "t", connections: 3,
+                                       input: "GET /{conn}?{conn} HTTP/1.1\r\nHost: h\r\nX-Rack-Proof-Connection: {conn}\r\n\r\n")
+
+    assert_predicate scenario, :concurrent?
+    assert_equal %w[rpc00x rpc01x rpc02x], scenario.tokens
+    assert_equal 3, scenario.inputs.length
+    scenario.inputs.zip(scenario.tokens) do |input, token|
+      assert_equal "GET /#{token}?#{token} HTTP/1.1\r\nHost: h\r\nX-Rack-Proof-Connection: #{token}\r\n\r\n", input
+      assert_equal Encoding::BINARY, input.encoding
+    end
+    # No token is part of another, however many connections there are, and
+    # each is as long as the placeholder, so framing by length is unchanged.
+    tokens = Array.new(100) { |i| RackProof::Scenario.token(i) }
+    tokens.each { |a| assert_equal [a], tokens.select { |b| b.include?(a) } }
+    assert_equal ["{conn}".length], tokens.map(&:length).uniq
+  end
+
+  def test_a_scenario_with_one_connection_sends_its_input_as_written
+    scenario = RackProof::Scenario.new(id: "t", input: "GET /{conn} HTTP/1.1\r\nHost: h\r\n\r\n")
+
+    refute_predicate scenario, :concurrent?
+    assert_equal [scenario.input], scenario.inputs
+    assert_empty scenario.tokens
+    assert_raises(ArgumentError) { RackProof::Scenario.new(id: "t", input: "", connections: 0) }
+    assert_raises(ArgumentError) do
+      RackProof::Scenario.new(id: "t", connections: 2, steps: [{ parts: [["GET / HTTP/1.1\r\n\r\n", 0]] }])
+    end
+  end
+
+  def test_records_are_attributed_to_the_connection_their_request_names
+    tokens = %w[rpc00x rpc01x rpc02x]
+    on = ->(token) { record(GOOD_ENV.merge("HTTP_X_RACK_PROOF_CONNECTION" => token)) }
+    unnamed = record(GOOD_ENV)
+    unknown = on.call("rpc07x")
+
+    shares = RackProof::Harness.attribute([on.call("rpc02x"), unnamed, on.call("rpc00x"), on.call("rpc02x"), unknown], tokens)
+
+    # A record that names no connection of the scenario falls to the first.
+    assert_equal [[unnamed, on.call("rpc00x"), unknown], [], [on.call("rpc02x"), on.call("rpc02x")]], shares
+  end
+
+  def test_what_one_connection_holds_of_another_is_cross_talk
+    tokens = %w[rpc00x rpc01x rpc02x]
+    own = tokens.map { |token| record(GOOD_ENV.merge("PATH_INFO" => "/#{token}", "HTTP_X_RACK_PROOF_CONNECTION" => token)) }
+    answers = own.map { |r| response(200, r) }
+
+    assert_equal [[], [], []], RackProof::Harness.cross_talk(tokens, answers, own.map { |r| [r] })
+
+    # The second connection's response reached the first client: its record
+    # reports values in hexadecimal.
+    swapped = RackProof::Harness.cross_talk(tokens, [answers[1], answers[1], answers[2]], own.map { |r| [r] })
+    assert_equal [[["the octets it received", 1]], [], []], swapped
+
+    # A token written out counts too, and so does one in what the
+    # application observed for a connection.
+    plain = RackProof::Harness.cross_talk(tokens, ["x-echo: rpc02x", "", ""], own.map { |r| [r] })
+    assert_equal [[["the octets it received", 2]], [], []], plain
+    mixed = record(GOOD_ENV.merge("PATH_INFO" => "/rpc00x", "HTTP_X_RACK_PROOF_CONNECTION" => "rpc01x"))
+    observed = RackProof::Harness.cross_talk(tokens, answers, [[own[0]], [mixed], [own[2]]])
+    assert_equal [[], [["what the application observed for it", 0]], []], observed
+  end
+
+  def test_a_close_is_seen_announced_after_content_without_a_final_line_break
+    first = response(200, "{}")
+    refusal = "HTTP/1.1 400 Bad Request\r\ncontent-length: 0\r\nConnection: close\r\n\r\n"
+
+    assert RackProof::ResponseParser.announces_close?(first + refusal)
+    refute RackProof::ResponseParser.announces_close?(refusal + first)
+    refute RackProof::ResponseParser.announces_close?("")
+  end
+
+  def test_several_connections_are_reported_with_their_number
+    scenario = RackProof::Scenario.new(id: "t", connections: 2, input: "GET /{conn} HTTP/1.1\r\nHost: h\r\n\r\n")
+    report = RackProof::Report.new(results: [], requirements: oracle.requirements, server: "toy")
+
+    assert_match(/ --connections 2\z/, report.reproduce(scenario))
+  end
 end

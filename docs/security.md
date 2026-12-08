@@ -61,3 +61,9 @@ A chunked request whose trailer section contains a forbidden framing, routing, a
 ## SEC-OVERSIZED-REQUEST
 
 A request exceeding the security policy's size limits (request line over 8000 octets, method over 64 octets, field name over 256 octets, field line over 8000 octets, more than 100 field lines, field section over 16000 octets, or chunk extensions over 4096 octets) must be rejected rather than delivered to the application.
+
+## SEC-CONNECTION-ISOLATION
+
+What a server delivers to the application and writes to a client on one connection is that connection's alone. While other connections are open, no request, environment value, request body or response octet of one connection may reach the application or the client of another.
+
+Rack Proof opens several connections at once, each sending a request that carries a token of its own in its target, a header field and its content, and holds every invocation of the application for a moment so that they overlap. Each connection is judged as it would be alone; a token found in the octets another connection received, or in what the application observed for another connection, is reported under this requirement.
