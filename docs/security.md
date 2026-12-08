@@ -50,10 +50,6 @@ A request whose `Content-Length` value has a leading zero (more than one digit s
 
 A request with an absolute-form request-target whose authority disagrees with its `Host` header field must be rejected rather than delivered to the application.
 
-## SEC-METHOD-CONTENT
-
-A `GET`, `HEAD`, `OPTIONS`, or `TRACE` request carrying a non-zero `Content-Length` or a `Transfer-Encoding` header must be rejected rather than delivered to the application.
-
 ## SEC-TRAILER-FORBIDDEN
 
 A chunked request whose trailer section contains a forbidden framing, routing, authentication, or representation field (`Content-Length`, `Transfer-Encoding`, `Host`, `Authorization`, or `Content-Type`) must be rejected rather than delivered to the application.

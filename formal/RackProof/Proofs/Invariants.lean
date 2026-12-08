@@ -726,7 +726,7 @@ theorem decide_allAccepts_core (req : Request) (rest : Bytes)
                       intro w hw o ho
                       rw [← hrev, List.mem_reverse] at hw
                       simp only [List.mem_append] at hw
-                      rcases hw with ((((((((((((((hw | hw) | hw) | hw) | hw) | hw) | hw) | hw) | hw) | hw) | hw) | hw) | hw) | hw) | hw)
+                      rcases hw with (((((((((((((hw | hw) | hw) | hw) | hw) | hw) | hw) | hw) | hw) | hw) | hw) | hw) | hw) | hw)
                       · -- underscoreWrappers
                         by_cases hu : (req.fields.filter fun f => f.name.contains 95) = []
                         · rw [ite_eq_left_of_eq_true _ _ (eq_true hu)] at hw; simp at hw
@@ -810,11 +810,6 @@ theorem decide_allAccepts_core (req : Request) (rest : Bytes)
                           simp only [List.mem_singleton] at ho; subst ho; simp
                         · simp at hw
                       · -- secAbsoluteHostMismatch
-                        split at hw
-                        · simp only [List.mem_singleton] at hw; subst hw
-                          simp only [List.mem_singleton] at ho; subst ho; simp
-                        · simp at hw
-                      · -- secMethodContent
                         split at hw
                         · simp only [List.mem_singleton] at hw; subst hw
                           simp only [List.mem_singleton] at ho; subst ho; simp
@@ -2183,7 +2178,7 @@ private theorem decide_allAfter_le (req : Request) (rest : Bytes) :
                       intro w hw' o ho
                       rw [← hrev, List.mem_reverse] at hw'
                       simp only [List.mem_append] at hw'
-                      rcases hw' with ((((((((((((((hw' | hw') | hw') | hw') | hw') | hw') | hw') | hw') | hw') | hw') | hw') | hw') | hw') | hw') | hw')
+                      rcases hw' with (((((((((((((hw' | hw') | hw') | hw') | hw') | hw') | hw') | hw') | hw') | hw') | hw') | hw') | hw') | hw')
                       · by_cases hu : (req.fields.filter fun f => f.name.contains 95) = []
                         · rw [ite_eq_left_of_eq_true _ _ (eq_true hu)] at hw'; simp at hw'
                         · rw [ite_eq_right_of_eq_false _ _ (eq_false hu)] at hw'
@@ -2239,10 +2234,6 @@ private theorem decide_allAfter_le (req : Request) (rest : Bytes) :
                       · split at hw'
                         · simp only [List.mem_singleton] at hw'; subst hw'
                           simp only [List.mem_singleton] at ho; subst ho; simp only [Outcome.AllAfter]; exact hP_close _
-                        · simp at hw'
-                      · split at hw'
-                        · simp only [List.mem_singleton] at hw'; subst hw'
-                          simp only [List.mem_singleton] at ho; subst ho; simp only [Outcome.AllAfter]; exact hafterRefB _ _
                         · simp at hw'
                       · split at hw'
                         · simp only [List.mem_singleton] at hw'; subst hw'

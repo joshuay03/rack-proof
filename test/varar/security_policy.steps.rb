@@ -123,15 +123,6 @@ module SecurityPolicySteps
       input: "GET http://example.org/a HTTP/1.1\r\nHost: example.com\r\n\r\n"
     ),
     Rule.new(
-      id: "SEC-METHOD-CONTENT",
-      spec: "security.md#sec-method-content",
-      sentences: [
-        "A `GET`, `HEAD`, `OPTIONS`, or `TRACE` request carrying a non-zero `Content-Length` or a `Transfer-Encoding` header must be rejected rather than delivered to the application."
-      ],
-      lean: [["definition", "RackProof.Rack.methodDisallowsContent"], ["definition", "RackProof.Rack.decide"]],
-      input: "GET / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhello"
-    ),
-    Rule.new(
       id: "SEC-TRAILER-FORBIDDEN",
       spec: "security.md#sec-trailer-forbidden",
       sentences: [
