@@ -27,6 +27,7 @@ class SpecViewerTest < Minitest::Test
       refute_empty rule[:text], "#{id} must include plain-English oracle text"
       refute_empty rule[:sentences], "#{id} must bind at least one verbatim sentence"
       refute_empty rule[:lean], "#{id} must reference at least one Lean symbol"
+      refute_empty rule[:verdict].to_s, "#{id} must include an oracle verdict summary"
     end
   end
 
@@ -95,7 +96,22 @@ class SpecViewerTest < Minitest::Test
           "recommended" => {
             "HTTP-LEADING-EMPTY-LINE" => 2
           }
-        }
+        },
+        "failures" => [
+          {
+            "scenario" => "http11/content-length-trailing-comma",
+            "input_hex" => RackProof::Bytes.hex("GET / HTTP/1.1\r\nHost: a\r\nHost: b\r\n\r\n"),
+            "reproduce" => "bundle exec rack-proof run --server puma --input-hex 00",
+            "findings" => [
+              {
+                "requirement" => "HTTP-HOST-DUPLICATE",
+                "message" => "expected 400",
+                "expected" => "400",
+                "observed" => "200"
+              }
+            ]
+          }
+        ]
       ))
       File.write(File.join(dir, "falcon.json"), JSON.pretty_generate(
         "summary" => {
@@ -113,7 +129,12 @@ class SpecViewerTest < Minitest::Test
       assert_equal 2, data[:stats][:server_count]
 
       dup_conf = data[:rules].fetch("HTTP-HOST-DUPLICATE").fetch(:conformance)
-      assert_equal({ status: "fail", count: 4 }, dup_conf["puma"])
+      assert_equal "fail", dup_conf["puma"][:status]
+      assert_equal 4, dup_conf["puma"][:count]
+      assert_equal "http11/content-length-trailing-comma", dup_conf["puma"].dig(:sample, :scenario)
+      assert_match %r{scenarios/http11/fields\.json#L\d+\z}, dup_conf["puma"].dig(:sample, :scenario_url)
+      assert_includes dup_conf["puma"].dig(:sample, :input), "Host: b\\r\\n"
+      assert_equal "expected 400", dup_conf["puma"].dig(:sample, :message)
       assert_equal({ status: "pass", count: 0 }, dup_conf["falcon"])
 
       rec_conf = data[:rules].fetch("HTTP-LEADING-EMPTY-LINE").fetch(:conformance)
@@ -138,6 +159,8 @@ class SpecViewerTest < Minitest::Test
       assert html.start_with?("<!DOCTYPE html>")
       assert_includes html, "<title>Rack Proof — Specification</title>"
       assert_includes html, "const RULES ="
+      assert_includes html, "function highlightLean("
+      assert_includes html, 'id="splitter"'
       assert_includes html, "HTTP-HOST-DUPLICATE"
       assert_includes html, "RACK-ENV-PATH-INFO"
       assert_includes html, "SEC-OBS-FOLD"
