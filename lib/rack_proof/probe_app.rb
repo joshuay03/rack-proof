@@ -59,6 +59,27 @@ module RackProof
       end
     end
 
+    # An Enumerable Body that keeps yielding for longer than a client that
+    # goes away waits: small parts with short pauses, up to CAP seconds. It
+    # reports whether each ran to that end (body.exhausted "true") or was cut
+    # short, as a server does that notices the client is gone ("false").
+    class EndlessBody < RecordingBody
+      CAP = 1.5
+      PART = "#{"x" * 1023}\n".b.freeze
+      PAUSE = 0.005
+
+      def each
+        record("each")
+        @late.call("body.exhausted" => "false")
+        deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + CAP
+        while Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
+          yield PART
+          sleep PAUSE
+        end
+        @late.call("body.exhausted" => "true")
+      end
+    end
+
     # A body that responds to both each and call: the server must use each.
     class EachAndCallBody < EnumerableBody
       def call(stream)
@@ -202,6 +223,9 @@ module RackProof
 
       raise RuntimeError, "rack-proof probe error" if directive["raise_error"]
 
+      # Hold the invocation, so that those on other connections overlap it.
+      sleep(directive["delay_ms"] / 1000.0) if directive["delay_ms"].to_i.positive?
+
       # Early hints go through the server, one call per field list, before
       # the response (Rack SPEC, rack.early_hints).
       if (hints = directive["early_hints"]) && env["rack.early_hints"].respond_to?(:call)
@@ -249,6 +273,7 @@ module RackProof
              when "to_path" then ToPathBody.new(content, late)
              when "each_raises" then EachRaisesBody.new(content, late)
              when "call_raises" then CallRaisesBody.new(content, late)
+             when "endless" then EndlessBody.new(content, late)
              else content.empty? ? [] : [content]
              end
       [status, headers, body]

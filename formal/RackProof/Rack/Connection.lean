@@ -32,6 +32,9 @@ inductive BodyKind where
   | eachRaises
   /-- A Streaming Body whose `call` writes its content and then raises. -/
   | callRaises
+  /-- An Enumerable Body that goes on yielding for longer than a client that
+  abandons the response waits. -/
+  | endless
   deriving DecidableEq
 
 /-- How the probe application exercises `rack.input` (Rack SPEC, The Input Stream). -/
@@ -66,6 +69,19 @@ structure ResponseSpec where
   /-- The length of the body the application returns, when given. -/
   bodyLength : Option Nat := none
 
+/-- A field the application returns that cannot be written as a field line:
+its name is not a token, or its value contains CR, LF or NUL. -/
+def invalidField (f : Bytes × Bytes) : Bool :=
+  f.1.isEmpty || !f.1.all isTchar || f.2.any fun b => b == 13 || b == 10 || b == 0
+
+/-- The fields of the application's response that cannot be written. -/
+def ResponseSpec.invalidFields (spec : ResponseSpec) : List (Bytes × Bytes) :=
+  spec.headers.filter invalidField
+
+/-- The application's status is not a three-digit status code of at least 100. -/
+def ResponseSpec.invalidStatus (spec : ResponseSpec) : Bool :=
+  spec.status < 100 || spec.status > 999
+
 /-- Whether the body is an Array, whose size is known before the head is
 sent. -/
 def ResponseSpec.bodyKnown (spec : ResponseSpec) : Bool := spec.bodyKind = .array
@@ -73,6 +89,16 @@ def ResponseSpec.bodyKnown (spec : ResponseSpec) : Bool := spec.bodyKind = .arra
 /-- Whether the body raises an exception once it has produced its content. -/
 def ResponseSpec.bodyRaises (spec : ResponseSpec) : Bool :=
   spec.bodyKind = .eachRaises || spec.bodyKind = .callRaises
+
+/-- The length the application declares with a single valid content-length
+field, and the length of the body it returns, when the two differ. -/
+def ResponseSpec.lengthMismatch (spec : ResponseSpec) : Option (Nat × Nat) :=
+  match (spec.headers.filter (·.1 = ascii "content-length")).map (·.2), spec.bodyLength with
+  | [v], some actual =>
+    match decimal? v with
+    | some declared => if declared = actual then none else some (declared, actual)
+    | none => none
+  | _, _ => none
 
 /-- Statuses whose responses never carry content (RFC 9112 §6.3). -/
 def isNoContentStatus (s : Nat) : Bool := s < 200 || s == 204 || s == 304
@@ -95,7 +121,9 @@ def responseFor (spec : ResponseSpec) (req : Request) (after : After) : Response
   let isHead := req.line.method = ascii "HEAD"
   let is10 := req.line.minor = 48
   let tunnel := req.line.method = ascii "CONNECT" ∧ 200 ≤ spec.status ∧ spec.status < 300
-  let kept := spec.headers.filter fun (n, _) => ¬ removable spec n
+  -- A field that cannot be written is not expected: a server leaves it out
+  -- or replaces its offending octets.
+  let kept := spec.headers.filter fun f => ¬ removable spec f.1 ∧ ¬ invalidField f
   let joinable := ((kept.map (·.1)).eraseDups).filter fun n =>
     n ≠ ascii "set-cookie" ∧ (kept.filter (·.1 = n)).length > 1
   let hints := spec.earlyHints.map fun hs => hs.filter fun (n, _) => ¬ (ascii "rack.").isPrefixOf n
@@ -180,10 +208,22 @@ def bodyFacts (spec : ResponseSpec) : List EnvExpect :=
       ⟨"call.args", [[ascii "1"]], Req.streamingBodyCall, .optional, none⟩,
       ⟨"stream.responds", [[ascii "<<,close,close_read,close_write,closed?,flush,read,write"]],
         Req.streamingBodyStream, .optional, none⟩]
+   | .endless =>
+     -- The client leaves while the body is still yielding: the server must
+     -- not run it to its end, and must still close it.
+     [closed, calls Req.bodyEachOnce "\\Aeach(?:,close)+\\z", notAfterClose,
+      ⟨"body.exhausted", [[ascii "false"]], Req.secClientAbortStopsBody, .required, none⟩]
    | _ => []) ++
   (if spec.responseFinished then
+     if spec.bodyKind = .endless then
+       -- The response was not sent in full: the error may be nil or an exception.
+       [⟨"response_finished.calls", [[ascii "2"]], Req.responseFinished, .optional, none⟩,
+        ⟨"response_finished.args", [[ascii "4,4"]], Req.responseFinished, .optional, none⟩,
+        ⟨"response_finished.error", [[ascii "nil,nil"], [ascii "exception,exception"]], Req.responseFinished,
+          .optional, none⟩,
+        ⟨"response_finished.order", [[ascii "second,first"]], Req.responseFinishedOrder, .optional, none⟩]
      -- An error in the body is an error while generating the response too.
-     if spec.raiseError || spec.bodyRaises then
+     else if spec.raiseError || spec.bodyRaises then
        [⟨"response_finished.calls", [[ascii "2"]], Req.responseFinishedError, .optional, none⟩,
         ⟨"response_finished.args", [[ascii "4,4"]], Req.responseFinishedError, .optional, none⟩,
         ⟨"response_finished.error", [[ascii "exception,exception"]], Req.responseFinishedError, .optional, none⟩,
@@ -219,6 +259,104 @@ def afterHead (base : Accept) : Accept :=
         if e.key = "response_finished.error" then
           { e with permitted := [[ascii "nil,nil"], [ascii "exception,exception"]] }
         else e }
+
+/-- The application's content-length is not the length of its body (Security
+Policy §20): the client must not be left to misframe what follows on the
+connection. `base` is the delivery as it would be were the length right.
+The server answers with a 5xx of its own; or corrects the framing and sends
+the whole body; or keeps the declared length, and then sends exactly that
+many octets of a longer body, or fewer octets than declared (all of a
+shorter body) before closing the connection with the response incomplete. `none` when the lengths agree, or
+the response carries no content of the application's. -/
+def lengthMismatched (spec : ResponseSpec) (r : Request) (n : Nat) (base : Accept) : Option Outcome :=
+  match spec.lengthMismatch with
+  | some (declared, actual) =>
+    if r.line.method = ascii "CONNECT" ∨ r.line.method = ascii "HEAD" ∨ spec.raiseError ∨
+        isNoContentStatus spec.status ∨ spec.protocol.isSome ∨
+        spec.bodyKind = .hijackFull ∨ spec.bodyKind = .hijackPartial then none
+    else
+      let rule := Req.secResponseLengthMismatch
+      let withoutLength := base.response.headers.filter (·.1 ≠ ascii "content-length")
+      let refused : Accept := { base with
+        response := { base.response with
+          status := 500
+          content := .serverError
+          contentRequirement := rule
+          headers := []
+          joinableHeaders := []
+          multiHeaderRequirement := none
+          earlyHints := []
+          earlyHintsRequirement := none
+          expectContinue := none
+          expectContinueCloseAnnounced := none }
+        responseRequirement := rule }
+      let corrected : Accept := { base with
+        response := { base.response with headers := withoutLength, contentRequirement := rule }
+        responseRequirement := rule }
+      let asDeclared : Accept :=
+        if declared < actual then
+          { base with
+            response := { base.response with contentPrefix := some declared, contentRequirement := rule }
+            responseRequirement := rule }
+        else
+          { base with
+            response := { base.response with content := .cutShort, contentRequirement := rule }
+            responseRequirement := rule
+            after := .close rule }
+      -- A server that finds the body too long once the head is sent can
+      -- still stop before the declared length and close.
+      let abandoned : Accept := { base with
+        response := { base.response with
+          content := .cutShort, contentPrefix := some declared, contentRequirement := rule }
+        responseRequirement := rule
+        after := .close rule }
+      some (.choice rule "the application's content-length is not the length of its body"
+        ([.accept r n asDeclared] ++ (if declared < actual then [.accept r n abandoned] else []) ++
+          [.accept r n corrected, .accept r n refused]))
+  | none => none
+
+/-- A CONNECT request is never a length mismatch: its 2xx response carries no
+content, and any other closes the connection. -/
+theorem lengthMismatched_connect (spec : ResponseSpec) (r : Request) (n : Nat) (base : Accept)
+    (h : r.line.method = ascii "CONNECT") : lengthMismatched spec r n base = none := by
+  unfold lengthMismatched
+  split
+  · simp [h]
+  · rfl
+
+/-- The delivery `a` answered by the server with a 5xx of its own, because
+the application's response cannot be written; `r` is the requirement that
+forbids writing it. Whether the server counts this as an error of the
+application's is left open, so no error argument is expected of
+`rack.response_finished`. -/
+def refusedResponse (r : Requirement) (a : Accept) : Accept :=
+  { a with
+    response := { a.response with
+      status := 500
+      content := .serverError
+      contentRequirement := r
+      headers := []
+      joinableHeaders := []
+      multiHeaderRequirement := none
+      earlyHints := []
+      earlyHintsRequirement := none
+      forbidden := []
+      lengthOfApplicationBody := none }
+    responseRequirement := r
+    facts := a.facts.filter (·.key ≠ "response_finished.error") }
+
+/-- What a server may do with a response of the application's that cannot be
+written. An invalid status is answered with a 5xx; an invalid field is
+answered with a 5xx, or the response is delivered without the field as given
+(`responseFor` does not expect it, and `judgeWritten` checks that nothing of
+it reached the client). -/
+def writable (spec : ResponseSpec) (r : Request) (n : Nat) (a : Accept) : Outcome :=
+  if spec.raiseError then .accept r n a
+  else if spec.invalidStatus then .accept r n (refusedResponse Req.secResponseStatusInvalid a)
+  else if spec.invalidFields ≠ [] then
+    .choice Req.secResponseFieldInjection "the application returns a field that cannot be written as a field line"
+      [.accept r n (refusedResponse Req.secResponseFieldInjection a), .accept r n a]
+  else .accept r n a
 
 /-- Fill in the response every delivery must produce. An application that does
 not read the body observes none. -/
@@ -259,6 +397,9 @@ def respond (spec : ResponseSpec) : Outcome → Outcome
       after := after
       facts := a.facts ++ inputFacts spec a.body a.bodyWire ++ bodyFacts spec }
     let fact (key value : String) (req : Requirement) : EnvExpect := ⟨key, [[ascii value]], req, .required, none⟩
+    match lengthMismatched spec r n base with
+    | some o => o
+    | none =>
     let offered := ((fieldValues r.fields (ascii "upgrade")).flatMap members).map (·.map lower)
     -- The body raises once it has produced its content. A server that has
     -- not sent the head yet answers 5xx. One that has cannot take the head
@@ -317,8 +458,8 @@ def respond (spec : ResponseSpec) : Outcome → Outcome
            .discouraged Req.protocolUpgrade "answering with the application's status instead of switching"
              (.accept r n { base with facts := base.facts ++ [fact "protocol" "offered" Req.protocolUpgrade] }),
            .accept r n { base with facts := base.facts ++ [fact "protocol" "not-offered" Req.protocolUpgrade] }]
-      else .accept r n base
-    | _, _ => .accept r n base
+      else writable spec r n base
+    | _, _ => writable spec r n base
   | .choice r d alts => .choice r d (alts.attach.map fun ⟨o, _⟩ => respond spec o)
   | .discouraged r d o => .discouraged r d (respond spec o)
   | o => o
@@ -418,6 +559,16 @@ def mapAccepts (f : Accept → Accept) : Outcome → Outcome
   | .discouraged q d o => .discouraged q d (mapAccepts f o)
   | o => o
 
+/-- The client abandons the response to an endless body while the body is
+still yielding: nothing about the response's completion is checked, and
+nothing follows on the connection. -/
+def abandon (spec : ResponseSpec) : Outcome → Outcome :=
+  if spec.bodyKind = .endless then
+    mapAccepts fun a => { a with
+      response := { a.response with content := .abandoned, contentRequirement := Req.secClientAbortStopsBody }
+      after := .stop Req.secClientAbortStopsBody }
+  else id
+
 /-- Fields a 304 must repeat from the 200 to the same request (RFC 9110
 §15.4.5), and Date (RFC 9110 §6.6.1). -/
 def validatorFields : List Bytes :=
@@ -473,11 +624,11 @@ def judgeConnectionFuel (specs : List ResponseSpec) (index : Nat) (label : Optio
   | 0, bs =>
     let spec := specs.headD {}
     .node (indexed index (partialContent spec oks (notModified spec oks (sameFields gets (noCarryover earlier
-      (labelled label (respond spec (judgeHere bs)))))))) []
+      (labelled label (abandon spec (respond spec (judgeHere bs))))))))) []
   | fuel + 1, bs =>
     let spec := specs.headD {}
     let first := indexed index (partialContent spec oks (notModified spec oks (sameFields gets (noCarryover earlier
-      (ordered later (labelled label (respond spec (judgeHere bs))))))))
+      (ordered later (labelled label (abandon spec (respond spec (judgeHere bs)))))))))
     let offsets := (nextOffsets first).eraseDups.filter fun k => 0 < k ∧ k ≤ bs.length
     let unread := if spec.readsBody then [] else offsetsAfterBodies first
     let seen := (earlier ++ deliveredKeys first).eraseDups
@@ -522,6 +673,12 @@ def afterRules : AfterRules := {}
 answered by a close, and a close loses no response to a reset. -/
 def clientCloseRule : Requirement := Req.clientCloseHonored
 def resetRule : Requirement := Req.lingeringClose
+
+/-- A rule about several connections open at once: each is judged as if it
+were alone, and none may show anything of another. The harness reports under
+it what one connection's client or application invocations hold of another
+connection's request. -/
+def isolationRule : Requirement := Req.secConnectionIsolation
 
 /-- The outcome tree for a connection carrying `bs`. -/
 def judgeConnection (specs : List ResponseSpec) (bs : Bytes) : Conn :=

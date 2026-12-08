@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "time"
 require_relative "test_helper"
 
 class OracleTest < Minitest::Test
@@ -83,7 +84,9 @@ class OracleTest < Minitest::Test
   RackProofTest::AUTHORED.each do |scenario|
     define_method("test_pinned_verdict_#{scenario.id.gsub(/\W/, "_")}") do
       refute_nil scenario.expect, "#{scenario.id} has no expect pin"
-      assert_equal scenario.expect, oracle.judge(scenario.input, respond: scenario.respond).kind
+      scenario.inputs.each do |input|
+        assert_equal scenario.expect, oracle.judge(input, respond: scenario.respond).kind
+      end
     end
   end
 
@@ -244,6 +247,49 @@ class OracleTest < Minitest::Test
     assert_equal 500, err_verdict.expected_response.status
     assert_equal ["exception,exception"], err_verdict.facts.find { |f| f.key == "response_finished.error" }.values
     assert_equal ["second,first"], err_verdict.facts.find { |f| f.key == "response_finished.order" }.values
+  end
+
+  def test_a_content_length_that_is_not_the_bodys_length_is_a_choice
+    request = crlf("GET / HTTP/1.1\nHost: a\n\n")
+    respond = ->(length, body, **more) { RackProof::Response.new(headers: [["content-length", length]], body: body, **more) }
+
+    short = oracle.judge(request, respond: respond.call("10", "hello"))
+    assert_equal :choice, short.kind
+    assert_equal "SEC-RESPONSE-LENGTH-MISMATCH", short.requirement
+    cut, corrected, refused = short.alternatives
+    assert_equal :cut_short, cut.expected_response.content
+    assert_nil cut.expected_response.content_prefix
+    assert_equal :close, cut.after.kind
+    assert_equal "SEC-RESPONSE-LENGTH-MISMATCH", cut.after.requirement
+    assert_includes cut.expected_response.headers, %w[content-length 10]
+    assert_equal :application, corrected.expected_response.content
+    refute_includes corrected.expected_response.headers.map(&:first), "content-length"
+    assert_equal :next, corrected.after.kind
+    assert_equal :server_error, refused.expected_response.content
+
+    long = oracle.judge(request, respond: respond.call("5", "helloworld"))
+    truncated, abandoned, corrected, refused = long.alternatives
+    assert_equal [:application, 5], [truncated.expected_response.content, truncated.expected_response.content_prefix]
+    assert_equal :next, truncated.after.kind
+    assert_equal [:cut_short, 5], [abandoned.expected_response.content, abandoned.expected_response.content_prefix]
+    assert_equal :close, abandoned.after.kind
+    assert_equal :application, corrected.expected_response.content
+    assert_equal :server_error, refused.expected_response.content
+  end
+
+  def test_only_content_the_application_sends_can_be_mismatched
+    request = crlf("GET / HTTP/1.1\nHost: a\n\n")
+    respond = ->(length, body, **more) { RackProof::Response.new(headers: [["content-length", length]], body: body, **more) }
+
+    assert_equal :accept, oracle.judge(request, respond: respond.call("5", "hello")).kind
+    assert_equal :accept, oracle.judge(request, respond: respond.call("5", "", status: 304)).kind
+    assert_equal :accept, oracle.judge(request, respond: respond.call("5", "", status: 204)).kind
+    assert_equal :accept, oracle.judge(request, respond: respond.call("five", "hello!")).kind
+    assert_equal :accept, oracle.judge(request, respond: respond.call("9", "hello", raise_error: true)).kind
+    assert_equal :accept, oracle.judge(request.sub("GET", "HEAD"), respond: respond.call("9", "hello")).kind
+    # The probe application's own body has no length the oracle knows.
+    assert_equal :accept, oracle.judge(request, respond: RackProof::Response.new(headers: [%w[content-length 9]])).kind
+    GENERATED.each { |s| refute_includes JSON.generate(oracle.judge(s.input, respond: s.respond).raw.except("response_rules")), "LENGTH-MISMATCH" }
   end
 
   def test_generation_is_reproducible
@@ -660,5 +706,89 @@ class OracleTest < Minitest::Test
     assert_empty judge.call("call_raises")
     assert_includes judge.call("enumerable"), "HTTP-RESPONSE-SYNTAX"
     assert_includes judge.call("each_raises", own: true), "HTTP-RESPONSE-SYNTAX"
+  end
+
+  REQ = "GET / HTTP/1.1\r\nHost: a\r\n\r\n"
+
+  def test_a_field_that_cannot_be_written_is_refused_or_left_out
+    [["x-test", "a\r\nx-injected: 1"], ["x-test", "a\nb"], ["x-test", "a\rb"], ["x-test", "a\0b"],
+     ["x test", "a"], ["x-test:y", "a"], ["", "a"]].each do |name, value|
+      respond = RackProof::Response.new(status: 200, headers: [%w[content-type text/plain], [name, value]], body: "ok")
+      verdict = oracle.judge(REQ, respond: respond)
+
+      assert_predicate verdict, :choice?, [name, value].inspect
+      assert_equal "SEC-RESPONSE-FIELD-INJECTION", verdict.requirement
+      refused, delivered = verdict.alternatives
+      assert_equal :server_error, refused.expected_response.content
+      assert_equal "SEC-RESPONSE-FIELD-INJECTION", refused.response_requirement
+      assert_equal 200, delivered.expected_response.status
+      assert_equal :application, delivered.expected_response.content
+      assert_equal [%w[content-type text/plain]], delivered.expected_response.headers
+    end
+  end
+
+  def test_fields_that_can_be_written_are_expected_as_before
+    respond = RackProof::Response.new(status: 200, headers: [%w[content-type text/plain], ["x-test", "a\tb c"]], body: "ok")
+    verdict = oracle.judge(REQ, respond: respond)
+
+    assert_predicate verdict, :accept?
+    assert_includes verdict.expected_response.headers, ["x-test", "a\tb c"]
+  end
+
+  def test_an_invalid_status_is_answered_with_a_server_error
+    [0, 99, 1000, 20_000].each do |status|
+      verdict = oracle.judge(REQ, respond: RackProof::Response.new(status: status, headers: [], body: "ok"))
+
+      assert_predicate verdict, :accept?, status.to_s
+      assert_equal :server_error, verdict.expected_response.content
+      assert_equal "SEC-RESPONSE-STATUS-INVALID", verdict.response_requirement
+      assert_empty verdict.expected_response.forbidden
+    end
+    [100, 200, 599, 999].each do |status|
+      verdict = oracle.judge(REQ, respond: RackProof::Response.new(status: status, headers: [], body: ""))
+
+      refute_equal :server_error, verdict.leaves.first.expected_response.content, status.to_s
+    end
+  end
+
+  # No error argument is demanded of rack.response_finished when the server
+  # refuses to write the application's response.
+  def test_a_refused_response_leaves_the_response_finished_error_open
+    respond = RackProof::Response.new(status: 99, headers: [], body: "ok", response_finished: true)
+    keys = oracle.judge(REQ, respond: respond).facts.map(&:key)
+
+    assert_includes keys, "response_finished.calls"
+    refute_includes keys, "response_finished.error"
+  end
+
+  def test_a_written_response_must_not_carry_an_unwritable_field
+    now = Time.now.to_i
+    head = "HTTP/1.1 200 OK\r\ndate: #{Time.now.httpdate}\r\ncontent-type: text/plain\r\n"
+    tail = "content-length: 2\r\n\r\nok"
+    violated = lambda do |name, value, written|
+      respond = RackProof::Response.new(status: 200, headers: [%w[content-type text/plain], [name, value]], body: "ok")
+      check_response(request: REQ, message: "#{head}#{written}#{tail}", from: now, to: now, respond: respond)
+        .map(&:requirement).include?("SEC-RESPONSE-FIELD-INJECTION")
+    end
+
+    # Written as given.
+    assert violated.call("x-test", "a\r\nx-injected: 1", "x-test: a\r\nx-injected: 1\r\n")
+    assert violated.call("x-test", "a\nx-injected: 1", "x-test: a\nx-injected: 1\r\n")
+    assert violated.call("x-test", "a\rb", "x-test: a\rb\r\n")
+    assert violated.call("x-test", "a\0b", "x-test: a\0b\r\n")
+    assert violated.call("x test", "a", "x test: a\r\n")
+    assert violated.call("x-test:y", "a", "x-test:y: a\r\n")
+    # Half cleaned: the smuggled line still starts a line.
+    assert violated.call("x-test", "a\r\nx-injected: 1", "x-test: a\nx-injected: 1\r\n")
+    assert violated.call("x-test", "a\r\n\r\nHTTP/1.1 200 OK", "x-test: a\r\n\r\nHTTP/1.1 200 OK\r\n")
+    # Left out, or the offending octets replaced.
+    refute violated.call("x-test", "a\r\nx-injected: 1", "")
+    refute violated.call("x-test", "a\r\nx-injected: 1", "x-test: a  x-injected: 1\r\n")
+    refute violated.call("x-test", "a\0b", "x-test: a b\r\n")
+    refute violated.call("x test", "a", "")
+    # A response of the server's own is not the application's.
+    respond = RackProof::Response.new(status: 200, headers: [["x-test", "a\r\nb: 1"]], body: "ok")
+    own = "HTTP/1.1 500 Internal Server Error\r\ndate: #{Time.now.httpdate}\r\ncontent-type: text/plain\r\ncontent-length: 6\r\n\r\nerror\n"
+    assert_empty check_response(request: REQ, message: own, own: true, from: now, to: now, respond: respond)
   end
 end

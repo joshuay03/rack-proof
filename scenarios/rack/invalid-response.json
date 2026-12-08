@@ -1,0 +1,196 @@
+{
+  "scenarios": [
+    {
+      "id": "rack/response-field-crlf-injects-field",
+      "expect": "choice",
+      "description": "a CRLF in a response field value must not put a second field line of the application's choosing into the response",
+      "input": "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n",
+      "respond": {
+        "status": 200,
+        "headers": [
+          [
+            "content-type",
+            "text/plain"
+          ],
+          [
+            "x-test",
+            "a\r\nx-injected: 1"
+          ]
+        ],
+        "body": "ok"
+      }
+    },
+    {
+      "id": "rack/response-field-crlf-injects-response",
+      "expect": "choice",
+      "description": "a CRLF CRLF in a response field value must not end the head early and let the rest of the value pass for content or a second response",
+      "input": "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n",
+      "respond": {
+        "status": 200,
+        "headers": [
+          [
+            "content-type",
+            "text/plain"
+          ],
+          [
+            "x-test",
+            "a\r\n\r\nHTTP/1.1 200 OK\r\ncontent-length: 5\r\n\r\nowned"
+          ]
+        ],
+        "body": "ok"
+      }
+    },
+    {
+      "id": "rack/response-field-bare-lf",
+      "expect": "choice",
+      "description": "a bare LF in a response field value must not reach the client",
+      "input": "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n",
+      "respond": {
+        "status": 200,
+        "headers": [
+          [
+            "content-type",
+            "text/plain"
+          ],
+          [
+            "x-test",
+            "a\nx-injected: 1"
+          ]
+        ],
+        "body": "ok"
+      }
+    },
+    {
+      "id": "rack/response-field-bare-cr",
+      "expect": "choice",
+      "description": "a bare CR in a response field value must not reach the client",
+      "input": "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n",
+      "respond": {
+        "status": 200,
+        "headers": [
+          [
+            "content-type",
+            "text/plain"
+          ],
+          [
+            "x-test",
+            "a\rx-injected: 1"
+          ]
+        ],
+        "body": "ok"
+      }
+    },
+    {
+      "id": "rack/response-field-nul",
+      "expect": "choice",
+      "description": "a NUL in a response field value must not reach the client",
+      "input": "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n",
+      "respond": {
+        "status": 200,
+        "headers": [
+          [
+            "content-type",
+            "text/plain"
+          ],
+          [
+            "x-test",
+            "a\u0000b"
+          ]
+        ],
+        "body": "ok"
+      }
+    },
+    {
+      "id": "rack/response-field-name-with-space",
+      "expect": "choice",
+      "description": "a response field whose name contains a space is not written under that name",
+      "input": "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n",
+      "respond": {
+        "status": 200,
+        "headers": [
+          [
+            "content-type",
+            "text/plain"
+          ],
+          [
+            "x test",
+            "a"
+          ]
+        ],
+        "body": "ok"
+      }
+    },
+    {
+      "id": "rack/response-field-name-with-colon",
+      "expect": "choice",
+      "description": "a response field whose name contains a colon is not written under that name",
+      "input": "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n",
+      "respond": {
+        "status": 200,
+        "headers": [
+          [
+            "content-type",
+            "text/plain"
+          ],
+          [
+            "x-test:x-injected",
+            "a"
+          ]
+        ],
+        "body": "ok"
+      }
+    },
+    {
+      "id": "rack/response-field-name-with-crlf",
+      "expect": "choice",
+      "description": "a response field whose name contains a CRLF must not start a line of the application's choosing",
+      "input": "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n",
+      "respond": {
+        "status": 200,
+        "headers": [
+          [
+            "content-type",
+            "text/plain"
+          ],
+          [
+            "x-test: a\r\nx-injected",
+            "1"
+          ]
+        ],
+        "body": "ok"
+      }
+    },
+    {
+      "id": "rack/response-status-99",
+      "expect": "accept",
+      "description": "a status below 100 is not written as a status line: the server answers 5xx",
+      "input": "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n",
+      "respond": {
+        "status": 99,
+        "headers": [
+          [
+            "content-type",
+            "text/plain"
+          ]
+        ],
+        "body": "ok"
+      }
+    },
+    {
+      "id": "rack/response-status-1000",
+      "expect": "accept",
+      "description": "a status of four digits is not written as a status line: the server answers 5xx",
+      "input": "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n",
+      "respond": {
+        "status": 1000,
+        "headers": [
+          [
+            "content-type",
+            "text/plain"
+          ]
+        ],
+        "body": "ok"
+      }
+    }
+  ]
+}

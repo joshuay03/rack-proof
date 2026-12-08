@@ -67,14 +67,18 @@ module RackProof
     end
 
     # What the response to a delivered request must look like. +content+ is
-    # :none, :application, :tunnel, :verbatim, :server_error or :cut_short.
+    # :none, :application, :tunnel, :verbatim, :server_error, :cut_short
+    # (the application's body, shorter than the Content-Length it declared:
+    # the response stays incomplete) or :abandoned (the client goes away
+    # before the response ends). +content_prefix+, when set, is how many
+    # leading octets of the application's body the content is.
     ResponseExpectation = Data.define(:status, :content, :content_requirement, :headers, :headers_requirement,
                                       :joinable_headers, :multi_header_requirement,
                                       :early_hints, :early_hints_requirement,
                                       :forbidden, :length_of_application_body, :no_interim,
                                       :announce_close, :version_requirement, :same_fields_as,
                                       :expect_continue, :expect_continue_close_announced,
-                                      :content_length_must_be, :same_validators_as) do
+                                      :content_length_must_be, :same_validators_as, :content_prefix) do
       def self.from(raw)
         new(status: raw.fetch("status"), content: raw.fetch("content").to_sym,
             content_requirement: raw.fetch("content_requirement"),
@@ -89,7 +93,8 @@ module RackProof
             announce_close: raw["announce_close"], version_requirement: raw.fetch("version_requirement"),
             same_fields_as: raw["same_fields_as"], expect_continue: raw["expect_continue"],
             expect_continue_close_announced: raw["expect_continue_close_announced"],
-            content_length_must_be: raw["content_length_must_be"], same_validators_as: raw["same_validators_as"])
+            content_length_must_be: raw["content_length_must_be"], same_validators_as: raw["same_validators_as"],
+            content_prefix: raw["content_prefix"])
       end
     end
 

@@ -180,10 +180,14 @@ inductive Content where
   /-- A 5xx server error written by the server after the application raised
   an exception; its content is the server's own. -/
   | serverError
-  /-- The application's body raised an exception after the head was sent:
-  the content that arrives is the start of what the body produced, and the
-  response is left incomplete. -/
+  /-- Fewer octets than the Content-Length the application declared: the
+  whole of a body shorter than that, or with `contentPrefix` only a start of
+  a longer one. The response stays incomplete, and the server closes the
+  connection. -/
   | cutShort
+  /-- The client abandons the response before it ends, so nothing about its
+  completion or framing is checked: only what the application observes. -/
+  | abandoned
 
 /-- What the response to a delivered request must look like. Filled in by
 `RackProof.Rack.respond` from the response the application returns. -/
@@ -237,6 +241,10 @@ structure ResponseExpect where
   offset in the input of that request, whose response's fields of these
   names the 304 must carry too. -/
   sameValidatorsAs : Option (Nat × Requirement × List Bytes) := none
+  /-- The content is only this many leading octets of the application's
+  body, with nothing after them that is not the next response; for content
+  cut short, fewer than this many. -/
+  contentPrefix : Option Nat := none
 
 /-- What the application must observe for a delivered request, and what may
 happen on the connection afterwards. -/

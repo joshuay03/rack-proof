@@ -67,3 +67,25 @@ A client can then tell that the response failed: content framed by chunks or by 
 ## SEC-OVERSIZED-REQUEST
 
 A request exceeding the security policy's size limits (request line over 8000 octets, method over 64 octets, field name over 256 octets, field line over 8000 octets, more than 100 field lines, field section over 16000 octets, or chunk extensions over 4096 octets) must be rejected rather than delivered to the application.
+
+## SEC-RESPONSE-LENGTH-MISMATCH
+
+When the content-length the application returns is not the length of the body it returns, the server must not leave the client to misframe what follows on the connection. It answers with a 5xx of its own, corrects the framing and sends the whole body, sends exactly the declared number of octets of a longer body and nothing beyond them, or sends fewer octets than declared and then closes the connection, leaving the response incomplete.
+
+## SEC-RESPONSE-FIELD-INJECTION
+
+A response field the application returns whose name is not a token, or whose value contains CR, LF or NUL, must not reach the client as given. The server answers with a 5xx status, leaves the field out, or replaces the offending octets, and never writes a field line that the application's value smuggled in.
+
+## SEC-RESPONSE-STATUS-INVALID
+
+A status the application returns that is not a three-digit status code of at least 100 must not be written as a status line. The server answers with a 5xx status instead.
+
+## SEC-CLIENT-ABORT-STOPS-BODY
+
+When the client goes away before a response is complete, the server stops consuming the application's body rather than run it to its end for nobody, and still closes the body and runs the `rack.response_finished` callables.
+
+## SEC-CONNECTION-ISOLATION
+
+What a server delivers to the application and writes to a client on one connection is that connection's alone. While other connections are open, no request, environment value, request body or response octet of one connection may reach the application or the client of another.
+
+Rack Proof opens several connections at once, each sending a request that carries a token of its own in its target, a header field and its content, and holds every invocation of the application for a moment so that they overlap. Each connection is judged as it would be alone; a token found in the octets another connection received, or in what the application observed for another connection, is reported under this requirement.

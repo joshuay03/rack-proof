@@ -182,6 +182,14 @@ module RackProof
       "408-no-close" => "answers an incomplete head with a 408 that omits Connection: close",
       "completes-failed-body" => "ends a chunked response normally after the body raised an exception",
       "500-after-head" => "appends a 500 response to one whose body raised an exception after the head was sent",
+      "short-body-keep-open" => "keeps the connection open after a body shorter than the application's content-length",
+      "long-body-overrun" => "writes every octet of a body longer than the application's content-length",
+      "raw-response-fields" => "writes the application's response fields as given, line breaks and all",
+      "raw-status" => "writes whatever status the application returns into the status line",
+      "ignore-client-abort" => "goes on consuming the body after the client has reset the connection",
+      "abort-no-body-close" => "does not close the body when the client resets the connection during the response",
+      "abort-skips-finished" => "does not call rack.response_finished callables when the client resets the connection during the response",
+      "shared-response" => "keeps the response it is about to write where every connection's thread finds it, and writes the latest",
     }.freeze
 
     # The stream a Streaming Body writes to.
@@ -293,6 +301,8 @@ module RackProof
       @port = port
       @mutation = mutation
       @app = app
+      # What a defective server shares between its connections.
+      @latest = {}
     end
 
     def mutant?(name) = @mutation == name
@@ -303,12 +313,14 @@ module RackProof
       publish_port(@port)
       loop do
         client = server.accept
-        Thread.new(client) do |c|
-          serve(c)
+        # Each connection has a server of its own, so that what one reads,
+        # parses and answers is out of reach of the others.
+        Thread.new(client, dup) do |c, connection|
+          connection.serve(c)
         rescue StandardError
           nil
         ensure
-          close_gracefully(c)
+          connection.close_gracefully(c)
         end
       end
     end
@@ -466,6 +478,11 @@ module RackProof
       status = headers = response_body = app_error = nil
       begin
         status, headers, response_body = @app.call(env)
+        if mutant?("shared-response")
+          @latest[:response] = [status, headers, response_body]
+          sleep 0.03
+          status, headers, response_body = @latest[:response]
+        end
         if @hijacked
           # The application owns the connection now (full hijack).
           return false
@@ -475,14 +492,17 @@ module RackProof
            env["rack.input"].respond_to?(:pos) && !env["rack.input"].closed? && env["rack.input"].pos.zero?
           @buffer = body + @buffer
         end
+        # A status that is no status code cannot be written: a 500 instead.
+        raise ArgumentError, "invalid status #{status.inspect}" unless status.between?(100, 999) || mutant?("raw-status")
+
         persist = persistent?(env, framing)
         # A refused CONNECT may be followed by tunnel octets (RFC 9931 §8).
         persist = false if env["REQUEST_METHOD"] == "CONNECT" && !status.between?(200, 299) && !mutant?("connect-keep-open")
         return false if hijack_partially(client, status, headers, response_body)
         return false if switch_protocols(client, env, headers, response_body)
 
-        write_response(client, env, status, headers, response_body, persist)
-        persist
+        # A response it had to leave incomplete ends the connection.
+        write_response(client, env, status, headers, response_body, persist) != :cut_short && persist
       rescue StandardError => e
         app_error = e
         # Once the head is on the wire the response cannot become a 500: it
@@ -490,7 +510,8 @@ module RackProof
         client.write(error_response(500, "Internal Server Error")) unless @response_started && !mutant?("500-after-head")
         false
       ensure
-        unless @hijacked || mutant?("finished-not-called") || (app_error && mutant?("finished-not-called-on-error"))
+        unless @hijacked || mutant?("finished-not-called") || (app_error && mutant?("finished-not-called-on-error")) ||
+               (app_error && @response_started && mutant?("abort-skips-finished"))
           iter = mutant?("finished-fifo") ? :each : :reverse_each
           finished.public_send(iter) { |callable| callable.call(env, status, headers, app_error) }
         end
@@ -559,17 +580,20 @@ module RackProof
     end
 
     # Mutations that keep the streamed way of writing a response.
-    STREAMING_MUTANTS = %w[completes-failed-body 500-after-head].freeze
+    STREAMING_MUTANTS = %w[completes-failed-body 500-after-head ignore-client-abort abort-no-body-close
+                           abort-skips-finished].freeze
 
-    # Whether the response is written as the body produces it: an HTTP/1.1
-    # response with content, whose body is not an Array or a file and whose
-    # length the application did not give. Most mutants write a response
-    # they have collected whole.
-    def streamed?(env, status, headers, response_body)
+    # Whether the response is written as the body produces it: a response
+    # with content, whose body is not an Array or a file and whose length the
+    # application did not give. To an HTTP/1.0 client it is delimited by
+    # closing the connection, so one that is to stay open is collected whole.
+    # Most mutants write a response they have collected whole.
+    def streamed?(env, status, headers, response_body, persist)
       return false unless @mutation.nil? || STREAMING_MUTANTS.include?(@mutation)
       return false if response_body.respond_to?(:to_ary) || response_body.respond_to?(:to_path)
       return false unless response_body.respond_to?(:each) || response_body.respond_to?(:call)
-      return false if env["SERVER_PROTOCOL"] != "HTTP/1.1" || %w[HEAD CONNECT].include?(env["REQUEST_METHOD"])
+      return false if %w[HEAD CONNECT].include?(env["REQUEST_METHOD"])
+      return false if env["SERVER_PROTOCOL"] == "HTTP/1.0" && persist
       return false if status == 204 || status == 304 || status < 200
 
       headers.keys.none? { |name| name.casecmp?("content-length") }
@@ -577,14 +601,21 @@ module RackProof
 
     # Write the head, then each part of the body as a chunk as soon as the
     # body produces it. The body is closed whether or not that succeeds.
-    def stream_response(client, status, headers, response_body, persist)
+    def stream_response(client, env, status, headers, response_body, persist)
+      chunked = env["SERVER_PROTOCOL"] != "HTTP/1.0"
       lines = headers.reject { |name, _| name.downcase.start_with?("rack.") }
                      .flat_map { |name, value| Array(value).map { |v| "#{name}: #{v}\r\n" } }.join
       lines = "#{date_line}#{lines}" unless headers.keys.any? { |k| k.casecmp?("date") }
       connection = persist ? "" : "connection: close\r\n"
       @response_started = true
-      client.write("HTTP/1.1 #{status} OK\r\n#{lines}transfer-encoding: chunked\r\n#{connection}\r\n")
-      chunk = ->(part) { client.write("#{part.bytesize.to_s(16)}\r\n#{part}\r\n") unless part.empty? }
+      framing = chunked ? "transfer-encoding: chunked\r\n" : ""
+      client.write("HTTP/1.1 #{status} OK\r\n#{lines}#{framing}#{connection}\r\n")
+      chunk = lambda do |part|
+        client.write(chunked ? "#{part.bytesize.to_s(16)}\r\n#{part}\r\n" : part) unless part.empty?
+      rescue SystemCallError, IOError
+        # The client is gone: a write that fails ends the response.
+        raise unless mutant?("ignore-client-abort")
+      end
       begin
         if response_body.respond_to?(:each)
           response_body.each { |part| chunk.call(part.b) }
@@ -594,13 +625,16 @@ module RackProof
       rescue RuntimeError
         raise unless mutant?("completes-failed-body")
       end
-      client.write("0\r\n\r\n")
+      client.write("0\r\n\r\n") if chunked
     ensure
-      response_body.close if response_body.respond_to?(:close)
+      # $! is the failed write, when the client went away.
+      response_body.close if response_body.respond_to?(:close) && !(mutant?("abort-no-body-close") && $!)
     end
 
     def write_response(client, env, status, headers, response_body, persist)
-      return stream_response(client, status, headers, response_body, persist) if streamed?(env, status, headers, response_body)
+      if streamed?(env, status, headers, response_body, persist)
+        return stream_response(client, env, status, headers, response_body, persist)
+      end
 
       content = String.new(encoding: Encoding::BINARY)
       used_to_path = false
@@ -632,11 +666,27 @@ module RackProof
       headers = headers.reject { |name, _| %w[content-length transfer-encoding].include?(name.downcase) } if connect_ok
       # Headers starting rack. are for the server, not the client.
       headers = headers.reject { |name, _| name.downcase.start_with?("rack.") } unless mutant?("rack-headers-sent")
+      # A field that cannot be written as a field line is left out.
+      headers = headers.reject { |name, value| unwritable_field?(name, value) } unless mutant?("raw-response-fields")
       headers = headers.reject { |name, _| name.casecmp?("etag") } if status == 304 && mutant?("304-drops-etag")
       headers = headers.reject { |name, _| name.casecmp?("content-range") } if status == 206 && mutant?("206-drops-content-range")
       headers = headers.reject { |name, _| name.casecmp?("etag") } if status == 206 && mutant?("206-drops-etag")
       headers = headers.reject { |name, _| name.casecmp?("content-range") } if status == 416 && mutant?("416-drops-content-range")
       no_content ||= connect_ok
+      # An application whose content-length is not the length of its body:
+      # a longer body is cut to the declared length, and after a shorter one
+      # the connection is closed, so that the client sees the response is
+      # incomplete and misframes nothing that follows.
+      declared = headers.find { |name, _| name.casecmp?("content-length") }&.last
+      cut_short = false
+      if !no_content && declared.is_a?(String) && declared.match?(/\A\d+\z/)
+        if content.bytesize > declared.to_i
+          content = content.byteslice(0, declared.to_i) unless mutant?("long-body-overrun")
+        elsif content.bytesize < declared.to_i && !mutant?("short-body-keep-open")
+          cut_short = true
+          persist = false
+        end
+      end
       lines = headers.flat_map do |name, value|
         if mutant?("fold-set-cookie") && name.casecmp?("set-cookie") && value.is_a?(Array)
           ["#{name}: #{value.join(", ")}\r\n"]
@@ -697,6 +747,13 @@ module RackProof
       version = mutant?("echo-version") ? @sent_version : "HTTP/1.1"
       reason = mutant?("no-reason-space") ? "" : " OK"
       client.write("#{version} #{status}#{reason}\r\n#{lines}#{framing}#{connection}\r\n#{payload}")
+      :cut_short if cut_short
+    end
+
+    # Whether a field of the application's has a name that is not a token or
+    # a value with CR, LF or NUL in it.
+    def unwritable_field?(name, value)
+      !name.to_s.b.match?(TOKEN) || Array(value).any? { |v| v.to_s.b.match?(/[\r\n\0]/n) }
     end
 
     # Read up to the end of the next head. Returns the head, or nil if the

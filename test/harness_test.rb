@@ -68,6 +68,80 @@ class HarnessTest < Minitest::Test
                     "HTTP-RESPONSE-SYNTAX"
   end
 
+  MISMATCH = "SEC-RESPONSE-LENGTH-MISMATCH"
+
+  def mismatched(length, body)
+    RackProof::Response.new(headers: [%w[content-type text/plain], ["content-length", length]], body: body)
+  end
+
+  # What a server wrote for an application response of +body+ under +fields+.
+  def app_response(body, fields)
+    "HTTP/1.1 200 OK\r\ndate: #{Time.now.httpdate}\r\ncontent-type: text/plain\r\n#{fields}\r\n#{body}"
+  end
+
+  def test_a_body_shorter_than_its_content_length_must_end_the_connection
+    good = record(GOOD_ENV)
+    respond = mismatched("10", "hello")
+    as_declared = app_response("hello", "content-length: 10\r\n")
+
+    # Sent as declared and closed: the client sees the response is incomplete.
+    assert_empty check_written(REQUEST, as_declared, [good], respond: respond)
+    # Sent as declared on a connection left open: the client waits, or
+    # takes the next response for the missing octets.
+    assert_equal [MISMATCH], check_written(REQUEST, as_declared, [good], closed: false, respond: respond).uniq
+    # Framing corrected.
+    assert_empty check_written(REQUEST, app_response("hello", "content-length: 5\r\n"), [good], closed: false, respond: respond)
+    chunked = app_response("5\r\nhello\r\n0\r\n\r\n", "transfer-encoding: chunked\r\n")
+    assert_empty check_written(REQUEST, chunked, [good], closed: false, respond: respond)
+    # Refused.
+    error = "HTTP/1.1 500 Internal Server Error\r\ndate: #{Time.now.httpdate}\r\ncontent-type: text/plain\r\n" \
+            "content-length: 6\r\n\r\nerror\n"
+    assert_empty check_written(REQUEST, error, [good], closed: false, respond: respond)
+    # Padding the body out is none of these.
+    padded = app_response("hello\0\0\0\0\0", "content-length: 10\r\n")
+    assert_includes check_written(REQUEST, padded, [good], closed: false, respond: respond), MISMATCH
+  end
+
+  def test_a_short_response_is_still_a_syntax_error_from_an_honest_application
+    good = record(GOOD_ENV)
+    honest = RackProof::Response.new(headers: [%w[content-type text/plain], %w[content-length 10]], body: "helloworld")
+    short = app_response("hello", "content-length: 10\r\n")
+
+    assert_includes check_written(REQUEST, short, [good], respond: honest), "HTTP-RESPONSE-SYNTAX"
+  end
+
+  def test_a_body_longer_than_its_content_length_must_not_overrun_it
+    good = record(GOOD_ENV)
+    respond = mismatched("5", "helloworld")
+    two = REQUEST + REQUEST
+    second = dated(response(200, good))
+
+    # Exactly the declared octets, then the next response.
+    truncated = app_response("hello", "content-length: 5\r\n")
+    assert_empty check_written(REQUEST, truncated, [good], closed: false, respond: respond)
+    # Every octet under the shorter length: the surplus precedes whatever follows.
+    overrun = app_response("helloworld", "content-length: 5\r\n")
+    assert_includes check_written(REQUEST, overrun, [good], closed: false, respond: respond), MISMATCH
+    assert_includes check_written(REQUEST, overrun, [good], respond: respond), MISMATCH
+    assert_includes check_written(two, overrun + second, [good, good], closed: false, respond: [respond, RackProof::Response.new(body: good, headers: [%w[content-type application/json]])]), MISMATCH
+    # Abandoned before the declared length, and closed.
+    abandoned = app_response("hel", "content-length: 5\r\n")
+    assert_empty check_written(REQUEST, abandoned, [good], respond: respond)
+    assert_empty check_written(REQUEST, app_response("", "content-length: 5\r\n"), [good], respond: respond)
+    assert_equal [MISMATCH], check_written(REQUEST, abandoned, [good], closed: false, respond: respond).uniq
+    # Framing corrected.
+    assert_empty check_written(REQUEST, app_response("helloworld", "content-length: 10\r\n"), [good], closed: false, respond: respond)
+  end
+
+  def test_a_surplus_that_reads_as_a_response_is_still_a_surplus
+    good = record(GOOD_ENV)
+    smuggled = "HTTP/1.1 200 OK\r\ncontent-length: 4\r\n\r\nevil"
+    respond = mismatched("2", "ok#{smuggled}")
+    overrun = app_response("ok#{smuggled}", "content-length: 2\r\n")
+
+    assert_includes check_written(REQUEST, overrun, [good], closed: false, respond: respond), MISMATCH
+  end
+
   def test_a_refusal_the_server_writes_itself_is_judged_as_its_own
     refusal = "HTTP/1.1 400 Bad Request\r\ndate: #{Time.now.httpdate}\r\ncontent-length: 0\r\n\r\n"
 
@@ -1139,5 +1213,231 @@ class HarnessTest < Minitest::Test
     assert_empty check_written(request, "#{head}partial", [good], respond: respond)
     appended = "#{head}partialHTTP/1.1 500 Internal Server Error\r\ncontent-length: 0\r\n\r\n"
     assert_includes check_written(request, appended, [good], respond: respond), "SEC-BODY-ERROR-NOT-COMPLETED"
+  end
+
+  # A field the application returns that cannot be written: a 5xx, or the
+  # response without it, but never the field as given.
+  def test_an_unwritable_response_field_is_refused_left_out_or_cleaned
+    respond = RackProof::Response.new(status: 200, headers: [%w[content-type text/plain], ["x-test", "a\r\nx-injected: 1"]],
+                                      body: "ok")
+    good = record(GOOD_ENV)
+    written = lambda do |extra|
+      dated("HTTP/1.1 200 OK\r\ncontent-type: text/plain\r\n#{extra}content-length: 2\r\n\r\nok")
+    end
+    error = dated("HTTP/1.1 500 Internal Server Error\r\ncontent-type: text/plain\r\ncontent-length: 6\r\n\r\nerror\n")
+
+    assert_empty check_written(REQUEST, written.call(""), [good], closed: false, respond: respond)
+    assert_empty check_written(REQUEST, written.call("x-test: a  x-injected: 1\r\n"), [good], closed: false, respond: respond)
+    assert_empty check_written(REQUEST, error, [good], closed: false, respond: respond)
+    assert_includes check_written(REQUEST, written.call("x-test: a\r\nx-injected: 1\r\n"), [good], closed: false, respond: respond),
+                    "SEC-RESPONSE-FIELD-INJECTION"
+  end
+
+  def test_an_invalid_status_must_become_a_server_error
+    respond = RackProof::Response.new(status: 99, headers: [%w[content-type text/plain]], body: "ok")
+    good = record(GOOD_ENV)
+    error = dated("HTTP/1.1 500 Internal Server Error\r\ncontent-type: text/plain\r\ncontent-length: 6\r\n\r\nerror\n")
+    raw = dated("HTTP/1.1 99 OK\r\ncontent-type: text/plain\r\ncontent-length: 2\r\n\r\nok")
+
+    assert_empty check_written(REQUEST, error, [good], closed: false, respond: respond)
+    assert_includes check_written(REQUEST, raw, [good], closed: false, respond: respond), "SEC-RESPONSE-STATUS-INVALID"
+  end
+
+  ENDLESS = RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body_kind: "endless")
+
+  # What the client saw when it reset the connection during the response.
+  def aborted(raw)
+    Exchange.new(raw: raw.b, closed: true, timed_out: false, write_error: nil, aborted: true)
+  end
+
+  def check_aborted(records, respond: ENDLESS, raw: "HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n400\r\nxxxx")
+    input = crlf(REQUEST)
+    verdict = oracle.judge(input, respond: respond)
+    checker = RackProof::Checker.new(->(id) { oracle.requirements.fetch(id).level == :must }, input: input,
+                                     respond: respond, judge_response: oracle.method(:check_response))
+    checker.check(verdict, aborted(raw), records).first.map(&:requirement)
+  end
+
+  def test_an_abandoned_response_is_judged_by_what_the_application_observed
+    verdict = oracle.judge(crlf(REQUEST), respond: ENDLESS)
+    assert_equal :abandoned, verdict.expected_response.content
+    assert_equal :stop, verdict.after.kind
+    assert_equal "SEC-CLIENT-ABORT-STOPS-BODY", verdict.after.requirement
+
+    stopped = GOOD_FACTS.merge("body.calls" => "each,close", "body.exhausted" => "false")
+    # An incomplete, undated response breaks no rule: the client left.
+    assert_empty check_aborted([record(GOOD_ENV, facts: stopped)])
+    assert_empty check_aborted([record(GOOD_ENV, facts: stopped)], raw: "")
+
+    assert_equal ["SEC-CLIENT-ABORT-STOPS-BODY"],
+                 check_aborted([record(GOOD_ENV, facts: stopped.merge("body.exhausted" => "true"))])
+    assert_includes check_aborted([record(GOOD_ENV, facts: stopped.merge("body.calls" => "each"))]), "RACK-BODY-CLOSED"
+    assert_includes check_aborted([record(GOOD_ENV, facts: stopped.merge("body.calls" => "each,close,each"))]),
+                    "RACK-BODY-NOT-CONSUMED-AFTER-CLOSE"
+    # The environment is still judged, and an invocation is still required.
+    assert_includes check_aborted([record(GOOD_ENV.merge("PATH_INFO" => "/other"), facts: stopped)]), "RACK-ENV-PATH-INFO"
+    assert_includes check_aborted([]), "RACK-APP-INVOKED-ONCE"
+  end
+
+  def test_response_finished_still_runs_when_the_client_goes_away
+    respond = ENDLESS.with(response_finished: true)
+    facts = GOOD_FACTS.merge("body.calls" => "each,close", "body.exhausted" => "false", "rack.response_finished.callables" => "true",
+                             "response_finished.calls" => "2", "response_finished.args" => "4,4",
+                             "response_finished.order" => "second,first")
+
+    # The error may be the failed write, or nil.
+    assert_empty check_aborted([record(GOOD_ENV, facts: facts.merge("response_finished.error" => "exception,exception"))], respond: respond)
+    assert_empty check_aborted([record(GOOD_ENV, facts: facts.merge("response_finished.error" => "nil,nil"))], respond: respond)
+    assert_includes check_aborted([record(GOOD_ENV, facts: facts.merge("response_finished.calls" => "0"))], respond: respond),
+                    "RACK-RESPONSE-FINISHED"
+    assert_includes check_aborted([record(GOOD_ENV, facts: facts.merge("response_finished.order" => "first,second",
+                                                                        "response_finished.error" => "nil,nil"))], respond: respond),
+                    "RACK-RESPONSE-FINISHED-ORDER"
+  end
+
+  def test_an_aborted_request_body_completes_no_invocation
+    input = "POST /p HTTP/1.1\r\nHost: h\r\nContent-Length: 100\r\n\r\nhello"
+    verdict = oracle.judge(input)
+    assert_predicate verdict, :incomplete?
+    assert_empty checker(input).check(verdict, aborted(""), []).first
+    partial = record(GOOD_ENV.merge("REQUEST_METHOD" => "POST", "PATH_INFO" => "/p", "QUERY_STRING" => ""), "hello")
+    assert_equal ["HTTP-BODY-INCOMPLETE"], checker(input).check(verdict, aborted(""), [partial]).first.map(&:requirement)
+  end
+
+  def test_the_client_resets_the_connection_once_it_has_received_enough
+    server = TCPServer.new("127.0.0.1", 0)
+    seen = Queue.new
+    thread = Thread.new do
+      peer = server.accept
+      peer.readpartial(1024)
+      peer.write("HTTP/1.1 200 OK\r\n")
+      begin
+        loop do
+          peer.write("x" * 1024)
+          sleep 0.005
+        end
+      rescue SystemCallError => e
+        seen << e.class
+      ensure
+        peer.close
+      end
+    end
+    plan = [RackProof::Step.new(parts: [["GET / HTTP/1.1\r\nHost: h\r\n\r\n".b, 0]])]
+    result = RackProof::Client.exchange("127.0.0.1", server.addr[1], plan,
+                                        expect: RackProof::Client::Expectation.new(responses: 1, head: [false], close: false),
+                                        timeout: 2, quiet: 0.1, abort_after: 2048)
+
+    assert result.aborted
+    assert result.closed
+    refute result.reset
+    assert_operator result.raw.bytesize, :>=, 2048
+    assert_includes [Errno::ECONNRESET, Errno::EPIPE], seen.pop(timeout: 2)
+  ensure
+    thread&.kill
+    server&.close
+  end
+
+  def test_abort_after_is_loaded_from_a_scenario_file
+    Tempfile.create(["abort", ".json"]) do |file|
+      file.write(JSON.generate("scenarios" => [{ "id" => "a", "input" => "GET / HTTP/1.1\r\n\r\n", "abort_after" => 0 },
+                                               { "id" => "b", "input" => "GET / HTTP/1.1\r\n\r\n" }]))
+      file.flush
+      first, second = RackProof::Scenario.load_file(file.path)
+
+      assert_equal 0, first.abort_after
+      assert_nil second.abort_after
+      assert_equal 0, first.with(input: "GET /x HTTP/1.1\r\n\r\n").abort_after
+    end
+  end
+
+  def test_the_endless_body_reports_whether_it_ran_to_its_end
+    reports = []
+    body = RackProof::ProbeApp::EndlessBody.new("".b, ->(more) { reports << more })
+    yielded = 0
+    assert_raises(Errno::EPIPE) { body.each { (yielded += 1) == 3 and raise Errno::EPIPE } }
+    body.close
+
+    assert_equal 3, yielded
+    assert_equal "false", reports.filter_map { |r| r["body.exhausted"] }.last
+    assert_equal "each,close", reports.filter_map { |r| r["body.calls"] }.last
+  end
+
+  def test_a_scenario_with_several_connections_gives_each_a_token_of_its_own
+    scenario = RackProof::Scenario.new(id: "t", connections: 3,
+                                       input: "GET /{conn}?{conn} HTTP/1.1\r\nHost: h\r\nX-Rack-Proof-Connection: {conn}\r\n\r\n")
+
+    assert_predicate scenario, :concurrent?
+    assert_equal %w[rpc00x rpc01x rpc02x], scenario.tokens
+    assert_equal 3, scenario.inputs.length
+    scenario.inputs.zip(scenario.tokens) do |input, token|
+      assert_equal "GET /#{token}?#{token} HTTP/1.1\r\nHost: h\r\nX-Rack-Proof-Connection: #{token}\r\n\r\n", input
+      assert_equal Encoding::BINARY, input.encoding
+    end
+    # No token is part of another, however many connections there are, and
+    # each is as long as the placeholder, so framing by length is unchanged.
+    tokens = Array.new(100) { |i| RackProof::Scenario.token(i) }
+    tokens.each { |a| assert_equal [a], tokens.select { |b| b.include?(a) } }
+    assert_equal ["{conn}".length], tokens.map(&:length).uniq
+  end
+
+  def test_a_scenario_with_one_connection_sends_its_input_as_written
+    scenario = RackProof::Scenario.new(id: "t", input: "GET /{conn} HTTP/1.1\r\nHost: h\r\n\r\n")
+
+    refute_predicate scenario, :concurrent?
+    assert_equal [scenario.input], scenario.inputs
+    assert_empty scenario.tokens
+    assert_raises(ArgumentError) { RackProof::Scenario.new(id: "t", input: "", connections: 0) }
+    assert_raises(ArgumentError) do
+      RackProof::Scenario.new(id: "t", connections: 2, steps: [{ parts: [["GET / HTTP/1.1\r\n\r\n", 0]] }])
+    end
+  end
+
+  def test_records_are_attributed_to_the_connection_their_request_names
+    tokens = %w[rpc00x rpc01x rpc02x]
+    on = ->(token) { record(GOOD_ENV.merge("HTTP_X_RACK_PROOF_CONNECTION" => token)) }
+    unnamed = record(GOOD_ENV)
+    unknown = on.call("rpc07x")
+
+    shares = RackProof::Harness.attribute([on.call("rpc02x"), unnamed, on.call("rpc00x"), on.call("rpc02x"), unknown], tokens)
+
+    # A record that names no connection of the scenario falls to the first.
+    assert_equal [[unnamed, on.call("rpc00x"), unknown], [], [on.call("rpc02x"), on.call("rpc02x")]], shares
+  end
+
+  def test_what_one_connection_holds_of_another_is_cross_talk
+    tokens = %w[rpc00x rpc01x rpc02x]
+    own = tokens.map { |token| record(GOOD_ENV.merge("PATH_INFO" => "/#{token}", "HTTP_X_RACK_PROOF_CONNECTION" => token)) }
+    answers = own.map { |r| response(200, r) }
+
+    assert_equal [[], [], []], RackProof::Harness.cross_talk(tokens, answers, own.map { |r| [r] })
+
+    # The second connection's response reached the first client: its record
+    # reports values in hexadecimal.
+    swapped = RackProof::Harness.cross_talk(tokens, [answers[1], answers[1], answers[2]], own.map { |r| [r] })
+    assert_equal [[["the octets it received", 1]], [], []], swapped
+
+    # A token written out counts too, and so does one in what the
+    # application observed for a connection.
+    plain = RackProof::Harness.cross_talk(tokens, ["x-echo: rpc02x", "", ""], own.map { |r| [r] })
+    assert_equal [[["the octets it received", 2]], [], []], plain
+    mixed = record(GOOD_ENV.merge("PATH_INFO" => "/rpc00x", "HTTP_X_RACK_PROOF_CONNECTION" => "rpc01x"))
+    observed = RackProof::Harness.cross_talk(tokens, answers, [[own[0]], [mixed], [own[2]]])
+    assert_equal [[], [["what the application observed for it", 0]], []], observed
+  end
+
+  def test_a_close_is_seen_announced_after_content_without_a_final_line_break
+    first = response(200, "{}")
+    refusal = "HTTP/1.1 400 Bad Request\r\ncontent-length: 0\r\nConnection: close\r\n\r\n"
+
+    assert RackProof::ResponseParser.announces_close?(first + refusal)
+    refute RackProof::ResponseParser.announces_close?(refusal + first)
+    refute RackProof::ResponseParser.announces_close?("")
+  end
+
+  def test_several_connections_are_reported_with_their_number
+    scenario = RackProof::Scenario.new(id: "t", connections: 2, input: "GET /{conn} HTTP/1.1\r\nHost: h\r\n\r\n")
+    report = RackProof::Report.new(results: [], requirements: oracle.requirements, server: "toy")
+
+    assert_match(/ --connections 2\z/, report.reproduce(scenario))
   end
 end
