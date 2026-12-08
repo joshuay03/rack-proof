@@ -46,6 +46,7 @@ module RackProof
     def reproduce(scenario)
       command = "bundle exec rack-proof run --server #{@server} --input-hex #{Bytes.hex(scenario.input)}"
       command += " --splits #{scenario.splits.join(",")}" unless scenario.splits.empty?
+      command += " --connections #{scenario.connections}" if scenario.concurrent?
       command
     end
 
@@ -558,7 +559,7 @@ module RackProof
         "categories" => categories,
         "failures" => failed.map do |r|
           { "scenario" => r.scenario.id, "input_hex" => Bytes.hex(r.scenario.input),
-            "splits" => r.scenario.splits, "known" => @baseline&.covers?(r) || false,
+            "splits" => r.scenario.splits, "connections" => r.scenario.connections, "known" => @baseline&.covers?(r) || false,
             "reproduce" => reproduce(r.scenario),
             "findings" => r.failures.map { |f| finding_hash(f) } }
         end,

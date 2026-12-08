@@ -28,6 +28,9 @@ open RackProof RackProof.HTTP
 it takes over the connection instead (Hijacking). -/
 inductive BodyKind where
   | array | enumerable | eachAndCall | streaming | toPath | hijackFull | hijackPartial
+  /-- An Enumerable Body that goes on yielding for longer than a client that
+  abandons the response waits. -/
+  | endless
   deriving DecidableEq
 
 /-- How the probe application exercises `rack.input` (Rack SPEC, The Input Stream). -/
@@ -180,9 +183,21 @@ def bodyFacts (spec : ResponseSpec) : List EnvExpect :=
         Req.streamingBodyStream, .optional, none⟩]
    | .toPath =>
      [closed, ⟨"body.calls", [], Req.bodyToPath, .required, some "close"⟩, notAfterClose]
+   | .endless =>
+     -- The client leaves while the body is still yielding: the server must
+     -- not run it to its end, and must still close it.
+     [closed, calls Req.bodyEachOnce "\\Aeach(?:,close)+\\z", notAfterClose,
+      ⟨"body.exhausted", [[ascii "false"]], Req.secClientAbortStopsBody, .required, none⟩]
    | _ => []) ++
   (if spec.responseFinished then
-     if spec.raiseError then
+     if spec.bodyKind = .endless then
+       -- The response was not sent in full: the error may be nil or an exception.
+       [⟨"response_finished.calls", [[ascii "2"]], Req.responseFinished, .optional, none⟩,
+        ⟨"response_finished.args", [[ascii "4,4"]], Req.responseFinished, .optional, none⟩,
+        ⟨"response_finished.error", [[ascii "nil,nil"], [ascii "exception,exception"]], Req.responseFinished,
+          .optional, none⟩,
+        ⟨"response_finished.order", [[ascii "second,first"]], Req.responseFinishedOrder, .optional, none⟩]
+     else if spec.raiseError then
        [⟨"response_finished.calls", [[ascii "2"]], Req.responseFinishedError, .optional, none⟩,
         ⟨"response_finished.args", [[ascii "4,4"]], Req.responseFinishedError, .optional, none⟩,
         ⟨"response_finished.error", [[ascii "exception,exception"]], Req.responseFinishedError, .optional, none⟩,
@@ -405,6 +420,16 @@ def mapAccepts (f : Accept → Accept) : Outcome → Outcome
   | .discouraged q d o => .discouraged q d (mapAccepts f o)
   | o => o
 
+/-- The client abandons the response to an endless body while the body is
+still yielding: nothing about the response's completion is checked, and
+nothing follows on the connection. -/
+def abandon (spec : ResponseSpec) : Outcome → Outcome :=
+  if spec.bodyKind = .endless then
+    mapAccepts fun a => { a with
+      response := { a.response with content := .abandoned, contentRequirement := Req.secClientAbortStopsBody }
+      after := .stop Req.secClientAbortStopsBody }
+  else id
+
 /-- Fields a 304 must repeat from the 200 to the same request (RFC 9110
 §15.4.5), and Date (RFC 9110 §6.6.1). -/
 def validatorFields : List Bytes :=
@@ -460,11 +485,11 @@ def judgeConnectionFuel (specs : List ResponseSpec) (index : Nat) (label : Optio
   | 0, bs =>
     let spec := specs.headD {}
     .node (indexed index (partialContent spec oks (notModified spec oks (sameFields gets (noCarryover earlier
-      (labelled label (respond spec (judgeHere bs)))))))) []
+      (labelled label (abandon spec (respond spec (judgeHere bs))))))))) []
   | fuel + 1, bs =>
     let spec := specs.headD {}
     let first := indexed index (partialContent spec oks (notModified spec oks (sameFields gets (noCarryover earlier
-      (ordered later (labelled label (respond spec (judgeHere bs))))))))
+      (ordered later (labelled label (abandon spec (respond spec (judgeHere bs)))))))))
     let offsets := (nextOffsets first).eraseDups.filter fun k => 0 < k ∧ k ≤ bs.length
     let unread := if spec.readsBody then [] else offsetsAfterBodies first
     let seen := (earlier ++ deliveredKeys first).eraseDups
@@ -509,6 +534,12 @@ def afterRules : AfterRules := {}
 answered by a close, and a close loses no response to a reset. -/
 def clientCloseRule : Requirement := Req.clientCloseHonored
 def resetRule : Requirement := Req.lingeringClose
+
+/-- A rule about several connections open at once: each is judged as if it
+were alone, and none may show anything of another. The harness reports under
+it what one connection's client or application invocations hold of another
+connection's request. -/
+def isolationRule : Requirement := Req.secConnectionIsolation
 
 /-- The outcome tree for a connection carrying `bs`. -/
 def judgeConnection (specs : List ResponseSpec) (bs : Bytes) : Conn :=

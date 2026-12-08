@@ -2,7 +2,7 @@
 
 The Lean specification in `formal/` defines which octet strings are wire forms of an HTTP/1 request head (`Encodes`) and an executable parser (`parseHead`). Every theorem below is machine-checked without `sorry` using only Lean's three standard axioms (`formal/Audit.lean` enforces this).
 
-These proofs cover the strict syntactic layer, strict/lenient parser agreement, strict chunked body framing, byte classifiers, URI/host/normalization/decimal sub-parsers, response head, chunked-body, date, and media-type readers, `responseFor` and `judgeWritten`/`judgeResponse` response rules, and whole-oracle safety, anti-smuggling, Rack 3 consistency, input bounds, and connection progress invariants across all reachable outcomes (including `choice`, `discouraged`, lenient parsing, and autocorrection paths).
+These proofs cover the strict syntactic layer, strict/lenient parser agreement, strict chunked body framing, byte classifiers, URI/host/normalization/decimal sub-parsers, response head, chunked-body, date, and media-type readers, `responseFor` and `judgeWritten`/`judgeResponse` response rules, and whole-oracle safety, anti-smuggling, Rack 3 consistency, trailer handling, input bounds, connection progress, and cross-request invariants across all reachable outcomes (including `choice`, `discouraged`, lenient parsing, and autocorrection paths).
 
 ## Line framing
 
@@ -357,3 +357,31 @@ The Lean theorem "RackProof.Rack.respond_connect_2xx_tunnel" is machine-checked.
 The Lean theorem "RackProof.Rack.judgeConnection_no_continuation_after_terminal" is machine-checked.
 
 The Lean theorem "RackProof.Rack.judgeConnection_strict_progress" is machine-checked.
+
+## Trailer fields
+
+A recipient must not merge a trailer field into the header section (RFC 9110 §6.5.1); under Rack, a trailer field never becomes an environment variable.
+
+For every trailer field, the environment key it would occupy is either one the request head already determines, or one that must be absent, cited under `HTTP-TRAILER-NOT-MERGED`:
+
+The Lean theorem "RackProof.Rack.expectations_trailers_not_merged" is machine-checked.
+
+Where the head already determines the key, the trailer changes nothing the application may observe: replacing the trailer section alters no expected key, no permitted value, not the body, and not what follows on the connection. (It does alter which requirement a wrong value is reported under, and which keys must be absent.)
+
+The Lean theorem "RackProof.Rack.expectations_env_values_trailer_independent" is machine-checked.
+
+The first property holds for every delivery `judge` can reach (strict or lenient, inside `choice` or `discouraged`), about the trailer section that actually follows the head on the wire:
+
+The Lean theorem "RackProof.Rack.judge_trailers_not_merged" is machine-checked.
+
+## Rules across the requests of a connection
+
+`Conn.CrossRequest` states, for a whole `judgeConnection` outcome tree, what each delivery owes to the requests before it on its path. It is phrased from what those requests delivered (every `HTTP_` key, every GET target with its offset, every GET target a 200 answered), not from how the oracle accumulates it. In every tree, for any input and any application responses, every delivery at every depth and under every permitted alternative:
+
+- is answered by the application's response for its position, and after the first request under the rule on the order of pipelined responses (RFC 9112 §9.3.2);
+- sees none of the `HTTP_` keys an earlier request delivered, unless it carries them itself (RFC 9110 §3.3);
+- if it is a HEAD for a target an earlier GET asked for, is held to that GET's response fields (RFC 9110 §9.3.2);
+- if it is a GET answered 304 or 206 for a target an earlier 200 answered, is held to that 200's validator fields and, for a 304, its content length (RFC 9110 §15.4.5, §15.3.7, §8.6);
+- if an earlier request's body was left unread, has every failure to deliver it reported under the rule that the server read that body or close (RFC 9112 §9.3).
+
+The Lean theorem "RackProof.Rack.judgeConnection_crossRequest" is machine-checked.

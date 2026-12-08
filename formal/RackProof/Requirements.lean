@@ -803,6 +803,19 @@ def secResponseStatusInvalid : Requirement :=
       [Quote.mk "RFC 9110" "2.2" "A sender MUST NOT generate protocol elements that do not match the grammar defined by the corresponding ABNF rules."],
     text := "A status the application returns that is not a three-digit status code of at least 100 must not be written as a status line. The server answers with a 5xx status instead." }
 
+def secClientAbortStopsBody : Requirement :=
+  { id := "SEC-CLIENT-ABORT-STOPS-BODY", category := .security, level := .must, policy := some "17",
+    quotes :=
+      [Quote.mk "Rack SPEC" "The Body" "Then, if the Body responds to close, it must be called to release any resources associated with the generation of the body.",
+       Quote.mk "RFC 9112" "9.5" "A client, server, or proxy MAY close the transport connection at any time."],
+    text := "When the client goes away before a response is complete, the server stops consuming the application's body rather than run it to its end for nobody, and still closes the body and runs the rack.response_finished callables." }
+
+def secConnectionIsolation : Requirement :=
+  { id := "SEC-CONNECTION-ISOLATION", category := .security, level := .must, policy := some "16",
+    quotes :=
+      [Quote.mk "RFC 9110" "3.3" "HTTP is defined as a stateless protocol, meaning that each request message's semantics can be understood in isolation, and that the relationship between connections and messages on them has no impact on the interpretation of those messages."],
+    text := "What a server delivers to the application and writes to a client on one connection is that connection's alone. While other connections are open, no request, environment value, request body or response octet of one connection may reach the application or the client of another." }
+
 def malformedClose : Requirement :=
   { id := "HTTP-MALFORMED-CLOSE", category := .http, level := .should,
     quotes :=
@@ -1753,7 +1766,9 @@ def all : List Requirement :=
    secTrailerForbidden,
    secOversizedRequest,
    secResponseFieldInjection,
-   secResponseStatusInvalid]
+   secResponseStatusInvalid,
+   secClientAbortStopsBody,
+   secConnectionIsolation]
 
 end Req
 

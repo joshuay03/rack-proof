@@ -171,6 +171,26 @@ module SecurityPolicySteps
       lean: [["definition", "RackProof.Rack.ResponseSpec.invalidStatus"], ["definition", "RackProof.Rack.writable"]],
       input: "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n",
       respond: "The application answers with status 99 and no content."
+    ),
+    Rule.new(
+      id: "SEC-CLIENT-ABORT-STOPS-BODY",
+      spec: "security.md#sec-client-abort-stops-body",
+      sentences: [
+        "When the client goes away before a response is complete, the server stops consuming the application's body rather than run it to its end for nobody, and still closes the body and runs the `rack.response_finished` callables."
+      ],
+      lean: [["definition", "RackProof.Rack.abandon"], ["definition", "RackProof.Rack.bodyFacts"]],
+      input: "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n",
+      respond: "The application returns a \"endless\" body."
+    ),
+    Rule.new(
+      id: "SEC-CONNECTION-ISOLATION",
+      spec: "security.md#sec-connection-isolation",
+      sentences: [
+        "What a server delivers to the application and writes to a client on one connection is that connection's alone.",
+        "While other connections are open, no request, environment value, request body or response octet of one connection may reach the application or the client of another."
+      ],
+      lean: [["definition", "RackProof.Rack.isolationRule"], ["definition", "RackProof.Rack.judgeConnection"]],
+      input: "GET /rpc00x HTTP/1.1\r\nHost: example.com\r\nX-Rack-Proof-Connection: rpc00x\r\n\r\n"
     )
   ].each_with_object({}) { |rule, map| map[rule.id] = rule }.freeze
 end

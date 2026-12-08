@@ -1013,7 +1013,7 @@
       ]
     },
     "docs/proofs.md": {
-      "sourceHash": "fnv1a:0e44f62d",
+      "sourceHash": "fnv1a:460763ef",
       "examples": [
         {
           "name": "The Lean theorem \"RackProof.HTTP.scan_sound\" is machine-checked",
@@ -1410,6 +1410,22 @@
         {
           "name": "The Lean theorem \"RackProof.Rack.judgeConnection_strict_progress\" is machine-checked",
           "line": 359
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.expectations_trailers_not_merged\" is machine-checked",
+          "line": 367
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.expectations_env_values_trailer_independent\" is machine-checked",
+          "line": 371
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.judge_trailers_not_merged\" is machine-checked",
+          "line": 375
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.judgeConnection_crossRequest\" is machine-checked",
+          "line": 387
         }
       ]
     },
@@ -1646,7 +1662,7 @@
       ]
     },
     "docs/security.md": {
-      "sourceHash": "fnv1a:032b24ee",
+      "sourceHash": "fnv1a:9f0513cc",
       "examples": [
         {
           "name": "A message whose first line is not a request line, even under the lenient whitespace parsing RFC 9112 permits, must not be delivered to the application",
@@ -1715,6 +1731,14 @@
         {
           "name": "A status the application returns that is not a three-digit status code of at least 100 must not be written as a status line. The server answers with a 5xx status instead",
           "line": 71
+        },
+        {
+          "name": "When the client goes away before a response is complete, the server stops consuming the application's body rather than run it to its end for nobody, and still closes the body and runs the `rack.response_finished` callables",
+          "line": 75
+        },
+        {
+          "name": "What a server delivers to the application and writes to a client on one connection is that connection's alone. While other connections are open, no request, environment value, request body or response octet of one connection may reach the application or the client of another",
+          "line": 79
         }
       ]
     }

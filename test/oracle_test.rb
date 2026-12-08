@@ -84,7 +84,9 @@ class OracleTest < Minitest::Test
   RackProofTest::AUTHORED.each do |scenario|
     define_method("test_pinned_verdict_#{scenario.id.gsub(/\W/, "_")}") do
       refute_nil scenario.expect, "#{scenario.id} has no expect pin"
-      assert_equal scenario.expect, oracle.judge(scenario.input, respond: scenario.respond).kind
+      scenario.inputs.each do |input|
+        assert_equal scenario.expect, oracle.judge(input, respond: scenario.respond).kind
+      end
     end
   end
 
