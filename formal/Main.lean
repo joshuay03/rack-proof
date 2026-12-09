@@ -135,6 +135,26 @@ def envExpectJson (e : EnvExpect) : Json :=
     ("requirement", Json.str e.requirement.id)] : List (String × Json)) ++ presenceJson e.presence ++
     (match e.regex with | some r => [("regex", Json.str r)] | none => []))
 
+def httpFieldExpectJson (e : HttpFieldExpect) : Json :=
+  Json.mkObj (([("name", hex e.name),
+    ("permitted", Json.arr (e.permitted.map patternJson).toArray),
+    ("requirement", Json.str e.requirement.id)] : List (String × Json)) ++ presenceJson e.presence)
+
+def httpExpectJson (h : HttpExpect) : Json :=
+  Json.mkObj [
+    ("method", Json.mkObj [
+      ("permitted", Json.arr (h.method.map patternJson).toArray),
+      ("requirement", Json.str h.methodRequirement.id)]),
+    ("protocol", Json.mkObj [
+      ("permitted", Json.arr (h.protocols.map patternJson).toArray),
+      ("requirement", Json.str h.protocolRequirement.id)]),
+    ("host_override", Json.mkObj [
+      ("permitted", Json.arr (h.hostOverride.map patternJson).toArray),
+      ("requirement", Json.str h.hostOverrideRequirement.id)]),
+    ("fields", Json.arr (h.fields.map httpFieldExpectJson).toArray),
+    ("absent_fields", Json.arr (h.absentFields.map fun (n, r) =>
+      Json.mkObj [("name", hex n), ("requirement", r.id)]).toArray)]
+
 partial def outcomeJson : Outcome → List (String × Json)
   | .incomplete r =>
     ([("verdict", "incomplete"), ("requirement", r.id)] : List (String × Json)) ++
@@ -168,6 +188,7 @@ partial def outcomeJson : Outcome → List (String × Json)
         Json.mkObj [("key", k), ("requirement", r.id)]).toArray),
      ("http_keys", Json.arr (a.httpKeys.map Json.str).toArray),
      ("http_keys_requirement", Req.envHttpCorrespondence.id),
+     ("http", httpExpectJson a.http),
      ("body", hex a.body),
      ("body_requirement", a.bodyRequirement.id),
      ("invoke_requirement", a.invokeRequirement.id),
@@ -286,11 +307,11 @@ def handle (line : String) : Json :=
           match req.getObjValAs? String "input", req.getObjValAs? (Array String) "chunks" with
           | .ok input, _ =>
             match fromHex input with
-            | some bs => reply (withRules (connJson (judgeConnection spec bs)))
+            | some bs => reply (withRules (connJson (withHttpCarryover [] (judgeConnection spec bs))))
             | none => errorJson "input is not hexadecimal"
           | _, .ok chunks =>
             match chunks.toList.mapM fromHex with
-            | some cs => reply (withRules (connJson (judgeConnection spec cs.flatten)))
+            | some cs => reply (withRules (connJson (withHttpCarryover [] (judgeConnection spec cs.flatten))))
             | none => errorJson "chunks are not hexadecimal"
           | _, _ => errorJson "judge needs \"input\" or \"chunks\""
       | .ok "response" =>

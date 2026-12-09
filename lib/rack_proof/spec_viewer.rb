@@ -14,7 +14,7 @@ module RackProof
     DEFAULT_OUT_REL = "tmp/site/spec.html"
     DEFAULT_REPORTS_REL = "tmp/reports"
     SECURITY_DOC_REL = "docs/security.md"
-    PREFERRED_SERVER_ORDER = %w[puma falcon pitchfork].freeze
+    PREFERRED_SERVER_ORDER = %w[puma falcon pitchfork node go hyper].freeze
 
     RFC_LABELS = {
       1945 => "HTTP/1.0",

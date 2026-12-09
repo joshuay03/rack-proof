@@ -16,15 +16,20 @@ module RackProof
     DOCS_ROOT = File.expand_path("../../docs", __dir__)
     DOC_GLOBS = %w[http/*.md rack/*.md security.md].freeze
 
-    attr_reader :results, :server, :server_version, :seed
+    attr_reader :results, :server, :server_version, :seed, :scope
 
-    def initialize(results:, requirements:, server:, server_version: nil, seed: nil, baseline: nil)
+    def initialize(results:, requirements:, server:, server_version: nil, seed: nil, baseline: nil, scope: :rack)
       @results = results
       @requirements = requirements
       @server = server
       @server_version = server_version
       @seed = seed
       @baseline = baseline
+      @scope = scope.to_sym
+    end
+
+    def applicable_categories
+      @scope == :http ? %i[http security] : CATEGORIES.keys
     end
 
     def failed = @results.select(&:fail?)
@@ -66,6 +71,10 @@ module RackProof
       reqs = requirement_summary
       categories.each do |category, counts|
         cat_reqs = reqs.fetch(:categories).fetch(category)
+        if cat_reqs[:total].nil?
+          out << format("  %-18s n/a", CATEGORIES.fetch(category))
+          next
+        end
         ratio = "#{cat_reqs[:passed]}/#{cat_reqs[:total]}"
         status =
           if counts[:new].positive?
@@ -133,12 +142,17 @@ module RackProof
     def requirement_summary
       violated_ids = violated
       per_category = CATEGORIES.keys.to_h do |c|
-        total = @requirements.values.count { |r| r.level == :must && r.category == c }
-        vio = violated_ids.count { |id, _| @requirements.fetch(id).category == c }
-        [c, { total: total, passed: total - vio, violated: vio }]
+        if applicable_categories.include?(c)
+          total = @requirements.values.count { |r| r.level == :must && r.category == c }
+          vio = violated_ids.count { |id, _| @requirements.fetch(id).category == c }
+          [c, { total: total, passed: total - vio, violated: vio }]
+        else
+          [c, { total: nil, passed: nil, violated: 0 }]
+        end
       end
-      total = per_category.values.sum { |v| v[:total] }
-      vio = per_category.values.sum { |v| v[:violated] }
+      applicable = per_category.values.reject { |v| v[:total].nil? }
+      total = applicable.sum { |v| v[:total] }
+      vio = applicable.sum { |v| v[:violated] }
       { total: total, passed: total - vio, violated: vio, categories: per_category }
     end
 
@@ -150,7 +164,9 @@ module RackProof
     def summary
       in_category = ->(category) { failed.count { |r| r.failures.any? { |f| @requirements.fetch(f.requirement).category == category } } }
       reqs = requirement_summary
-      { "server" => @server, "server_version" => @server_version, "scenarios" => @results.length,
+      { "server" => @server, "server_version" => @server_version,
+        "scope" => (@scope == :rack ? nil : @scope.to_s),
+        "scenarios" => @results.length,
         "passed" => passed.length, "failed" => failed.length,
         "unsupported" => unsupported.length,
         "requirements" => {
@@ -236,6 +252,8 @@ module RackProof
       end
       status = lambda do |s, category|
         cat = requirement_stats(s).fetch("categories").fetch(category)
+        return "n/a" if s["scope"] == "http" && category == "rack"
+
         if cat["violated"].zero?
           cat["total"] ? "pass (#{cat["passed"]}/#{cat["total"]})" : "pass"
         elsif cat["total"]
@@ -326,6 +344,10 @@ module RackProof
 
       status_cell = lambda do |summary, category|
         cat = requirement_stats(summary).fetch("categories").fetch(category)
+        if summary["scope"] == "http" && category == "rack"
+          return '<span class="badge na" title="HTTP-only server (not a Rack server)">n/a</span>'
+        end
+
         if cat["violated"].zero?
           label = cat["total"] ? "#{cat["passed"]} / #{cat["total"]}" : "pass"
           "<span class=\"badge pass\">#{h.call(label)}</span>"
@@ -521,6 +543,7 @@ module RackProof
             }
             .badge.pass { background: var(--pass-bg); color: var(--pass-fg); }
             .badge.fail { background: var(--fail-bg); color: var(--fail-fg); }
+            .badge.na { background: transparent; color: var(--muted); font-weight: 400; }
             .all-fail {
               display: inline-block;
               margin-left: 0.4rem;

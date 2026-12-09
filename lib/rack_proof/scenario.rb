@@ -52,6 +52,13 @@ module RackProof
     # half, rounded up. nil when the application returns its default body.
     def first_part = body && body.byteslice(0, (body.bytesize + 1) / 2)
 
+    # Whether this response directive uses only plain HTTP status/headers/body
+    # features that any HTTP server (not just Rack) can carry out.
+    def http_compatible?
+      body_kind == "array" && input_mode == "read" && !response_finished && !raise_error &&
+        !write_errors && !gate_hints && !early_response && early_hints.nil? && protocol.nil?
+    end
+
     def to_h_for_app
       { "status" => status, "headers" => headers.map { |n, v| [Bytes.hex(n), Bytes.hex(v)] },
         "body" => body && Bytes.hex(body), "reads_body" => reads_body, "body_kind" => body_kind,
@@ -122,6 +129,13 @@ module RackProof
     end
 
     def concurrent? = connections > 1
+
+    # Whether this scenario exercises HTTP behavior without relying on
+    # Rack-specific probe application features (such as hijacking, Rack body
+    # protocols, early hints, or client-abort body tracking).
+    def http_compatible?
+      abort_after.nil? && Array(respond).all?(&:http_compatible?)
+    end
 
     # The token of each connection, in order.
     def tokens = concurrent? ? Array.new(connections) { |i| self.class.token(i) } : []

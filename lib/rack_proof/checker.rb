@@ -37,11 +37,13 @@ module RackProof
     # +judge_response+, when given, judges the octets a server wrote for one
     # request (Oracle#check_response); without it only what the verdict
     # expects of a response is checked.
-    def initialize(mandatory, input: "".b, respond: nil, judge_response: nil)
+    def initialize(mandatory, input: "".b, respond: nil, judge_response: nil, mode: :rack, category_of: nil)
       @mandatory = mandatory
       @input = input.b
       @respond = respond
       @judge_response = judge_response
+      @mode = mode
+      @category_of = category_of
       @written = {}
       @written_findings = {}.compare_by_identity
       @responses = {}
@@ -54,12 +56,22 @@ module RackProof
       state = State.new(records: records.map { |r| [JSON.parse(r), r] }, pos: 0)
       paths = node(verdict, 0, state)
       best = choose(paths)
-      [best.findings + connection_findings(verdict), best.unsupported]
+      findings = best.findings + connection_findings(verdict)
+      findings = filter_findings(findings) if @mode == :http
+      [findings, best.unsupported]
     end
 
     private
 
-    def satisfied?(path) = path.findings.none? { |f| @mandatory.call(f.requirement) }
+    def rack_only?(requirement)
+      @mode == :http && @category_of && @category_of.call(requirement) == :rack
+    end
+
+    def filter_findings(findings)
+      findings.reject { |f| rack_only?(f.requirement) }
+    end
+
+    def satisfied?(path) = path.findings.none? { |f| @mandatory.call(f.requirement) && !rack_only?(f.requirement) }
 
     def choose(paths)
       supported = paths.reject(&:unsupported)
@@ -78,9 +90,9 @@ module RackProof
       # How the response was written does not tell which branch the server
       # took, so those findings do not count here.
       supported.min_by do |p|
-        branch = p.findings.reject { |f| @written_findings.key?(f) }
+        branch = p.findings.reject { |f| @written_findings.key?(f) || rack_only?(f.requirement) }
         mandatory = branch.count { |f| @mandatory.call(f.requirement) }
-        invoked = branch.count { |f| f.message.match?(/\Athe application (was invoked|completed)/) }
+        invoked = p.findings.count { |f| !@written_findings.key?(f) && f.message.match?(/\Athe application (was invoked|completed)/) }
         [mandatory.zero? ? 0 : 1, invoked, mandatory, branch.length]
       end
     end
@@ -336,6 +348,8 @@ module RackProof
     end
 
     def environment(verdict, record)
+      return http_observation(verdict, record) if @mode == :http && record.key?("http")
+
       env = record.fetch("env").transform_values { |hex| Bytes.unhex(hex) }
       facts = record.fetch("facts", {}).transform_values { |hex| Bytes.unhex(hex) }
       findings = expected_values(verdict.env, env) + expected_values(verdict.facts, facts)
@@ -351,6 +365,54 @@ module RackProof
                                 message: "#{key} does not correspond to a request header field",
                                 expected: "(absent)", observed: quote(env[key]))
       end
+      body = Bytes.unhex(record.fetch("body", ""))
+      unless body == verdict.body
+        findings << Finding.new(requirement: verdict.body_requirement,
+                                message: "the request body is not the one sent",
+                                expected: quote(verdict.body), observed: quote(body))
+      end
+      findings
+    end
+
+    # Check a native HTTP-only probe record against the oracle's HTTP
+    # expectations (without Rack's CGI environment mapping).
+    def http_observation(verdict, record)
+      http_expect = verdict.http
+      return [] unless http_expect
+
+      obs = record.fetch("http")
+      observed_method = obs["method"] && Bytes.unhex(obs["method"])
+      observed_protocol = obs["protocol"] && Bytes.unhex(obs["protocol"])
+      observed_host = obs["host"] && Bytes.unhex(obs["host"])
+
+      grouped = Hash.new { |h, k| h[k] = [] }
+      obs.fetch("fields", []).each do |name_hex, value_hex|
+        name = Bytes.unhex(name_hex).downcase
+        grouped[name] << Bytes.unhex(value_hex)
+      end
+      combined = grouped.transform_keys(&:itself).to_h do |name, values|
+        [name, name == "cookie".b ? values.join("; ".b) : values.join(", ".b)]
+      end
+      combined["host".b] = observed_host if observed_host && !combined.key?("host".b)
+
+      findings = []
+      findings.concat(expected_values([http_expect.method], { "method" => observed_method }))
+      findings.concat(expected_values([http_expect.protocol], { "protocol" => observed_protocol }))
+      if http_expect.host_override
+        host_val = observed_host || combined["host".b]
+        findings.concat(expected_values([http_expect.host_override], host_val ? { "host" => host_val } : {}))
+      end
+      field_values = combined.dup
+      field_values["host".b] = observed_host if observed_host
+      findings.concat(expected_values(http_expect.fields, field_values))
+
+      http_expect.absent_fields.each do |name, requirement|
+        next unless combined.key?(name)
+
+        findings << Finding.new(requirement: requirement, message: "field #{name} must not be present",
+                                expected: "(absent)", observed: quote(combined[name]))
+      end
+
       body = Bytes.unhex(record.fetch("body", ""))
       unless body == verdict.body
         findings << Finding.new(requirement: verdict.body_requirement,

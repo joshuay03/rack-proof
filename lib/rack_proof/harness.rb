@@ -34,6 +34,7 @@ module RackProof
       @timeouts = timeouts
       @gap = gap
       @offset = 0
+      @mode = server.adapter.respond_to?(:scope) ? server.adapter.scope : :rack
     end
 
     def run(scenarios)
@@ -69,7 +70,7 @@ module RackProof
       return run_concurrent(scenario) if scenario.concurrent?
 
       verdict = @oracle.judge(scenario.input, respond: scenario.respond)
-      if verdict.unsupported?
+      if verdict.unsupported? || (@mode == :http && !scenario.http_compatible?)
         return Result.new(scenario: scenario, verdict: verdict, status: :unsupported,
                           failures: [], recommendations: [])
       end
@@ -86,7 +87,8 @@ module RackProof
       await_body_settled(scenario.respond) if exchange.aborted
       records = drain_observations
       checker = Checker.new(method(:mandatory?), input: scenario.input, respond: scenario.respond,
-                            judge_response: @oracle.method(:check_response))
+                            judge_response: @oracle.method(:check_response),
+                            mode: @mode, category_of: method(:category_of))
       findings, unsupported = checker.check(verdict, exchange, records)
       if unsupported
         return Result.new(scenario: scenario, verdict: verdict, status: :unsupported, failures: [], recommendations: [])
@@ -133,7 +135,12 @@ module RackProof
     def self.attribute(records, tokens)
       shares = tokens.map { [] }
       records.each do |record|
-        named = JSON.parse(record).dig("env", CONNECTION_KEY)
+        parsed = JSON.parse(record)
+        named = parsed.dig("env", CONNECTION_KEY)
+        if named.nil? && (fields = parsed.dig("http", "fields"))
+          pair = fields.find { |n, _| Bytes.unhex(n).downcase == "x-rack-proof-connection".b }
+          named = pair&.last
+        end
         shares[tokens.index(named && Bytes.unhex(named)) || 0] << record
       end
       shares
@@ -165,9 +172,9 @@ module RackProof
     def run_concurrent(scenario)
       inputs = scenario.inputs
       verdicts = inputs.map { |input| @oracle.judge(input, respond: scenario.respond) }
-      if verdicts.any?(&:unsupported?)
-        return Result.new(scenario: scenario, verdict: verdicts.find(&:unsupported?), status: :unsupported,
-                          failures: [], recommendations: [])
+      if verdicts.any?(&:unsupported?) || (@mode == :http && !scenario.http_compatible?)
+        return Result.new(scenario: scenario, verdict: verdicts.find(&:unsupported?) || verdicts.first,
+                          status: :unsupported, failures: [], recommendations: [])
       end
 
       @server.respond_with(scenario.respond)
@@ -189,7 +196,8 @@ module RackProof
       unsupported = false
       inputs.each_index do |i|
         checker = Checker.new(method(:mandatory?), input: inputs[i], respond: scenario.respond,
-                              judge_response: @oracle.method(:check_response))
+                              judge_response: @oracle.method(:check_response),
+                              mode: @mode, category_of: method(:category_of))
         found, unknown = checker.check(verdicts[i], exchanges[i], shares[i])
         unsupported ||= unknown
         findings.concat(found.map { |f| f.with(message: "connection #{i + 1} of #{inputs.length}: #{f.message}") })
@@ -230,6 +238,10 @@ module RackProof
 
     def mandatory?(requirement_id)
       @oracle.requirements.fetch(requirement_id).level == :must
+    end
+
+    def category_of(requirement_id)
+      @oracle.requirements.fetch(requirement_id).category
     end
 
     # How long to wait for a response: as long as the most patient permitted
@@ -371,7 +383,8 @@ module RackProof
     end
 
     def sync_record?(line)
-      path = JSON.parse(line).dig("env", "PATH_INFO")
+      parsed = JSON.parse(line)
+      path = parsed.dig("env", "PATH_INFO") || parsed.dig("http", "target")
       path && Bytes.unhex(path).start_with?(ProbeApp::SYNC_PREFIX)
     end
   end

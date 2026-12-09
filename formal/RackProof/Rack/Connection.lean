@@ -736,6 +736,33 @@ it what one connection's client or application invocations hold of another
 connection's request. -/
 def isolationRule : Requirement := Req.secConnectionIsolation
 
+/-- Lowercased HTTP field names any delivered outcome of `o` carries. -/
+def deliveredHttpFields : Outcome → List Bytes
+  | .accept _ _ a => a.http.fields.map (·.name)
+  | .choice _ _ alts => alts.attach.flatMap fun ⟨o, _⟩ => deliveredHttpFields o
+  | .discouraged _ _ o => deliveredHttpFields o
+  | _ => []
+
+/-- A later request on a persistent connection must not see an earlier
+request's HTTP header fields (RFC 9110 §3.3). -/
+def noCarryoverHttpOutcome (earlier : List Bytes) : Outcome → Outcome
+  | .accept q n a =>
+    let present := a.http.fields.map (·.name)
+    let extra := (earlier.filter fun name =>
+      ¬ present.contains name ∧ ¬ a.http.absentFields.any (·.1 = name)).map fun name => (name, Req.noCarryover)
+    .accept q n { a with http := { a.http with absentFields := a.http.absentFields ++ extra } }
+  | .choice q d alts => .choice q d (alts.attach.map fun ⟨o, _⟩ => noCarryoverHttpOutcome earlier o)
+  | .discouraged q d o => .discouraged q d (noCarryoverHttpOutcome earlier o)
+  | o => o
+
+/-- Annotate every continuation in a connection tree with HTTP-level field
+non-carryover expectations from earlier requests. -/
+partial def withHttpCarryover (earlier : List Bytes) : Conn → Conn
+  | .node first conts =>
+    let first' := noCarryoverHttpOutcome earlier first
+    let seen := (earlier ++ deliveredHttpFields first').eraseDups
+    .node first' (conts.map fun (k, c) => (k, withHttpCarryover seen c))
+
 /-- The outcome tree for a connection carrying `bs`. -/
 def judgeConnection (specs : List ResponseSpec) (bs : Bytes) : Conn :=
   judgeConnectionFuel specs 0 none false [] [] [] 0 (bs.length + 1) bs
