@@ -76,7 +76,7 @@ task ci: :oracle do
 end
 
 RACK_SERVERS = %w[puma falcon pitchfork].freeze
-HTTP_SERVERS = %w[node go hyper].freeze
+HTTP_SERVERS = %w[node go hyper nginx].freeze
 SERVERS = (RACK_SERVERS + HTTP_SERVERS).freeze
 
 desc "Fail unless the Rack servers under test are at their latest released versions"
