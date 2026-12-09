@@ -690,7 +690,7 @@ def serverName : Requirement :=
       [Quote.mk "Rack SPEC" "SERVER_NAME" "Must be a valid host, as defined by RFC3986.",
        Quote.mk "RFC 3875" "4.1.14" "The SERVER_NAME variable MUST be set to the name of the server host to which the client request is directed.",
        Quote.mk "Rack SPEC" "CGI Variables" "The environment is required to include these variables, adopted from The Common Gateway Interface (CGI), except when they'd be empty, but see below."],
-    text := "SERVER_NAME, when present, is a valid host: a reg-name or an IP-literal (RFC 3986 section 3.2.2)." }
+    text := "SERVER_NAME is required and must be a valid host: a reg-name or an IP-literal (RFC 3986 section 3.2.2)." }
 
 def serverPort : Requirement :=
   { id := "RACK-SERVER-PORT", category := .rack, level := .must,
@@ -712,14 +712,14 @@ def inputInterface : Requirement :=
       [Quote.mk "Rack SPEC" "The Input Stream" "When applicable, its external encoding must be ASCII-8BIT and it must be opened in binary mode. The input stream must respond to gets, each, and read:",
        Quote.mk "Rack SPEC" "The Input Stream" "The input stream must respond to gets, each, and read: gets must be called without arguments and return a String, or nil on EOF (end-of-file). read behaves like IO#read.",
        Quote.mk "Rack SPEC" "The Input Stream" "If buffer is given, then the read data will be placed into buffer instead of a newly created String. each must be called without arguments and only yield String values. close can be called on the input stream to indicate that any remaining input is not needed."],
-    text := "rack.input, when present, responds to gets, each and read, and where it has an external encoding, that encoding is ASCII-8BIT." }
+    text := "rack.input, when present, responds to gets, each and read; where applicable, its external encoding is ASCII-8BIT and it is opened in binary mode." }
 
 def inputEof : Requirement :=
   { id := "RACK-INPUT-EOF", category := .rack, level := .must,
     quotes :=
       [Quote.mk "Rack SPEC" "The Input Stream" "gets must be called without arguments and return a String, or nil on EOF (end-of-file).",
        Quote.mk "Rack SPEC" "The Input Stream" "When EOF is reached, this method returns nil if length is given and not nil, or +\"\"+ if length is not given or is nil."],
-    text := "Once the whole body has been read, rack.input.gets and rack.input.read(1) return nil and rack.input.read returns an empty string." }
+    text := "Once the whole body has been read, rack.input.gets and rack.input.read(1) return nil and rack.input.read and rack.input.read(nil) return an empty string." }
 
 def errorsInterface : Requirement :=
   { id := "RACK-ERRORS-INTERFACE", category := .rack, level := .must,
@@ -854,7 +854,7 @@ def contentLengthPresence : Requirement :=
       [Quote.mk "RFC 3875" "4.1.2" "CONTENT_LENGTH = \"\" | 1*digit The server MUST set this meta-variable if and only if the request is accompanied by a message-body entity.",
        Quote.mk "Rack SPEC" "CGI Variables" "The environment is required to include these variables, adopted from The Common Gateway Interface (CGI), except when they'd be empty, but see below.",
        Quote.mk "Rack SPEC" "CONTENT_LENGTH" "It must consist of digits only."],
-    text := "A request with neither Content-Length nor Transfer-Encoding has no body, so CONTENT_LENGTH is absent (or empty, which RFC 3875 treats as unset)." }
+    text := "A request with neither Content-Length nor Transfer-Encoding has no body, so CONTENT_LENGTH must be absent." }
 
 def whitespaceNormalized : Requirement :=
   { id := "HTTP-FIELD-WHITESPACE-NORMALIZED", category := .http, level := .should,
@@ -894,6 +894,24 @@ def envLogger : Requirement :=
     quotes :=
       [Quote.mk "Rack SPEC" "rack.logger" "The logger must implement: info(message, &block), debug(message, &block), warn(message, &block), error(message, &block), fatal(message, &block)."],
     text := "When the environment has rack.logger, it responds to info, debug, warn, error and fatal." }
+
+def envSession : Requirement :=
+  { id := "RACK-ENV-SESSION", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "rack.session" "An optional Hash-like interface for storing request session data. The store must implement: store(key, value) (aliased as []=), fetch(key, default = nil) (aliased as []), delete(key), clear, and to_hash."],
+    text := "When the environment has rack.session, it responds to store, []=, fetch, [], delete, clear, and to_hash returning an unfrozen Hash." }
+
+def envMultipartBufferSize : Requirement :=
+  { id := "RACK-ENV-MULTIPART-BUFFER-SIZE", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "rack.multipart.buffer_size" "An optional Integer hint to the multipart parser as to what chunk size to use for reads and writes."],
+    text := "When the environment has rack.multipart.buffer_size, it is a positive Integer." }
+
+def envMultipartTempfileFactory : Requirement :=
+  { id := "RACK-ENV-MULTIPART-TEMPFILE-FACTORY", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "rack.multipart.tempfile_factory" "An optional object for constructing temporary files for multipart form data. The factory must implement: call(filename, content_type) to create a temporary file for a multipart form field."],
+    text := "When the environment has rack.multipart.tempfile_factory, it responds to call." }
 
 def respSyntax : Requirement :=
   { id := "HTTP-RESPONSE-SYNTAX", category := .http, level := .must,
@@ -1286,8 +1304,8 @@ def fullHijack : Requirement :=
 def partialHijack : Requirement :=
   { id := "RACK-PARTIAL-HIJACK", category := .rack, level := .must,
     quotes :=
-      [Quote.mk "Rack SPEC" "Partial Hijack" "Servers must ignore the body part of the response tuple when the rack.hijack response header is present."],
-    text := "When the environment offers hijacking and the application returns a rack.hijack response header with a body, the server sends the status and headers, then hands the connection to the callable and ignores the body: the client receives what the callable writes, not the body." }
+      [Quote.mk "Rack SPEC" "Partial Hijack" "After the response status and headers have been sent, this hijack callback will be called with a stream argument which follows the same interface as outlined in \"Streaming Body\". Servers must ignore the body part of the response tuple when the rack.hijack response header is present."],
+    text := "When the environment offers hijacking and the application returns a rack.hijack response header with a body, the server sends the status and headers, then hands a stream responding to read, write, <<, flush, close, close_read, close_write and closed? to the callable and ignores the body: the client receives what the callable writes, not the body." }
 
 def responseFinished : Requirement :=
   { id := "RACK-RESPONSE-FINISHED", category := .rack, level := .must,
@@ -1528,6 +1546,9 @@ def all : List Requirement :=
    ownKeysDotted,
    rackPrefixReserved,
    envLogger,
+   envSession,
+   envMultipartBufferSize,
+   envMultipartTempfileFactory,
    respSyntax,
    respVersionConformant,
    dateOrigin,

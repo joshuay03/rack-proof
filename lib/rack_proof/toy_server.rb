@@ -77,6 +77,9 @@ module RackProof
       "undotted-key" => "adds a REQUEST_URI key of its own",
       "reserved-rack-key" => "adds a non-spec rack.after_reply key to the environment",
       "bad-logger" => "sets rack.logger to an object without logging methods",
+      "bad-session" => "sets rack.session to an object without session methods",
+      "bad-multipart-buffer-size" => "sets rack.multipart.buffer_size to a non-positive value",
+      "bad-multipart-tempfile-factory" => "sets rack.multipart.tempfile_factory to a non-callable object",
       "loose-ipv6" => "accepts any hexadecimal digits, colons and dots in brackets as a Host",
       "deliver-userinfo" => "delivers an absolute-form target with userinfo",
       "deliver-chunked-params" => "delivers a chunked body whose coding has parameters",
@@ -1478,6 +1481,9 @@ module RackProof
       env["REQUEST_URI"] = target if mutant?("undotted-key")
       env["rack.after_reply"] = [] if mutant?("reserved-rack-key")
       env["rack.logger"] = Object.new if mutant?("bad-logger")
+      env["rack.session"] = Object.new if mutant?("bad-session")
+      env["rack.multipart.buffer_size"] = 0 if mutant?("bad-multipart-buffer-size")
+      env["rack.multipart.tempfile_factory"] = Object.new if mutant?("bad-multipart-tempfile-factory")
       fields.each do |name, value|
         key = name.upcase.tr("-", "_")
         next if key == "CONTENT_LENGTH" && env.key?("CONTENT_LENGTH") && !mutant?("lenient-content-length")

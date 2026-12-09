@@ -884,7 +884,7 @@ def frame (req : Request) (rest : Bytes) : Frame :=
         (.close Req.framingErrorClose))
     else
     match ms with
-    | [] => .body [] [] 0 (some [[]]) .optional [] none none
+    | [] => .body [] [] 0 (some []) .optional [] none none
     | first :: _ =>
       if ms.any (fun v => (decimal? v).isNone) then
         .refuse (.reject Req.contentLengthInvalid .status400 "Content-Length is not a decimal number"
@@ -951,9 +951,9 @@ structure Shape where
 /-- Fields a server that decodes the body may remove. -/
 def framingFields : List Bytes := ["transfer-encoding"].map ascii
 
-/-- `reg-name / IP-literal` (RFC 3986 §3.2.2) as a regular expression. -/
+/-- `IP-literal / IPv4address / reg-name` (RFC 3986 §3.2.2) as a regular expression. -/
 def hostRegex : String :=
-  "\\A(?:(?:[A-Za-z0-9\\-._~!$&'()*+,;=]|%[0-9A-Fa-f]{2})*|\\[[0-9A-Fa-f:.]+\\]|\\[[vV][0-9A-Fa-f]+\\.[A-Za-z0-9\\-._~!$&'()*+,;=:]+\\])\\z"
+  "\\A(?:\\[(?:(?:\\h{1,4}:){6}(?<ls32>\\h{1,4}:\\h{1,4}|(?<ipv4>(?<dec>25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]\\d|\\d)\\.\\g<dec>\\.\\g<dec>\\.\\g<dec>))|::(?:\\h{1,4}:){5}\\g<ls32>|\\h{1,4}?::(?:\\h{1,4}:){4}\\g<ls32>|(?:(?:\\h{1,4}:)?\\h{1,4})?::(?:\\h{1,4}:){3}\\g<ls32>|(?:(?:\\h{1,4}:){,2}\\h{1,4})?::(?:\\h{1,4}:){2}\\g<ls32>|(?:(?:\\h{1,4}:){,3}\\h{1,4})?::\\h{1,4}:\\g<ls32>|(?:(?:\\h{1,4}:){,4}\\h{1,4})?::\\g<ls32>|(?:(?:\\h{1,4}:){,5}\\h{1,4})?::\\h{1,4}|(?:(?:\\h{1,4}:){,6}\\h{1,4})?::|[vV]\\h+\\.[A-Za-z0-9\\-._~!$&'()*+,;=:]+)\\]|(?:[A-Za-z0-9\\-._~!$&'()*+,;=]|%\\h\\h)*)\\z"
 
 /-- `media-type` (RFC 9110 §8.3.1) as a regular expression. -/
 def mediaTypeRegex : String :=
@@ -1065,14 +1065,19 @@ def environmentFacts (s : Shape) : List EnvExpect :=
    fact "cgi.binary" "true" Req.cgiBinary,
    fact "rack.input.responds" "each,gets,read" Req.inputInterface .optional,
    fact "rack.input.encoding" "ASCII-8BIT" Req.inputInterface .optional,
+   fact "rack.input.binmode" "true" Req.inputInterface .optional,
    fact "rack.input.gets_at_eof" "nil" Req.inputEof .optional,
    fact "rack.input.read_length_at_eof" "nil" Req.inputEof .optional,
    fact "rack.input.read_at_eof" "\"\"" Req.inputEof .optional,
+   fact "rack.input.read_nil_at_eof" "\"\"" Req.inputEof .optional,
    fact "rack.errors.responds" "flush,puts,write" Req.errorsInterface,
    fact "rack.hijack.callable" "true" Req.callables .optional,
    fact "rack.early_hints.callable" "true" Req.callables .optional,
    fact "rack.response_finished.callables" "true" Req.callables .optional,
    fact "rack.logger.responds" "debug,error,fatal,info,warn" Req.envLogger .optional,
+   fact "rack.session.valid" "true" Req.envSession .optional,
+   fact "rack.multipart.buffer_size.valid" "true" Req.envMultipartBufferSize .optional,
+   fact "rack.multipart.tempfile_factory.callable" "true" Req.envMultipartTempfileFactory .optional,
    fact "cgi.strings" "true" Req.cgiStringValues,
    ⟨"cgi.keys", [], Req.ownKeysDotted, .required, some cgiKeysRegex⟩,
    ⟨"rack.keys", [], Req.rackPrefixReserved, .required, some rackKeysRegex⟩,
@@ -1134,7 +1139,7 @@ def expectations (s : Shape) : Accept :=
   let rackEnv : List EnvExpect :=
     [⟨"rack.url_scheme", ["http", "https", "ws", "wss"].map (fun v => [ascii v]), Req.urlScheme, .required, none⟩,
      ⟨"rack.url_scheme", [[ascii "http"]], Req.urlSchemeLastHop, .required, none⟩,
-     ⟨"SERVER_NAME", [], Req.serverName, .optional, some hostRegex⟩] ++
+     ⟨"SERVER_NAME", [], Req.serverName, .required, some hostRegex⟩] ++
     -- An absolute-form target's host overrides Host (RFC 9112 §3.2.2): the
     -- Host field's host, where it differs, is no permitted SERVER_NAME.
     (match s.hostOverride, (fieldValues s.fields (ascii "host")).head? with
@@ -1255,13 +1260,13 @@ def wrapAll (ws : List Wrapper) (inner : Outcome) : Outcome :=
   ws.foldl (fun o w => .choice w.requirement w.detail (w.alternatives ++ [w.inner o])) inner
 
 /-- Permitted `PATH_INFO` values, whether it may be absent, the query, and an
-overriding authority, for a target a request may carry. An absolute-form
-target with an empty path targets the application root without a trailing
-slash, for which the Rack specification allows an empty `PATH_INFO`. -/
+overriding authority, for a target a request may carry. Since the probe
+application is mounted at the root (`SCRIPT_NAME` is empty), one of
+`SCRIPT_NAME` or `PATH_INFO` must be non-empty, so an absolute-form target
+with an empty path must have `PATH_INFO` set to `"/"`. -/
 def targetParts : Target → Option (List Bytes × Presence × Bytes × Option Bytes)
   | .origin p q => some ([p], .required, q, none)
-  | .absolute a p q emptyPath =>
-    some (if emptyPath then [p, []] else [p], .required, q, some a)
+  | .absolute a p q _ => some ([p], .required, q, some a)
   | _ => none
 
 /-- Decide what a server must do with a request head and the octets after it.

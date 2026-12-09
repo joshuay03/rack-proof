@@ -433,10 +433,11 @@ module RackProof
         # be there, when the oracle names one; a wrong value breaks the
         # expectation's own requirement.
         absent_requirement = observed.nil? && expectation.presence_requirement
+        expected_str = expectation.values.map { |v| v.start_with?("a value matching") ? v : quote(v) }.join(" or ")
         Finding.new(
           requirement: absent_requirement || expectation.requirement,
           message: observed ? "#{expectation.key} is not a permitted value" : "#{expectation.key} is absent",
-          expected: expectation.values.map { |v| v.start_with?("a value matching") ? v : quote(v) }.join(" or "),
+          expected: expected_str.empty? ? "(absent)" : expected_str,
           observed: observed ? quote(observed) : "(absent)"
         )
       end

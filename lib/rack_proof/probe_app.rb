@@ -471,6 +471,7 @@ module RackProof
       status = directive.fetch("status")
       if hijack && kind == "hijack_full"
         io = env["rack.hijack"].call
+        late.call("hijack.io" => io.is_a?(IO).to_s)
         io.write(ProbeApp.hijack_octets(status, headers, content))
         io.flush if io.respond_to?(:flush)
         io.close
@@ -478,6 +479,7 @@ module RackProof
       end
       if hijack && (kind == "hijack_partial" || kind == "hijack_partial_nil")
         headers["rack.hijack"] = lambda do |io|
+          late.call("hijack.stream.responds" => STREAM_METHODS.select { |m| io.respond_to?(m) }.join(","))
           io.write(content)
           io.flush if io.respond_to?(:flush)
           io.close
@@ -536,11 +538,28 @@ module RackProof
         facts["rack.input.responds"] = %w[each gets read].select { |m| input.respond_to?(m) }.join(",")
         encoding = input.respond_to?(:external_encoding) && input.external_encoding
         facts["rack.input.encoding"] = encoding.name if encoding
+        facts["rack.input.binmode"] = input.binmode?.to_s if input.respond_to?(:binmode?)
       end
       errors = env["rack.errors"]
       facts["rack.errors.responds"] = %w[flush puts write].select { |m| errors.respond_to?(m) }.join(",") if errors
       if (logger = env["rack.logger"])
         facts["rack.logger.responds"] = %w[debug error fatal info warn].select { |m| logger.respond_to?(m) }.join(",")
+      end
+      if (session = env["rack.session"])
+        methods_ok = %i[store []= fetch [] delete clear to_hash].all? { |m| session.respond_to?(m) }
+        hash_ok = methods_ok && begin
+          h = session.to_hash
+          h.is_a?(Hash) && !h.frozen?
+        rescue StandardError
+          false
+        end
+        facts["rack.session.valid"] = (methods_ok && hash_ok).to_s
+      end
+      if (buf_size = env["rack.multipart.buffer_size"])
+        facts["rack.multipart.buffer_size.valid"] = (buf_size.is_a?(Integer) && buf_size > 0).to_s
+      end
+      if (tf_factory = env["rack.multipart.tempfile_factory"])
+        facts["rack.multipart.tempfile_factory.callable"] = tf_factory.respond_to?(:call).to_s
       end
       facts["rack.hijack.callable"] = env["rack.hijack"].respond_to?(:call).to_s if env.key?("rack.hijack")
       facts["rack.early_hints.callable"] = env["rack.early_hints"].respond_to?(:call).to_s if env.key?("rack.early_hints")
@@ -560,7 +579,8 @@ module RackProof
       {
         "rack.input.gets_at_eof" => probe { input.gets },
         "rack.input.read_length_at_eof" => probe { input.read(1) },
-        "rack.input.read_at_eof" => probe { input.read }
+        "rack.input.read_at_eof" => probe { input.read },
+        "rack.input.read_nil_at_eof" => probe { input.read(nil) }
       }
     end
 

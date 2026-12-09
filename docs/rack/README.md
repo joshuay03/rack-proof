@@ -40,6 +40,9 @@ Rather than pulling quotes out of context, individual sentences in those documen
 | `RACK-URL-SCHEME-LAST-HOP` | [`rack.url_scheme`](SPEC.md#rackurl_scheme) | `RackProof.Rack.expectations` |
 | `RACK-PROTOCOL` | [`rack.protocol`](SPEC.md#rackprotocol) | `RackProof.Rack.environmentFacts` |
 | `RACK-ENV-LOGGER` | [`rack.logger`](SPEC.md#racklogger) | `RackProof.Rack.environmentFacts` |
+| `RACK-ENV-SESSION` | [`rack.session`](SPEC.md#racksession) | `RackProof.Rack.environmentFacts` |
+| `RACK-ENV-MULTIPART-BUFFER-SIZE` | [`rack.multipart.buffer_size`](SPEC.md#rackmultipartbuffer_size) | `RackProof.Rack.environmentFacts` |
+| `RACK-ENV-MULTIPART-TEMPFILE-FACTORY` | [`rack.multipart.tempfile_factory`](SPEC.md#rackmultiparttempfile_factory) | `RackProof.Rack.environmentFacts` |
 | `RACK-CALLABLES` | [`rack.hijack`](SPEC.md#rackhijack) | `RackProof.Rack.environmentFacts` |
 | `RACK-RESPONSE-FINISHED` | [`rack.response_finished`](SPEC.md#rackresponse_finished) | `RackProof.Rack.bodyFacts` |
 | `RACK-RESPONSE-FINISHED-ORDER` | [`rack.response_finished`](SPEC.md#rackresponse_finished) | `RackProof.Rack.bodyFacts` |

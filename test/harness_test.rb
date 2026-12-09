@@ -150,7 +150,7 @@ class HarnessTest < Minitest::Test
   end
 
   GOOD_ENV = { "REQUEST_METHOD" => "GET", "SCRIPT_NAME" => "", "PATH_INFO" => "/p", "QUERY_STRING" => "q",
-               "SERVER_PROTOCOL" => "HTTP/1.1", "HTTP_HOST" => "h" }.freeze
+               "SERVER_NAME" => "h", "SERVER_PROTOCOL" => "HTTP/1.1", "HTTP_HOST" => "h" }.freeze
   REQUEST = "GET /p?q HTTP/1.1\nHost: h\n\n"
 
   def test_a_permitted_observation_has_no_findings
@@ -758,9 +758,13 @@ class HarnessTest < Minitest::Test
       File.write(respond_path, JSON.generate(respond.to_h_for_app))
       app = RackProof::ProbeApp.new(log_path, respond_path)
       tuple = app.call(env)
+      yield tuple if block_given?
       lines = File.read(log_path).lines(chomp: true).map { |l| JSON.parse(l) }
       primary = lines.reject { |r| r.key?("late") }.first
       facts = primary.fetch("facts").transform_values { |v| RackProof::Bytes.unhex(v) }
+      lines.select { |r| r["late"] == primary["id"] }.each do |late|
+        late.fetch("facts").each { |k, v| facts[k] = RackProof::Bytes.unhex(v) }
+      end
       [tuple, primary, facts, log_path]
     end
   end
@@ -771,6 +775,7 @@ class HarnessTest < Minitest::Test
       "SCRIPT_NAME" => "",
       "PATH_INFO" => "/",
       "QUERY_STRING" => "",
+      "SERVER_NAME" => "example.com",
       "SERVER_PROTOCOL" => "HTTP/1.1",
       "HTTP_HOST" => "example.com",
       "rack.url_scheme" => "http",
@@ -800,15 +805,16 @@ class HarnessTest < Minitest::Test
     assert_equal ["fallback"], tuple[2]
 
     # Partial hijack only: rack.hijack? is true, rack.hijack is absent.
+    out = StringIO.new("".b)
     tuple, _, partial_facts = invoke_probe(base_probe_env("rack.hijack?" => true),
                                            respond: RackProof::Response.new(
                                              status: 200, headers: [%w[content-type text/plain]],
                                              body: "streamed", body_kind: "hijack_partial"
-                                           ))
+                                           )) do |t|
+      assert_respond_to t[1]["rack.hijack"], :call
+      t[1]["rack.hijack"].call(out)
+    end
     assert_equal "partial", partial_facts["hijack"]
-    assert_respond_to tuple[1]["rack.hijack"], :call
-    out = StringIO.new("".b)
-    tuple[1]["rack.hijack"].call(out)
     assert_equal "streamed", out.string
 
     tuple, _, full_on_partial_facts = invoke_probe(base_probe_env("rack.hijack?" => true),
@@ -1386,7 +1392,7 @@ class HarnessTest < Minitest::Test
     respond = RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "partial",
                                       body_kind: "call_raises")
     good = record({ "REQUEST_METHOD" => "GET", "SCRIPT_NAME" => "", "PATH_INFO" => "/p", "QUERY_STRING" => "q",
-                    "SERVER_PROTOCOL" => "HTTP/1.0" }, facts: GOOD_FACTS.merge("body.calls" => "call,close"))
+                    "SERVER_NAME" => "h", "SERVER_PROTOCOL" => "HTTP/1.0" }, facts: GOOD_FACTS.merge("body.calls" => "call,close"))
     request = "GET /p?q HTTP/1.0\n\n"
     head = "HTTP/1.1 200 OK\r\ndate: #{Time.now.httpdate}\r\ncontent-type: text/plain\r\nconnection: close\r\n\r\n"
 
@@ -1703,5 +1709,55 @@ class HarnessTest < Minitest::Test
     # GET still requires each before close.
     assert_includes check(get_req, get_resp, [record(get_env, facts: GOOD_FACTS.merge("body.calls" => "close"))], respond: respond).map(&:requirement),
                     "RACK-BODY-EACH-ONCE"
+  end
+
+  def test_rack_lint_server_side_checks
+    # Missing SERVER_NAME and invalid IPv6 literal in SERVER_NAME.
+    missing_sn = record(GOOD_ENV.reject { |k, _| k == "SERVER_NAME" })
+    assert_includes check(REQUEST, response(200, missing_sn), [missing_sn]).map(&:requirement), "RACK-SERVER-NAME"
+    bad_ipv6 = record(GOOD_ENV.merge("SERVER_NAME" => "[:::::]"))
+    assert_includes check(REQUEST, response(200, bad_ipv6), [bad_ipv6]).map(&:requirement), "RACK-SERVER-NAME"
+
+    # Empty CONTENT_LENGTH on a bodyless request is forbidden.
+    empty_cl = record(GOOD_ENV.merge("CONTENT_LENGTH" => ""))
+    assert_includes check(REQUEST, response(200, empty_cl), [empty_cl]).map(&:requirement),
+                    "RACK-ENV-CONTENT-LENGTH-PRESENCE"
+
+    # Absolute-form root request cannot have empty PATH_INFO when SCRIPT_NAME is empty.
+    abs_req = "GET http://example.com HTTP/1.1\nHost: example.com\n\n"
+    abs_empty = record(GOOD_ENV.merge("PATH_INFO" => "", "QUERY_STRING" => "", "SERVER_NAME" => "example.com",
+                                      "HTTP_HOST" => "example.com"))
+    assert_includes check(abs_req, response(200, abs_empty), [abs_empty]).map(&:requirement), "RACK-ENV-PATH-INFO"
+
+    # rack.input binary mode and read(nil) at EOF.
+    non_bin = record(GOOD_ENV, facts: GOOD_FACTS.merge("rack.input.binmode" => "false"))
+    assert_includes check(REQUEST, response(200, non_bin), [non_bin]).map(&:requirement), "RACK-INPUT-INTERFACE"
+    bad_read_nil = record(GOOD_ENV, facts: GOOD_FACTS.merge("rack.input.read_nil_at_eof" => "nil"))
+    assert_includes check(REQUEST, response(200, bad_read_nil), [bad_read_nil]).map(&:requirement), "RACK-INPUT-EOF"
+
+    # Optional rack.session, rack.multipart.buffer_size, rack.multipart.tempfile_factory.
+    bad_session = record(GOOD_ENV, facts: GOOD_FACTS.merge("rack.session.valid" => "false"))
+    assert_includes check(REQUEST, response(200, bad_session), [bad_session]).map(&:requirement), "RACK-ENV-SESSION"
+    bad_buf = record(GOOD_ENV, facts: GOOD_FACTS.merge("rack.multipart.buffer_size.valid" => "false"))
+    assert_includes check(REQUEST, response(200, bad_buf), [bad_buf]).map(&:requirement),
+                    "RACK-ENV-MULTIPART-BUFFER-SIZE"
+    bad_tf = record(GOOD_ENV, facts: GOOD_FACTS.merge("rack.multipart.tempfile_factory.callable" => "false"))
+    assert_includes check(REQUEST, response(200, bad_tf), [bad_tf]).map(&:requirement),
+                    "RACK-ENV-MULTIPART-TEMPFILE-FACTORY"
+
+    # Full hijack non-IO return and partial hijack incomplete stream.
+    full_resp = RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]],
+                                        body: "hi", body_kind: "hijack_full")
+    full_wire = RackProof::ProbeApp.hijack_octets(200, { "content-type" => "text/plain" }, "hi")
+    non_io = record(GOOD_ENV, facts: GOOD_FACTS.merge("hijack" => "full", "hijack.io" => "false"))
+    assert_includes check(REQUEST, full_wire, [non_io], respond: full_resp).map(&:requirement), "RACK-FULL-HIJACK"
+
+    partial_resp = RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]],
+                                           body: "hi", body_kind: "hijack_partial")
+    partial_wire = "HTTP/1.1 200 OK\r\ncontent-type: text/plain\r\nconnection: close\r\n\r\nhi"
+    thin_partial = record(GOOD_ENV, facts: GOOD_FACTS.merge("hijack" => "partial",
+                                                            "hijack.stream.responds" => "close,flush,write"))
+    assert_includes check(REQUEST, partial_wire, [thin_partial], respond: partial_resp).map(&:requirement),
+                    "RACK-PARTIAL-HIJACK"
   end
 end
