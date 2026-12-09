@@ -1,7 +1,7 @@
 name: Conformance results
 
 # On main, run the conformance suite against Rack servers (Puma, Falcon,
-# Pitchfork) and HTTP-only reference servers (Node.js, Go, Hyper),
+# Pitchfork) and HTTP-only reference servers (Node.js, Go, Hyper, NGINX),
 # write human-readable and machine-readable results, and publish them as a
 # CI artifact, job summary, and GitHub Pages site.
 on:
@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        server: [puma, falcon, pitchfork, node, go, hyper]
+        server: [puma, falcon, pitchfork, node, go, hyper, nginx]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -80,6 +80,16 @@ jobs:
             probes/hyper/target
           key: cargo-${{ runner.os }}-${{ hashFiles('probes/hyper/Cargo.toml', 'probes/hyper/src/main.rs') }}
           restore-keys: cargo-${{ runner.os }}-
+
+      - name: Cache Nginx probe build
+        if: matrix.server == 'nginx'
+        uses: actions/cache@v4
+        with:
+          path: |
+            tmp/probes/nginx-build
+            tmp/probes/nginx-probe
+          key: nginx-${{ runner.os }}-${{ hashFiles('probes/nginx/ngx_http_rack_proof_module.c', 'probes/nginx/config', 'probes/nginx/build.sh') }}
+          restore-keys: nginx-${{ runner.os }}-
 
       - name: Run conformance suite against ${{ matrix.server }}
         run: bundle exec rake report:${{ matrix.server }}
