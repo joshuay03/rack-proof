@@ -209,4 +209,37 @@ class SpecViewerTest < Minitest::Test
       assert_equal false, data[:rules].fetch("RACK-APP-INVOKED-ONCE")[:unanimous_fail]
     end
   end
+
+  def test_unanimous_fail_includes_shared_recommendation_scenarios
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "puma.json"), JSON.generate(
+        summary: {
+          server: "puma", scenarios: 10,
+          violated: {},
+          recommended: { "HTTP-TARGET-USERINFO" => 1, "HTTP-RESPONSE-VERSION" => 1 }
+        },
+        failures: [],
+        recommendation_scenarios: {
+          "HTTP-TARGET-USERINFO" => ["targets/userinfo"],
+          "HTTP-RESPONSE-VERSION" => ["http10/a"]
+        }
+      ))
+      File.write(File.join(dir, "falcon.json"), JSON.generate(
+        summary: {
+          server: "falcon", scenarios: 10,
+          violated: {},
+          recommended: { "HTTP-TARGET-USERINFO" => 1, "HTTP-RESPONSE-VERSION" => 1 }
+        },
+        failures: [],
+        recommendation_scenarios: {
+          "HTTP-TARGET-USERINFO" => ["targets/userinfo"],
+          "HTTP-RESPONSE-VERSION" => ["http10/b"]
+        }
+      ))
+
+      data = viewer(reports_dir: dir).build_data
+      assert_equal true, data[:rules].fetch("HTTP-TARGET-USERINFO")[:unanimous_fail]
+      assert_equal false, data[:rules].fetch("HTTP-RESPONSE-VERSION")[:unanimous_fail]
+    end
+  end
 end

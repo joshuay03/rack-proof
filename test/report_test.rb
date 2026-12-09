@@ -271,4 +271,70 @@ class ReportTest < Minitest::Test
     assert_match(%r{<code>RACK-ENV-HTTP-FIELDS</code></a> <span class="all-fail"}, html)
     refute_match(%r{<code>RACK-APP-INVOKED-ONCE</code></a> <span class="all-fail"}, html)
   end
+
+  def test_all_fail_badge_shown_on_unanimous_recommendations
+    rec_maps = [
+      { "HTTP-TARGET-USERINFO" => ["targets/userinfo"], "HTTP-RESPONSE-VERSION" => ["http10/a"] },
+      { "HTTP-TARGET-USERINFO" => ["targets/userinfo", "other/x"], "HTTP-RESPONSE-VERSION" => ["http10/b"] }
+    ]
+    unanimous = RackProof::Report.unanimous_requirements(rec_maps)
+    assert_equal ["HTTP-TARGET-USERINFO"], unanimous
+
+    summaries = [
+      sample_summaries[0].merge(
+        "recommended" => { "HTTP-TARGET-USERINFO" => 1, "HTTP-RESPONSE-VERSION" => 1 }
+      ),
+      sample_summaries[1].merge(
+        "recommended" => { "HTTP-TARGET-USERINFO" => 2, "HTTP-RESPONSE-VERSION" => 1 }
+      )
+    ]
+    html = RackProof::Report.comparison_html(summaries, versions: sample_versions, seed: 42, unanimous: unanimous)
+    assert_match(%r{<code>HTTP-TARGET-USERINFO</code></a> <span class="all-fail" title="Every tested server failed at least one shared scenario for this recommendation">all fail</span>}, html)
+    refute_match(%r{<code>HTTP-RESPONSE-VERSION</code></a> <span class="all-fail"}, html)
+  end
+
+  def test_cli_compare_marks_unanimous_recommendations_from_reports
+    Dir.mktmpdir do |dir|
+      reports = [
+        {
+          "seed" => 42,
+          "summary" => sample_summaries[0].merge(
+            "recommended" => { "HTTP-TARGET-USERINFO" => 1, "HTTP-RESPONSE-VERSION" => 1 }
+          ),
+          "failures" => [],
+          "recommendation_scenarios" => {
+            "HTTP-TARGET-USERINFO" => ["targets/userinfo"],
+            "HTTP-RESPONSE-VERSION" => ["http10/a"]
+          }
+        },
+        {
+          "seed" => 42,
+          "summary" => sample_summaries[1].merge(
+            "recommended" => { "HTTP-TARGET-USERINFO" => 1, "HTTP-RESPONSE-VERSION" => 1 }
+          ),
+          "failures" => [],
+          "recommendation_scenarios" => {
+            "HTTP-TARGET-USERINFO" => ["targets/userinfo"],
+            "HTTP-RESPONSE-VERSION" => ["http10/b"]
+          }
+        }
+      ]
+      paths = reports.map do |rep|
+        path = File.join(dir, "#{rep["summary"]["server"]}.json")
+        File.write(path, JSON.pretty_generate(rep))
+        path
+      end
+
+      html_out = StringIO.new
+      html_err = StringIO.new
+      status = RackProof::CLI.new(
+        ["compare", "--reports", paths.join(","), "--format", "html"],
+        out: html_out, err: html_err
+      ).run
+
+      assert_equal 0, status, html_err.string
+      assert_match(%r{<code>HTTP-TARGET-USERINFO</code></a> <span class="all-fail"}, html_out.string)
+      refute_match(%r{<code>HTTP-RESPONSE-VERSION</code></a> <span class="all-fail"}, html_out.string)
+    end
+  end
 end
