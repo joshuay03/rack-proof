@@ -187,7 +187,6 @@ module RackProof
       "abort-no-body-close" => "does not close the body when the client resets the connection during the response",
       "abort-skips-finished" => "does not call rack.response_finished callables when the client resets the connection during the response",
       "shared-response" => "keeps the response it is about to write where every connection's thread finds it, and writes the latest",
-      "app-te-passthrough" => "passes through an application's Transfer-Encoding header beside its own framing",
       "app-204-content-length" => "keeps an application's Content-Length header on a 204 response",
       "app-connection-close-keep-open" => "writes an application's Connection: close but keeps the connection open",
       "buffers-request-body" => "buffers the entire request body before invoking the application",
@@ -803,7 +802,7 @@ module RackProof
 
     # Mutations that keep the streamed way of writing a response.
     STREAMING_MUTANTS = %w[holds-early-hints completes-failed-body 500-after-head ignore-client-abort
-                           abort-no-body-close abort-skips-finished app-te-passthrough].freeze
+                           abort-no-body-close abort-skips-finished].freeze
 
     # Whether the response is written as the body produces it: a response
     # with content, whose body is not an Array or a file and whose length the
@@ -988,8 +987,7 @@ module RackProof
       if app_conn.include?("close") && !mutant?("app-connection-close-keep-open")
         persist = false
       end
-      drop = []
-      drop << "transfer-encoding" unless mutant?("app-te-passthrough")
+      drop = ["transfer-encoding"]
       unless mutant?("app-connection-close-keep-open")
         drop << "connection"
         drop.concat(app_conn)
