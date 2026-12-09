@@ -1650,4 +1650,27 @@ class HarnessTest < Minitest::Test
     assert_includes checker_late.check(verdict, late_exchange, [rec]).first.map(&:requirement),
                     "SEC-REQUEST-STREAMING-NOT-BUFFERED"
   end
+
+  def test_checker_verifies_websocket_frame_after_101
+    req = crlf("GET /ws HTTP/1.1\nHost: example.com\nConnection: Upgrade\nUpgrade: websocket\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\nSec-WebSocket-Version: 13\n\n")
+    frame = "\x81\x0bHello World".b
+    respond = RackProof::Response.new(status: 200, headers: [%w[sec-websocket-accept s3pPLMBiTxaQ9kYGzzhZRbK+xOo=]],
+                                      body: frame, body_kind: "websocket_echo", protocol: "websocket")
+    verdict = oracle.judge(req, respond: respond)
+    rec = record(
+      GOOD_ENV.merge("PATH_INFO" => "/ws", "QUERY_STRING" => "", "HTTP_HOST" => "example.com",
+                     "HTTP_CONNECTION" => "Upgrade", "HTTP_UPGRADE" => "websocket",
+                     "HTTP_SEC_WEBSOCKET_KEY" => "dGhlIHNhbXBsZSBub25jZQ==", "HTTP_SEC_WEBSOCKET_VERSION" => "13"),
+      facts: GOOD_FACTS.merge("protocol" => "offered", "protocol.echo" => "ok")
+    )
+    head = "HTTP/1.1 101 Switching Protocols\r\nconnection: upgrade\r\nupgrade: websocket\r\nsec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n".b
+
+    good_ex = RackProof::Client::Exchange.new(raw: head + frame, closed: true, timed_out: false, write_error: nil)
+    checker_ok = RackProof::Checker.new(->(id) { oracle.requirements.fetch(id).level == :must }, input: req, respond: respond)
+    assert_empty checker_ok.check(verdict, good_ex, [rec]).first
+
+    bad_ex = RackProof::Client::Exchange.new(raw: head + "wrong".b, closed: true, timed_out: false, write_error: nil)
+    checker_bad = RackProof::Checker.new(->(id) { oracle.requirements.fetch(id).level == :must }, input: req, respond: respond)
+    assert_includes checker_bad.check(verdict, bad_ex, [rec]).first.map(&:requirement), "RACK-RESPONSE-PROTOCOL-UPGRADE"
+  end
 end

@@ -99,6 +99,21 @@ namespace :docs do
     end
   end
 
+  desc "Verify committed Rack SPEC.md matches the latest released Rack gem's SPEC.rdoc"
+  task :rack_spec_latest do
+    $LOAD_PATH.unshift(File.expand_path("lib", __dir__))
+    require "rack_proof"
+
+    errors = RackProof::DocSources.verify_rack_spec_latest(RackProof::ROOT)
+    if errors.empty?
+      puts "docs:rack_spec_latest ok (committed Rack SPEC.md matches latest released Rack gem)"
+    else
+      warn "Upstream Rack SPEC update detected:"
+      errors.each { |e| warn "  - #{e}" }
+      abort "docs:rack_spec_latest failed (#{errors.size} issue#{"s" unless errors.size == 1})"
+    end
+  end
+
   desc "Verify checked-in verbatim specs against docs/sources.json, pinned Rack gem, and upstream rfc-editor.org"
   task "drift:upstream" do
     $LOAD_PATH.unshift(File.expand_path("lib", __dir__))

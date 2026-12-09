@@ -198,11 +198,13 @@ def specOne (r : Json) : Except String ResponseSpec := do
   let readsBody := (r.getObjValAs? Bool "reads_body").toOption.getD true
   let bodyKind : BodyKind :=
     match (r.getObjValAs? String "body_kind").toOption.getD "array" with
-    | "enumerable" => .enumerable | "each_and_call" => .eachAndCall | "streaming" => .streaming
+    | "enumerable" => .enumerable | "enumerable_no_close" => .enumerableNoClose
+    | "echo_input" => .echoInput | "each_and_call" => .eachAndCall | "streaming" => .streaming
     | "gated" => .gated | "gated_stream" => .gatedStream
-    | "to_path" => .toPath | "hijack_full" => .hijackFull | "hijack_partial" => .hijackPartial
+    | "to_path" => .toPath | "hijack_full" => .hijackFull
+    | "hijack_partial" => .hijackPartial | "hijack_partial_nil" => .hijackPartialNil
     | "each_raises" => .eachRaises | "call_raises" => .callRaises | "endless" => .endless
-    | "protocol_echo" => .protocolEcho | _ => .array
+    | "protocol_echo" => .protocolEcho | "websocket_echo" => .websocketEcho | _ => .array
   let inputMode : InputMode :=
     match (r.getObjValAs? String "input_mode").toOption.getD "read" with
     | "read_length" => .readLength | "gets" => .gets | "each" => .each | "close" => .close

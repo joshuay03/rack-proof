@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "digest/sha1"
 require "json"
 require "securerandom"
 require "tempfile"
@@ -56,6 +57,35 @@ module RackProof
       def each
         record("each")
         yield @content unless @content.empty?
+      end
+    end
+
+    # An Enumerable Body that responds to each, without defining close.
+    class EnumerableNoCloseBody
+      def initialize(content, late)
+        @content = content
+        @late = late
+        @calls = []
+      end
+
+      def each
+        @calls << "each"
+        @late.call("body.calls" => @calls.join(","))
+        yield @content unless @content.empty?
+      end
+    end
+
+    # An Enumerable Body that lazily reads rack.input during each, after
+    # app.call has returned.
+    class EchoInputBody < RecordingBody
+      def initialize(input, late)
+        super("".b, late)
+        @input = input
+      end
+
+      def each
+        record("each")
+        @input.each { |chunk| yield chunk } if @input
       end
     end
 
@@ -130,6 +160,66 @@ module RackProof
         @late.call("protocol.echo" => (received == "ping".b ? "ok" : "got:#{received.inspect}"))
       rescue StandardError => e
         @late.call("protocol.echo" => "raised #{e.class}")
+      end
+    end
+
+    # A Streaming Body for an RFC 6455 WebSocket upgrade: reads one masked
+    # client text frame from the bidirectional stream, writes back an unmasked
+    # server text frame with the same payload, and reports whether it received
+    # the expected text message.
+    class WebSocketEchoBody < RecordingBody
+      GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+
+      def self.accept_key(key)
+        [Digest::SHA1.digest("#{key}#{GUID}")].pack("m0")
+      end
+
+      def call(*args)
+        record("call")
+        stream = args.first
+        @late.call("call.args" => args.length.to_s,
+                   "stream.responds" => STREAM_METHODS.select { |m| stream.respond_to?(m) }.join(","))
+        header = read_exact(stream, 2)
+        unless header&.bytesize == 2
+          @late.call("protocol.echo" => "short-header:#{header.inspect}")
+          stream.close if stream.respond_to?(:close)
+          return
+        end
+        b0, b1 = header.bytes
+        opcode = b0 & 0x0f
+        masked = (b1 & 0x80) != 0
+        len = b1 & 0x7f
+        mask = masked ? read_exact(stream, 4) : nil
+        payload = read_exact(stream, len)
+        if opcode != 1 || !masked || mask&.bytesize != 4 || payload&.bytesize != len
+          @late.call("protocol.echo" => "bad-frame:op=#{opcode},masked=#{masked},len=#{len},got=#{payload&.bytesize}")
+          stream.close if stream.respond_to?(:close)
+          return
+        end
+        mask_bytes = mask.bytes
+        unmasked = payload.bytes.each_with_index.map { |b, i| b ^ mask_bytes[i % 4] }.pack("C*")
+        stream.write([0x81, unmasked.bytesize].pack("CC") + unmasked)
+        stream.flush if stream.respond_to?(:flush)
+        stream.close if stream.respond_to?(:close)
+        @late.call("protocol.echo" => (unmasked == "Hello World".b ? "ok" : "got:#{unmasked.inspect}"))
+      rescue StandardError => e
+        @late.call("protocol.echo" => "raised #{e.class}")
+      end
+
+      private
+
+      def read_exact(stream, count)
+        return "".b if count.zero?
+        return nil unless stream.respond_to?(:read)
+
+        buf = String.new(encoding: Encoding::BINARY)
+        while buf.bytesize < count
+          chunk = stream.read(count - buf.bytesize)
+          break if chunk.nil? || chunk.empty?
+
+          buf << chunk.b
+        end
+        buf
       end
     end
 
@@ -301,10 +391,13 @@ module RackProof
       kind = directive&.fetch("body_kind", "array") || "array"
       hijack = case kind
                when "hijack_full" then env["rack.hijack"].respond_to?(:call)
-               when "hijack_partial" then !!env["rack.hijack?"]
+               when "hijack_partial", "hijack_partial_nil" then !!env["rack.hijack?"]
                else false
                end
-      facts["hijack"] = hijack ? kind.delete_prefix("hijack_") : "unsupported" if kind.start_with?("hijack")
+      if kind.start_with?("hijack")
+        hijack_label = kind == "hijack_full" ? "full" : "partial"
+        facts["hijack"] = hijack ? hijack_label : "unsupported"
+      end
       protocol = directive && directive["protocol"] && [directive["protocol"]].pack("H*")
       offered = protocol && Array(env["rack.protocol"]).any? { |p| p.to_s.casecmp?(protocol) }
       facts["protocol"] = offered ? "offered" : "not-offered" if protocol
@@ -383,21 +476,31 @@ module RackProof
         io.close
         return [status, {}, []]
       end
-      if hijack && kind == "hijack_partial"
+      if hijack && (kind == "hijack_partial" || kind == "hijack_partial_nil")
         headers["rack.hijack"] = lambda do |io|
           io.write(content)
           io.flush if io.respond_to?(:flush)
           io.close
         end
-        return [status, headers, ["the body a server must ignore"]]
+        return [status, headers, kind == "hijack_partial_nil" ? nil : ["the body a server must ignore"]]
       end
       if offered
         headers["rack.protocol"] = protocol
-        upgrade_body = kind == "protocol_echo" ? ProtocolEchoBody.new(content, late) : StreamingBody.new("".b, late)
+        if kind == "websocket_echo"
+          key = env["HTTP_SEC_WEBSOCKET_KEY"]
+          headers["sec-websocket-accept"] = WebSocketEchoBody.accept_key(key) if key
+          upgrade_body = WebSocketEchoBody.new(content, late)
+        elsif kind == "protocol_echo"
+          upgrade_body = ProtocolEchoBody.new(content, late)
+        else
+          upgrade_body = StreamingBody.new("".b, late)
+        end
         return [status, headers, upgrade_body]
       end
       body = case kind
              when "enumerable" then EnumerableBody.new(content, late)
+             when "enumerable_no_close" then EnumerableNoCloseBody.new(content, late)
+             when "echo_input" then EchoInputBody.new(env["rack.input"], late)
              when "each_and_call" then EachAndCallBody.new(content, late)
              when "streaming" then StreamingBody.new(content, late)
              when "to_path" then ToPathBody.new(content, late)

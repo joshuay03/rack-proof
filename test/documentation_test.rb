@@ -64,6 +64,36 @@ class DocumentationTest < Minitest::Test
     assert_empty errors, "Verbatim spec drift detected:\n#{errors.join("\n")}"
   end
 
+  def test_verify_rack_spec_latest
+    manifest = RackProof::DocSources.load_manifest(RackProof::ROOT)
+    rack_entry = manifest.fetch("documents").find { |e| e.dig("source", "gem") == "rack" }
+    committed = rack_entry.dig("source", "version")
+    spec = Gem::Specification.find_by_name("rack")
+    current_rdoc = File.read(File.join(spec.full_gem_path, rack_entry.dig("source", "file")), encoding: "UTF-8")
+
+    # Same version: passes without fetching raw SPEC.rdoc.
+    same = RackProof::DocSources.verify_rack_spec_latest(
+      RackProof::ROOT,
+      fetch: ->(url) { url.include?("rubygems.org") ? JSON.generate("version" => committed) : raise("unexpected #{url}") }
+    )
+    assert_empty same
+
+    # Newer version with unchanged SPEC.rdoc: passes.
+    unchanged = RackProof::DocSources.verify_rack_spec_latest(
+      RackProof::ROOT,
+      fetch: ->(url) { url.include?("rubygems.org") ? JSON.generate("version" => "99.0.0") : current_rdoc }
+    )
+    assert_empty unchanged
+
+    # Newer version with updated SPEC.rdoc: fails with clear message.
+    updated = RackProof::DocSources.verify_rack_spec_latest(
+      RackProof::ROOT,
+      fetch: ->(url) { url.include?("rubygems.org") ? JSON.generate("version" => "99.0.0") : "#{current_rdoc}\nNew rule\n" }
+    )
+    assert_equal 1, updated.size
+    assert_match(/Rack 99\.0\.0 has an updated SPEC\.rdoc/, updated.first)
+  end
+
   def test_every_headline_theorem_is_explained
     page = File.read(File.join(DOCS, "proofs.md"), encoding: "UTF-8")
     explained = page.scan(/^The Lean theorem "([^"]+)" is machine-checked\.$/).flatten

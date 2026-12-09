@@ -304,11 +304,44 @@ module RackProof
       raise "too many redirects fetching #{url}"
     end
 
+    RACK_GEM_API_URL = "https://rubygems.org/api/v1/gems/rack.json"
+    RACK_RAW_SPEC_URL = "https://raw.githubusercontent.com/rack/rack/v%<version>s/%<file>s"
+
+    # Check whether the latest released Rack gem on RubyGems has a newer
+    # SPEC.rdoc than the one committed in docs/sources.json.
+    # Returns an array of error strings (empty means up to date).
+    def verify_rack_spec_latest(root = RackProof::ROOT, fetch: method(:fetch_url))
+      errors = []
+      manifest_path = File.join(root, MANIFEST_REL)
+      return ["missing #{MANIFEST_REL}"] unless File.exist?(manifest_path)
+
+      manifest = JSON.parse(File.read(manifest_path, encoding: "UTF-8"))
+      entry = manifest.fetch("documents").find { |e| e.dig("source", "type") == "gem" && e.dig("source", "gem") == "rack" }
+      return ["no rack gem entry found in #{MANIFEST_REL}"] unless entry
+
+      source = entry.fetch("source")
+      committed_version = source.fetch("version")
+      latest_version = JSON.parse(fetch.call(RACK_GEM_API_URL)).fetch("version")
+      return errors if latest_version == committed_version
+
+      spec_url = format(RACK_RAW_SPEC_URL, version: latest_version, file: source.fetch("file"))
+      latest_rdoc = fetch.call(spec_url)
+      latest_hash = sha256(latest_rdoc)
+      if latest_hash != source.fetch("upstream_sha256")
+        errors << "#{entry["path"]}: Rack #{latest_version} has an updated #{source["file"]} " \
+                  "(SHA-256 #{latest_hash}, committed #{committed_version} has #{source["upstream_sha256"]})"
+      end
+
+      errors
+    end
+
     # Full upstream drift check: runs verify_local, then checks every RFC entry
     # against rfc-editor.org (upstream SHA-256 + deterministic re-extraction).
     def verify_upstream(root = RackProof::ROOT, cache_dir: nil)
       errors = verify_local(root)
       return errors unless File.exist?(File.join(root, MANIFEST_REL))
+
+      errors.concat(verify_rack_spec_latest(root))
 
       manifest = load_manifest(root)
       rfc_cache = {}

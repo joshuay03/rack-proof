@@ -365,6 +365,18 @@ module RackProof
         end
       end
 
+      # Whether all remaining body bytes are already in the buffer (without
+      # consuming them, so a lazy response body can still read rack.input).
+      def buffered?
+        return true if @eof
+
+        if @chunked
+          @server.buffer_has_complete_chunked?(@chunk_remaining, @ext_bytes)
+        else
+          @server.buffer_bytesize >= @remaining
+        end
+      end
+
       # Drain remaining body bytes if they are already buffered so a pipelined
       # request can proceed; return false if more bytes have not arrived yet.
       def drain_if_buffered
@@ -691,10 +703,10 @@ module RackProof
         raise ArgumentError, "invalid status #{status.inspect}" unless status.between?(100, 999) || mutant?("raw-status")
 
         persist = persistent?(env, framing)
-        # If the application did not read the whole request body, drain it if
-        # already buffered; otherwise close so unconsumed upload bytes cannot
-        # desync the connection.
-        persist = false if streaming_in && !input.drain_if_buffered
+        # If the application did not read the whole request body and more bytes
+        # have not arrived yet, announce Connection: close; wait until after the
+        # response body finishes before draining, in case body.each reads rack.input.
+        persist = false if streaming_in && !input.buffered?
         # A refused CONNECT may be followed by tunnel octets (RFC 9931 §8).
         persist = false if env["REQUEST_METHOD"] == "CONNECT" && !status.between?(200, 299) && !mutant?("connect-keep-open")
         return false if hijack_partially(client, status, headers, response_body)
@@ -702,7 +714,9 @@ module RackProof
 
         client.write(held_hints) unless held_hints.empty?
         # A response it had to leave incomplete ends the connection.
-        write_response(client, env, status, headers, response_body, persist) != :cut_short && persist
+        result = write_response(client, env, status, headers, response_body, persist)
+        persist = false if streaming_in && !input.drain_if_buffered
+        result != :cut_short && persist
       rescue BadRequest, NotImplemented, Misdirected, UriTooLong, MovedPermanently, RequestTimeout, Closed
         raise
       rescue StandardError => e

@@ -9,8 +9,10 @@ module RackProof
   # observed). +headers+ are [name, value] pairs, +body+ is the octets it
   # returns (nil means its default body), and +reads_body+ says whether it
   # reads the request body before answering.
-  # +body_kind+ is "array" (the default), "enumerable", "each_and_call",
-  # "streaming", "to_path", "hijack_full", "hijack_partial", "each_raises"
+  # +body_kind+ is "array" (the default), "enumerable", "enumerable_no_close",
+  # "echo_input", "each_and_call", "streaming", "to_path", "hijack_full",
+  # "hijack_partial", "hijack_partial_nil", "protocol_echo", "websocket_echo",
+  # "each_raises"
   # or "call_raises" (an Enumerable or Streaming Body that produces its
   # content and then raises), "endless" (an Enumerable Body that keeps
   # yielding, for a client that goes away), or one of the gated kinds:

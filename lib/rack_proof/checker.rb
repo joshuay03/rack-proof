@@ -420,6 +420,15 @@ module RackProof
         end
         return findings
       end
+      if expect.content == :tunnel && respond&.body_kind == "websocket_echo" && respond.body && !respond.body.empty?
+        head_end = @exchange.raw.index("\r\n\r\n".b, @response_start)
+        tunnel_octets = head_end ? @exchange.raw.byteslice((head_end + 4)..).to_s : "".b
+        unless tunnel_octets == respond.body
+          findings << Finding.new(requirement: expect.content_requirement,
+                                  message: "the client did not receive the expected WebSocket frame after 101",
+                                  expected: quote(respond.body), observed: quote(tunnel_octets))
+        end
+      end
       if expect.content_prefix
         surplus = application_body.byteslice(expect.content_prefix..).to_s
         application_body = application_body.byteslice(0, expect.content_prefix)
