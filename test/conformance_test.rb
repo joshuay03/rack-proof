@@ -233,4 +233,30 @@ class ConformanceTest < Minitest::Test
                       "the suite did not catch a server that #{RackProof::ToyServer::MUTATIONS.fetch(mutation)}"
     end
   end
+
+  { "node" => "node", "go" => "go", "hyper" => "cargo" }.each do |server_name, bin|
+    define_method("test_http_only_adapter_smoke_#{server_name}") do
+      skip "#{bin} not available in PATH" unless system("which", bin, out: File::NULL, err: File::NULL)
+
+      smoke = [
+        RackProof::Scenario.new(id: "smoke/get", input: crlf("GET /hello?a=1 HTTP/1.1\nHost: example.com\n\n")),
+        RackProof::Scenario.new(id: "smoke/post",
+                                input: crlf("POST /echo HTTP/1.1\nHost: example.com\nContent-Length: 5\n\n") + "hello"),
+        RackProof::Scenario.new(id: "smoke/ws-before-colon",
+                                input: crlf("GET / HTTP/1.1\nHost: example.com\nX-Bad : 1\n\n")),
+        RackProof::Scenario.new(id: "smoke/rack-streaming",
+                                input: crlf("GET / HTTP/1.1\nHost: example.com\n\n"),
+                                respond: RackProof::Response.new(body_kind: "streaming"))
+      ]
+      results = run_against(server_name, smoke)
+
+      assert_equal :pass, results[0].status, describe_failures([results[0]])
+      assert_equal :pass, results[1].status, describe_failures([results[1]])
+      assert_equal :unsupported, results[3].status
+      # HTTP-only mode never emits Rack-category findings.
+      all_findings = results.flat_map { |r| r.failures + r.recommendations }
+      assert(all_findings.none? { |f| oracle.requirements.fetch(f.requirement).category == :rack },
+             all_findings.map(&:requirement).inspect)
+    end
+  end
 end

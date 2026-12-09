@@ -250,12 +250,39 @@ structure ResponseExpect where
   rest of the body is sent. -/
   earlyResponse : Option Requirement := none
 
+/-- What an HTTP server must observe for one header field, keyed by its
+lowercased wire field name without Rack's CGI `HTTP_` mangling. -/
+structure HttpFieldExpect where
+  name : Bytes
+  permitted : List Pattern
+  requirement : Requirement
+  presence : Presence := .optional
+
+/-- Native HTTP-level expectations for a delivered request, independent of
+Rack's CGI environment mapping. Used when judging HTTP servers that do not
+implement Rack. -/
+structure HttpExpect where
+  method : List Pattern := []
+  methodRequirement : Requirement := Req.envRequestMethod
+  protocols : List Pattern := []
+  protocolRequirement : Requirement := Req.envServerProtocol
+  /-- Permitted effective host/authority values when an absolute-form
+  request-target overrides `Host` (RFC 9112 §3.2.2). -/
+  hostOverride : List Pattern := []
+  hostOverrideRequirement : Requirement := Req.targetAbsolute
+  fields : List HttpFieldExpect := []
+  /-- Lowercased field names that must not appear (trailers, dropped
+  underscored fields, or fields carried over from an earlier request). -/
+  absentFields : List (Bytes × Requirement) := []
+
 /-- What the application must observe for a delivered request, and what may
 happen on the connection afterwards. -/
 structure Accept where
   env : List EnvExpect
   absent : List (String × Requirement)
   httpKeys : List String
+  /-- Native HTTP-level expectations, without Rack's CGI mapping. -/
+  http : HttpExpect := {}
   /-- The request body the application must be able to read. -/
   body : Bytes
   /-- How many octets after the head the body occupies on the wire. -/
@@ -921,6 +948,8 @@ structure Shape where
   after : After
   /-- Keys that must not be present, with the requirement forbidding each. -/
   forbiddenKeys : List (String × Requirement) := []
+  /-- Lowercased HTTP field names that must not be present, with the requirement forbidding each. -/
+  forbiddenFields : List (Bytes × Requirement) := []
 
 /-- Fields a server that decodes the body may remove. -/
 def framingFields : List Bytes := ["transfer-encoding"].map ascii
@@ -1111,11 +1140,58 @@ def expectations (s : Shape) : Accept :=
     owsFields.contains n ∧ (named.map (·.pattern)).any hasLooseWhitespace).map (·.1)
   let expected := (base ++ fieldEnv ++ lengthEnv).map (·.key)
   let trailerAbsent := (trailerKeys.filter fun k => ¬ expected.contains k).map fun k => (k, Req.trailerNotMerged)
+  let hostOverridePats : List Pattern :=
+    match s.hostOverride with
+    | some a =>
+      let dropPort := fun (x : Bytes) =>
+        if (ascii ":80").isSuffixOf x || (ascii ":443").isSuffixOf x || (ascii ":").isSuffixOf x
+        then hostOnly x else x
+      ([a, a.map lower, dropPort a, dropPort (a.map lower)].eraseDups).map ([·])
+    | none => []
+  let trailerNames := (s.trailers.map fun t => t.name.map lower).eraseDups
+  let httpFieldExpects : List HttpFieldExpect :=
+    groups.map (fun (n, named) =>
+      let pats := combinedFor n (named.map (·.pattern))
+      let pats := if owsFields.contains n then
+          pats ++ ((pats.filter hasLooseWhitespace).map normalizedPattern).filter (¬ pats.contains ·)
+        else pats
+      let governing : Option Requirement :=
+        (if n.contains 95 then some Req.fieldNameUnderscore else none).orElse
+          (fun _ => s.allKeysRequirement) |>.orElse fun _ =>
+          if trailerNames.contains n then some Req.trailerNotMerged
+          else named.findSome? (·.governedBy)
+      let pats := if n = ascii "host" ∧ s.hostOverride.isSome then hostOverridePats else pats
+      let governing := if n = ascii "host" ∧ s.hostOverride.isSome then some Req.targetAbsolute else governing
+      let presence : Presence :=
+        if governing.any (fun r => r.id = Req.fieldsTooLarge.id ∨ r.id = Req.fieldValueNul.id) then .required
+        else if preconditionFields.contains n then .requiredBy Req.preconditionFields
+        else if framingFields.contains n then .optional
+        else if n = ascii "host" ∧ s.hostOverride.isSome then .optional
+        else .recommended Req.envHttpCorrespondence
+      ⟨n, pats, governing.getD Req.envHttpFields, presence⟩) ++
+    (match s.contentLength with
+     | some vs =>
+       [⟨ascii "content-length", vs.map ([·]),
+         if trailerNames.contains (ascii "content-length") then Req.trailerNotMerged else s.lengthRequirement,
+         s.contentLengthPresence⟩]
+     | none => [])
+  let expectedNames := httpFieldExpects.map (·.name)
+  let trailerAbsentHttp := (trailerNames.filter fun n => ¬ expectedNames.contains n).map fun n => (n, Req.trailerNotMerged)
+  let httpExpect : HttpExpect :=
+    { method := [[s.method]]
+      methodRequirement := s.methodRequirement
+      protocols := s.protocols.map ([·])
+      protocolRequirement := Req.envServerProtocol
+      hostOverride := hostOverridePats
+      hostOverrideRequirement := Req.targetAbsolute
+      fields := httpFieldExpects
+      absentFields := trailerAbsentHttp ++ s.forbiddenFields.filter (fun (n, _) => ¬ expectedNames.contains n) }
   { env := env
     absent := [("HTTP_CONTENT_TYPE", Req.envNoHttpContent), ("HTTP_CONTENT_LENGTH", Req.envNoHttpContent)] ++
       (trailerAbsent ++ s.forbiddenKeys.filter (fun (k, _) => ¬ expected.contains k)).filter
         fun (k, _) => k ≠ "HTTP_CONTENT_TYPE" ∧ k ≠ "HTTP_CONTENT_LENGTH"
     httpKeys := expected.filter (·.startsWith "HTTP_")
+    http := httpExpect
     body := s.body
     bodyWire := s.bodyWire
     bodyRequirement := s.bodyRequirement
@@ -1385,7 +1461,8 @@ def decide (req : Request) (rest : Bytes) : Decision :=
       allKeysRequirement :=
         if (sizeRefusals req).any (·.1.id = Req.fieldsTooLarge.id) then some Req.fieldsTooLarge else none,
       after := after,
-      forbiddenKeys := if fields.length < fs.length then underscored.map fun u => (key u, Req.fieldNameUnderscore) else [] }
+      forbiddenKeys := if fields.length < fs.length then underscored.map fun u => (key u, Req.fieldNameUnderscore) else [],
+      forbiddenFields := if fields.length < fs.length then underscored.map fun u => (u.name.map lower, Req.fieldNameUnderscore) else [] }
   let dropped := Outcome.accept req 0 (expectations (shape plain))
   let underscoreWrappers : List Wrapper :=
     if underscored = [] then []

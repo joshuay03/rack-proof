@@ -84,15 +84,18 @@ module RackProof
         harness = harnesses.first
         results = Harness.side_by_side(harnesses, scenarios)
         baseline = options[:baseline] && !options[:update_baseline] ? Baseline.load(options[:baseline]) : nil
+        scope = adapter.respond_to?(:scope) ? adapter.scope : :rack
         report = Report.new(results: results, requirements: oracle.requirements, server: options[:server],
                             server_version: adapter.version,
-                            seed: options[:generated] && !options[:input] ? seed : nil, baseline: baseline)
+                            seed: options[:generated] && !options[:input] ? seed : nil, baseline: baseline,
+                            scope: scope)
         if options[:update_baseline]
           count = Baseline.write(options[:baseline], server: options[:server], results: results)
           @err.puts "rack-proof: recorded #{count} known failure#{"s" unless count == 1} in #{options[:baseline]}"
           report = Report.new(results: results, requirements: oracle.requirements, server: options[:server],
                               server_version: adapter.version,
-                              seed: report.seed, baseline: Baseline.load(options[:baseline]))
+                              seed: report.seed, baseline: Baseline.load(options[:baseline]),
+                              scope: scope)
         end
         shrunk = {}
         if options[:shrink] && options[:format] == "text"
@@ -153,8 +156,9 @@ module RackProof
         servers = Array.new([options.fetch(:jobs, 1), 1].max) { Server.new(adapter).start }
         begin
           results = Harness.side_by_side(servers.map { |s| Harness.new(oracle: oracle, server: s) }, scenarios)
+          scope = adapter.respond_to?(:scope) ? adapter.scope : :rack
           Report.new(results: results, requirements: oracle.requirements, server: spec,
-                     server_version: adapter.version)
+                     server_version: adapter.version, scope: scope)
         ensure
           servers.each(&:stop)
         end
@@ -215,6 +219,9 @@ module RackProof
       @out.puts "puma       unmodified Puma (threaded, native parser)"
       @out.puts "falcon     unmodified Falcon (fiber-based, asynchronous)"
       @out.puts "pitchfork  unmodified Pitchfork (prefork)"
+      @out.puts "node       Node.js http module (llhttp, HTTP-only)"
+      @out.puts "go         Go net/http (HTTP-only)"
+      @out.puts "hyper      Rust hyper (httparse, HTTP-only)"
       @out.puts "toy        a small server used to test the suite itself"
       ToyServer::MUTATIONS.each { |name, text| @out.puts format("  toy:%-24s %s", name, text) }
       0

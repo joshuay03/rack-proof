@@ -75,11 +75,13 @@ task ci: :oracle do
   )
 end
 
-SERVERS = %w[puma falcon pitchfork].freeze
+RACK_SERVERS = %w[puma falcon pitchfork].freeze
+HTTP_SERVERS = %w[node go hyper].freeze
+SERVERS = (RACK_SERVERS + HTTP_SERVERS).freeze
 
-desc "Fail unless the servers under test are at their latest released versions"
+desc "Fail unless the Rack servers under test are at their latest released versions"
 task :latest do
-  sh "bundle outdated #{SERVERS.join(" ")}"
+  sh "bundle outdated #{RACK_SERVERS.join(" ")}"
 end
 
 namespace :docs do

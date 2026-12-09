@@ -23,6 +23,7 @@ module RackProof
     # Proof Security Policy for project policy.
     Requirement = Data.define(:id, :category, :level, :source, :text, :quotes, :policy)
     Request = Data.define(:method, :target, :version, :fields)
+    HttpExpectation = Data.define(:method, :protocol, :host_override, :fields, :absent_fields)
 
     # What the environment must hold for one key. +permitted+ is a list of
     # patterns; a pattern is a list of segments that must appear in order,
@@ -181,6 +182,48 @@ module RackProof
         Request.new(method: Bytes.unhex(r.fetch("method")), target: Bytes.unhex(r.fetch("target")),
                     version: r.fetch("version"),
                     fields: r.fetch("fields").map { |n, v| [Bytes.unhex(n), Bytes.unhex(v)] })
+      end
+
+      def http
+        h = raw["http"]
+        return nil unless h
+
+        parse_single = lambda do |key, obj|
+          EnvExpectation.new(
+            key: key,
+            permitted: obj.fetch("permitted").map { |p| p.map { |x| Bytes.unhex(x) } },
+            requirement: obj.fetch("requirement"),
+            presence: :required, presence_requirement: nil, regex: nil
+          )
+        end
+        host_obj = h.fetch("host_override")
+        host_override = if host_obj.fetch("permitted").empty?
+                          nil
+                        else
+                          EnvExpectation.new(
+                            key: "host",
+                            permitted: host_obj.fetch("permitted").map { |p| p.map { |x| Bytes.unhex(x) } },
+                            requirement: host_obj.fetch("requirement"),
+                            presence: :optional, presence_requirement: nil, regex: nil
+                          )
+                        end
+        fields = h.fetch("fields").map do |f|
+          EnvExpectation.new(
+            key: Bytes.unhex(f.fetch("name")),
+            permitted: f.fetch("permitted").map { |p| p.map { |x| Bytes.unhex(x) } },
+            requirement: f.fetch("requirement"),
+            presence: f.fetch("presence").to_sym,
+            presence_requirement: f["presence_requirement"], regex: nil
+          )
+        end
+        absent_fields = h.fetch("absent_fields").map { |a| [Bytes.unhex(a.fetch("name")), a.fetch("requirement")] }
+        HttpExpectation.new(
+          method: parse_single.call("method", h.fetch("method")),
+          protocol: parse_single.call("protocol", h.fetch("protocol")),
+          host_override: host_override,
+          fields: fields,
+          absent_fields: absent_fields
+        )
       end
     end
 
