@@ -127,6 +127,25 @@ module RackProof
       by_req
     end
 
+    # Map each unfollowed recommendation ID to the list of scenario IDs.
+    def recommendation_scenarios_by_requirement
+      by_req = Hash.new { |h, k| h[k] = [] }
+      @results.each do |result|
+        result.recommendations.map(&:requirement).uniq.each do |req|
+          by_req[req] << result.scenario.id
+        end
+      end
+      by_req.sort.to_h
+    end
+
+    # Extract { requirement_id => [scenario_id, ...] } for recommendations from a parsed JSON report.
+    def self.recommendation_scenarios_by_requirement(report_data)
+      raw = report_data["recommendation_scenarios"]
+      return {} unless raw.is_a?(Hash)
+
+      raw.transform_values { |v| Array(v) }
+    end
+
     # Requirement IDs for which every server failed at least one shared scenario.
     def self.unanimous_requirements(scenario_maps)
       return [] if scenario_maps.size < 2
@@ -412,12 +431,14 @@ module RackProof
           recommended_maps = summaries.map { |s| s.fetch("recommended") }
           recommended_ids = recommended_maps.flat_map(&:keys).uniq.sort
           rec_rows = recommended_ids.map do |id|
+            all_fail = summaries.size >= 2 && unanimous_set.key?(id)
+            tag = all_fail ? ' <span class="all-fail" title="Every tested server failed at least one shared scenario for this recommendation">all fail</span>' : ""
             cells = recommended_maps.map do |r|
               count = r[id] || 0
               cls = count.positive? ? "num nonzero" : "num zero"
               "<td class=\"#{cls}\">#{h.call(count)}</td>"
             end.join
-            "<tr><td>#{html_req.call(id)}</td>#{cells}</tr>"
+            "<tr><td>#{html_req.call(id)}#{tag}</td>#{cells}</tr>"
           end.join("\n")
           <<~HTML
             <section>
@@ -639,6 +660,7 @@ module RackProof
             "findings" => r.failures.map { |f| finding_hash(f) } }
         end,
         "recommendations" => @results.flat_map { |r| r.recommendations.map(&:requirement) }.tally,
+        "recommendation_scenarios" => recommendation_scenarios_by_requirement,
         "unsupported" => unsupported.map { |r| r.verdict.reason }.tally,
         "summary" => summary
       )

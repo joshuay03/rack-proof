@@ -124,19 +124,22 @@ module RackProof
         o.on("--format FORMAT", %w[markdown json html], "output format: markdown, json, or html (default: markdown)") { |v| options[:format] = v }
         o.on("--commit SHA", "git commit SHA to record in json and html outputs") { |v| options[:commit] = v }
       end.parse!(@argv)
-      summaries, scenario_maps, seed =
+      summaries, failing_maps, recommendation_maps, seed =
         if options[:reports]
           reports = options[:reports].map { |path| JSON.parse(File.read(path, encoding: "UTF-8")) }
           [reports.map { |r| r.fetch("summary") },
            reports.map { |r| Report.failing_scenarios_by_requirement(r) },
+           reports.map { |r| Report.recommendation_scenarios_by_requirement(r) },
            reports.first["seed"]]
         else
           reports = reports_of(options)
           [reports.map(&:summary),
            reports.map(&:failing_scenarios_by_requirement),
+           reports.map(&:recommendation_scenarios_by_requirement),
            options[:seed]]
         end
-      unanimous = Report.unanimous_requirements(scenario_maps)
+      unanimous = (Report.unanimous_requirements(failing_maps) +
+                   Report.unanimous_requirements(recommendation_maps)).uniq.sort
       versions = summaries.to_h { |s| [s["server"], s["server_version"] || Adapters.fetch(s["server"]).version] }
       output =
         case options[:format]

@@ -2186,7 +2186,8 @@ module RackProof
           violated: summary["violated"] || {},
           recommended: summary["recommended"] || {},
           samples: samples,
-          failing_scenarios: Report.failing_scenarios_by_requirement(data)
+          failing_scenarios: Report.failing_scenarios_by_requirement(data),
+          recommendation_scenarios: Report.recommendation_scenarios_by_requirement(data)
         }
       rescue JSON::ParserError
         next
@@ -2196,7 +2197,8 @@ module RackProof
         pref = PREFERRED_SERVER_ORDER.index(s)
         [pref ? 0 : 1, pref || 0, s]
       end
-      unanimous = Report.unanimous_requirements(servers.map { |s| by_server[s][:failing_scenarios] })
+      unanimous = (Report.unanimous_requirements(servers.map { |s| by_server[s][:failing_scenarios] }) +
+                   Report.unanimous_requirements(servers.map { |s| by_server[s][:recommendation_scenarios] })).uniq.sort
 
       { servers: servers, by_server: by_server, unanimous: unanimous }
     end
