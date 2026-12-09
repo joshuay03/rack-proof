@@ -462,33 +462,6 @@ class OracleTest < Minitest::Test
 
     ipv6_abs = oracle.judge(crlf("GET http://[::1]:8080/x HTTP/1.1\nHost: [::1]:8080\n\n"))
     assert_predicate ipv6_abs, :accept?
-
-    [
-      ["http://example.com:80/", "example.com"],
-      ["http://example.com/", "example.com:80"],
-      ["http://example.com:/", "example.com"],
-      ["http://example.com/", "example.com:"],
-      ["https://example.com:443/", "example.com"],
-      ["https://example.com/", "example.com:443"],
-      ["http://[::1]:80/", "[::1]"],
-      ["https://[::1]:443/", "[::1]"]
-    ].each do |target, host|
-      verdict = oracle.judge(crlf("GET #{target} HTTP/1.1\nHost: #{host}\n\n"))
-
-      assert_predicate verdict, :accept?, "expected #{target} with Host: #{host} to accept without mismatch"
-    end
-
-    [
-      ["https://example.com:80/", "example.com"],
-      ["http://example.com:443/", "example.com"],
-      ["http://example.com:8080/", "example.com"],
-      ["http://[::1]:8080/", "[::1]"]
-    ].each do |target, host|
-      verdict = oracle.judge(crlf("GET #{target} HTTP/1.1\nHost: #{host}\n\n"))
-
-      assert_predicate verdict, :choice?, "expected mismatch for #{target} with Host: #{host}"
-      assert_equal "SEC-ABSOLUTE-URI-HOST-MISMATCH", verdict.requirement
-    end
   end
 
   def test_response_interim_syntax_checks

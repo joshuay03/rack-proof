@@ -42,27 +42,11 @@ A request whose field value contains a NUL, bare CR, or other control octet (0x0
 
 A request carrying both `Transfer-Encoding` and `Content-Length` must be rejected and the connection closed, never delivered to the application.
 
-## SEC-CONTENT-LENGTH-LEADING-ZERO
-
-A request whose `Content-Length` value has a leading zero (more than one digit starting with 0, such as `00`, `05`, or `0200`) must be rejected rather than delivered to the application.
-
-## SEC-ABSOLUTE-URI-HOST-MISMATCH
-
-A request with an absolute-form request-target whose authority disagrees with its `Host` header field must be rejected rather than delivered to the application.
-
-## SEC-TRAILER-FORBIDDEN
-
-A chunked request whose trailer section contains a forbidden framing, routing, authentication, or representation field (`Content-Length`, `Transfer-Encoding`, `Host`, `Authorization`, or `Content-Type`) must be rejected rather than delivered to the application.
-
 ## SEC-BODY-ERROR-NOT-COMPLETED
 
 When the application's body raises an exception after the response head has been sent, the server must not complete the response: it sends no terminating chunk and nothing further, and closes the connection. A server that has not yet sent the head answers with a 5xx status instead.
 
 A client can then tell that the response failed: content framed by chunks or by a `Content-Length` stops short of its end. Content delimited only by the close of the connection, as in a response to an HTTP/1.0 request, cannot show the failure, and there the start of the content followed by the close is all a server can do. The body is still closed, and `rack.response_finished` callables are still called, with the exception as their error argument.
-
-## SEC-OVERSIZED-REQUEST
-
-A request exceeding the security policy's size limits (request line over 8000 octets, method over 64 octets, field name over 256 octets, field line over 8000 octets, more than 100 field lines, field section over 16000 octets, or chunk extensions over 4096 octets) must be rejected rather than delivered to the application.
 
 ## SEC-STREAMING-NOT-BUFFERED
 

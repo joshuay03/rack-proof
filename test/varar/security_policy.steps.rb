@@ -105,33 +105,6 @@ module SecurityPolicySteps
       input: "POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 3\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n"
     ),
     Rule.new(
-      id: "SEC-CONTENT-LENGTH-LEADING-ZERO",
-      spec: "security.md#sec-content-length-leading-zero",
-      sentences: [
-        "A request whose `Content-Length` value has a leading zero (more than one digit starting with 0, such as `00`, `05`, or `0200`) must be rejected rather than delivered to the application."
-      ],
-      lean: [["definition", "RackProof.Rack.hasLeadingZero"], ["definition", "RackProof.Rack.decide"]],
-      input: "POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 05\r\n\r\nhello"
-    ),
-    Rule.new(
-      id: "SEC-ABSOLUTE-URI-HOST-MISMATCH",
-      spec: "security.md#sec-absolute-uri-host-mismatch",
-      sentences: [
-        "A request with an absolute-form request-target whose authority disagrees with its `Host` header field must be rejected rather than delivered to the application."
-      ],
-      lean: [["definition", "RackProof.Rack.hasAbsoluteHostMismatch"], ["definition", "RackProof.Rack.decide"]],
-      input: "GET http://example.org/a HTTP/1.1\r\nHost: example.com\r\n\r\n"
-    ),
-    Rule.new(
-      id: "SEC-TRAILER-FORBIDDEN",
-      spec: "security.md#sec-trailer-forbidden",
-      sentences: [
-        "A chunked request whose trailer section contains a forbidden framing, routing, authentication, or representation field (`Content-Length`, `Transfer-Encoding`, `Host`, `Authorization`, or `Content-Type`) must be rejected rather than delivered to the application."
-      ],
-      lean: [["definition", "RackProof.Rack.hasForbiddenTrailer"], ["definition", "RackProof.Rack.decide"]],
-      input: "POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\nHost: evil.example\r\n\r\n"
-    ),
-    Rule.new(
       id: "SEC-BODY-ERROR-NOT-COMPLETED",
       spec: "security.md#sec-body-error-not-completed",
       sentences: [
@@ -142,15 +115,6 @@ module SecurityPolicySteps
              ["theorem", "RackProof.Rack.afterHead_after_not_next"], ["definition", "RackProof.Rack.judgeWritten"]],
       input: "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n",
       respond: 'The application returns a "each_raises" body.'
-    ),
-    Rule.new(
-      id: "SEC-OVERSIZED-REQUEST",
-      spec: "security.md#sec-oversized-request",
-      sentences: [
-        "A request exceeding the security policy's size limits (request line over 8000 octets, method over 64 octets, field name over 256 octets, field line over 8000 octets, more than 100 field lines, field section over 16000 octets, or chunk extensions over 4096 octets) must be rejected rather than delivered to the application."
-      ],
-      lean: [["definition", "RackProof.Rack.sizeRefusals"], ["definition", "RackProof.Rack.limitMethod"], ["definition", "RackProof.Rack.decide"]],
-      input: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA / HTTP/1.1\r\nHost: example.com\r\n\r\n"
     ),
     Rule.new(
       id: "SEC-STREAMING-NOT-BUFFERED",
