@@ -124,22 +124,31 @@ module RackProof
         o.on("--format FORMAT", %w[markdown json html], "output format: markdown, json, or html (default: markdown)") { |v| options[:format] = v }
         o.on("--commit SHA", "git commit SHA to record in json and html outputs") { |v| options[:commit] = v }
       end.parse!(@argv)
-      summaries, failing_maps, recommendation_maps, seed =
+      summaries, failing_maps, recommendation_maps, unsupported_maps, seed =
         if options[:reports]
           reports = options[:reports].map { |path| JSON.parse(File.read(path, encoding: "UTF-8")) }
           [reports.map { |r| r.fetch("summary") },
            reports.map { |r| Report.failing_scenarios_by_requirement(r) },
            reports.map { |r| Report.recommendation_scenarios_by_requirement(r) },
+           reports.map { |r| Report.unsupported_scenarios(r) },
            reports.first["seed"]]
         else
           reports = reports_of(options)
           [reports.map(&:summary),
            reports.map(&:failing_scenarios_by_requirement),
            reports.map(&:recommendation_scenarios_by_requirement),
+           reports.map(&:unsupported_scenarios),
            options[:seed]]
         end
-      unanimous = (Report.unanimous_requirements(failing_maps) +
-                   Report.unanimous_requirements(recommendation_maps)).uniq.sort
+      scopes = summaries.map { |s| s["scope"] }
+      categories = summaries.each_with_object({}) do |s, map|
+        (s["violated"] || {}).each { |id, info| map[id] ||= info["category"] }
+      end
+      unanimous = (Report.unanimous_requirements(failing_maps, scopes: scopes, unsupported_scenarios: unsupported_maps,
+                                                               categories: categories) +
+                   Report.unanimous_requirements(recommendation_maps, scopes: scopes,
+                                                                      unsupported_scenarios: unsupported_maps,
+                                                                      categories: categories)).uniq.sort
       versions = summaries.to_h { |s| [s["server"], s["server_version"] || Adapters.fetch(s["server"]).version] }
       output =
         case options[:format]

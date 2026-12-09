@@ -2182,12 +2182,14 @@ module RackProof
         server = summary["server"].to_s
         samples = extract_failure_samples(data, scenario_meta)
         by_server[server] = {
+          scope: summary["scope"],
           scenarios: summary["scenarios"],
           violated: summary["violated"] || {},
           recommended: summary["recommended"] || {},
           samples: samples,
           failing_scenarios: Report.failing_scenarios_by_requirement(data),
-          recommendation_scenarios: Report.recommendation_scenarios_by_requirement(data)
+          recommendation_scenarios: Report.recommendation_scenarios_by_requirement(data),
+          unsupported_scenarios: Report.unsupported_scenarios(data)
         }
       rescue JSON::ParserError
         next
@@ -2197,8 +2199,17 @@ module RackProof
         pref = PREFERRED_SERVER_ORDER.index(s)
         [pref ? 0 : 1, pref || 0, s]
       end
-      unanimous = (Report.unanimous_requirements(servers.map { |s| by_server[s][:failing_scenarios] }) +
-                   Report.unanimous_requirements(servers.map { |s| by_server[s][:recommendation_scenarios] })).uniq.sort
+      scopes = servers.map { |s| by_server[s][:scope] }
+      unsupported_maps = servers.map { |s| by_server[s][:unsupported_scenarios] }
+      categories = servers.each_with_object({}) do |s, map|
+        by_server[s][:violated].each { |id, info| map[id] ||= info["category"] }
+      end
+      unanimous = (Report.unanimous_requirements(servers.map { |s| by_server[s][:failing_scenarios] },
+                                                 scopes: scopes, unsupported_scenarios: unsupported_maps,
+                                                 categories: categories) +
+                   Report.unanimous_requirements(servers.map { |s| by_server[s][:recommendation_scenarios] },
+                                                 scopes: scopes, unsupported_scenarios: unsupported_maps,
+                                                 categories: categories)).uniq.sort
 
       { servers: servers, by_server: by_server, unanimous: unanimous }
     end
