@@ -885,6 +885,35 @@ class OracleTest < Minitest::Test
     assert_equal "RACK-RESPONSE-PROTOCOL-UPGRADE", echo.requirement
   end
 
+  def test_enumerable_no_close_and_echo_input_and_hijack_partial_nil_and_websocket_echo
+    get = crlf("GET / HTTP/1.1\nHost: a\n\n")
+    no_close = oracle.judge(get, respond: RackProof::Response.new(body: "hello", body_kind: "enumerable_no_close"))
+    calls_fact = no_close.facts.find { |f| f.key == "body.calls" }
+    assert_equal "RACK-BODY-EACH-ONCE", calls_fact.requirement
+    assert_equal '\Aeach\z', calls_fact.regex
+    refute no_close.facts.any? { |f| f.requirement == "RACK-BODY-CLOSED" }
+
+    post = crlf("POST /echo HTTP/1.1\nHost: a\nContent-Length: 5\n\nhello")
+    echo_input = oracle.judge(post, respond: RackProof::Response.new(body: "hello", reads_body: false, body_kind: "echo_input"))
+    accept = echo_input.leaves.find(&:accept?)
+    assert_equal "".b, accept.body
+    assert accept.facts.any? { |f| f.requirement == "RACK-BODY-CLOSED" }
+    assert accept.facts.any? { |f| f.requirement == "RACK-BODY-EACH-ONCE" }
+
+    hijack_nil = oracle.judge(get, respond: RackProof::Response.new(body: "hi", body_kind: "hijack_partial_nil"))
+    assert_predicate hijack_nil, :choice?
+    assert_equal ["partial"], hijack_nil.alternatives.first.facts.find { |f| f.key == "hijack" }.values
+
+    ws_req = crlf("GET /ws HTTP/1.1\nHost: a\nConnection: Upgrade\nUpgrade: websocket\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\nSec-WebSocket-Version: 13\n\n")
+    ws_respond = RackProof::Response.new(status: 200, headers: [%w[sec-websocket-accept s3pPLMBiTxaQ9kYGzzhZRbK+xOo=]],
+                                         body: "\x81\x0bHello World".b, body_kind: "websocket_echo", protocol: "websocket")
+    ws_verdict = oracle.judge(ws_req, respond: ws_respond)
+    switched = ws_verdict.alternatives.first
+    assert_equal 101, switched.expected_response.status
+    assert_includes switched.expected_response.headers, %w[sec-websocket-accept s3pPLMBiTxaQ9kYGzzhZRbK+xOo=]
+    assert_equal ["ok"], switched.facts.find { |f| f.key == "protocol.echo" }.values
+  end
+
   def test_autocorrect_preserves_wrapped_deliveries
     req = crlf("POST //?#frag HTTP/1.1\nHost: example.com\nTransfer-Encoding: chunked\n\n5\nhello\n0\n\n")
     verdict = oracle.judge(req)

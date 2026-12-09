@@ -27,7 +27,8 @@ open RackProof RackProof.HTTP
 /-- What kind of body the application returns (Rack SPEC, The Body), or how
 it takes over the connection instead (Hijacking). -/
 inductive BodyKind where
-  | array | enumerable | eachAndCall | streaming | toPath | hijackFull | hijackPartial
+  | array | enumerable | enumerableNoClose | echoInput | eachAndCall | streaming | toPath
+  | hijackFull | hijackPartial | hijackPartialNil
   /-- An Enumerable Body that yields part of its content, waits until the
   client has received it (or a time limit passes), and yields the rest. -/
   | gated
@@ -44,6 +45,9 @@ inductive BodyKind where
   /-- A Streaming Body for an upgraded protocol that reads from the stream
   and echoes back. -/
   | protocolEcho
+  /-- A Streaming Body for a WebSocket upgrade that computes the RFC 6455
+  handshake accept key and echoes a framed text message. -/
+  | websocketEcho
   deriving DecidableEq
 
 /-- How the probe application exercises `rack.input` (Rack SPEC, The Input Stream). -/
@@ -215,7 +219,8 @@ def bodyFacts (spec : ResponseSpec) : List EnvExpect :=
   let closed : EnvExpect := ⟨"body.calls", [], Req.bodyClosed, .required, some "close"⟩
   let notAfterClose := calls Req.bodyNotConsumedAfterClose "\\A(?!.*close.*(?:each|call))"
   (match spec.bodyKind with
-   | .enumerable | .gated => [closed, calls Req.bodyEachOnce "\\Aeach(?:,close)+\\z", notAfterClose]
+   | .enumerable | .gated | .echoInput => [closed, calls Req.bodyEachOnce "\\Aeach(?:,close)+\\z", notAfterClose]
+   | .enumerableNoClose => [calls Req.bodyEachOnce "\\Aeach\\z"]
    | .eachAndCall => [closed, calls Req.bodyEachPreferred "\\Aeach(?:,close)+\\z", notAfterClose]
    | .streaming | .gatedStream =>
      [closed, calls Req.streamingBodyCall "\\Acall(?:,close)+\\z", notAfterClose,
@@ -316,7 +321,7 @@ def lengthMismatched (spec : ResponseSpec) (r : Request) (n : Nat) (base : Accep
   | some (declared, actual) =>
     if r.line.method = ascii "CONNECT" ∨ r.line.method = ascii "HEAD" ∨ spec.raiseError ∨
         isNoContentStatus spec.status ∨ spec.protocol.isSome ∨
-        spec.bodyKind = .hijackFull ∨ spec.bodyKind = .hijackPartial then none
+        spec.bodyKind = .hijackFull ∨ spec.bodyKind = .hijackPartial ∨ spec.bodyKind = .hijackPartialNil then none
     else
       let rule := Req.secResponseLengthMismatch
       let withoutLength := base.response.headers.filter (·.1 ≠ ascii "content-length")
@@ -481,7 +486,7 @@ def respond (spec : ResponseSpec) : Outcome → Outcome
            responseRequirement := Req.fullHijack
            after := .stop Req.fullHijack },
          .accept r n { base with facts := base.facts ++ [fact "hijack" "unsupported" Req.fullHijack] }]
-    | .hijackPartial, _ =>
+    | .hijackPartial, _ | .hijackPartialNil, _ =>
       .choice Req.partialHijack "the application hijacks the connection after the head"
         [.accept r n { base with
            facts := base.facts ++ [fact "hijack" "partial" Req.partialHijack]
@@ -491,8 +496,9 @@ def respond (spec : ResponseSpec) : Outcome → Outcome
          .accept r n { base with facts := base.facts ++ [fact "hijack" "unsupported" Req.partialHijack] }]
     | _, some p =>
       if r.line.minor = 49 ∧ offered.contains (p.map lower) then
-        let echoFacts := if spec.bodyKind = .protocolEcho then [fact "protocol.echo" "ok" Req.protocolUpgrade] else []
-        let upgradeHeaders := if spec.bodyKind = .protocolEcho then
+        let isEcho := spec.bodyKind = .protocolEcho || spec.bodyKind = .websocketEcho
+        let echoFacts := if isEcho then [fact "protocol.echo" "ok" Req.protocolUpgrade] else []
+        let upgradeHeaders := if isEcho then
           base.response.headers ++ [(ascii "upgrade", p)]
         else [(ascii "upgrade", p)]
         .choice Req.protocolUpgrade "the application asks to switch protocols"

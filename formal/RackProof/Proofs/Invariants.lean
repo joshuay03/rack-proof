@@ -2709,6 +2709,10 @@ theorem respond_connect_no_continuation (spec : ResponseSpec) (r : Request) (n :
       rcases ho with rfl | rfl
       · simp only [Outcome.AllAfter]; intro k; simp
       · simp only [Outcome.AllAfter]; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
+    · simp only [Outcome.AllAfter]; intro o ho; simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+      rcases ho with rfl | rfl
+      · simp only [Outcome.AllAfter]; intro k; simp
+      · simp only [Outcome.AllAfter]; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
     · split
       · simp only [Outcome.AllAfter]; intro o ho; simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
         rcases ho with rfl | rfl | rfl
@@ -2744,6 +2748,10 @@ theorem respond_connect_2xx_tunnel (spec : ResponseSpec) (r : Request) (n : Nat)
       · simp only [Outcome.AllAfter]
         exact ⟨Req.connectResponse, afterHead_after_stop _ _ (by simp [hconn, h2xx.1, h2xx.2])⟩
       · simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
+  · simp only [Outcome.AllAfter]; intro o ho; simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+    rcases ho with rfl | rfl
+    · simp only [Outcome.AllAfter]; exact ⟨_, rfl⟩
+    · simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
   · simp only [Outcome.AllAfter]; intro o ho; simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
     rcases ho with rfl | rfl
     · simp only [Outcome.AllAfter]; exact ⟨_, rfl⟩
