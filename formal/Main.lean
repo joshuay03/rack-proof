@@ -325,7 +325,8 @@ def handle (line : String) : Json :=
                 own := (req.getObjValAs? Bool "own").toOption.getD false
                 closed := (req.getObjValAs? Bool "closed").toOption.getD false
                 from_ := (req.getObjValAs? Nat "from").toOption.getD 0
-                to_ := (req.getObjValAs? Nat "until").toOption.getD 0 }
+                to_ := (req.getObjValAs? Nat "until").toOption.getD 0
+                headMethod := (ascii "HEAD ").isPrefixOf rq }
             reply (Json.mkObj [("violations", Json.arr ((judgeResponse ctx msg).map violationJson).toArray)])
           | _, _ => errorJson "request and message must be hexadecimal"
         | .error e, _, _ => errorJson e

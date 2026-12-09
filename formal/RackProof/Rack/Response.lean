@@ -42,6 +42,9 @@ structure ResponseContext where
   response was generated in between. -/
   from_ : Nat
   to_ : Nat
+  /-- The raw request bytes began with a HEAD request-line (even when the
+  request itself was malformed and did not parse into `request`). -/
+  headMethod : Bool := false
 
 /-! ## Reading a response -/
 
@@ -435,7 +438,7 @@ def judgeWritten (ctx : ResponseContext) (interim : List Written) (w : Written) 
     (chunked : Option ChunkedContent) (trailing : Bytes := []) : List Violation :=
   let req := ctx.request
   let status := w.status
-  let isHead := req.any (·.line.method = ascii "HEAD")
+  let isHead := ctx.headMethod ∨ req.any (·.line.method = ascii "HEAD")
   let minor := req.map (·.line.minor)
   let appFields := if ctx.own then [] else ctx.spec.headers
   -- The application's body raised once it had produced its content.
@@ -819,7 +822,7 @@ where
         let rest := bs.drop w.headLength
         if 100 ≤ w.status ∧ w.status < 200 ∧ w.status ≠ 101 then go fuel (interim ++ [w]) rest
         else
-          let isHead := ctx.request.any (·.line.method = ascii "HEAD")
+          let isHead := ctx.headMethod ∨ ctx.request.any (·.line.method = ascii "HEAD")
           let isConnect := ctx.request.any (·.line.method = ascii "CONNECT")
           let te := w.listMembers "transfer-encoding"
           let none_ := w.status < 200 ∨ w.status = 204 ∨ w.status = 304 ∨ isHead ∨

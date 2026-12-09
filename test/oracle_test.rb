@@ -529,6 +529,27 @@ class OracleTest < Minitest::Test
     assert_empty check_response(request: req, message: good_304, from: now, to: now, respond: respond_304)
   end
 
+  def test_malformed_head_response_does_not_require_body_or_explanation
+    now = Time.now.to_i
+    date = Time.at(now).httpdate
+    empty_400 = "HTTP/1.1 400 Bad Request\r\ndate: #{date}\r\ncontent-length: 0\r\n\r\n"
+    sized_head_400 = "HTTP/1.1 400 Bad Request\r\ndate: #{date}\r\ncontent-type: text/html\r\ncontent-length: 158\r\n\r\n"
+
+    [
+      crlf("HEAD /path HTTP/11\nHost: example.com\n\n"),
+      crlf("HEAD /path HTTP/1.1\nhOsT(x: example.com\n\n")
+    ].each do |malformed_head|
+      assert_empty check_response(request: malformed_head, message: empty_400, own: true, from: now, to: now)
+      assert_empty check_response(request: malformed_head, message: sized_head_400, own: true, from: now, to: now)
+    end
+
+    malformed_get = crlf("GET /path HTTP/11\nHost: example.com\n\n")
+    assert_includes check_response(request: malformed_get, message: empty_400, own: true, from: now, to: now).map(&:requirement),
+                    "HTTP-ERROR-RESPONSE-EXPLANATION"
+    assert_includes check_response(request: malformed_get, message: sized_head_400, own: true, from: now, to: now).map(&:requirement),
+                    "HTTP-RESPONSE-SYNTAX"
+  end
+
   def test_imf_fixdate_validates_calendar_days_and_weekday
     req = crlf("GET / HTTP/1.1\nHost: example.com\n\n")
     msg_with_date = lambda do |date_str|
