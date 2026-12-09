@@ -242,4 +242,41 @@ class SpecViewerTest < Minitest::Test
       assert_equal false, data[:rules].fetch("HTTP-RESPONSE-VERSION")[:unanimous_fail]
     end
   end
+
+  def test_unanimous_fail_scopes_to_applicable_servers
+    Dir.mktmpdir do |dir|
+      %w[puma falcon].each do |srv|
+        File.write(File.join(dir, "#{srv}.json"), JSON.generate(
+          summary: {
+            server: srv, scenarios: 10,
+            violated: {
+              "RACK-ENV-HTTP-FIELDS" => { count: 1, category: "rack" },
+              "SEC-BODY-ERROR-NOT-COMPLETED" => { count: 1, category: "security" },
+              "HTTP-HOST-INVALID" => { count: 1, category: "http" }
+            },
+            recommended: {}
+          },
+          failures: [
+            { scenario: "rack/repeated-cookie", findings: [{ requirement: "RACK-ENV-HTTP-FIELDS" }] },
+            { scenario: "rack/body-call-raises", findings: [{ requirement: "SEC-BODY-ERROR-NOT-COMPLETED" }] },
+            { scenario: "http11/host-ipv6-two-elisions", findings: [{ requirement: "HTTP-HOST-INVALID" }] }
+          ],
+          unsupported_scenarios: []
+        ))
+      end
+      File.write(File.join(dir, "node.json"), JSON.generate(
+        summary: {
+          server: "node", scope: "http", scenarios: 10,
+          violated: {}, recommended: {}
+        },
+        failures: [],
+        unsupported_scenarios: ["rack/body-call-raises"]
+      ))
+
+      data = viewer(reports_dir: dir).build_data
+      assert_equal true, data[:rules].fetch("RACK-ENV-HTTP-FIELDS")[:unanimous_fail]
+      assert_equal true, data[:rules].fetch("SEC-BODY-ERROR-NOT-COMPLETED")[:unanimous_fail]
+      assert_equal false, data[:rules].fetch("HTTP-HOST-INVALID")[:unanimous_fail]
+    end
+  end
 end

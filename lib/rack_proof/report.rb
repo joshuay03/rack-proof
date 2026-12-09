@@ -146,14 +146,41 @@ module RackProof
       raw.transform_values { |v| Array(v) }
     end
 
-    # Requirement IDs for which every server failed at least one shared scenario.
-    def self.unanimous_requirements(scenario_maps)
+    # Scenario IDs marked unsupported in this run.
+    def unsupported_scenarios
+      unsupported.map { |r| r.scenario.id }.uniq.sort
+    end
+
+    # Extract [scenario_id, ...] marked unsupported from a parsed JSON report.
+    def self.unsupported_scenarios(report_data)
+      Array(report_data["unsupported_scenarios"]).map(&:to_s)
+    end
+
+    # Requirement IDs for which every applicable server failed at least one
+    # shared scenario. A server is applicable when its scope includes the
+    # requirement's category (HTTP-only servers cannot fail RACK-* requirements)
+    # and the scenario is not in its unsupported_scenarios list. Requires at
+    # least 2 applicable servers.
+    def self.unanimous_requirements(scenario_maps, scopes: nil, unsupported_scenarios: nil, categories: nil)
       return [] if scenario_maps.size < 2
 
-      common_reqs = scenario_maps.map(&:keys).reduce(:&) || []
-      common_reqs.select do |req|
-        shared = scenario_maps.map { |m| m[req] || [] }.reduce(:&)
-        !shared.empty?
+      server_count = scenario_maps.size
+      scope_list = scopes || Array.new(server_count, nil)
+      unsupported_sets = (unsupported_scenarios || Array.new(server_count, [])).map { |list| list.to_h { |id| [id, true] } }
+      all_reqs = scenario_maps.flat_map(&:keys).uniq
+
+      all_reqs.select do |req|
+        req_category = categories&.dig(req)&.to_s || (req.start_with?("RACK-") ? "rack" : nil)
+        category_servers = (0...server_count).select do |i|
+          !(scope_list[i].to_s == "http" && req_category == "rack")
+        end
+        next false if category_servers.size < 2
+
+        candidate_scenarios = category_servers.flat_map { |i| scenario_maps[i][req] || [] }.uniq
+        candidate_scenarios.any? do |scenario|
+          applicable = category_servers.reject { |i| unsupported_sets[i].key?(scenario) }
+          applicable.size >= 2 && applicable.all? { |i| (scenario_maps[i][req] || []).include?(scenario) }
+        end
       end.sort
     end
 
@@ -415,7 +442,7 @@ module RackProof
       requirement_rows = violated_ids.map do |id|
         category = violated_maps.find { |v| v.key?(id) }.fetch(id).fetch("category").to_sym
         all_fail = summaries.size >= 2 && unanimous_set.key?(id)
-        tag = all_fail ? ' <span class="all-fail" title="Every tested server failed at least one shared scenario for this requirement">all fail</span>' : ""
+        tag = all_fail ? ' <span class="all-fail" title="Every applicable server failed at least one shared scenario for this requirement">all fail</span>' : ""
         cells = violated_maps.map do |v|
           count = v.dig(id, "count") || 0
           cls = count.positive? ? "num nonzero" : "num zero"
@@ -432,7 +459,7 @@ module RackProof
           recommended_ids = recommended_maps.flat_map(&:keys).uniq.sort
           rec_rows = recommended_ids.map do |id|
             all_fail = summaries.size >= 2 && unanimous_set.key?(id)
-            tag = all_fail ? ' <span class="all-fail" title="Every tested server failed at least one shared scenario for this recommendation">all fail</span>' : ""
+            tag = all_fail ? ' <span class="all-fail" title="Every applicable server failed at least one shared scenario for this recommendation">all fail</span>' : ""
             cells = recommended_maps.map do |r|
               count = r[id] || 0
               cls = count.positive? ? "num nonzero" : "num zero"
@@ -662,6 +689,7 @@ module RackProof
         "recommendations" => @results.flat_map { |r| r.recommendations.map(&:requirement) }.tally,
         "recommendation_scenarios" => recommendation_scenarios_by_requirement,
         "unsupported" => unsupported.map { |r| r.verdict.reason }.tally,
+        "unsupported_scenarios" => unsupported_scenarios,
         "summary" => summary
       )
     end

@@ -289,7 +289,7 @@ class ReportTest < Minitest::Test
       )
     ]
     html = RackProof::Report.comparison_html(summaries, versions: sample_versions, seed: 42, unanimous: unanimous)
-    assert_match(%r{<code>HTTP-TARGET-USERINFO</code></a> <span class="all-fail" title="Every tested server failed at least one shared scenario for this recommendation">all fail</span>}, html)
+    assert_match(%r{<code>HTTP-TARGET-USERINFO</code></a> <span class="all-fail" title="Every applicable server failed at least one shared scenario for this recommendation">all fail</span>}, html)
     refute_match(%r{<code>HTTP-RESPONSE-VERSION</code></a> <span class="all-fail"}, html)
   end
 
@@ -335,6 +335,124 @@ class ReportTest < Minitest::Test
       assert_equal 0, status, html_err.string
       assert_match(%r{<code>HTTP-TARGET-USERINFO</code></a> <span class="all-fail"}, html_out.string)
       refute_match(%r{<code>HTTP-RESPONSE-VERSION</code></a> <span class="all-fail"}, html_out.string)
+    end
+  end
+
+  def test_unanimous_requirements_scopes_by_server_scope_and_unsupported_scenarios
+    maps = [
+      { # puma (rack)
+        "RACK-ENV-HTTP-FIELDS" => ["rack/repeated-cookie"],
+        "SEC-BODY-ERROR-NOT-COMPLETED" => ["rack/body-call-raises"],
+        "HTTP-LEADING-EMPTY-LINE" => ["http11/leading-empty-line"],
+        "HTTP-HOST-INVALID" => ["http11/host-ipv6-two-elisions"]
+      },
+      { # falcon (rack)
+        "RACK-ENV-HTTP-FIELDS" => ["rack/repeated-cookie"],
+        "SEC-BODY-ERROR-NOT-COMPLETED" => ["rack/body-call-raises"],
+        "HTTP-LEADING-EMPTY-LINE" => ["http11/leading-empty-line"],
+        "HTTP-HOST-INVALID" => ["http11/host-ipv6-two-elisions"]
+      },
+      { # node (http-only; skips rack/body-call-raises, passes http11/leading-empty-line)
+        "HTTP-HOST-INVALID" => ["http11/host-ipv6-two-elisions"]
+      }
+    ]
+    scopes = [nil, nil, "http"]
+    unsupported = [[], [], ["rack/body-call-raises"]]
+    categories = {
+      "RACK-ENV-HTTP-FIELDS" => "rack",
+      "SEC-BODY-ERROR-NOT-COMPLETED" => "security",
+      "HTTP-LEADING-EMPTY-LINE" => "http",
+      "HTTP-HOST-INVALID" => "http"
+    }
+
+    unanimous = RackProof::Report.unanimous_requirements(
+      maps, scopes: scopes, unsupported_scenarios: unsupported, categories: categories
+    )
+
+    assert_equal %w[HTTP-HOST-INVALID RACK-ENV-HTTP-FIELDS SEC-BODY-ERROR-NOT-COMPLETED], unanimous
+  end
+
+  def test_unanimous_requirements_requires_at_least_two_applicable_servers
+    maps = [
+      { "RACK-ENV-HTTP-FIELDS" => ["rack/repeated-cookie"], "SEC-BODY-ERROR-NOT-COMPLETED" => ["rack/body-call-raises"] },
+      {},
+      {}
+    ]
+    unanimous = RackProof::Report.unanimous_requirements(
+      maps,
+      scopes: [nil, "http", "http"],
+      unsupported_scenarios: [[], ["rack/body-call-raises"], ["rack/body-call-raises"]],
+      categories: { "RACK-ENV-HTTP-FIELDS" => "rack", "SEC-BODY-ERROR-NOT-COMPLETED" => "security" }
+    )
+
+    assert_empty unanimous
+  end
+
+  def test_cli_compare_scopes_unanimous_across_rack_and_http_only_reports
+    Dir.mktmpdir do |dir|
+      reports = [
+        {
+          "seed" => 42,
+          "summary" => sample_summaries[0].merge(
+            "violated" => {
+              "RACK-ENV-HTTP-FIELDS" => { "count" => 1, "category" => "rack" },
+              "SEC-BODY-ERROR-NOT-COMPLETED" => { "count" => 1, "category" => "security" },
+              "HTTP-HOST-INVALID" => { "count" => 1, "category" => "http" }
+            }
+          ),
+          "failures" => [
+            { "scenario" => "rack/repeated-cookie", "findings" => [{ "requirement" => "RACK-ENV-HTTP-FIELDS" }] },
+            { "scenario" => "rack/body-call-raises", "findings" => [{ "requirement" => "SEC-BODY-ERROR-NOT-COMPLETED" }] },
+            { "scenario" => "http11/host-ipv6-two-elisions", "findings" => [{ "requirement" => "HTTP-HOST-INVALID" }] }
+          ],
+          "recommendation_scenarios" => {},
+          "unsupported_scenarios" => []
+        },
+        {
+          "seed" => 42,
+          "summary" => sample_summaries[1].merge(
+            "violated" => {
+              "RACK-ENV-HTTP-FIELDS" => { "count" => 1, "category" => "rack" },
+              "SEC-BODY-ERROR-NOT-COMPLETED" => { "count" => 1, "category" => "security" },
+              "HTTP-HOST-INVALID" => { "count" => 1, "category" => "http" }
+            }
+          ),
+          "failures" => [
+            { "scenario" => "rack/repeated-cookie", "findings" => [{ "requirement" => "RACK-ENV-HTTP-FIELDS" }] },
+            { "scenario" => "rack/body-call-raises", "findings" => [{ "requirement" => "SEC-BODY-ERROR-NOT-COMPLETED" }] },
+            { "scenario" => "http11/host-ipv6-two-elisions", "findings" => [{ "requirement" => "HTTP-HOST-INVALID" }] }
+          ],
+          "recommendation_scenarios" => {},
+          "unsupported_scenarios" => []
+        },
+        {
+          "seed" => 42,
+          "summary" => sample_summaries[0].merge(
+            "server" => "node", "server_version" => "24.0.0", "scope" => "http",
+            "violated" => {}
+          ),
+          "failures" => [],
+          "recommendation_scenarios" => {},
+          "unsupported_scenarios" => ["rack/body-call-raises"]
+        }
+      ]
+      paths = reports.map do |rep|
+        path = File.join(dir, "#{rep["summary"]["server"]}.json")
+        File.write(path, JSON.pretty_generate(rep))
+        path
+      end
+
+      html_out = StringIO.new
+      html_err = StringIO.new
+      status = RackProof::CLI.new(
+        ["compare", "--reports", paths.join(","), "--format", "html"],
+        out: html_out, err: html_err
+      ).run
+
+      assert_equal 0, status, html_err.string
+      assert_match(%r{<code>RACK-ENV-HTTP-FIELDS</code></a> <span class="all-fail"}, html_out.string)
+      assert_match(%r{<code>SEC-BODY-ERROR-NOT-COMPLETED</code></a> <span class="all-fail"}, html_out.string)
+      refute_match(%r{<code>HTTP-HOST-INVALID</code></a> <span class="all-fail"}, html_out.string)
     end
   end
 end
