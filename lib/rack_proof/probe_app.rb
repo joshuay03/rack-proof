@@ -529,7 +529,8 @@ module RackProof
         "env.string_keys" => env.keys.all?(String).to_s,
         "cgi.binary" => env.all? { |k, v| !k.is_a?(String) || k.include?(".") || !v.is_a?(String) || v.ascii_only? || v.encoding == Encoding::BINARY }.to_s,
         "cgi.strings" => env.all? { |k, v| !k.is_a?(String) || k.include?(".") || v.is_a?(String) }.to_s,
-        "cgi.keys" => env.keys.select { |k| k.is_a?(String) && !k.include?(".") }.sort.join(",")
+        "cgi.keys" => env.keys.select { |k| k.is_a?(String) && !k.include?(".") }.sort.join(","),
+        "rack.keys" => env.keys.select { |k| k.is_a?(String) && k.start_with?("rack.") }.sort.join(",")
       }
       if (input = env["rack.input"])
         facts["rack.input.responds"] = %w[each gets read].select { |m| input.respond_to?(m) }.join(",")

@@ -947,4 +947,32 @@ class OracleTest < Minitest::Test
     no_content_each_fact = no_content_verdict.facts.find { |f| f.requirement == "RACK-BODY-EACH-ONCE" }
     assert_equal '\A(?:each,)?close(?:,close)*\z', no_content_each_fact.regex
   end
+
+  def test_rack_prefix_reserved_regex
+    verdict = oracle.judge(crlf("GET / HTTP/1.1\nHost: example.com\n\n"))
+    fact = verdict.facts.find { |f| f.key == "rack.keys" }
+
+    refute_nil fact
+    assert_equal "RACK-ENV-RACK-PREFIX-RESERVED", fact.requirement
+    regex = Regexp.new(fact.regex)
+
+    all_spec = %w[
+      rack.early_hints rack.errors rack.hijack rack.hijack? rack.hijack_io rack.input
+      rack.logger rack.multipart.buffer_size rack.multipart.tempfile_factory
+      rack.multiprocess rack.multithread rack.protocol rack.response_finished
+      rack.run_once rack.session rack.session.options rack.tempfiles
+      rack.url_scheme rack.version
+    ].sort.join(",")
+    assert_match regex, all_spec
+    assert_match regex, "rack.errors,rack.input,rack.url_scheme"
+
+    %w[
+      rack.after_reply
+      rack.errors,rack.after_reply
+      rack.custom
+      rack.hijackX
+    ].each do |bad|
+      refute_match regex, bad, "expected #{bad.inspect} to be rejected"
+    end
+  end
 end
