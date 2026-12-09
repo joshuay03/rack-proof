@@ -6,7 +6,7 @@
     {"id":"host/empty","expect":"choice","description":"an empty Host is how a client says the target has no authority","input":"GET / HTTP/1.1\r\nHost:\r\n\r\n"},
     {"id":"host/ipv6","expect":"accept","input":"GET / HTTP/1.1\r\nHost: [::1]:8080\r\n\r\n"},
     {"id":"host/empty-port","expect":"accept","description":"port = *DIGIT may be empty","input":"GET / HTTP/1.1\r\nHost: example.com:\r\n\r\n"},
-    {"id":"host/absolute-form-overrides","expect":"choice","description":"the authority of an absolute-form target, not Host, is the request's host; mismatch is refused by security policy","input":"GET http://target.example/x HTTP/1.1\r\nHost: other.example\r\n\r\n"},
+    {"id":"host/absolute-form-overrides","expect":"accept","description":"the authority of an absolute-form target, not Host, is the request's host","input":"GET http://target.example/x HTTP/1.1\r\nHost: other.example\r\n\r\n"},
     {"id":"http11/host-ipv6-with-ipv4","expect":"accept","description":"an IPv6 address ending in an IPv4 address is a valid host","input":"GET / HTTP/1.1\r\nHost: [::ffff:192.0.2.1]:8080\r\n\r\n"},
     {"id":"http11/host-ipv6-two-elisions","expect":"reject","description":"an IPv6 address may elide zeros only once","input":"GET / HTTP/1.1\r\nHost: [1::2::3]\r\n\r\n"},
     {"id":"http11/host-ipv6-nine-pieces","expect":"reject","description":"an IPv6 address has at most eight pieces","input":"GET / HTTP/1.1\r\nHost: [1:2:3:4:5:6:7:8:9]\r\n\r\n"},

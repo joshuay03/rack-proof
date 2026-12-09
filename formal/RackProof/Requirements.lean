@@ -602,30 +602,6 @@ def secTeAndCl : Requirement :=
       [Quote.mk "RFC 9112" "6.1" "A server MAY reject a request that contains both Content-Length and Transfer-Encoding or process such a request in accordance with the Transfer-Encoding alone. Regardless, the server MUST close the connection after responding to such a request to avoid the potential attacks."],
     text := "A request carrying both Transfer-Encoding and Content-Length must be rejected and the connection closed, never delivered to the application." }
 
-def secClLeadingZero : Requirement :=
-  { id := "SEC-CONTENT-LENGTH-LEADING-ZERO", category := .security, level := .must, policy := some "11",
-    quotes :=
-      [Quote.mk "RFC 9110" "8.6" "Any Content-Length field value greater than or equal to zero is valid."],
-    text := "A request whose Content-Length value has a leading zero (more than one digit starting with 0, such as 00, 05, or 0200) must be rejected rather than delivered to the application." }
-
-def secAbsoluteHostMismatch : Requirement :=
-  { id := "SEC-ABSOLUTE-URI-HOST-MISMATCH", category := .security, level := .must, policy := some "12",
-    quotes :=
-      [Quote.mk "RFC 9112" "3.2.2" "When an origin server receives a request with an absolute-form of request-target, the origin server MUST ignore the received Host header field (if any) and instead use the host information of the request-target."],
-    text := "A request with an absolute-form request-target whose authority disagrees with its Host header field must be rejected rather than delivered to the application." }
-
-def secTrailerForbidden : Requirement :=
-  { id := "SEC-TRAILER-FORBIDDEN", category := .security, level := .must, policy := some "14",
-    quotes :=
-      [Quote.mk "RFC 9110" "6.5.1" "A sender MUST NOT generate a trailer field unless the sender knows the corresponding header field name's definition permits the field to be sent in trailers."],
-    text := "A chunked request whose trailer section contains a forbidden framing, routing, authentication, or representation field (Content-Length, Transfer-Encoding, Host, Authorization, or Content-Type) must be rejected rather than delivered to the application." }
-
-def secOversizedRequest : Requirement :=
-  { id := "SEC-OVERSIZED-REQUEST", category := .security, level := .must, policy := some "15",
-    quotes :=
-      [Quote.mk "RFC 9110" "5.4" "A server that receives a request header field line, field value, or set of fields larger than it wishes to process MUST respond with an appropriate 4xx (Client Error) status code."],
-    text := "A request exceeding the security policy's size limits (request line over 8000 octets, method over 64 octets, field name over 256 octets, field line over 8000 octets, more than 100 field lines, field section over 16000 octets, or chunk extensions over 4096 octets) must be rejected rather than delivered to the application." }
-
 def streamingNotBuffered : Requirement :=
   { id := "SEC-STREAMING-NOT-BUFFERED", category := .security, level := .must, policy := some "22",
     quotes :=
@@ -1623,10 +1599,6 @@ def all : List Requirement :=
    secObsFold,
    secFieldValueControl,
    secTeAndCl,
-   secClLeadingZero,
-   secAbsoluteHostMismatch,
-   secTrailerForbidden,
-   secOversizedRequest,
    streamingNotBuffered,
    requestStreamingNotBuffered,
    secBodyErrorNotCompleted,

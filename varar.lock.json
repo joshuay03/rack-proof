@@ -1662,7 +1662,7 @@
       ]
     },
     "docs/security.md": {
-      "sourceHash": "fnv1a:25b0864f",
+      "sourceHash": "fnv1a:f55150ce",
       "examples": [
         {
           "name": "A message whose first line is not a request line, even under the lenient whitespace parsing RFC 9112 permits, must not be delivered to the application",
@@ -1705,56 +1705,36 @@
           "line": 43
         },
         {
-          "name": "A request whose `Content-Length` value has a leading zero (more than one digit starting with 0, such as `00`, `05`, or `0200`) must be rejected rather than delivered to the application",
+          "name": "When the application's body raises an exception after the response head has been sent, the server must not complete the response: it sends no terminating chunk and nothing further, and closes the connection. A server that has not yet sent the head answers with a 5xx status instead",
           "line": 47
         },
         {
-          "name": "A request with an absolute-form request-target whose authority disagrees with its `Host` header field must be rejected rather than delivered to the application",
-          "line": 51
-        },
-        {
-          "name": "A `GET`, `HEAD`, `OPTIONS`, or `TRACE` request carrying a non-zero `Content-Length` or a `Transfer-Encoding` header must be rejected rather than delivered to the application",
-          "line": 55
-        },
-        {
-          "name": "A chunked request whose trailer section contains a forbidden framing, routing, authentication, or representation field (`Content-Length`, `Transfer-Encoding`, `Host`, `Authorization`, or `Content-Type`) must be rejected rather than delivered to the application",
-          "line": 59
-        },
-        {
-          "name": "When the application's body raises an exception after the response head has been sent, the server must not complete the response: it sends no terminating chunk and nothing further, and closes the connection. A server that has not yet sent the head answers with a 5xx status instead",
-          "line": 63
-        },
-        {
-          "name": "A request exceeding the security policy's size limits (request line over 8000 octets, method over 64 octets, field name over 256 octets, field line over 8000 octets, more than 100 field lines, field section over 16000 octets, or chunk extensions over 4096 octets) must be rejected rather than delivered to the application",
-          "line": 69
-        },
-        {
           "name": "Output the application has produced in answer to an HTTP/1.1 request must reach the client without waiting for output the application has yet to produce: each part an Enumerable Body yields, each write to a Streaming Body's stream once the application has flushed it, and each call to `rack.early_hints`",
-          "line": 73
+          "line": 53
         },
         {
           "name": "A server must deliver an HTTP/1.1 request to the application without waiting for the entire request body to arrive: the application must be able to read body octets as they arrive and to send an early final response before the client finishes sending the body",
-          "line": 77
+          "line": 57
         },
         {
           "name": "When the content-length the application returns is not the length of the body it returns, the server must not leave the client to misframe what follows on the connection. It answers with a 5xx of its own, corrects the framing and sends the whole body, sends exactly the declared number of octets of a longer body and nothing beyond them, or sends fewer octets than declared and then closes the connection, leaving the response incomplete",
-          "line": 81
+          "line": 61
         },
         {
           "name": "A response field the application returns whose name is not a token, or whose value contains CR, LF or NUL, must not reach the client as given. The server answers with a 5xx status, leaves the field out, or replaces the offending octets, and never writes a field line that the application's value smuggled in",
-          "line": 85
+          "line": 65
         },
         {
           "name": "A status the application returns that is not a three-digit status code of at least 100 must not be written as a status line. The server answers with a 5xx status instead",
-          "line": 89
+          "line": 69
         },
         {
           "name": "When the client goes away before a response is complete, the server stops consuming the application's body rather than run it to its end for nobody, and still closes the body and runs the `rack.response_finished` callables",
-          "line": 93
+          "line": 73
         },
         {
           "name": "What a server delivers to the application and writes to a client on one connection is that connection's alone. While other connections are open, no request, environment value, request body or response octet of one connection may reach the application or the client of another",
-          "line": 97
+          "line": 77
         }
       ]
     }

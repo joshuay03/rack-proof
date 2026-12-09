@@ -157,10 +157,6 @@ module RackProof
       "unfold-with-space" => "unfolds obs-fold header lines with a space and delivers the request",
       "keep-ctl" => "delivers requests with control octets in field values",
       "deliver-te-and-cl" => "frames by Transfer-Encoding and delivers when Content-Length is also present",
-      "leading-zero-cl" => "delivers requests whose Content-Length has a leading zero",
-      "absolute-host-mismatch" => "delivers an absolute-form request whose authority disagrees with Host",
-      "forbidden-trailer" => "delivers a chunked request with a forbidden trailer field",
-      "oversized-request" => "delivers requests exceeding the security policy size limits",
       "duplicate-request-chunked" => "answers 501 instead of 400 when chunked is listed twice in Transfer-Encoding",
       "bad-te-syntax" => "accepts Transfer-Encoding with trailing garbage after chunked",
       "connect-port-overflow" => "delivers a CONNECT request with port 0 or above 65535",
@@ -638,7 +634,6 @@ module RackProof
     # Handle one request. Returns whether the connection may stay open.
     def handle(client, head)
       @authority = nil
-      @authority_scheme = nil
       @scheme = nil
       env, framing = parse(head)
       continue_if_asked(client, env, framing)
@@ -1114,7 +1109,7 @@ module RackProof
       raise BadRequest unless size_text && line.byteslice(size_text.bytesize..).match?(CHUNK_EXT)
 
       ext_bytes += line.bytesize - size_text.bytesize
-      raise BadRequest if ext_bytes > 4096 && !mutant?("oversized-request")
+      raise BadRequest if ext_bytes > 4096
 
       size = size_text.to_i(16)
       size %= 2**32 if mutant?("chunk-size-wrap")
@@ -1181,7 +1176,7 @@ module RackProof
         raise BadRequest unless size_text && line.byteslice(size_text.bytesize..).match?(CHUNK_EXT)
 
         ext_bytes += line.bytesize - size_text.bytesize
-        raise BadRequest if ext_bytes > 4096 && !mutant?("oversized-request")
+        raise BadRequest if ext_bytes > 4096
 
         size = size_text.to_i(16)
         size %= 2**32 if mutant?("chunk-size-wrap")
@@ -1197,8 +1192,6 @@ module RackProof
       end
     end
 
-    FORBIDDEN_TRAILERS = %w[content-length transfer-encoding host authorization content-type].freeze
-
     def trailers(client, env)
       loop do
         line = chunk_line(client)
@@ -1207,9 +1200,6 @@ module RackProof
         name, value = line.split(":", 2)
         raise BadRequest unless value && name.match?(TOKEN)
         raise BadRequest if value.match?(/[\x00-\x08\x0a-\x1f\x7f]/n) && !mutant?("trailer-ctl")
-        if FORBIDDEN_TRAILERS.include?(name.downcase) && !mutant?("forbidden-trailer") && !mutant?("merge-trailers")
-          raise BadRequest
-        end
 
         env["HTTP_#{name.upcase.tr("-", "_")}"] = value.strip if mutant?("merge-trailers")
       end
@@ -1259,10 +1249,8 @@ module RackProof
       m ||= line.match(%r{\A[ \t\v\f]*([#{TCHAR}]+)[ \t\v\f]+([^ \t\v\f]+)[ \t\v\f]+HTTP/1\.(0)[ \t\v\f]*\z}n) unless mutant?("strict-http10-line")
       raise BadRequest unless m
       method, target, minor = m.captures
-      unless mutant?("oversized-request")
-        raise UriTooLong if line.bytesize > 8000 && target.bytesize >= method.bytesize
-        raise BadRequest if line.bytesize > 8000 || method.bytesize > 64
-      end
+      raise UriTooLong if line.bytesize > 8000 && target.bytesize >= method.bytesize
+      raise BadRequest if line.bytesize > 8000 || method.bytesize > 64
       @sent_version = "HTTP/1.#{minor}"
       minor = "1" if minor.to_i > 1
       raise BadRequest if target.match?(/[\x00-\x20\x7f]/n) && !mutant?("control-in-target")
@@ -1291,7 +1279,6 @@ module RackProof
         raise BadRequest unless valid_host?(hostport) || mutant?("accept-empty-host")
 
         @scheme = scheme if mutant?("scheme-from-target")
-        @authority_scheme = scheme.downcase
         @authority = hostport
         target = path.start_with?("/") ? path : "/#{path}" unless mutant?("absolute-form-raw")
       elsif method != "CONNECT" && target.match?(/\A[A-Za-z][A-Za-z0-9+.\-]*:/n) &&
@@ -1322,7 +1309,7 @@ module RackProof
 
     def parse_fields(lines)
       @long_field = lines.any? { |line| line.bytesize > 8000 }
-      unless mutant?("oversized-request") || mutant?("431-unnamed")
+      unless mutant?("431-unnamed")
         total = lines.sum { |l| l.bytesize + 2 }
         raise BadRequest if @long_field || lines.length > 100 || total > 16000
       end
@@ -1335,7 +1322,7 @@ module RackProof
         end
         name = name.sub(/[ \t]+\z/, "") if mutant?("ws-before-colon")
         raise BadRequest unless name.match?(TOKEN)
-        raise BadRequest if name.bytesize > 256 && !mutant?("oversized-request") && !mutant?("431-unnamed")
+        raise BadRequest if name.bytesize > 256 && !mutant?("431-unnamed")
         raise BadRequest if name.include?("_") && !mutant?("underscore-collision")
         ctl_re = if mutant?("keep-nul")
                    /[\x01-\x08\x0a-\x1f\x7f]/n
@@ -1358,11 +1345,6 @@ module RackProof
       raise BadRequest if hosts.length > 1 && !mutant?("duplicate-host")
       raise BadRequest if hosts.empty? && minor == "1" && !mutant?("no-host-check")
       raise BadRequest if hosts.length == 1 && !valid_host?(hosts.first) && !mutant?("host-not-validated")
-      if @authority && hosts.length == 1 &&
-         normalize_authority(@authority_scheme, @authority) != normalize_authority(@authority_scheme, hosts.first) &&
-         !%w[absolute-host-mismatch host-header-over-target absolute-form-raw scheme-from-target accept-empty-host].any? { |m| mutant?(m) }
-        raise BadRequest
-      end
 
       lengths = fields.select { |name, _| name == "content-length" }.map(&:last)
       codings = fields.select { |name, _| name == "transfer-encoding" }.map(&:last)
@@ -1371,7 +1353,6 @@ module RackProof
         values = lengths.flat_map { |v| v.split(",", -1) }.map(&:strip).reject(&:empty?)
         raise BadRequest if lengths.length > 1 || values.empty? && !lengths.empty? ||
                             !values.all? { |v| v.match?(/\A[0-9]+\z/) } || values.uniq.length > 1
-        raise BadRequest if codings.empty? && values.any? { |v| v.length > 1 && v.start_with?("0") } && !mutant?("leading-zero-cl")
         lengths = values.uniq
       end
       if codings.empty? || (mutant?("content-length-over-chunked") && !lengths.empty?)
@@ -1435,21 +1416,6 @@ module RackProof
         return false unless m && !m[1].empty? && m[1].match?(REG_NAME)
 
         m[2].to_i.between?(1, 65_535)
-      end
-    end
-
-    def normalize_authority(scheme, value)
-      lowered = value.downcase
-      default_port = scheme == "https" ? "443" : "80"
-      if lowered.start_with?("[")
-        m = lowered.match(/\A(\[[^\]]+\])(?::(\d*))?\z/n)
-        return lowered unless m
-
-        port = m[2]
-        port.nil? || port.empty? || port == default_port ? m[1] : lowered
-      else
-        host, port = lowered.split(":", 2)
-        port.nil? || port.empty? || port == default_port ? host : lowered
       end
     end
 

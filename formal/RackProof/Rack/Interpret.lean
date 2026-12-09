@@ -541,9 +541,6 @@ def isOtherSchemeURI (t : Bytes) : Bool :=
       t.length > scheme.length + 1 && (stripScheme t).isNone && !isAuthorityForm t
   | [] => false
 
-/-- An https URI. -/
-def isHttpsURI (t : Bytes) : Bool := (ascii "https://").isPrefixOf (t.map lower)
-
 /-- The values of `%XX` escapes in `bs`. -/
 def escapedOctets : Bytes → List Nat
   | 37 :: a :: b :: r =>
@@ -719,7 +716,7 @@ def sizeRefusals (req : Request) : List (Requirement × RejectResponse × String
      else [(Req.sizeLimits, .errorOrClose, "a request line longer than 8000 octets")]
    else []) ++
   (if line.method.length > limitMethod then
-     [(Req.secOversizedRequest, .errorOrClose, "a method longer than 64 octets")]
+     [(Req.sizeLimits, .errorOrClose, "a method longer than 64 octets")]
    else []) ++
   (if req.fields.any (fun f => f.name.length > limitFieldName || fieldLine f > limitFieldLine) ||
       req.fields.length > limitFieldCount || total > limitFieldSection then
@@ -1248,46 +1245,6 @@ def targetParts : Target → Option (List Bytes × Presence × Bytes × Option B
     some (if emptyPath then [p, []] else [p], .required, q, some a)
   | _ => none
 
-/-- Whether a decimal Content-Length member has a leading zero (e.g. `00`, `05`, `0200`). -/
-def hasLeadingZero (bs : Bytes) : Bool :=
-  bs.length > 1 && bs.head? == some 48
-
-/-- Normalize an authority or `Host` value for scheme-aware comparison
-(RFC 9110 §4.2.3): lowercase, and drop an empty port or the scheme's default
-port (`:80` for `http`, `:443` for `https`). -/
-def normalizeAuthority (isHttps : Bool) (v : Bytes) : Bytes :=
-  let l := v.map lower
-  let defPort := if isHttps then ascii "443" else ascii "80"
-  match l with
-  | 91 :: rest =>
-    let inner := rest.takeWhile (· != 93)
-    match rest.dropWhile (· != 93) with
-    | 93 :: 58 :: port =>
-      if port = [] || port = defPort then 91 :: inner ++ [93] else l
-    | _ => l
-  | _ =>
-    let host := l.takeWhile (· != 58)
-    match l.dropWhile (· != 58) with
-    | 58 :: port => if port = [] || port = defPort then host else l
-    | _ => l
-
-/-- Whether an absolute-form target's authority disagrees with the `Host` header field
-after scheme-based default-port normalization (RFC 9110 §4.2.3). -/
-def hasAbsoluteHostMismatch (target : Bytes) (authority : Option Bytes) (hosts : List Bytes) : Bool :=
-  match authority, hosts with
-  | some auth, [h] =>
-    let https := isHttpsURI target
-    normalizeAuthority https auth ≠ normalizeAuthority https h
-  | _, _ => false
-
-/-- Trailer fields disallowed by the security policy (RFC 9110 §6.5.1). -/
-def forbiddenTrailers : List Bytes :=
-  ["content-length", "transfer-encoding", "host", "authorization", "content-type"].map ascii
-
-/-- Whether a chunked request's trailer section contains a forbidden field. -/
-def hasForbiddenTrailer (trailers : List Field) : Bool :=
-  trailers.any (fun f => forbiddenTrailers.contains (f.name.map lower))
-
 /-- Decide what a server must do with a request head and the octets after it.
 Checks that make a request undeliverable come first; then the body is framed;
 then every latitude the standards give the server is recorded as a choice
@@ -1501,27 +1458,6 @@ def decide (req : Request) (rest : Bytes) : Decision :=
     (if framingRejects.any (·.1.id = Req.teAndCl.id) then
        [⟨Req.secTeAndCl, "both Transfer-Encoding and Content-Length",
          [.reject Req.secTeAndCl .errorOrClose "both Transfer-Encoding and Content-Length" (.close Req.teCloseAfter)], true⟩]
-     else []) ++
-    (if fieldValues fs (ascii "transfer-encoding") = [] ∧
-        ((fieldValues fs (ascii "content-length")).flatMap members).any hasLeadingZero then
-       [⟨Req.secClLeadingZero, "Content-Length has a leading zero",
-         [.reject Req.secClLeadingZero .errorOrClose "Content-Length has a leading zero"
-           (afterRefusal Req.secClLeadingZero)], true⟩]
-     else []) ++
-    (if hasAbsoluteHostMismatch line.target authority hosts then
-       [⟨Req.secAbsoluteHostMismatch, "absolute-form authority disagrees with Host header",
-         [.reject Req.secAbsoluteHostMismatch .errorOrClose "absolute-form authority disagrees with Host header"
-           (afterRefusal Req.secAbsoluteHostMismatch)], true⟩]
-     else []) ++
-    (if hasForbiddenTrailer trailers then
-       [⟨Req.secTrailerForbidden, "a trailer section contains a forbidden field",
-         [.reject Req.secTrailerForbidden .errorOrClose "a trailer section contains a forbidden field"
-           (afterRefusal Req.secTrailerForbidden)], true⟩]
-     else []) ++
-    (if sizeRefusals req ≠ [] ∨ framingRejects.any (·.1.id = Req.sizeLimits.id) then
-       [⟨Req.secOversizedRequest, "a request exceeds the security policy's size limits",
-         [.reject Req.secOversizedRequest .errorOrClose "a request exceeds the security policy's size limits"
-           (afterRefusal Req.secOversizedRequest)], true⟩]
      else []) ++
     (if hasUserinfo line.target then
        [⟨Req.targetUserinfo, "userinfo in the request-target",
