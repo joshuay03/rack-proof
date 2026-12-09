@@ -95,6 +95,7 @@ class ConformanceTest < Minitest::Test
     "upgrade-in-1.0" => "HTTP-UPGRADE-IGNORED-IN-1.0",
     "symbol-cgi-value" => "RACK-ENV-CGI-STRING-VALUES",
     "undotted-key" => "RACK-ENV-OWN-KEYS-DOTTED",
+    "reserved-rack-key" => "RACK-ENV-RACK-PREFIX-RESERVED",
     "bad-logger" => "RACK-ENV-LOGGER",
     "loose-ipv6" => "HTTP-HOST-INVALID",
     "deliver-userinfo" => "HTTP-TARGET-USERINFO",

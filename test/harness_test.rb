@@ -31,7 +31,8 @@ class HarnessTest < Minitest::Test
                  "rack.input.responds" => "each,gets,read", "rack.input.encoding" => "ASCII-8BIT",
                  "rack.input.gets_at_eof" => "nil", "rack.input.read_length_at_eof" => "nil",
                  "rack.input.read_at_eof" => "\"\"", "rack.errors.responds" => "flush,puts,write",
-                 "cgi.strings" => "true", "cgi.keys" => "PATH_INFO,QUERY_STRING,REQUEST_METHOD,SERVER_PROTOCOL" }.freeze
+                 "cgi.strings" => "true", "cgi.keys" => "PATH_INFO,QUERY_STRING,REQUEST_METHOD,SERVER_PROTOCOL",
+                 "rack.keys" => "rack.errors,rack.input,rack.url_scheme" }.freeze
 
   def record(env, body = "", facts: GOOD_FACTS)
     JSON.generate("env" => env.merge("rack.url_scheme" => "http").transform_values { |v| RackProof::Bytes.hex(v) },

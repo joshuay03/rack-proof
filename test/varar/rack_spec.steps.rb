@@ -75,6 +75,15 @@ module RackSpecSteps
       lean: [["definition", "RackProof.Rack.cgiVariables"], ["definition", "RackProof.Rack.environmentFacts"]],
       input: "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n"
     ),
+    Rule.new(
+      id: "RACK-ENV-RACK-PREFIX-RESERVED",
+      spec: "rack/SPEC.md#cgi-variables",
+      sentences: [
+        "The prefix `rack.` is reserved for use with the Rack specification and the classes that ship with Rack."
+      ],
+      lean: [["definition", "RackProof.Rack.rackVariables"], ["definition", "RackProof.Rack.environmentFacts"]],
+      input: "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n"
+    ),
 
     # #### `REQUEST_METHOD`
     Rule.new(

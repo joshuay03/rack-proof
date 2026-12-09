@@ -75,6 +75,7 @@ module RackProof
       "upgrade-in-1.0" => "honors Upgrade in an HTTP/1.0 request",
       "symbol-cgi-value" => "sets a CGI variable to a Symbol",
       "undotted-key" => "adds a REQUEST_URI key of its own",
+      "reserved-rack-key" => "adds a non-spec rack.after_reply key to the environment",
       "bad-logger" => "sets rack.logger to an object without logging methods",
       "loose-ipv6" => "accepts any hexadecimal digits, colons and dots in brackets as a Host",
       "deliver-userinfo" => "delivers an absolute-form target with userinfo",
@@ -1475,6 +1476,7 @@ module RackProof
       env["CONTENT_LENGTH"] = "0" if mutant?("content-length-zero") && fields.none? { |n, _| %w[content-length transfer-encoding].include?(n) }
       env["GATEWAY_INTERFACE"] = :"CGI/1.1" if mutant?("symbol-cgi-value")
       env["REQUEST_URI"] = target if mutant?("undotted-key")
+      env["rack.after_reply"] = [] if mutant?("reserved-rack-key")
       env["rack.logger"] = Object.new if mutant?("bad-logger")
       fields.each do |name, value|
         key = name.upcase.tr("-", "_")

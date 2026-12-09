@@ -971,6 +971,24 @@ as a regular expression that admits only CGI variables. -/
 def cgiKeysRegex : String :=
   "\\A(?:(?:" ++ "|".intercalate cgiVariables ++ "|HTTP_[^,]+)(?:,(?!\\z)|\\z))*\\z"
 
+/-- The `rack.*` environment keys defined by the Rack 3.2 specification, plus
+legacy Rack 2.2 keys kept by servers for backwards compatibility. -/
+def rackVariables : List String :=
+  ["rack.early_hints", "rack.errors", "rack.hijack", "rack.hijack?", "rack.hijack_io",
+   "rack.input", "rack.logger", "rack.multipart.buffer_size", "rack.multipart.tempfile_factory",
+   "rack.multiprocess", "rack.multithread", "rack.protocol", "rack.response_finished",
+   "rack.run_once", "rack.session", "rack.session.options", "rack.tempfiles",
+   "rack.url_scheme", "rack.version"]
+
+private def escapeRegexLiteral (s : String) : String :=
+  String.ofList <| s.toList.flatMap fun c =>
+    if c == '.' || c == '?' then ['\\', c] else [c]
+
+/-- The `rack.*` keys the probe application lists, comma-separated, as a
+regular expression that admits only keys defined by the Rack 3.2 spec. -/
+def rackKeysRegex : String :=
+  "\\A(?:(?:" ++ "|".intercalate (rackVariables.map escapeRegexLiteral) ++ ")(?:,(?!\\z)|\\z))*\\z"
+
 /-- Conditional request fields the origin server must evaluate (RFC 9110
 §13.1). Under Rack the application evaluates them, so it must see them. -/
 def preconditionFields : List Bytes := ["if-match", "if-none-match", "if-unmodified-since", "if-range"].map ascii
@@ -1057,6 +1075,7 @@ def environmentFacts (s : Shape) : List EnvExpect :=
    fact "rack.logger.responds" "debug,error,fatal,info,warn" Req.envLogger .optional,
    fact "cgi.strings" "true" Req.cgiStringValues,
    ⟨"cgi.keys", [], Req.ownKeysDotted, .required, some cgiKeysRegex⟩,
+   ⟨"rack.keys", [], Req.rackPrefixReserved, .required, some rackKeysRegex⟩,
    -- An HTTP/1.0 server ignores Upgrade (RFC 9110 §7.8).
    if s.protocols = [ascii "HTTP/1.0"] ∧ upgrade.any (· ≠ []) then
      ⟨"rack.protocol", [[[]]], Req.upgradeIgnored10, .optional, none⟩

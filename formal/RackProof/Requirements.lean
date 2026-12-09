@@ -882,6 +882,13 @@ def ownKeysDotted : Requirement :=
       [Quote.mk "Rack SPEC" "CGI Variables" "The keys must contain at least one dot, and should be prefixed uniquely."],
     text := "Every environment key without a period is a CGI variable: one RFC 3875 defines (AUTH_TYPE, CONTENT_LENGTH, CONTENT_TYPE, GATEWAY_INTERFACE, PATH_INFO, PATH_TRANSLATED, QUERY_STRING, REMOTE_ADDR, REMOTE_HOST, REMOTE_IDENT, REMOTE_USER, REQUEST_METHOD, SCRIPT_NAME, SERVER_NAME, SERVER_PORT, SERVER_PROTOCOL, SERVER_SOFTWARE) or an HTTP_ variable. A server's own keys contain a period." }
 
+def rackPrefixReserved : Requirement :=
+  { id := "RACK-ENV-RACK-PREFIX-RESERVED", category := .rack, level := .must,
+    quotes :=
+      [Quote.mk "Rack SPEC" "CGI Variables" "The prefix rack. is reserved for use with the Rack specification and the classes that ship with Rack.",
+       Quote.mk "Rack SPEC" "Rack-Specific Variables" "These variables are prefixed with rack. and are reserved for use by the Rack specification, or by the classes that ship with Rack."],
+    text := "Every environment key starting with rack. is one defined by the Rack 3.2 specification (or legacy Rack 2.2 keys kept for compatibility: rack.version, rack.multithread, rack.multiprocess, rack.run_once, rack.hijack_io, rack.session.options, rack.tempfiles). A server must not add its own keys (such as rack.after_reply) under the reserved rack. prefix." }
+
 def envLogger : Requirement :=
   { id := "RACK-ENV-LOGGER", category := .rack, level := .must,
     quotes :=
@@ -1519,6 +1526,7 @@ def all : List Requirement :=
    upgradeIgnored10,
    cgiStringValues,
    ownKeysDotted,
+   rackPrefixReserved,
    envLogger,
    respSyntax,
    respVersionConformant,
