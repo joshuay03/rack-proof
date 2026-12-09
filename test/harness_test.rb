@@ -1673,4 +1673,34 @@ class HarnessTest < Minitest::Test
     checker_bad = RackProof::Checker.new(->(id) { oracle.requirements.fetch(id).level == :must }, input: req, respond: respond)
     assert_includes checker_bad.check(verdict, bad_ex, [rec]).first.map(&:requirement), "RACK-RESPONSE-PROTOCOL-UPGRADE"
   end
+
+  def test_head_enumerable_body_accepts_close_or_each_close_and_rejects_violations
+    head_req = crlf("HEAD / HTTP/1.1\nHost: example.com\n\n")
+    get_req = crlf("GET / HTTP/1.1\nHost: example.com\n\n")
+    respond = RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "hello", body_kind: "enumerable")
+    head_env = GOOD_ENV.merge("REQUEST_METHOD" => "HEAD", "PATH_INFO" => "/", "QUERY_STRING" => "", "HTTP_HOST" => "example.com")
+    get_env = GOOD_ENV.merge("PATH_INFO" => "/", "QUERY_STRING" => "", "HTTP_HOST" => "example.com")
+    head_resp = "HTTP/1.1 200 OK\r\ndate: #{Time.now.httpdate}\r\ncontent-type: text/plain\r\ncontent-length: 5\r\n\r\n"
+    get_resp = "#{head_resp}hello"
+
+    # HEAD accepts both close alone and each,close.
+    assert_empty check(head_req, head_resp, [record(head_env, facts: GOOD_FACTS.merge("body.calls" => "close"))], respond: respond)
+    assert_empty check(head_req, head_resp, [record(head_env, facts: GOOD_FACTS.merge("body.calls" => "each,close"))], respond: respond)
+
+    # HEAD still flags missing close, repeated each, each after close, and wire content.
+    assert_includes check(head_req, head_resp, [record(head_env, facts: GOOD_FACTS.merge("body.calls" => "each"))], respond: respond).map(&:requirement),
+                    "RACK-BODY-CLOSED"
+    assert_includes check(head_req, head_resp, [record(head_env, facts: GOOD_FACTS.merge("body.calls" => "each,each,close"))], respond: respond).map(&:requirement),
+                    "RACK-BODY-EACH-ONCE"
+    assert_includes check(head_req, head_resp, [record(head_env, facts: GOOD_FACTS.merge("body.calls" => "close,each"))], respond: respond).map(&:requirement),
+                    "RACK-BODY-EACH-ONCE"
+    assert_includes check(head_req, head_resp, [record(head_env, facts: GOOD_FACTS.merge("body.calls" => "each,close,each"))], respond: respond).map(&:requirement),
+                    "RACK-BODY-EACH-ONCE"
+    assert_includes check(head_req, get_resp, [record(head_env, facts: GOOD_FACTS.merge("body.calls" => "close"))], respond: respond).map(&:requirement),
+                    "HTTP-HEAD-NO-CONTENT"
+
+    # GET still requires each before close.
+    assert_includes check(get_req, get_resp, [record(get_env, facts: GOOD_FACTS.merge("body.calls" => "close"))], respond: respond).map(&:requirement),
+                    "RACK-BODY-EACH-ONCE"
+  end
 end

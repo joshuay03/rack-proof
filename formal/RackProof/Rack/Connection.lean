@@ -214,16 +214,21 @@ def inputFacts (spec : ResponseSpec) (body : Bytes) (bodyWire : Nat) : List EnvE
 
 /-- What the probe application reports about how the server used its body,
 `rack.response_finished`, and `rack.errors`. -/
-def bodyFacts (spec : ResponseSpec) : List EnvExpect :=
+def bodyFacts (spec : ResponseSpec) (req : Request) : List EnvExpect :=
   let calls (r : Requirement) (regex : String) : EnvExpect := ⟨"body.calls", [], r, .optional, some regex⟩
   let closed : EnvExpect := ⟨"body.calls", [], Req.bodyClosed, .required, some "close"⟩
   let notAfterClose := calls Req.bodyNotConsumedAfterClose "\\A(?!.*close.*(?:each|call))"
+  let tunnel := req.line.method = ascii "CONNECT" ∧ 200 ≤ spec.status ∧ spec.status < 300
+  let noContent := req.line.method = ascii "HEAD" ∨ isNoContentStatus spec.status ∨ tunnel
+  let eachCalls := if noContent then "\\A(?:each,)?close(?:,close)*\\z" else "\\Aeach(?:,close)+\\z"
+  let eachNoCloseCalls := if noContent then "\\A(?:each)?\\z" else "\\Aeach\\z"
+  let streamCalls := if noContent then "\\A(?:call,)?close(?:,close)*\\z" else "\\Acall(?:,close)+\\z"
   (match spec.bodyKind with
-   | .enumerable | .gated | .echoInput => [closed, calls Req.bodyEachOnce "\\Aeach(?:,close)+\\z", notAfterClose]
-   | .enumerableNoClose => [calls Req.bodyEachOnce "\\Aeach\\z"]
-   | .eachAndCall => [closed, calls Req.bodyEachPreferred "\\Aeach(?:,close)+\\z", notAfterClose]
+   | .enumerable | .gated | .echoInput => [closed, calls Req.bodyEachOnce eachCalls, notAfterClose]
+   | .enumerableNoClose => [calls Req.bodyEachOnce eachNoCloseCalls]
+   | .eachAndCall => [closed, calls Req.bodyEachPreferred eachCalls, notAfterClose]
    | .streaming | .gatedStream =>
-     [closed, calls Req.streamingBodyCall "\\Acall(?:,close)+\\z", notAfterClose,
+     [closed, calls Req.streamingBodyCall streamCalls, notAfterClose,
       ⟨"call.args", [[ascii "1"]], Req.streamingBodyCall, .optional, none⟩,
       ⟨"stream.responds", [[ascii "<<,close,close_read,close_write,closed?,flush,read,write"]],
         Req.streamingBodyStream, .optional, none⟩]
@@ -445,7 +450,7 @@ def respond (spec : ResponseSpec) : Outcome → Outcome
       response := resp
       body := if spec.readsBody then a.body else []
       after := after
-      facts := a.facts ++ inputFacts spec a.body a.bodyWire ++ bodyFacts spec ++ gateFacts spec r }
+      facts := a.facts ++ inputFacts spec a.body a.bodyWire ++ bodyFacts spec r ++ gateFacts spec r }
     let fact (key value : String) (req : Requirement) : EnvExpect := ⟨key, [[ascii value]], req, .required, none⟩
     match lengthMismatched spec r n base with
     | some o => o

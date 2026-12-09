@@ -905,4 +905,25 @@ class OracleTest < Minitest::Test
     assert_equal "RACK-PATH-INFO-FORM", verdict.requirement
     assert_equal "client-error", verdict.response
   end
+
+  def test_head_enumerable_body_allows_close_without_each
+    head = crlf("HEAD / HTTP/1.1\nHost: example.com\n\n")
+    get = crlf("GET / HTTP/1.1\nHost: example.com\n\n")
+    respond = RackProof::Response.new(status: 200, headers: [%w[content-type text/plain]], body: "hello", body_kind: "enumerable")
+
+    head_verdict = oracle.judge(head, respond: respond)
+    head_each_fact = head_verdict.facts.find { |f| f.requirement == "RACK-BODY-EACH-ONCE" }
+    assert_equal '\A(?:each,)?close(?:,close)*\z', head_each_fact.regex
+    assert head_verdict.facts.any? { |f| f.requirement == "RACK-BODY-CLOSED" }
+    assert head_verdict.facts.any? { |f| f.requirement == "RACK-BODY-NOT-CONSUMED-AFTER-CLOSE" }
+
+    get_verdict = oracle.judge(get, respond: respond)
+    get_each_fact = get_verdict.facts.find { |f| f.requirement == "RACK-BODY-EACH-ONCE" }
+    assert_equal '\Aeach(?:,close)+\z', get_each_fact.regex
+
+    no_content_respond = RackProof::Response.new(status: 204, headers: [], body: "", body_kind: "enumerable")
+    no_content_verdict = oracle.judge(get, respond: no_content_respond)
+    no_content_each_fact = no_content_verdict.facts.find { |f| f.requirement == "RACK-BODY-EACH-ONCE" }
+    assert_equal '\A(?:each,)?close(?:,close)*\z', no_content_each_fact.regex
+  end
 end

@@ -1236,7 +1236,7 @@ def bodyEachOnce : Requirement :=
   { id := "RACK-BODY-EACH-ONCE", category := .rack, level := .must,
     quotes :=
       [Quote.mk "Rack SPEC" "Enumerable Body" "The Enumerable Body must respond to each, which must only be called once, must not be called after being closed, and must only yield String values."],
-    text := "The server calls each on an Enumerable Body once, and not after close: the body reports each, then close." }
+    text := "The server calls each on an Enumerable Body at most once, and not after close: once then close when sending content, or close alone when the response carries no content (such as HEAD)." }
 
 def bodyEachPreferred : Requirement :=
   { id := "RACK-BODY-EACH-PREFERRED", category := .rack, level := .must,
