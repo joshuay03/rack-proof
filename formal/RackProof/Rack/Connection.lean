@@ -486,7 +486,7 @@ def respond (spec : ResponseSpec) : Outcome → Outcome
       -- application's fallback response.
       .choice Req.fullHijack "the application hijacks the connection"
         [.accept r n { base with
-           facts := base.facts ++ [fact "hijack" "full" Req.fullHijack]
+           facts := base.facts ++ [fact "hijack" "full" Req.fullHijack, fact "hijack.io" "true" Req.fullHijack]
            response := { base.response with content := .verbatim, contentRequirement := Req.fullHijack }
            responseRequirement := Req.fullHijack
            after := .stop Req.fullHijack },
@@ -494,7 +494,9 @@ def respond (spec : ResponseSpec) : Outcome → Outcome
     | .hijackPartial, _ | .hijackPartialNil, _ =>
       .choice Req.partialHijack "the application hijacks the connection after the head"
         [.accept r n { base with
-           facts := base.facts ++ [fact "hijack" "partial" Req.partialHijack]
+           facts := base.facts ++
+             [fact "hijack" "partial" Req.partialHijack,
+              fact "hijack.stream.responds" "<<,close,close_read,close_write,closed?,flush,read,write" Req.partialHijack]
            response := { base.response with contentRequirement := Req.partialHijack }
            responseRequirement := Req.partialHijack
            after := .stop Req.partialHijack },

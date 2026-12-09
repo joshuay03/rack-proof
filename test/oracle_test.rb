@@ -975,4 +975,44 @@ class OracleTest < Minitest::Test
       refute_match regex, bad, "expected #{bad.inspect} to be rejected"
     end
   end
+
+  def test_rack_lint_server_side_expectations
+    verdict = oracle.judge(crlf("GET / HTTP/1.1\nHost: example.com\n\n"))
+
+    # SERVER_NAME is required and validates IPv6 literals strictly.
+    sn = verdict.env.find { |e| e.key == "SERVER_NAME" }
+    assert_equal :required, sn.presence
+    assert sn.permits?("[::1]")
+    refute sn.permits?("[:::::]")
+    refute sn.permits?("[99999::1]")
+
+    # CONTENT_LENGTH must not be empty string on a bodyless request.
+    cl = verdict.env.find { |e| e.key == "CONTENT_LENGTH" }
+    assert_equal :optional, cl.presence
+    refute cl.permits?("")
+    refute cl.permits?("0")
+
+    # Absolute-form root request requires PATH_INFO "/" (not "") when SCRIPT_NAME is empty.
+    abs = oracle.judge(crlf("GET http://example.com HTTP/1.1\nHost: example.com\n\n"))
+    pi = abs.env.find { |e| e.key == "PATH_INFO" }
+    assert pi.permits?("/")
+    refute pi.permits?("")
+
+    # rack.input binmode, read(nil) at EOF, and optional rack.* interfaces.
+    assert_equal ["true"], verdict.facts.find { |f| f.key == "rack.input.binmode" }.values
+    assert_equal ['""'], verdict.facts.find { |f| f.key == "rack.input.read_nil_at_eof" }.values
+    assert_equal ["true"], verdict.facts.find { |f| f.key == "rack.session.valid" }.values
+    assert_equal ["true"], verdict.facts.find { |f| f.key == "rack.multipart.buffer_size.valid" }.values
+    assert_equal ["true"], verdict.facts.find { |f| f.key == "rack.multipart.tempfile_factory.callable" }.values
+
+    # Hijack IO and stream interface expectations.
+    full = oracle.judge(crlf("GET / HTTP/1.1\nHost: example.com\n\n"),
+                        respond: RackProof::Response.new(body: "hi", body_kind: "hijack_full"))
+    assert_equal ["true"], full.alternatives.first.facts.find { |f| f.key == "hijack.io" }.values
+
+    partial = oracle.judge(crlf("GET / HTTP/1.1\nHost: example.com\n\n"),
+                           respond: RackProof::Response.new(body: "hi", body_kind: "hijack_partial"))
+    assert_equal ["<<,close,close_read,close_write,closed?,flush,read,write"],
+                 partial.alternatives.first.facts.find { |f| f.key == "hijack.stream.responds" }.values
+  end
 end

@@ -297,6 +297,39 @@ module RackSpecSteps
       input: "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n"
     ),
 
+    # #### `rack.session`
+    Rule.new(
+      id: "RACK-ENV-SESSION",
+      spec: "rack/SPEC.md#racksession",
+      sentences: [
+        "An optional `Hash`-like interface for storing request session data."
+      ],
+      lean: [["definition", "RackProof.Rack.environmentFacts"]],
+      input: "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n"
+    ),
+
+    # #### `rack.multipart.buffer_size`
+    Rule.new(
+      id: "RACK-ENV-MULTIPART-BUFFER-SIZE",
+      spec: "rack/SPEC.md#rackmultipartbuffer_size",
+      sentences: [
+        "An optional `Integer` hint to the multipart parser as to what chunk size to use for reads and writes."
+      ],
+      lean: [["definition", "RackProof.Rack.environmentFacts"]],
+      input: "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n"
+    ),
+
+    # #### `rack.multipart.tempfile_factory`
+    Rule.new(
+      id: "RACK-ENV-MULTIPART-TEMPFILE-FACTORY",
+      spec: "rack/SPEC.md#rackmultiparttempfile_factory",
+      sentences: [
+        "An optional object for constructing temporary files for multipart form data."
+      ],
+      lean: [["definition", "RackProof.Rack.environmentFacts"]],
+      input: "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n"
+    ),
+
     # #### `rack.hijack`, `rack.early_hints`, `rack.response_finished`
     Rule.new(
       id: "RACK-CALLABLES",

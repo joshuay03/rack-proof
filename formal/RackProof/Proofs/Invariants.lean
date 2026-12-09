@@ -1613,7 +1613,7 @@ theorem expectations_env_absent_disjoint (s : Shape)
       rcases he with ((rfl | rfl | rfl) | he) | rfl
       · exact (envKey_ne_rack_meta lname).1 (hlname.symm.trans heq)
       · exact (envKey_ne_rack_meta lname).1 (hlname.symm.trans heq)
-      · simp [Presence.isRequired] at hreq
+      · exact (envKey_ne_rack_meta lname).2.1 (hlname.symm.trans heq)
       · cases hho : s.hostOverride with
         | none => rw [hho] at he; simp at he
         | some a =>

@@ -1430,7 +1430,7 @@
       ]
     },
     "docs/rack/README.md": {
-      "sourceHash": "fnv1a:7c032de3",
+      "sourceHash": "fnv1a:0246ea56",
       "examples": []
     },
     "docs/rack/SPEC.md": {
@@ -1525,8 +1525,20 @@
           "line": 91
         },
         {
+          "name": "An optional `Hash`-like interface for storing request session data. The store must implement:",
+          "line": 95
+        },
+        {
           "name": "An optional `Logger`-like interface for logging messages. The logger must implement:",
           "line": 104
+        },
+        {
+          "name": "An optional `Integer` hint to the multipart parser as to what chunk size to use for reads and writes",
+          "line": 113
+        },
+        {
+          "name": "An optional object for constructing temporary files for multipart form data. The factory must implement:",
+          "line": 117
         },
         {
           "name": "If present, an object responding to `call` that is used to perform a full hijack. See the section below on hijacking for more information",
