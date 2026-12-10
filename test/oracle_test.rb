@@ -182,6 +182,56 @@ class OracleTest < Minitest::Test
                  "ProbeApp body_kinds missing from authored scenarios: #{(expected_kinds - observed).inspect}"
   end
 
+  # A :choice verdict containing an :unsupported alternative acts as a silent
+  # escape hatch (issue #57). Forbid :unsupported inside :choice across every
+  # authored and generated scenario.
+  def test_choice_verdicts_never_contain_unsupported
+    offenders = []
+    (AUTHORED + GENERATED).each do |scenario|
+      verdict = oracle.judge(scenario.input, respond: scenario.respond)
+      verdict.each_on_connection do |node|
+        next unless node.choice?
+
+        unsupported = node.leaves.select(&:unsupported?)
+        next if unsupported.empty?
+
+        offenders << "#{scenario.id} (#{node.requirement}): #{unsupported.map(&:reason).join(", ")}"
+      end
+    end
+
+    assert_empty offenders, "choice verdicts must not contain unsupported alternatives"
+  end
+
+  # Connection-lifecycle requirements govern whether a connection closes or
+  # stays persistent; each must be exercised by at least one multi-request
+  # authored scenario so a follow-up request observes the outcome (issue #57).
+  def test_connection_lifecycle_requirements_have_multi_request_scenarios
+    lifecycle_ids = %w[
+      HTTP-CONNECTION-CLOSE
+      HTTP-1.0-CLOSE
+      HTTP-TRANSFER-ENCODING-IN-1.0
+      HTTP-TRANSFER-ENCODING-CLOSE
+      HTTP-FRAMING-ERROR-CLOSE
+      HTTP-READ-BODY-OR-CLOSE
+      HTTP-CLOSE-AFTER-CLOSE-SENT
+      HTTP-CONNECT-REJECT-CLOSE
+      HTTP-PERSISTENT-CONNECTIONS
+      HTTP-VERSION-MINOR
+    ]
+    known = oracle.requirements.keys
+    assert_empty lifecycle_ids - known, "unknown lifecycle requirement IDs"
+
+    multi_request = AUTHORED.select do |s|
+      s.input.scan(%r{^[A-Z]+ \S+ HTTP/\d\.\d}m).size >= 2
+    end
+    cited = multi_request.flat_map do |s|
+      JSON.generate(oracle.judge(s.input, respond: s.respond).raw).scan(/"([A-Z][A-Z0-9.-]+)"/).flatten & known
+    end.uniq
+
+    assert_empty lifecycle_ids - cited,
+                 "connection-lifecycle requirements missing a multi-request scenario"
+  end
+
   def test_alternatives_are_listed_where_the_standards_permit_them
     verdict = oracle.judge(crlf("GET / HTTP/1.1\nHost: a\nX-Folded: one\n  two\n\n"))
 

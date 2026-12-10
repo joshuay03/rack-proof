@@ -816,8 +816,7 @@ def frame (req : Request) (rest : Bytes) : Frame :=
               | _ => .stop Req.teUnknown
           if others.all knownCodings.contains then
             .refuse (.choice Req.teUnknown detail
-              (advising Req.teUnknown .errorOrClose [501] Req.teUnknown detail after ++
-                [.unsupported "content coded with gzip, deflate or compress, which the oracle does not decode"]))
+              (advising Req.teUnknown .errorOrClose [501] Req.teUnknown detail after))
           else
             .refuse (.choice Req.inputBody detail
               (advising Req.inputBody .errorOrClose [501] Req.teUnknown detail after))
