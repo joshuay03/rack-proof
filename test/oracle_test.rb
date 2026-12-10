@@ -460,7 +460,7 @@ class OracleTest < Minitest::Test
     gzip_no_body = oracle.judge(crlf("POST / HTTP/1.1\nHost: a\nTransfer-Encoding: gzip, chunked\n\n"))
     assert_predicate gzip_no_body, :choice?
     assert_includes gzip_no_body.leaves.select(&:reject?).map(&:statuses), [501]
-    assert gzip_no_body.leaves.any?(&:unsupported?)
+    assert gzip_no_body.leaves.all?(&:reject?)
   end
 
   def test_connect_authority_form_supports_ipv6_and_validates_port_range
