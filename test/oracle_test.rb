@@ -2,6 +2,7 @@
 
 require "time"
 require_relative "test_helper"
+require "rack_proof/probe_app"
 
 class OracleTest < Minitest::Test
   include RackProofTest
@@ -116,6 +117,69 @@ class OracleTest < Minitest::Test
     mandatory = oracle.requirements.values.select { |r| r.level == :must }.map(&:id)
 
     assert_empty mandatory - cited
+  end
+
+  # Rack-type-domain completeness check (issues #62, #63): every legal Rack SPEC
+  # header value shape (String, 0-element Array, 1-element Array, multi-element
+  # Array) must be representable in ProbeApp and exercised across every Rack
+  # surface that accepts Rack response headers (response[1] and rack.early_hints).
+  def test_rack_header_value_types_complete_across_surfaces
+    expected_shapes = %i[string array_empty array_single array_multi].sort
+
+    # Verify ProbeApp.build_headers faithfully represents all four shapes.
+    encoded = RackProof::Response.encode_headers_for_app(
+      RackProof::Response.normalize_headers([
+        ["x-str", "a"],
+        ["x-empty", []],
+        ["x-one", ["b"]],
+        ["x-many", %w[c d]]
+      ])
+    )
+    built = RackProof::ProbeApp.build_headers(encoded)
+    assert_equal "a", built["x-str"]
+    assert_equal [], built["x-empty"]
+    assert_equal ["b"], built["x-one"]
+    assert_equal %w[c d], built["x-many"]
+
+    classify = lambda do |fields|
+      built_hash = RackProof::ProbeApp.build_headers(RackProof::Response.encode_headers_for_app(fields))
+      built_hash.each_value.map do |v|
+        case v
+        when String then :string
+        when Array
+          case v.size
+          when 0 then :array_empty
+          when 1 then :array_single
+          else :array_multi
+          end
+        end
+      end
+    end
+
+    responses = AUTHORED.flat_map { |s| Array(s.respond) }.compact
+    surfaces = {
+      "response.headers" => responses.flat_map { |r| classify.call(r.headers) }.uniq.sort,
+      "rack.early_hints" => responses.flat_map { |r| Array(r.early_hints).flat_map { |hs| classify.call(hs) } }.uniq.sort
+    }
+
+    surfaces.each do |surface, observed|
+      assert_empty expected_shapes - observed,
+                   "#{surface} is missing Rack header value shapes: #{(expected_shapes - observed).inspect}"
+    end
+  end
+
+  # Every Rack body_kind supported by ProbeApp must be exercised by at least
+  # one authored scenario (issue #63).
+  def test_rack_body_kinds_exercised_in_authored_scenarios
+    expected_kinds = %w[
+      array enumerable enumerable_no_close echo_input each_and_call streaming
+      to_path hijack_full hijack_partial hijack_partial_nil protocol_echo
+      websocket_echo each_raises call_raises endless gated gated_stream
+    ].sort
+    observed = AUTHORED.flat_map { |s| Array(s.respond) }.compact.map(&:body_kind).uniq.sort
+
+    assert_empty expected_kinds - observed,
+                 "ProbeApp body_kinds missing from authored scenarios: #{(expected_kinds - observed).inspect}"
   end
 
   def test_alternatives_are_listed_where_the_standards_permit_them

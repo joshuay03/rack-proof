@@ -908,6 +908,7 @@ module RackProof
       # the connection is closed, so that the client sees the response is
       # incomplete and misframes nothing that follows.
       declared = headers.find { |name, _| name.casecmp?("content-length") }&.last
+      declared = declared.first if declared.is_a?(Array) && declared.size == 1
       cut_short = false
       if !no_content && declared.is_a?(String) && declared.match?(/\A\d+\z/)
         if content.bytesize > declared.to_i
