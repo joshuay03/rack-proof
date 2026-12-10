@@ -342,6 +342,21 @@ module RackProof
       end
     end
 
+    # Decode hex-encoded [name, value] pairs from a directive into a Rack
+    # headers Hash, shared across response headers and rack.early_hints.
+    # +value+ may be a hex String (producing a String, or an Array if the name
+    # repeats) or an Array of hex Strings (explicitly producing a Rack Array
+    # header value, including 0- and 1-element Arrays).
+    def self.build_headers(fields)
+      headers = {}
+      fields.each do |name, value|
+        name = [name].pack("H*")
+        decoded = value.is_a?(Array) ? value.map { |v| [v].pack("H*") } : [value].pack("H*")
+        headers[name] = headers.key?(name) ? Array(headers[name]) + Array(decoded) : decoded
+      end
+      headers
+    end
+
     # The octets a hijacking application writes itself: a whole response.
     def self.hijack_octets(status, headers, content)
       lines = headers.map { |name, value| "#{name}: #{value}\r\n" }.join
@@ -449,24 +464,13 @@ module RackProof
       # the response (Rack SPEC, rack.early_hints).
       if (hints = directive["early_hints"]) && env["rack.early_hints"].respond_to?(:call)
         hints.each do |fields|
-          hint_headers = {}
-          fields.each do |name, value|
-            name = [name].pack("H*")
-            value = [value].pack("H*")
-            hint_headers[name] = hint_headers.key?(name) ? Array(hint_headers[name]) + [value] : value
-          end
-          env["rack.early_hints"].call(hint_headers)
+          env["rack.early_hints"].call(ProbeApp.build_headers(fields))
         end
         # The hints have been handed to the server: wait for the client to
         # have them before producing the response.
         late.call("early_hints.gate" => Gate.new(directive["gate"], ".hints").wait) if directive["gate_hints"] && !hints.empty?
       end
-      headers = {}
-      directive.fetch("headers").each do |name, value|
-        name = [name].pack("H*")
-        value = [value].pack("H*")
-        headers[name] = headers.key?(name) ? Array(headers[name]) + [value] : value
-      end
+      headers = ProbeApp.build_headers(directive.fetch("headers"))
       content = directive["body"] ? [directive["body"]].pack("H*") : record
       status = directive.fetch("status")
       if hijack && kind == "hijack_full"

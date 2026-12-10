@@ -33,14 +33,38 @@ module RackProof
                          :early_response) do
     # +early_hints+, when given, is a list of field lists the application
     # passes to rack.early_hints, one call each, before it responds.
+    # Normalize [name, value] pairs while preserving Rack's header-value type
+    # union: String or Array of Strings (including 0- and 1-element Arrays).
+    def self.normalize_headers(fields)
+      fields.map do |n, v|
+        val = v.is_a?(Array) ? v.map { |item| item.to_s.b } : v.to_s.b
+        [n.to_s.downcase.b, val]
+      end
+    end
+
+    # Flatten normalized Rack headers to HTTP wire [name, value] pairs for the
+    # Lean oracle: an Array value expands to one wire pair per element (0 for []).
+    def self.wire_headers(fields)
+      fields.flat_map do |n, v|
+        v.is_a?(Array) ? v.map { |item| [n, item] } : [[n, v]]
+      end
+    end
+
+    # Encode normalized Rack headers for ProbeApp, preserving String vs Array.
+    def self.encode_headers_for_app(fields)
+      fields.map do |n, v|
+        [Bytes.hex(n), v.is_a?(Array) ? v.map { |item| Bytes.hex(item) } : Bytes.hex(v)]
+      end
+    end
+
     def initialize(status: 200, headers: [], body: nil, reads_body: true, body_kind: "array",
                    response_finished: false, protocol: nil, early_hints: nil,
                    input_mode: "read", raise_error: false, write_errors: false, gate_hints: false, delay_ms: 0,
                    early_response: false)
-      super(status: Integer(status), headers: headers.map { |n, v| [n.to_s.downcase.b, v.to_s.b] },
+      super(status: Integer(status), headers: Response.normalize_headers(headers),
             body: body&.b, reads_body: reads_body, body_kind: body_kind, response_finished: response_finished,
             protocol: protocol&.b,
-            early_hints: early_hints&.map { |fields| fields.map { |n, v| [n.to_s.downcase.b, v.to_s.b] } },
+            early_hints: early_hints&.map { |fields| Response.normalize_headers(fields) },
             input_mode: input_mode.to_s, raise_error: raise_error, write_errors: write_errors,
             gate_hints: gate_hints, delay_ms: Integer(delay_ms), early_response: early_response)
     end
@@ -56,14 +80,15 @@ module RackProof
     # features that any HTTP server (not just Rack) can carry out.
     def http_compatible?
       body_kind == "array" && input_mode == "read" && !response_finished && !raise_error &&
-        !write_errors && !gate_hints && !early_response && early_hints.nil? && protocol.nil?
+        !write_errors && !gate_hints && !early_response && early_hints.nil? && protocol.nil? &&
+        headers.none? { |_, v| v.is_a?(Array) }
     end
 
     def to_h_for_app
-      { "status" => status, "headers" => headers.map { |n, v| [Bytes.hex(n), Bytes.hex(v)] },
+      { "status" => status, "headers" => Response.encode_headers_for_app(headers),
         "body" => body && Bytes.hex(body), "reads_body" => reads_body, "body_kind" => body_kind,
         "response_finished" => response_finished, "protocol" => protocol && Bytes.hex(protocol),
-        "early_hints" => early_hints&.map { |fields| fields.map { |n, v| [Bytes.hex(n), Bytes.hex(v)] } },
+        "early_hints" => early_hints&.map { |fields| Response.encode_headers_for_app(fields) },
         "input_mode" => input_mode, "raise_error" => raise_error, "write_errors" => write_errors,
         "gate_hints" => gate_hints, "delay_ms" => delay_ms, "early_response" => early_response }
     end

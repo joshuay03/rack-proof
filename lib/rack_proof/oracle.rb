@@ -289,10 +289,10 @@ module RackProof
                        "response_finished" => respond.response_finished, "raise_error" => respond.raise_error,
                        "write_errors" => respond.write_errors, "input_mode" => respond.input_mode,
                        "gate_hints" => respond.gate_hints, "early_response" => respond.early_response,
-                       "headers" => respond.headers.map { |n, v| [Bytes.hex(n), Bytes.hex(v)] } }
+                       "headers" => Response.wire_headers(respond.headers).map { |n, v| [Bytes.hex(n), Bytes.hex(v)] } }
                      .merge(respond.protocol ? { "protocol" => Bytes.hex(respond.protocol) } : {})
                      .merge(respond.body ? { "body" => Bytes.hex(respond.body) } : {})
-                     .merge(respond.early_hints ? { "early_hints" => respond.early_hints.map { |hs| hs.map { |n, v| [Bytes.hex(n), Bytes.hex(v)] } } } : {}) }
+                     .merge(respond.early_hints ? { "early_hints" => respond.early_hints.map { |hs| Response.wire_headers(hs).map { |n, v| [Bytes.hex(n), Bytes.hex(v)] } } } : {}) }
     end
 
     # How the octets a server wrote for one request break the rules for a
