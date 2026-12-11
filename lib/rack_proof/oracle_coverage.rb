@@ -692,6 +692,12 @@ module RackProof
         if arg == "--sysroot"
           i += 2
           next
+        elsif arg == "-L" && raw[i + 1]&.match?(%r{/lib/(?:glibc|libc)\z})
+          i += 2
+          next
+        elsif arg.match?(%r{\A-L.*/lib/(?:glibc|libc)\z})
+          i += 1
+          next
         elsif %w[-fuse-ld=lld -Wl,-dead_strip -Wl,--gc-sections].include?(arg)
           i += 1
           next
