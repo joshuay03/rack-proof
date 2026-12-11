@@ -88,7 +88,7 @@ module RackProof
       records = drain_observations
       checker = Checker.new(method(:mandatory?), input: scenario.input, respond: scenario.respond,
                             judge_response: @oracle.method(:check_response),
-                            mode: @mode, category_of: method(:category_of))
+                            mode: @mode, category_of: method(:category_of), oracle: @oracle)
       findings, unsupported = checker.check(verdict, exchange, records)
       if unsupported
         return Result.new(scenario: scenario, verdict: verdict, status: :unsupported, failures: [], recommendations: [])
@@ -197,7 +197,7 @@ module RackProof
       inputs.each_index do |i|
         checker = Checker.new(method(:mandatory?), input: inputs[i], respond: scenario.respond,
                               judge_response: @oracle.method(:check_response),
-                              mode: @mode, category_of: method(:category_of))
+                              mode: @mode, category_of: method(:category_of), oracle: @oracle)
         found, unknown = checker.check(verdicts[i], exchanges[i], shares[i])
         unsupported ||= unknown
         findings.concat(found.map { |f| f.with(message: "connection #{i + 1} of #{inputs.length}: #{f.message}") })

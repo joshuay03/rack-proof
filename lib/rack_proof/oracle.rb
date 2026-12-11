@@ -270,6 +270,32 @@ module RackProof
       end
     end
 
+    # Evaluate a recorded connection transcript against the oracle's verdict
+    # tree in Lean (`RackProof.Rack.checkConnection`). Returns
+    # [findings, unsupported?].
+    def check(input:, exchange:, records:, respond: nil, mode: :rack, judge_written: true)
+      payload = {
+        "op" => "check",
+        "input" => Bytes.hex(input),
+        "mode" => mode.to_s,
+        "judge_written" => judge_written,
+        "raw" => Bytes.hex(exchange.raw),
+        "closed" => !!exchange.closed,
+        "reset" => !!exchange.reset,
+        "half_closed" => !!exchange.half_closed,
+        "from" => exchange.from.to_i,
+        "until" => exchange.to.to_i,
+        "waits" => (exchange.waits || []).map { |sent, val| [sent.to_i, val.is_a?(String) ? Bytes.hex(val) : !!val] },
+        "records" => records.map { |raw_line| encode_record(raw_line) }
+      }.merge(respond_args(respond))
+      reply = call(payload)
+      findings = reply.fetch("findings").map do |f|
+        Finding.new(requirement: f.fetch("requirement"), message: f.fetch("message"),
+                    expected: f.fetch("expected"), observed: f.fetch("observed"))
+      end
+      [findings, !!reply.fetch("unsupported")]
+    end
+
     def close
       @stdin.close unless @stdin.closed?
       @wait.value
@@ -279,6 +305,16 @@ module RackProof
 
     def verdict(reply)
       Verdict.from(reply)
+    end
+
+    def encode_record(raw_line)
+      parsed = JSON.parse(raw_line)
+      rec = { "raw" => Bytes.hex(raw_line) }
+      rec["env"] = parsed["env"] if parsed.key?("env")
+      rec["facts"] = parsed["facts"] if parsed.key?("facts")
+      rec["body"] = parsed["body"] if parsed.key?("body")
+      rec["http"] = parsed["http"] if parsed.key?("http")
+      rec
     end
 
     def respond_args(respond)

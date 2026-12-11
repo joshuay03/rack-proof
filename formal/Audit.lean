@@ -115,7 +115,13 @@ def headlineTheorems : List Name := [
   ``RackProof.Rack.expectations_trailers_not_merged,
   ``RackProof.Rack.expectations_env_values_trailer_independent,
   ``RackProof.Rack.judge_trailers_not_merged,
-  ``RackProof.Rack.judgeConnection_crossRequest]
+  ``RackProof.Rack.judgeConnection_crossRequest,
+  ``RackProof.Rack.parseResponseAt_bounds,
+  ``RackProof.Rack.parseResponseAt_complete_progress,
+  ``RackProof.Rack.matchPattern_single_iff,
+  ``RackProof.Rack.choosePath_mem,
+  ``RackProof.Rack.choosePath_sound_pass,
+  ``RackProof.Rack.checkConnection_http_no_rack]
 
 elab "#audit_axioms" : command => do
   let env ← getEnv

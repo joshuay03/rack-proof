@@ -8,12 +8,10 @@ class ArchitectureTest < Minitest::Test
   ROOT = RackProof::ROOT
 
   # "Lean decides, Ruby asks": normative requirement identifiers come from the
-  # Lean oracle, not hardcoded in Ruby harness/adapter code (except the single
-  # fallback in Checker#leftovers when an unrequested invocation has no prior
-  # requirement).
+  # Lean oracle, never hardcoded in Ruby harness/adapter code.
   def test_ruby_library_does_not_hardcode_requirement_ids
     req_pattern = /\b(?:HTTP|RACK|SEC)-[A-Z0-9.-]+\b/
-    allowed = { "lib/rack_proof/checker.rb" => ["RACK-APP-INVOKED-ONCE"] }
+    allowed = {}
 
     Dir.glob(File.join(ROOT, "lib/**/*.rb")).sort.each do |path|
       rel = path.delete_prefix("#{ROOT}/")
