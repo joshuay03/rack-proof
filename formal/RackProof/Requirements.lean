@@ -959,6 +959,12 @@ def dateAccurate : Requirement :=
        Quote.mk "RFC 1945" "10.6" "In theory, the date should represent the moment just before the entity is generated."],
     text := "A Date field the server generates is within five seconds of the time the harness exchanged the request and response." }
 
+def resp205NoContent : Requirement :=
+  { id := "HTTP-RESPONSE-205-NO-CONTENT", category := .http, level := .must,
+    quotes :=
+      [Quote.mk "RFC 9110" "15.3.6" "Since the 205 status code implies that no additional content will be provided, a server MUST NOT generate content in a 205 response."],
+    text := "A 205 (Reset Content) response carries no content: its message body is zero-length (delimited by Content-Length: 0, an empty chunked body, or closing the connection)." }
+
 def respFieldNotRepeated : Requirement :=
   { id := "HTTP-RESPONSE-FIELD-NOT-REPEATED", category := .http, level := .must,
     quotes :=
@@ -1554,6 +1560,7 @@ def all : List Requirement :=
    dateOrigin,
    dateFormat,
    dateAccurate,
+   resp205NoContent,
    respFieldNotRepeated,
    respNoClWithTe,
    respChunkedOnce,

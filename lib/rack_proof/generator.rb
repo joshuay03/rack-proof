@@ -178,6 +178,37 @@ module RackProof
       early_hints
     ].freeze
 
+    # Framing-sensitive statuses and header combinations for the adversarial
+    # application-response matrix (issue #58). Every generated scenario pairs
+    # the adversarial response with a keep-alive follow-up request so framing
+    # desyncs and missing connection closes are observed.
+    ADVERSARIAL_RESPONSE_STATUSES = [101, 200, 204, 205, 304].freeze
+    ADVERSARIAL_RESPONSE_FRAMING = %i[
+      cl_valid
+      cl_mismatch_short
+      cl_mismatch_long
+      cl_malformed
+      cl_array_single
+      te_chunked
+      te_gzip
+      te_empty
+      te_then_cl
+      cl_then_te
+    ].freeze
+
+    # Deterministic Cartesian product of framing-sensitive statuses and
+    # adversarial framing headers, each paired with a keep-alive follow-up.
+    def self.adversarial_response_matrix
+      generator = new(seed: 0)
+      ADVERSARIAL_RESPONSE_STATUSES.flat_map do |status|
+        ADVERSARIAL_RESPONSE_FRAMING.map do |framing|
+          id = "generated/adversarial-response/#{status}/#{framing}"
+          generator.build_adversarial_response_scenario(id, status: status, framing: framing, offer_upgrade: true,
+                                                        splits: [])
+        end
+      end
+    end
+
     attr_reader :random
 
     def initialize(seed:, mutation_rate: 0.45)
@@ -197,9 +228,11 @@ module RackProof
       roll = @random.rand
       if roll < 0.22
         multi_request_scenario(id)
-      elsif roll < 0.40
+      elsif roll < 0.37
         response_variation_scenario(id)
-      elsif roll < 0.46
+      elsif roll < 0.47
+        adversarial_response_framing_scenario(id)
+      elsif roll < 0.53
         half_close_scenario(id)
       else
         single_request_scenario(id)
@@ -284,7 +317,64 @@ module RackProof
       "#{[request[:method], request[:target], request[:version]].join(" ")}\r\n#{lines.map { |l| "#{l}\r\n" }.join}\r\n".b + request[:body]
     end
 
+    # Build one adversarial app-response framing scenario crossing +status+
+    # and +framing+ headers, paired with a keep-alive follow-up GET.
+    def build_adversarial_response_scenario(id, status:, framing:, offer_upgrade: true, splits: nil)
+      first_method = status == 204 ? "DELETE" : "GET"
+      first_fields = [["Host", "example.com"]]
+      first_fields << ["If-None-Match", "\"v1\""] if status == 304
+      if status == 101 && offer_upgrade
+        first_fields << %w[Connection upgrade]
+        first_fields << %w[Upgrade custom]
+      end
+      first_req = render({ method: first_method, target: "/first", version: "HTTP/1.1", fields: first_fields, body: "".b })
+      followup_req = render({ method: "GET", target: "/after", version: "HTTP/1.1",
+                              fields: [["Host", "example.com"]], body: "".b })
+
+      framing_headers = adversarial_framing_headers(framing)
+      base_headers = case status
+                     when 200 then [["content-type", "text/plain"]]
+                     when 304 then [["etag", "\"v1\""]]
+                     when 101 then offer_upgrade ? [%w[connection upgrade], %w[upgrade custom]] : []
+                     else []
+                     end
+      first_resp = Response.new(status: status, headers: base_headers + framing_headers, body: "hello")
+      followup_resp = Response.new(status: 200, headers: [["content-type", "text/plain"]], body: "after")
+      description = "generated adversarial app-response framing: status=#{status} framing=#{framing}"
+      if splits
+        input = (first_req + followup_req).b
+        Scenario.new(id: id, input: input, splits: splits, respond: [first_resp, followup_resp],
+                     description: description)
+      else
+        pipelined_scenario(id, [first_req, followup_req], respond: [first_resp, followup_resp],
+                           description: description)
+      end
+    end
+
     private
+
+    def adversarial_response_framing_scenario(id)
+      status = ADVERSARIAL_RESPONSE_STATUSES.sample(random: @random)
+      framing = ADVERSARIAL_RESPONSE_FRAMING.sample(random: @random)
+      offer_upgrade = status == 101 ? (@random.rand < 0.7) : false
+      build_adversarial_response_scenario(id, status: status, framing: framing, offer_upgrade: offer_upgrade)
+    end
+
+    def adversarial_framing_headers(framing)
+      case framing
+      when :cl_valid then [%w[content-length 5]]
+      when :cl_mismatch_short then [%w[content-length 2]]
+      when :cl_mismatch_long then [%w[content-length 10]]
+      when :cl_malformed then [%w[content-length 2abc]]
+      when :cl_array_single then [["content-length", ["5"]]]
+      when :te_chunked then [%w[transfer-encoding chunked]]
+      when :te_gzip then [%w[transfer-encoding gzip]]
+      when :te_empty then [["transfer-encoding", ""]]
+      when :te_then_cl then [%w[transfer-encoding chunked], %w[content-length 5]]
+      when :cl_then_te then [%w[content-length 5], %w[transfer-encoding chunked]]
+      else raise ArgumentError, "unknown framing variant: #{framing.inspect}"
+      end
+    end
 
     def single_request_scenario(id)
       request = build

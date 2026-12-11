@@ -197,6 +197,19 @@
       "sha256": "b6f1ceaddae3750c1556b8dbb0a65108c49ab9c2d138bac3f0225e1cd5021a1e"
     },
     {
+      "path": "docs/http/rfc9110/section-15.3.6.md",
+      "title": "RFC 9110 §15.3.6 — 205 Reset Content",
+      "category": "http",
+      "source": {
+        "type": "rfc",
+        "rfc": 9110,
+        "section": "15.3.6",
+        "url": "https://www.rfc-editor.org/rfc/rfc9110.txt",
+        "upstream_sha256": "21c1cdce6ab0e5509b04d84a28000836c7a087cf786efe6f04877ebfff47232a"
+      },
+      "sha256": "7598e0a7c8ecbfce3586b76d6b39002acc547753ae8aef1fb728e4c9de057a67"
+    },
+    {
       "path": "docs/http/rfc9110/section-15.3.7.1.md",
       "title": "RFC 9110 §15.3.7.1 — Single Part",
       "category": "http",

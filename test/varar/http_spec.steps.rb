@@ -644,6 +644,18 @@ module HttpSpecSteps
       input: "POST / HTTP/1.0\r\nExpect: 100-continue\r\nContent-Length: 2\r\n\r\nok"
     ),
 
+    # RFC 9110 §15.3.6 — docs/http/rfc9110/section-15.3.6.md
+    Rule.new(
+      id: "HTTP-RESPONSE-205-NO-CONTENT",
+      spec: "http/rfc9110/section-15.3.6.md",
+      sentences: [
+        "Since the 205 status code implies that no additional content will be provided, a server MUST NOT generate content in a 205 response."
+      ],
+      lean: [["definition", "RackProof.Rack.responseFor"], ["definition", "RackProof.Rack.judgeWritten"]],
+      input: "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n",
+      respond: "The application answers with status 205 and no content."
+    ),
+
     # RFC 9110 §15.3.7 — docs/http/rfc9110/section-15.3.7.md
     Rule.new(
       id: "HTTP-RESPONSE-206-FIELDS",

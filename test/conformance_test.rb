@@ -34,6 +34,14 @@ class ConformanceTest < Minitest::Test
     end
   end
 
+  def test_unmutated_toy_server_conforms_adversarial_response_matrix
+    matrix = RackProof::Generator.adversarial_response_matrix
+    results = run_against("toy", matrix)
+
+    assert_empty results.select(&:fail?), describe_failures(results)
+    assert_equal matrix.length, results.count(&:pass?)
+  end
+
   # Which requirement each deliberate defect must be caught under.
   EXPECTED = {
     "ws-before-colon" => "HTTP-FIELD-WS-BEFORE-COLON",
@@ -215,7 +223,11 @@ class ConformanceTest < Minitest::Test
     "app-connection-close-keep-open" => "HTTP-CLOSE-AFTER-CLOSE-SENT",
     "buffers-request-body" => "SEC-REQUEST-STREAMING-NOT-BUFFERED",
     "upgrade-drops-headers" => "RACK-RESPONSE-PROTOCOL-UPGRADE",
-    "upgrade-write-only" => "RACK-RESPONSE-PROTOCOL-UPGRADE"
+    "upgrade-write-only" => "RACK-RESPONSE-PROTOCOL-UPGRADE",
+    "app-205-content" => "HTTP-RESPONSE-205-NO-CONTENT",
+    "app-101-body" => "HTTP-NO-CONTENT-STATUS",
+    "app-malformed-content-length" => "HTTP-RESPONSE-SYNTAX",
+    "app-te-with-cl" => "HTTP-RESPONSE-NO-CONTENT-LENGTH-WITH-TE"
   }.freeze
 
   def test_every_mutation_has_an_expected_requirement

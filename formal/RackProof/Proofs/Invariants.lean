@@ -2626,7 +2626,21 @@ theorem writable_allAfter (P : After → Prop) (spec : ResponseSpec) (r : Reques
         rcases ho with rfl | rfl
         · simpa only [Outcome.AllAfter, refusedResponse] using h
         · simpa only [Outcome.AllAfter] using h
-      · simpa only [Outcome.AllAfter] using h
+      · split
+        · simp only [Outcome.AllAfter]
+          intro o ho
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+          rcases ho with rfl | rfl
+          · simpa only [Outcome.AllAfter, refusedResponse] using h
+          · simpa only [Outcome.AllAfter] using h
+        · split
+          · simp only [Outcome.AllAfter]
+            intro o ho
+            simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+            rcases ho with rfl | rfl
+            · simpa only [Outcome.AllAfter, refusedResponse] using h
+            · simpa only [Outcome.AllAfter] using h
+          · simpa only [Outcome.AllAfter] using h
 
 /-- **CONNECT never continues on the connection:** For any `CONNECT` request
 (including a `2xx CONNECT` tunnel), `respond` replaces `after` with `.stop`
@@ -2677,7 +2691,14 @@ theorem respond_connect_no_continuation (spec : ResponseSpec) (r : Request) (n :
         · simp only [Outcome.AllAfter]; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
         · simp only [Outcome.AllAfter]; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
       · apply writable_allAfter; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
-    · apply writable_allAfter; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
+    · split
+      · split
+        · simp only [Outcome.AllAfter]; intro o ho; simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+          rcases ho with rfl | rfl
+          · simp only [Outcome.AllAfter, refusedResponse]; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
+          · simp only [Outcome.AllAfter]; intro k; simp
+        · simp only [Outcome.AllAfter, refusedResponse]; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
+      · apply writable_allAfter; intro k; by_cases h2 : 200 ≤ spec.status ∧ spec.status < 300 <;> simp [hconn, h2]
   exact ⟨hall, nextOffsets_eq_nil_of_terminal hall⟩
 
 /-- **2xx CONNECT tunnel:** A `2xx` response to a `CONNECT` request always ends
@@ -2724,7 +2745,14 @@ theorem respond_connect_2xx_tunnel (spec : ResponseSpec) (r : Request) (n : Nat)
       · simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
       · simp only [Outcome.AllAfter]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
     · apply writable_allAfter; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
-  · apply writable_allAfter; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
+  · split
+    · split
+      · simp only [Outcome.AllAfter]; intro o ho; simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+        rcases ho with rfl | rfl
+        · simp only [Outcome.AllAfter, refusedResponse]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
+        · simp only [Outcome.AllAfter]; exact ⟨_, rfl⟩
+      · simp only [Outcome.AllAfter, refusedResponse]; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
+    · apply writable_allAfter; exact ⟨Req.connectResponse, by simp [hconn, h2xx.1, h2xx.2]⟩
 
 /-- Every continuation edge `(k, child)` in a connection tree satisfies `P k`
 (strict forward progress and slice bounds). -/
@@ -2855,7 +2883,17 @@ private theorem writable_headersDisjointForbidden (spec : ResponseSpec) (r : Req
         rintro _ (rfl | rfl)
         · simpa only [Outcome.AllAccepts] using href _
         · simpa only [Outcome.AllAccepts] using h
-      · simpa only [Outcome.AllAccepts] using h
+      · split
+        · simp only [Outcome.AllAccepts, List.mem_cons, List.not_mem_nil, or_false]
+          rintro _ (rfl | rfl)
+          · simpa only [Outcome.AllAccepts] using href _
+          · simpa only [Outcome.AllAccepts] using h
+        · split
+          · simp only [Outcome.AllAccepts, List.mem_cons, List.not_mem_nil, or_false]
+            rintro _ (rfl | rfl)
+            · simpa only [Outcome.AllAccepts] using href _
+            · simpa only [Outcome.AllAccepts] using h
+          · simpa only [Outcome.AllAccepts] using h
 
 private theorem respond_headersDisjointForbidden (spec : ResponseSpec) :
     ∀ (o : Outcome), (respond spec o).AllAccepts (fun _ _ a => a.response.HeadersDisjointForbidden)
@@ -2985,7 +3023,14 @@ private theorem respond_headersDisjointForbidden (spec : ResponseSpec) :
           · simpa only [Outcome.AllAccepts] using hresp
           · simpa only [Outcome.AllAccepts] using hresp
         · exact writable_headersDisjointForbidden spec r n _ hresp
-      · exact writable_headersDisjointForbidden spec r n _ hresp
+      · split
+        · split
+          · simp only [Outcome.AllAccepts, List.mem_cons, List.not_mem_nil, or_false]
+            rintro _ (rfl | rfl)
+            · simp only [Outcome.AllAccepts, refusedResponse]; intro h hh; cases hh
+            · simpa only [Outcome.AllAccepts, ResponseExpect.HeadersDisjointForbidden] using hresp
+          · simp only [Outcome.AllAccepts, refusedResponse]; intro h hh; cases hh
+        · exact writable_headersDisjointForbidden spec r n _ hresp
 termination_by o => o
 
 private theorem preserves_headersDisjointForbidden {f : Accept → Accept}

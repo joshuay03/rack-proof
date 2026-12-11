@@ -104,6 +104,14 @@ def invalidField (f : Bytes × Bytes) : Bool :=
 def ResponseSpec.invalidFields (spec : ResponseSpec) : List (Bytes × Bytes) :=
   spec.headers.filter invalidField
 
+/-- A `content-length` field whose value is not a decimal number. -/
+def invalidContentLength (f : Bytes × Bytes) : Bool :=
+  f.1 = ascii "content-length" && (decimal? f.2).isNone
+
+/-- The `content-length` fields of the application's response whose values are not decimal numbers. -/
+def ResponseSpec.invalidContentLengths (spec : ResponseSpec) : List (Bytes × Bytes) :=
+  spec.headers.filter invalidContentLength
+
 /-- The application's status is not a three-digit status code of at least 100. -/
 def ResponseSpec.invalidStatus (spec : ResponseSpec) : Bool :=
   spec.status < 100 || spec.status > 999
@@ -155,18 +163,21 @@ def responseFor (spec : ResponseSpec) (req : Request) (after : After) : Response
     (if spec.status < 200 || spec.status == 204 then
        [(ascii "content-length", Req.noContentStatus), (ascii "transfer-encoding", Req.noContentStatus)]
      else [])
-  -- A field that cannot be written or is forbidden on this response is not
-  -- expected: a server leaves it out or replaces its offending octets.
+  -- A field that cannot be written, is forbidden on this response, is a
+  -- malformed Content-Length, or is a Content-Length on 205 is not expected:
+  -- a server leaves it out or replaces it.
   let kept := spec.headers.filter fun f =>
-    ¬ removable spec f.1 ∧ ¬ invalidField f ∧ ¬ forbidden.any (·.1 = f.1)
+    ¬ removable spec f.1 ∧ ¬ invalidField f ∧ ¬ invalidContentLength f ∧
+      ¬ (spec.status == 205 && f.1 == ascii "content-length") ∧ ¬ forbidden.any (·.1 = f.1)
   let joinable := ((kept.map (·.1)).eraseDups).filter fun n =>
     n ≠ ascii "set-cookie" ∧ (kept.filter (·.1 = n)).length > 1
   let hints := spec.earlyHints.map fun hs => hs.filter fun (n, _) => ¬ (ascii "rack.").isPrefixOf n
   { status := spec.status
-    content := if tunnel then .tunnel else if isHead || isNoContentStatus spec.status then .none else .application
+    content := if tunnel then .tunnel else if isHead || isNoContentStatus spec.status || spec.status == 205 then .none else .application
     contentRequirement :=
       if isHead then Req.headNoContent
       else if isNoContentStatus spec.status then Req.noContentStatus
+      else if spec.status == 205 then Req.resp205NoContent
       else Req.responseDelivered
     headers := kept
     joinableHeaders := joinable
@@ -328,7 +339,7 @@ def lengthMismatched (spec : ResponseSpec) (r : Request) (n : Nat) (base : Accep
   match spec.lengthMismatch with
   | some (declared, actual) =>
     if r.line.method = ascii "CONNECT" ∨ r.line.method = ascii "HEAD" ∨ spec.raiseError ∨
-        isNoContentStatus spec.status ∨ spec.protocol.isSome ∨
+        isNoContentStatus spec.status ∨ spec.status = 205 ∨ spec.protocol.isSome ∨
         spec.bodyKind = .hijackFull ∨ spec.bodyKind = .hijackPartial ∨ spec.bodyKind = .hijackPartialNil then none
     else
       let rule := Req.secResponseLengthMismatch
@@ -412,6 +423,13 @@ def writable (spec : ResponseSpec) (r : Request) (n : Nat) (a : Accept) : Outcom
   else if spec.invalidFields ≠ [] then
     .choice Req.secResponseFieldInjection "the application returns a field that cannot be written as a field line"
       [.accept r n (refusedResponse Req.secResponseFieldInjection a), .accept r n a]
+  else if spec.invalidContentLengths ≠ [] then
+    .choice Req.respSyntax "the application returns a Content-Length that is not a decimal number"
+      [.accept r n (refusedResponse Req.respSyntax a), .accept r n a]
+  else if spec.status = 205 ∧ (spec.bodyLength.any (· > 0) ∨
+      spec.headers.any (fun (nm, v) => nm = ascii "content-length" ∧ v ≠ ascii "0")) then
+    .choice Req.resp205NoContent "the application returns content or a non-zero Content-Length for a 205 (Reset Content) response"
+      [.accept r n (refusedResponse Req.resp205NoContent a), .accept r n a]
   else .accept r n a
 
 /-- Fill in the response every delivery must produce. An application that does
@@ -525,7 +543,15 @@ def respond (spec : ResponseSpec) : Outcome → Outcome
              (.accept r n { base with facts := base.facts ++ [fact "protocol" "offered" Req.protocolUpgrade] }),
            .accept r n { base with facts := base.facts ++ [fact "protocol" "not-offered" Req.protocolUpgrade] }]
       else writable spec r n base
-    | _, _ => writable spec r n base
+    | _, _ =>
+      if ¬ spec.raiseError ∧ spec.status = 101 then
+        if r.line.minor = 49 ∧ offered ≠ [] then
+          .choice Req.noContentStatus "the application returns 101 (Switching Protocols) without hijacking or rack.protocol"
+            [.accept r n (refusedResponse Req.noContentStatus base),
+             .accept r n { base with after := .stop Req.noContentStatus }]
+        else
+          .accept r n (refusedResponse Req.upgradeOnlyOffered base)
+      else writable spec r n base
   | .choice r d alts => .choice r d (alts.attach.map fun ⟨o, _⟩ => respond spec o)
   | .discouraged r d o => .discouraged r d (respond spec o)
   | o => o

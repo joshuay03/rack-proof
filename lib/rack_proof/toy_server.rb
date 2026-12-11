@@ -196,6 +196,10 @@ module RackProof
       "buffers-request-body" => "buffers the entire request body before invoking the application",
       "upgrade-drops-headers" => "drops application handshake headers on 101 Switching Protocols",
       "upgrade-write-only" => "passes a write-only stream to a rack.protocol Streaming Body",
+      "app-205-content" => "sends an application's body and Content-Length on a 205 response",
+      "app-101-body" => "sends an application's body on a 101 response without hijacking",
+      "app-malformed-content-length" => "sends an application's malformed Content-Length header as given",
+      "app-te-with-cl" => "keeps an application's Transfer-Encoding header alongside Content-Length",
     }.freeze
 
     # The stream a Streaming Body writes to.
@@ -819,7 +823,7 @@ module RackProof
       return false unless response_body.respond_to?(:each) || response_body.respond_to?(:call)
       return false if %w[HEAD CONNECT].include?(env["REQUEST_METHOD"])
       return false if env["SERVER_PROTOCOL"] == "HTTP/1.0" && persist
-      return false if status == 204 || status == 304 || status < 200
+      return false if status == 204 || status == 205 || status == 304 || status < 200
 
       headers.keys.none? { |name| name.casecmp?("content-length") }
     end
@@ -888,10 +892,36 @@ module RackProof
       head_request = env["REQUEST_METHOD"] == "HEAD"
       no_content = head_request || status == 204 || status == 304 || status < 200
       http10 = env["SERVER_PROTOCOL"] == "HTTP/1.0"
+      if status == 101
+        offered = env["HTTP_UPGRADE"].to_s.split(",").map(&:strip).reject(&:empty?)
+        if http10 || offered.empty?
+          raise ArgumentError, "101 without HTTP/1.1 Upgrade offer" unless mutant?("app-101-body")
+        end
+        headers = headers.reject { |name, _| %w[content-length transfer-encoding connection upgrade].include?(name.downcase) }
+        headers = headers.reject { |name, _| name.downcase.start_with?("rack.") }
+        headers = headers.reject { |name, value| unwritable_field?(name, value) }
+        lines = headers.flat_map { |name, value| Array(value).map { |v| "#{name}: #{v}\r\n" } }.join
+        upgrade_lines = offered.empty? ? "" : "connection: upgrade\r\nupgrade: #{offered.first}\r\n"
+        payload = mutant?("app-101-body") ? content : ""
+        client.write("HTTP/1.1 101 Switching Protocols\r\n#{lines}#{upgrade_lines}\r\n#{payload}")
+        return :cut_short
+      end
+      if status == 205 && !mutant?("app-205-content")
+        content = "".b
+        headers = headers.reject { |name, _| name.casecmp?("content-length") }
+      end
       connect_ok = env["REQUEST_METHOD"] == "CONNECT" && status.between?(200, 299) && !mutant?("connect-length")
       headers = headers.reject { |name, _| %w[content-length transfer-encoding].include?(name.downcase) } if connect_ok
       if (status == 204 || status < 200) && !mutant?("app-204-content-length")
         headers = headers.reject { |name, _| %w[content-length transfer-encoding].include?(name.downcase) }
+      end
+      unless mutant?("app-malformed-content-length")
+        headers = headers.reject do |name, value|
+          next false unless name.casecmp?("content-length")
+
+          val = value.is_a?(Array) && value.size == 1 ? value.first : value
+          !(val.is_a?(String) && val.match?(/\A\d+\z/))
+        end
       end
       headers, persist = normalize_app_hop_headers(headers, persist)
       # Headers starting rack. are for the server, not the client.
@@ -992,7 +1022,8 @@ module RackProof
       if app_conn.include?("close") && !mutant?("app-connection-close-keep-open")
         persist = false
       end
-      drop = ["transfer-encoding"]
+      keep_te = mutant?("app-te-with-cl") && headers.keys.any? { |k| k.casecmp?("content-length") }
+      drop = keep_te ? [] : ["transfer-encoding"]
       unless mutant?("app-connection-close-keep-open")
         drop << "connection"
         drop.concat(app_conn)

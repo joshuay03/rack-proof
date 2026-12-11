@@ -668,7 +668,7 @@ theorem responseFor_headers_disjoint_forbidden (spec : ResponseSpec) (req : Requ
   dsimp only at hh hf
   simp only [List.mem_filter, decide_eq_true_eq] at hh
   intro heq
-  exact hh.2.2.2 (List.any_eq_true.mpr ⟨f, hf, by simp [heq]⟩)
+  exact hh.2.2.2.2.2 (List.any_eq_true.mpr ⟨f, hf, by simp [heq]⟩)
 
 /-! ## `imfFixdate` and `strictMediaType` -/
 
@@ -860,6 +860,7 @@ private theorem judgeWritten_registered (ctx : ResponseContext) (interim : List 
     · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
     · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
     · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+    · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
     · intro v hv; simp only [List.mem_filterMap] at hv
       rcases hv with ⟨_, _, hv⟩; split at hv <;> cases hv; simp [violation, responseRules]
   -- 12: partialAndRange
@@ -999,7 +1000,7 @@ theorem responseRules_subset_all {r : Requirement} (hr : r ∈ responseRules) :
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl | rfl | rfl <;>
+    rfl | rfl | rfl | rfl | rfl | rfl <;>
     (unfold Req.all; repeat (first | exact List.mem_cons_self | apply List.mem_cons_of_mem))
 
 /-! ## Realizability (`canonical200` and `canonical204`) -/
