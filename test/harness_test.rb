@@ -1765,4 +1765,13 @@ class HarnessTest < Minitest::Test
     assert_includes check(REQUEST, partial_wire, [thin_partial], respond: partial_resp).map(&:requirement),
                     "RACK-PARTIAL-HIJACK"
   end
+
+  def test_ipv6_and_ipvfuture_server_name_accepted
+    %w[[::1] [::ffff:192.0.2.1] [v1.fe80::a+en1]].each do |host|
+      req = "GET /p?q HTTP/1.1\r\nHost: #{host}\r\n\r\n"
+      env = GOOD_ENV.merge("HTTP_HOST" => host, "SERVER_NAME" => host)
+      rec = record(env, facts: GOOD_FACTS.merge("cgi.keys" => "HTTP_HOST,PATH_INFO,QUERY_STRING,REQUEST_METHOD,SERVER_NAME,SERVER_PROTOCOL"))
+      assert_empty check(req, response(200, rec), [rec]), "expected #{host} to satisfy SERVER_NAME"
+    end
+  end
 end

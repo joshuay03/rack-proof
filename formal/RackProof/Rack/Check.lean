@@ -385,7 +385,12 @@ where
 
 /-- `IP-literal / IPv4address / reg-name` (RFC 3986 §3.2.2) without `:port`. -/
 def isUriHost (v : Bytes) : Bool :=
-  isIPLiteral v || isRegName v
+  match v with
+  | 91 :: rest =>
+    match rest.dropWhile (· != 93) with
+    | [93] => isIPLiteral (rest.takeWhile (· != 93))
+    | _ => false
+  | _ => isRegName v
 
 private def unescapeRegexLiteral : List Char → List Char
   | '\\' :: c :: rest => c :: unescapeRegexLiteral rest
