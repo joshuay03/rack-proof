@@ -416,11 +416,7 @@ private theorem frame_refuse_noAccept (req : Request) (rest : Bytes) (r : NonAcc
           · split at hf
             · injection hf with h; subst h
               simp only [NonAccept.toOutcome, Outcome.NoAccept, Outcome.AllAccepts]
-              intro o ho
-              simp only [List.mem_append, List.mem_singleton] at ho
-              rcases ho with ho | rfl
-              · exact advising_noAccept _ _ _ _ _ _ o ho
-              · simp
+              exact advising_noAccept _ _ _ _ _ _
             · injection hf with h; subst h
               simp only [NonAccept.toOutcome, Outcome.NoAccept, Outcome.AllAccepts]
               exact advising_noAccept _ _ _ _ _ _
@@ -1944,11 +1940,7 @@ private theorem frame_refuse_allAfter_le {req : Request} {rest : Bytes} {r : Non
             split at hf
             · injection hf with h; subst h
               simp only [NonAccept.toOutcome, Outcome.AllAfter]
-              intro o ho
-              simp only [List.mem_append, List.mem_singleton] at ho
-              rcases ho with ho | rfl
-              · exact advising_allAfter _ _ _ _ _ haf o ho
-              · simp
+              exact advising_allAfter _ _ _ _ _ haf
             · injection hf with h; subst h
               simp only [NonAccept.toOutcome, Outcome.AllAfter]
               exact advising_allAfter _ _ _ _ _ haf
