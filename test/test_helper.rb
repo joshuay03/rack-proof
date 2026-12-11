@@ -10,6 +10,7 @@ module RackProofTest
   Minitest.after_run { ORACLE.close }
 
   AUTHORED = RackProof::Scenario.load_dir(File.join(RackProof::ROOT, "scenarios")).freeze
+  GRAMMAR = RackProof::Grammar.scenarios.freeze
   SEED = 20_261_202
   GENERATED = RackProof::Generator.new(seed: SEED).take(600).freeze
 

@@ -20,7 +20,7 @@ class ConformanceTest < Minitest::Test
     methods.sort.select.with_index { |_, k| k % count == index }
   end
 
-  SCENARIOS = (AUTHORED + GENERATED).freeze
+  SCENARIOS = (AUTHORED + GRAMMAR + GENERATED).freeze
 
   # The unmodified toy server passes every scenario. The scenarios are run in
   # slices, each against a server of its own, so that they run side by side.
