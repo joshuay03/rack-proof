@@ -1,0 +1,103 @@
+#!/bin/sh
+# Build the SanitizerCoverage-instrumented Lean oracle binary
+# (`formal/.lake/build/bin/rackproof-oracle-cov`) used for coverage-guided
+# fuzzing against formal/RackProof/HTTP/ and formal/RackProof/Rack/.
+#
+# Only the executable Lean specification modules are compiled with
+# `-fsanitize-coverage=trace-pc-guard`, so branch feedback measures the
+# specification itself rather than proofs or JSON I/O plumbing.
+set -eu
+
+FORMAL_DIR="$(cd "$(dirname "$0")/../formal" && pwd)"
+cd "$FORMAL_DIR"
+
+# Ensure the base Lean build (including generated C under .lake/build/ir/) is up to date.
+lake build
+
+BUILD_DIR=".lake/build/fuzz"
+IR_DIR=".lake/build/ir"
+BIN_OUT=".lake/build/bin/rackproof-oracle-cov"
+mkdir -p "$BUILD_DIR" ".lake/build/bin"
+
+# Discover all executable Lean specification modules under RackProof/HTTP/,
+# RackProof/Rack/, and RackProof/Bytes so newly added spec modules are
+# instrumented automatically.
+INSTRUMENTED_MODS="RackProof/Bytes"
+for src in "$IR_DIR"/RackProof/HTTP/*.c "$IR_DIR"/RackProof/Rack/*.c; do
+  if [ -f "$src" ]; then
+    mod="${src#"$IR_DIR/"}"
+    mod="${mod%.c}"
+    INSTRUMENTED_MODS="$INSTRUMENTED_MODS $mod"
+  fi
+done
+
+NON_INSTRUMENTED_MODS="
+RackProof/Requirements
+RackProof
+"
+
+# Compile FuzzMain.lean -> FuzzMain.c -> FuzzMain.o
+FUZZ_C="$BUILD_DIR/FuzzMain.c"
+FUZZ_O="$BUILD_DIR/FuzzMain.o"
+if [ ! -f "$FUZZ_C" ] || [ "FuzzMain.lean" -nt "$FUZZ_C" ] || [ ".lake/build/lib/lean/RackProof.olean" -nt "$FUZZ_C" ]; then
+  lake env lean -c "$FUZZ_C" FuzzMain.lean
+fi
+if [ ! -f "$FUZZ_O" ] || [ "$FUZZ_C" -nt "$FUZZ_O" ]; then
+  lake env leanc -c -O2 "$FUZZ_C" -o "$FUZZ_O"
+fi
+
+# Compile the C SanitizerCoverage runtime (uninstrumented).
+COV_O="$BUILD_DIR/fuzz_cov.o"
+if [ ! -f "$COV_O" ] || [ "fuzz_cov.c" -nt "$COV_O" ]; then
+  lake env leanc -c -O2 fuzz_cov.c -o "$COV_O"
+fi
+
+OBJ_LIST="$FUZZ_O $COV_O"
+
+# Compile specification modules with SanitizerCoverage + default visibility for dladdr().
+for mod in $INSTRUMENTED_MODS; do
+  src="$IR_DIR/$mod.c"
+  out="$BUILD_DIR/$(echo "$mod" | tr '/' '_').cov.o"
+  if [ ! -f "$out" ] || [ "$src" -nt "$out" ]; then
+    lake env leanc -c -O2 -fsanitize-coverage=trace-pc-guard -fvisibility=default "$src" -o "$out"
+  fi
+  OBJ_LIST="$OBJ_LIST $out"
+done
+
+# Reuse the regular compiled objects for Requirements, RackProof, and Proofs (needed for init symbols).
+for mod in $NON_INSTRUMENTED_MODS; do
+  if [ -f "$IR_DIR/$mod.c.o.export" ]; then
+    OBJ_LIST="$OBJ_LIST $IR_DIR/$mod.c.o.export"
+  elif [ -f "$IR_DIR/$mod.c.o" ]; then
+    OBJ_LIST="$OBJ_LIST $IR_DIR/$mod.c.o"
+  fi
+done
+for proof_obj in "$IR_DIR"/RackProof/Proofs/*.c.o.export "$IR_DIR"/RackProof/Proofs/*.c.o; do
+  if [ -f "$proof_obj" ]; then
+    OBJ_LIST="$OBJ_LIST $proof_obj"
+  fi
+done
+
+# Link the instrumented oracle binary (skip if already up to date).
+LINK_EXTRA=""
+case "$(uname -s)" in
+  Linux) LINK_EXTRA="-Wl,--export-dynamic" ;;
+esac
+
+NEEDS_LINK=0
+if [ ! -f "$BIN_OUT" ]; then
+  NEEDS_LINK=1
+else
+  for obj in $OBJ_LIST; do
+    if [ "$obj" -nt "$BIN_OUT" ]; then
+      NEEDS_LINK=1
+      break
+    fi
+  done
+fi
+
+if [ "$NEEDS_LINK" -eq 1 ]; then
+  # shellcheck disable=SC2086
+  lake env leanc -o "$BIN_OUT" $OBJ_LIST $LINK_EXTRA
+fi
+echo "Built $FORMAL_DIR/$BIN_OUT"

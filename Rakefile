@@ -10,6 +10,17 @@ task :oracle do
   sh "cd formal && lake build"
 end
 
+desc "Build the SanitizerCoverage-instrumented Lean oracle for coverage-guided fuzzing"
+task "oracle:cov" => :oracle do
+  sh "script/build-fuzz-oracle"
+end
+
+desc "Run coverage-guided fuzzing against the compiled Lean oracle"
+task fuzz: "oracle:cov" do
+  args = ENV["FUZZ_ARGS"].to_s.split
+  sh "bundle", "exec", "exe/rack-proof", "fuzz", *args
+end
+
 desc "Check that every proof is complete and uses only the standard axioms"
 task proofs: :oracle do
   sh "script/check-proofs"
@@ -21,7 +32,7 @@ Rake::TestTask.new(:test) do |t|
   t.test_files = FileList["test/**/*_test.rb"]
   t.warning = false
 end
-task test: :oracle
+task test: %i[oracle oracle:cov]
 
 # The tests that start no server: the oracle, the harness, the audits and the
 # documentation's structure. The Varar documentation and the conformance
@@ -59,13 +70,13 @@ FAST_HALVES = [%w[test/oracle_test.rb test/harness_test.rb test/varar_speedups_t
                FAST_TESTS - %w[test/oracle_test.rb test/harness_test.rb test/varar_speedups_test.rb]].freeze
 
 desc "The quick local checks (the default): proofs and the tests that start no server"
-task check: :oracle do
+task check: %i[oracle oracle:cov] do
   side_by_side("proofs" => ["script/check-proofs"],
                "fast tests" => ruby_tests(FAST_HALVES[0]), "fast tests 2" => ruby_tests(FAST_HALVES[1]))
 end
 
 desc "Everything CI runs, side by side: proofs, all tests and the documentation"
-task ci: :oracle do
+task ci: %i[oracle oracle:cov] do
   side_by_side(
     "proofs" => ["script/check-proofs"],
     "fast tests" => ruby_tests(FAST_TESTS),
