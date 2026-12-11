@@ -2,7 +2,7 @@
 
 The Lean specification in `formal/` defines which octet strings are wire forms of an HTTP/1 request head (`Encodes`) and an executable parser (`parseHead`). Every theorem below is machine-checked without `sorry` using only Lean's three standard axioms (`formal/Audit.lean` enforces this).
 
-These proofs cover the strict syntactic layer, strict/lenient parser agreement, strict chunked body framing, byte classifiers, URI/host/normalization/decimal sub-parsers, response head, chunked-body, date, and media-type readers, `responseFor` and `judgeWritten`/`judgeResponse` response rules, and whole-oracle safety, anti-smuggling, Rack 3 consistency, trailer handling, input bounds, connection progress, and cross-request invariants across all reachable outcomes (including `choice`, `discouraged`, lenient parsing, and autocorrection paths).
+These proofs cover the strict syntactic layer, strict/lenient parser agreement, strict chunked body framing, byte classifiers, URI/host/normalization/decimal sub-parsers, response head, chunked-body, date, and media-type readers, `responseFor` header filtering and `judgeResponse` head completeness, and whole-oracle safety, anti-smuggling, Rack 3 consistency, trailer handling, input bounds, connection progress, and cross-request invariants across all reachable outcomes (including `choice`, `discouraged`, lenient parsing, and autocorrection paths).
 
 ## Line framing
 
@@ -242,53 +242,17 @@ The Lean theorem "RackProof.Rack.readChunks_complete" is machine-checked.
 
 ### Response expectation invariants (`responseFor`)
 
-- **No-content responses** (RFC 9112 §6.3): `1xx`, `204`, `304`, and `HEAD` responses always have `content = .none` (except `2xx` responses to `CONNECT`):
-
-The Lean theorem "RackProof.Rack.responseFor_noContent" is machine-checked.
-
-- **`2xx CONNECT` responses** (RFC 9112 §6.3): always establish a `.tunnel` and forbid both `Content-Length` and `Transfer-Encoding`:
-
-The Lean theorem "RackProof.Rack.responseFor_connect_tunnel" is machine-checked.
-
-- **`HTTP/1.0` responses** (RFC 9112 §6.1, RFC 9110 §15.2): always forbid `Transfer-Encoding` and set `noInterim = some Req.noInterimTo10`:
-
-The Lean theorem "RackProof.Rack.responseFor_http10" is machine-checked.
-
-- **`1xx` and `204` framing prohibitions** (RFC 9112 §6.3, RFC 9110 §8.6): always forbid both `Content-Length` and `Transfer-Encoding`:
-
-The Lean theorem "RackProof.Rack.responseFor_noContentStatus_forbids_framing" is machine-checked.
-
 - **Header filtering**: removable hop-by-hop headers, `Connection`-nominated headers, `x-cgi-*` headers, and `rack.*` headers are never present in `responseFor.headers`:
 
 The Lean theorem "RackProof.Rack.responseFor_headers_no_removable" is machine-checked.
 
-### Written response parsers and rules (`judgeWritten` and `judgeResponse`)
+### Written response parsers and rules (`judgeResponse`)
 
 - **Date and media-type parsers** (`imfFixdate`, RFC 9110 §5.6.7; `strictMediaType`, RFC 9110 §8.3.1): every accepted `IMF-fixdate` is 29 octets long, ends in `" GMT"`, and has bounded day (`1..31`), hour (`≤ 23`), minute (`≤ 59`), and second (`≤ 60`); every accepted `strictMediaType` starts with non-empty `tchar` `type "/" subtype`:
 
 The Lean theorem "RackProof.Rack.imfFixdate_sound" is machine-checked.
 
 The Lean theorem "RackProof.Rack.strictMediaType_sound" is machine-checked.
-
-- **Core `judgeWritten` violations**: across all contexts, interim responses, written heads, content, and chunked metadata, `judgeWritten` always emits the corresponding mandatory violation for missing `Date` on `200..499`, `Content-Length` with `Transfer-Encoding`, duplicate `chunked` coding, leaked `rack.*` headers, repeated singleton response fields, `1xx` interim framing headers, `101` responses to HTTP/1.0 or lacking `Upgrade`, and server-generated `1xx` interim responses to HTTP/1.0:
-
-The Lean theorem "RackProof.Rack.judgeWritten_missing_date_origin" is machine-checked.
-
-The Lean theorem "RackProof.Rack.judgeWritten_cl_and_te" is machine-checked.
-
-The Lean theorem "RackProof.Rack.judgeWritten_chunked_twice" is machine-checked.
-
-The Lean theorem "RackProof.Rack.judgeWritten_rack_header_hidden" is machine-checked.
-
-The Lean theorem "RackProof.Rack.judgeWritten_repeated_singleton" is machine-checked.
-
-The Lean theorem "RackProof.Rack.judgeWritten_interim_framing" is machine-checked.
-
-The Lean theorem "RackProof.Rack.judgeWritten_101_http10" is machine-checked.
-
-The Lean theorem "RackProof.Rack.judgeWritten_101_missing_upgrade" is machine-checked.
-
-The Lean theorem "RackProof.Rack.judgeWritten_own_interim_to_http10" is machine-checked.
 
 - **Incomplete response heads (`judgeResponse`)**: whenever `readHead bs = none`, `judgeResponse` always reports `Req.respSyntax`:
 

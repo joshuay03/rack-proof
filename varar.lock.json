@@ -1013,7 +1013,7 @@
       ]
     },
     "docs/proofs.md": {
-      "sourceHash": "fnv1a:460763ef",
+      "sourceHash": "fnv1a:c23b0e1d",
       "examples": [
         {
           "name": "The Lean theorem \"RackProof.HTTP.scan_sound\" is machine-checked",
@@ -1268,164 +1268,112 @@
           "line": 241
         },
         {
-          "name": "The Lean theorem \"RackProof.Rack.responseFor_noContent\" is machine-checked",
+          "name": "The Lean theorem \"RackProof.Rack.responseFor_headers_no_removable\" is machine-checked",
           "line": 247
         },
         {
-          "name": "The Lean theorem \"RackProof.Rack.responseFor_connect_tunnel\" is machine-checked",
-          "line": 251
-        },
-        {
-          "name": "The Lean theorem \"RackProof.Rack.responseFor_http10\" is machine-checked",
-          "line": 255
-        },
-        {
-          "name": "The Lean theorem \"RackProof.Rack.responseFor_noContentStatus_forbids_framing\" is machine-checked",
-          "line": 259
-        },
-        {
-          "name": "The Lean theorem \"RackProof.Rack.responseFor_headers_no_removable\" is machine-checked",
-          "line": 263
-        },
-        {
           "name": "The Lean theorem \"RackProof.Rack.imfFixdate_sound\" is machine-checked",
-          "line": 269
+          "line": 253
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.strictMediaType_sound\" is machine-checked",
-          "line": 271
-        },
-        {
-          "name": "The Lean theorem \"RackProof.Rack.judgeWritten_missing_date_origin\" is machine-checked",
-          "line": 275
-        },
-        {
-          "name": "The Lean theorem \"RackProof.Rack.judgeWritten_cl_and_te\" is machine-checked",
-          "line": 277
-        },
-        {
-          "name": "The Lean theorem \"RackProof.Rack.judgeWritten_chunked_twice\" is machine-checked",
-          "line": 279
-        },
-        {
-          "name": "The Lean theorem \"RackProof.Rack.judgeWritten_rack_header_hidden\" is machine-checked",
-          "line": 281
-        },
-        {
-          "name": "The Lean theorem \"RackProof.Rack.judgeWritten_repeated_singleton\" is machine-checked",
-          "line": 283
-        },
-        {
-          "name": "The Lean theorem \"RackProof.Rack.judgeWritten_interim_framing\" is machine-checked",
-          "line": 285
-        },
-        {
-          "name": "The Lean theorem \"RackProof.Rack.judgeWritten_101_http10\" is machine-checked",
-          "line": 287
-        },
-        {
-          "name": "The Lean theorem \"RackProof.Rack.judgeWritten_101_missing_upgrade\" is machine-checked",
-          "line": 289
-        },
-        {
-          "name": "The Lean theorem \"RackProof.Rack.judgeWritten_own_interim_to_http10\" is machine-checked",
-          "line": 291
+          "line": 255
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.judgeResponse_incomplete_head\" is machine-checked",
-          "line": 295
+          "line": 259
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.lenientScan_strict_agree\" is machine-checked",
-          "line": 301
+          "line": 265
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.lenientRequestLine_strict_agree\" is machine-checked",
-          "line": 303
+          "line": 267
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.lenient_strict_agree\" is machine-checked",
-          "line": 305
+          "line": 269
         },
         {
           "name": "The Lean theorem \"RackProof.HTTP.decodeChunked_lenient_agree\" is machine-checked",
-          "line": 307
+          "line": 271
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.interpret_conflicting_cl_no_accept\" is machine-checked",
-          "line": 315
+          "line": 279
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.judge_no_conflicting_cl\" is machine-checked",
-          "line": 317
+          "line": 281
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.interpret_te_and_cl_chunked_and_close\" is machine-checked",
-          "line": 321
+          "line": 285
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.judge_te_and_cl_closes\" is machine-checked",
-          "line": 323
+          "line": 287
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.interpret_http11_missing_host_no_accept\" is machine-checked",
-          "line": 327
+          "line": 291
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.interpret_duplicate_host_no_accept\" is machine-checked",
-          "line": 329
+          "line": 293
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.judge_host_invariants\" is machine-checked",
-          "line": 331
+          "line": 295
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.judge_env_absent_disjoint\" is machine-checked",
-          "line": 337
+          "line": 301
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.judge_rack3_core_keys\" is machine-checked",
-          "line": 341
+          "line": 305
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.judge_accept_bounds\" is machine-checked",
-          "line": 347
+          "line": 311
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.judge_after_bounds\" is machine-checked",
-          "line": 349
+          "line": 313
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.respond_connect_no_continuation\" is machine-checked",
-          "line": 353
+          "line": 317
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.respond_connect_2xx_tunnel\" is machine-checked",
-          "line": 355
+          "line": 319
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.judgeConnection_no_continuation_after_terminal\" is machine-checked",
-          "line": 357
+          "line": 321
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.judgeConnection_strict_progress\" is machine-checked",
-          "line": 359
+          "line": 323
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.expectations_trailers_not_merged\" is machine-checked",
-          "line": 367
+          "line": 331
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.expectations_env_values_trailer_independent\" is machine-checked",
-          "line": 371
+          "line": 335
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.judge_trailers_not_merged\" is machine-checked",
-          "line": 375
+          "line": 339
         },
         {
           "name": "The Lean theorem \"RackProof.Rack.judgeConnection_crossRequest\" is machine-checked",
-          "line": 387
+          "line": 351
         }
       ]
     },
