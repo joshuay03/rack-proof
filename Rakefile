@@ -157,6 +157,12 @@ namespace :audit do
   task :unanimous do
     sh "ruby script/audit-unanimous"
   end
+
+  desc "Measure line and semantic branch coverage of the compiled Lean oracle under AUTHORED + GENERATED scenarios"
+  task oracle_coverage: :oracle do
+    args = ENV["ORACLE_COVERAGE_ARGS"].to_s.split
+    sh "ruby", "script/audit-oracle-coverage", *args
+  end
 end
 
 namespace :site do
