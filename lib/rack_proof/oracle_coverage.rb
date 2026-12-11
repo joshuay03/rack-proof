@@ -698,7 +698,7 @@ module RackProof
         elsif arg.match?(%r{\A-L.*/lib/(?:glibc|libc)\z})
           i += 1
           next
-        elsif %w[-fuse-ld=lld -Wl,-dead_strip -Wl,--gc-sections].include?(arg)
+        elsif %w[-fuse-ld=lld -Wl,-dead_strip -Wl,--gc-sections -l:ld.so].include?(arg)
           i += 1
           next
         end
