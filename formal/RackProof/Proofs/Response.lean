@@ -11,13 +11,12 @@ Machine-checked properties of:
 * `parseStatusLine` — strict soundness, strict completeness, and status code range (`< 1000`).
 * `readHead` — input bounds, stability under trailing bytes, and completeness for strict heads.
 * `readChunks` — stability when well-formed, and completeness for strictly encoded chunked bodies.
-* `responseFor` — content rules (`1xx`/`204`/`304`/`HEAD` → `.none`, `2xx CONNECT` → `.tunnel`),
-  `HTTP/1.0` rules (forbids `transfer-encoding`, sets `noInterim`), `1xx`/`204` framing prohibitions,
-  and removal of hop-by-hop, `x-cgi-*`, and `rack.*` headers.
+* `responseFor` — removal of hop-by-hop, `x-cgi-*`, and `rack.*` headers, and
+  disjointness of expected and forbidden headers.
 * `imfFixdate` & `strictMediaType` — soundness of date and media-type parsers.
-* `judgeWritten` & `judgeResponse` — mandatory violation emission for missing `Date`, `Content-Length`+`Transfer-Encoding`,
-  duplicate `chunked`, `rack.*` header leakage, repeated singleton fields, `1xx` interim framing,
-  `101` on HTTP/1.0 or without `Upgrade`, own `1xx` interim responses to HTTP/1.0, and incomplete response heads.
+* `judgeResponse` — incomplete head reporting, registry completeness
+  (`responseRules` ⊆ `Req.all`), and realizability (`canonical200` and
+  `canonical204` produce zero violations).
 -/
 
 namespace RackProof.Rack
@@ -658,6 +657,19 @@ theorem responseFor_headers_no_invalid (spec : ResponseSpec) (req : Request) (af
   · rfl
   · exact absurd h hmem.2.2.1
 
+/-- **Expected and forbidden response headers are disjoint:** no header in
+`(responseFor spec req after).headers` has a name listed in
+`(responseFor spec req after).forbidden`. -/
+theorem responseFor_headers_disjoint_forbidden (spec : ResponseSpec) (req : Request) (after : After)
+    {h : Bytes × Bytes} (hh : h ∈ (responseFor spec req after).headers)
+    {f : Bytes × Requirement} (hf : f ∈ (responseFor spec req after).forbidden) :
+    h.1 ≠ f.1 := by
+  unfold responseFor at hh hf
+  dsimp only at hh hf
+  simp only [List.mem_filter, decide_eq_true_eq] at hh
+  intro heq
+  exact hh.2.2.2 (List.any_eq_true.mpr ⟨f, hf, by simp [heq]⟩)
+
 /-! ## `imfFixdate` and `strictMediaType` -/
 
 private theorem ascii_gmt : ascii " GMT" = [32, 71, 77, 84] := by
@@ -738,9 +750,926 @@ returns `none` (an incomplete response head), `judgeResponse` reports a
 theorem judgeResponse_incomplete_head (ctx : ResponseContext) (bs : Bytes)
     (h : readHead bs = none) :
     ∃ v ∈ judgeResponse ctx bs, v.requirement = Req.respSyntax := by
-  unfold judgeResponse judgeResponse.go
-  rw [h]
-  exact ⟨violation Req.respSyntax "the response head is incomplete" "a complete head"
-    (showBytes (bs.take 60)), by simp, rfl⟩
+  unfold judgeResponse
+  rw [judgeResponse.go.eq_def]
+  split
+  · exact ⟨violation Req.respSyntax "the response head is incomplete" "a complete head"
+      (showBytes (bs.take 60)), by simp, rfl⟩
+  · rename_i w hw
+    rw [h] at hw
+    cases hw
+
+/-! ## Registry completeness (`responseRules` and `Req.all`) -/
+
+private theorem injectionViolations_registered (ctx : ResponseContext) (message head : Bytes)
+    {v : Violation} (hv : v ∈ injectionViolations ctx message head) :
+    v.requirement ∈ responseRules := by
+  unfold injectionViolations at hv
+  split at hv
+  · cases hv
+  · simp only [List.mem_filterMap, Option.map_eq_some_iff] at hv
+    rcases hv with ⟨_, _, _, _, rfl⟩
+    simp [violation, responseRules]
+
+private theorem forall_mem_append {α : Type} {P : α → Prop} {xs ys : List α}
+    (hx : ∀ x ∈ xs, P x) (hy : ∀ x ∈ ys, P x) : ∀ x ∈ xs ++ ys, P x := by
+  intro x h
+  rcases List.mem_append.mp h with h | h
+  · exact hx x h
+  · exact hy x h
+
+private theorem forall_mem_ite_nil {α : Type} {P : α → Prop} {c : Prop} [Decidable c] {xs : List α}
+    (hx : c → ∀ x ∈ xs, P x) : ∀ x ∈ (if c then xs else []), P x := by
+  intro x h
+  split at h
+  · exact hx ‹_› x h
+  · cases h
+
+private theorem forall_mem_nil_ite {α : Type} {P : α → Prop} {c : Prop} [Decidable c] {xs : List α}
+    (hx : ¬ c → ∀ x ∈ xs, P x) : ∀ x ∈ (if c then [] else xs), P x := by
+  intro x h
+  split at h
+  · cases h
+  · exact hx ‹_› x h
+
+private theorem forall_mem_singleton_viol {r : Requirement} {m e o : String}
+    (hr : r ∈ responseRules) : ∀ v ∈ [violation r m e o], v.requirement ∈ responseRules := by
+  intro v hv
+  simp only [List.mem_singleton] at hv
+  subst hv
+  exact hr
+
+private theorem judgeWritten_registered (ctx : ResponseContext) (interim : List Written)
+    (w : Written) (content : Bytes) (chunked : Option ChunkedContent) (trailing : Bytes) :
+    ∀ v ∈ judgeWritten ctx interim w content chunked trailing, v.requirement ∈ responseRules := by
+  unfold judgeWritten
+  dsimp only
+  have reg : ∀ (r : Requirement) (m e o : String), r ∈ responseRules →
+      ∀ v ∈ [violation r m e o], v.requirement ∈ responseRules := fun _ _ _ _ hr =>
+    forall_mem_singleton_viol hr
+  have regNil : ∀ v ∈ ([] : List Violation), v.requirement ∈ responseRules := fun _ h => by cases h
+  repeat apply forall_mem_append
+  -- 1..7: syntaxV
+  · cases w.line with
+    | none => exact reg _ _ _ _ (by simp [responseRules])
+    | some l =>
+      apply forall_mem_nil_ite; intro _; exact reg _ _ _ _ (by simp [responseRules])
+  · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+  · intro v hv; simp only [List.mem_map] at hv; rcases hv with ⟨_, _, rfl⟩; simp [violation, responseRules]
+  · cases chunked with
+    | none => exact regNil
+    | some c =>
+      apply forall_mem_append
+      · apply forall_mem_nil_ite; intro _; exact reg _ _ _ _ (by simp [responseRules])
+      · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+  · intro v hv; simp only [List.mem_filterMap] at hv
+    rcases hv with ⟨_, _, hv⟩; split at hv <;> cases hv; simp [violation, responseRules]
+  · apply forall_mem_ite_nil; intro _
+    cases (w.get "content-length").head? >>= decimal? with
+    | none => exact regNil
+    | some n =>
+      apply forall_mem_nil_ite; intro _
+      by_cases hlt : content.length + trailing.length < n
+      · simp only [hlt, ↓reduceIte]
+        apply forall_mem_nil_ite; intro _; exact reg _ _ _ _ (by simp [responseRules])
+      · simp only [hlt, ↓reduceIte]
+        apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+  · intro v hv; simp only [List.mem_filterMap] at hv
+    rcases hv with ⟨_, _, hv⟩; split at hv <;> cases hv; simp [violation, responseRules]
+  -- 8: version
+  · cases w.line with
+    | none => exact regNil
+    | some l =>
+      apply forall_mem_nil_ite; intro _; exact reg _ _ _ _ (by simp [responseRules])
+  -- 9: dates
+  · apply forall_mem_append
+    · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+    · intro v hv; simp only [List.mem_flatMap] at hv
+      rcases hv with ⟨f, _, hv⟩
+      split at hv
+      · exact reg _ _ _ _ (by simp [responseRules]) v hv
+      · exact forall_mem_nil_ite (fun _ => reg _ _ _ _ (by simp [responseRules])) v hv
+  -- 10: repeated
+  · intro v hv; simp only [List.mem_filterMap] at hv
+    rcases hv with ⟨_, _, hv⟩; split at hv <;> cases hv; simp [violation, responseRules]
+  -- 11: framing
+  · repeat apply forall_mem_append
+    · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+    · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+    · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+    · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+    · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+    · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+    · intro v hv; simp only [List.mem_filterMap] at hv
+      rcases hv with ⟨_, _, hv⟩; split at hv <;> cases hv; simp [violation, responseRules]
+  -- 12: partialAndRange
+  · apply forall_mem_append
+    · apply forall_mem_ite_nil; intro _
+      split
+      · exact reg _ _ _ _ (by simp [responseRules])
+      · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+    · apply forall_mem_ite_nil; intro _
+      split
+      · exact reg _ _ _ _ (by simp [responseRules])
+      · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+  -- 13: own
+  · apply forall_mem_nil_ite; intro _
+    repeat apply forall_mem_append
+    · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+    · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+    · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+    · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+    · apply forall_mem_ite_nil; intro _
+      repeat apply forall_mem_append
+      · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+      · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+      · cases ctx.request with
+        | none => exact regNil
+        | some r =>
+          intro v hv; simp only [List.mem_flatMap, List.mem_filterMap] at hv
+          rcases hv with ⟨_, _, _, _, hv⟩; split at hv <;> cases hv; simp [violation, responseRules]
+    · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+    · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+    · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+    · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+    · cases ctx.request with
+      | none => exact regNil
+      | some r =>
+        dsimp only
+        split
+        · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+        · exact regNil
+  -- 14: lists
+  · intro v hv; simp only [List.mem_filterMap] at hv
+    rcases hv with ⟨_, _, hv⟩; split at hv <;> cases hv; simp [violation, responseRules]
+  -- 15: commonForm
+  · apply forall_mem_append
+    · intro v hv; simp only [List.mem_filterMap] at hv
+      rcases hv with ⟨_, _, hv⟩; split at hv <;> cases hv; simp [violation, responseRules]
+    · intro v hv; simp only [List.mem_map] at hv; rcases hv with ⟨_, _, rfl⟩; simp [violation, responseRules]
+  -- 16: hop
+  · apply forall_mem_append
+    · intro v hv; simp only [List.mem_filterMap] at hv
+      rcases hv with ⟨_, _, hv⟩; split at hv <;> cases hv; simp [violation, responseRules]
+    · intro v hv; simp only [List.mem_map] at hv; rcases hv with ⟨_, _, rfl⟩; simp [violation, responseRules]
+  -- 17: roles
+  · intro v hv; simp only [List.mem_map] at hv; rcases hv with ⟨_, _, rfl⟩; simp [violation, responseRules]
+  -- 18: upgrade
+  · apply forall_mem_nil_ite; intro _
+    repeat apply forall_mem_append
+    · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+    · split
+      · exact reg _ _ _ _ (by simp [responseRules])
+      · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+    · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+  -- 19: websocket
+  · intro v hv; simp only [List.mem_flatMap, List.mem_filterMap] at hv
+    rcases hv with ⟨_, _, _, _, hv⟩
+    generalize @List.contains Bytes _ _ _ = b at hv
+    cases b
+    · simp only [Bool.false_eq_true, ↓reduceIte, Option.some.injEq] at hv
+      subst hv; simp [violation, responseRules]
+    · simp at hv
+  -- 20: cookies
+  · apply forall_mem_append
+    · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+    · intro v hv; simp only [List.mem_map] at hv; rcases hv with ⟨_, _, rfl⟩; simp [violation, responseRules]
+  -- 21: rack
+  · apply forall_mem_append
+    · intro v hv; simp only [List.mem_map] at hv; rcases hv with ⟨_, _, rfl⟩; simp [violation, responseRules]
+    · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+  -- 22: trailers
+  · cases chunked with
+    | none => exact regNil
+    | some c =>
+      apply forall_mem_append
+      · intro v hv; simp only [List.mem_map] at hv; rcases hv with ⟨_, _, rfl⟩; simp [violation, responseRules]
+      · intro v hv; simp only [List.mem_map] at hv; rcases hv with ⟨_, _, rfl⟩; simp [violation, responseRules]
+  -- 23: notModified
+  · apply forall_mem_nil_ite; intro _
+    intro v hv; simp only [List.mem_map] at hv; rcases hv with ⟨_, _, rfl⟩; simp [violation, responseRules]
+  -- 24: interims
+  · intro v hv; simp only [List.mem_flatMap] at hv
+    rcases hv with ⟨i, _, hv⟩
+    revert v hv
+    repeat apply forall_mem_append
+    · cases i.line with
+      | none => exact reg _ _ _ _ (by simp [responseRules])
+      | some l =>
+        apply forall_mem_nil_ite; intro _; exact reg _ _ _ _ (by simp [responseRules])
+    · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+    · intro v hv; simp only [List.mem_map] at hv; rcases hv with ⟨_, _, rfl⟩; simp [violation, responseRules]
+    · intro v hv; simp only [List.mem_filterMap] at hv
+      rcases hv with ⟨_, _, hv⟩; split at hv <;> cases hv; simp [violation, responseRules]
+  -- 25: interimTo10
+  · apply forall_mem_ite_nil; intro _; exact reg _ _ _ _ (by simp [responseRules])
+
+private theorem judgeResponse_go_registered (ctx : ResponseContext) (interim : List Written) (bs : Bytes)
+    {v : Violation} (hv : v ∈ judgeResponse.go ctx interim bs) :
+    v.requirement ∈ responseRules := by
+  rw [judgeResponse.go.eq_def] at hv
+  split at hv
+  · simp only [List.mem_append, List.mem_singleton] at hv
+    rcases hv with hv | rfl
+    · exact injectionViolations_registered ctx bs bs hv
+    · simp [violation, responseRules]
+  · rename_i w hw
+    split at hv
+    · exact judgeResponse_go_registered ctx (interim ++ [w]) (bs.drop w.headLength) hv
+    · simp only [List.mem_append] at hv
+      rcases hv with hv | hv
+      · exact injectionViolations_registered ctx bs (bs.take w.headLength) hv
+      · exact judgeWritten_registered ctx interim w _ _ _ v hv
+termination_by bs.length
+decreasing_by exact readHead_drop_lt ‹readHead bs = some _›
+
+/-- **Response registry completeness:** every violation `judgeResponse` can emit
+for any context and wire bytes cites a requirement listed in `responseRules`. -/
+theorem judgeResponse_requirements_registered (ctx : ResponseContext) (bs : Bytes)
+    {v : Violation} (hv : v ∈ judgeResponse ctx bs) :
+    v.requirement ∈ responseRules :=
+  judgeResponse_go_registered ctx [] bs hv
+
+/-- **Every response rule is in `Req.all`:** no requirement in `responseRules`
+can be missing from the oracle's exported requirement registry. -/
+theorem responseRules_subset_all {r : Requirement} (hr : r ∈ responseRules) :
+    r ∈ Req.all := by
+  simp only [responseRules, List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl <;>
+    (unfold Req.all; repeat (first | exact List.mem_cons_self | apply List.mem_cons_of_mem))
+
+/-! ## Realizability (`canonical200` and `canonical204`) -/
+
+private theorem ascii_eval (s : String) (cs : List Char) (bs : Bytes)
+    (hs : s = String.ofList cs) (ha : ∀ c ∈ cs, c.toNat < 128)
+    (hb : cs.map (fun c => UInt8.ofNat c.toNat) = bs) : ascii s = bs := by
+  unfold ascii
+  rw [hs, ofList_toUTF8_ascii ha, hb]
+
+private theorem ascii_200_line : ascii "HTTP/1.1 200 OK" =
+    [72, 84, 84, 80, 47, 49, 46, 49, 32, 50, 48, 48, 32, 79, 75] :=
+  ascii_eval _ ['H','T','T','P','/','1','.','1',' ','2','0','0',' ','O','K'] _ (by decide) (by decide) (by decide)
+
+private theorem ascii_204_line : ascii "HTTP/1.1 204 No Content" =
+    [72, 84, 84, 80, 47, 49, 46, 49, 32, 50, 48, 52, 32, 78, 111, 32, 67, 111, 110, 116, 101, 110, 116] :=
+  ascii_eval _ ['H','T','T','P','/','1','.','1',' ','2','0','4',' ','N','o',' ','C','o','n','t','e','n','t'] _
+    (by decide) (by decide) (by decide)
+
+private theorem ascii_http11_resp : ascii "HTTP/1.1" = [72, 84, 84, 80, 47, 49, 46, 49] :=
+  ascii_eval _ ['H','T','T','P','/','1','.','1'] _ (by decide) (by decide) (by decide)
+
+private theorem ascii_Date : ascii "Date" = [68, 97, 116, 101] :=
+  ascii_eval _ ['D','a','t','e'] _ (by decide) (by decide) (by decide)
+
+private theorem ascii_date : ascii "date" = [100, 97, 116, 101] :=
+  ascii_eval _ ['d','a','t','e'] _ (by decide) (by decide) (by decide)
+
+private theorem ascii_CT : ascii "Content-Type" = [67, 111, 110, 116, 101, 110, 116, 45, 84, 121, 112, 101] :=
+  ascii_eval _ ['C','o','n','t','e','n','t','-','T','y','p','e'] _ (by decide) (by decide) (by decide)
+
+private theorem ascii_ct : ascii "content-type" = [99, 111, 110, 116, 101, 110, 116, 45, 116, 121, 112, 101] :=
+  ascii_eval _ ['c','o','n','t','e','n','t','-','t','y','p','e'] _ (by decide) (by decide) (by decide)
+
+private theorem ascii_CL : ascii "Content-Length" = [67, 111, 110, 116, 101, 110, 116, 45, 76, 101, 110, 103, 116, 104] :=
+  ascii_eval _ ['C','o','n','t','e','n','t','-','L','e','n','g','t','h'] _ (by decide) (by decide) (by decide)
+
+private theorem ascii_cl : ascii "content-length" = [99, 111, 110, 116, 101, 110, 116, 45, 108, 101, 110, 103, 116, 104] :=
+  ascii_eval _ ['c','o','n','t','e','n','t','-','l','e','n','g','t','h'] _ (by decide) (by decide) (by decide)
+
+private theorem ascii_app_json : ascii "application/json" =
+    [97, 112, 112, 108, 105, 99, 97, 116, 105, 111, 110, 47, 106, 115, 111, 110] :=
+  ascii_eval _ ['a','p','p','l','i','c','a','t','i','o','n','/','j','s','o','n'] _ (by decide) (by decide) (by decide)
+
+private theorem ascii_te : ascii "transfer-encoding" =
+    [116, 114, 97, 110, 115, 102, 101, 114, 45, 101, 110, 99, 111, 100, 105, 110, 103] :=
+  ascii_eval _ ['t','r','a','n','s','f','e','r','-','e','n','c','o','d','i','n','g'] _ (by decide) (by decide) (by decide)
+
+private theorem ascii_conn : ascii "connection" = [99, 111, 110, 110, 101, 99, 116, 105, 111, 110] :=
+  ascii_eval _ ['c','o','n','n','e','c','t','i','o','n'] _ (by decide) (by decide) (by decide)
+
+private theorem ascii_sc : ascii "set-cookie" = [115, 101, 116, 45, 99, 111, 111, 107, 105, 101] :=
+  ascii_eval _ ['s','e','t','-','c','o','o','k','i','e'] _ (by decide) (by decide) (by decide)
+
+private theorem ascii_ka : ascii "keep-alive" = [107, 101, 101, 112, 45, 97, 108, 105, 118, 101] :=
+  ascii_eval _ ['k','e','e','p','-','a','l','i','v','e'] _ (by decide) (by decide) (by decide)
+
+private theorem ascii_upg : ascii "upgrade" = [117, 112, 103, 114, 97, 100, 101] :=
+  ascii_eval _ ['u','p','g','r','a','d','e'] _ (by decide) (by decide) (by decide)
+
+private theorem ascii_pc : ascii "proxy-connection" =
+    [112, 114, 111, 120, 121, 45, 99, 111, 110, 110, 101, 99, 116, 105, 111, 110] :=
+  ascii_eval _ ['p','r','o','x','y','-','c','o','n','n','e','c','t','i','o','n'] _ (by decide) (by decide) (by decide)
+
+private theorem ascii_wse : ascii "sec-websocket-extensions" =
+    [115, 101, 99, 45, 119, 101, 98, 115, 111, 99, 107, 101, 116, 45, 101, 120, 116, 101, 110, 115, 105, 111, 110, 115] :=
+  ascii_eval _ ['s','e','c','-','w','e','b','s','o','c','k','e','t','-','e','x','t','e','n','s','i','o','n','s'] _
+    (by decide) (by decide) (by decide)
+
+private theorem ascii_wsp : ascii "sec-websocket-protocol" =
+    [115, 101, 99, 45, 119, 101, 98, 115, 111, 99, 107, 101, 116, 45, 112, 114, 111, 116, 111, 99, 111, 108] :=
+  ascii_eval _ ['s','e','c','-','w','e','b','s','o','c','k','e','t','-','p','r','o','t','o','c','o','l'] _
+    (by decide) (by decide) (by decide)
+
+private theorem ascii_rack_pfx : ascii "rack." = [114, 97, 99, 107, 46] :=
+  ascii_eval _ ['r','a','c','k','.'] _ (by decide) (by decide) (by decide)
+
+private theorem ascii_ofList (s : String) (cs : List Char)
+    (hs : s = String.ofList cs) (ha : ∀ c ∈ cs, c.toNat < 128) :
+    ascii s = cs.map (fun c => UInt8.ofNat c.toNat) := by
+  unfold ascii
+  rw [hs, ofList_toUTF8_ascii ha]
+
+private theorem ascii_ne_of_eval {s t : String} {bs cs : Bytes}
+    (hs : ascii s = bs) (ht : ascii t = cs) (hne : bs ≠ cs) : ascii s ≠ ascii t := by
+  rw [hs, ht]; exact hne
+
+/-- Canonical wire encoding of an HTTP/1.1 `200 OK` response carrying `Date`,
+`Content-Type: application/json`, `Content-Length`, and `body`. -/
+def canonical200 (date body : Bytes) : Bytes :=
+  ascii "HTTP/1.1 200 OK" ++ [13, 10] ++
+    ([(ascii "Date", (32 : Byte) :: date),
+      (ascii "Content-Type", (32 : Byte) :: ascii "application/json"),
+      (ascii "Content-Length", (32 : Byte) :: decimalText body.length)].flatMap fun (n, v) =>
+        n ++ [58] ++ v ++ [13, 10]) ++
+    [13, 10] ++ body
+
+/-- Canonical wire encoding of an HTTP/1.1 `204 No Content` response carrying
+`Date` and no framing headers or body. -/
+def canonical204 (date : Bytes) : Bytes :=
+  ascii "HTTP/1.1 204 No Content" ++ [13, 10] ++
+    ([(ascii "Date", (32 : Byte) :: date)].flatMap fun (n, v) =>
+        n ++ [58] ++ v ++ [13, 10]) ++
+    [13, 10]
+
+private theorem isDigit_fieldByte {b : Byte} (h : isDigit b = true) : isFieldByte b = true := by
+  revert h; revert b; decide
+
+private theorem isDigit_not_ows {b : Byte} (h : isDigit b = true) : isOWS b = false := by
+  revert h; revert b; decide
+
+private theorem isDigit_ne_quote {b : Byte} (h : isDigit b = true) : b ≠ 34 := by
+  revert h; revert b; decide
+
+private theorem no_quote_quotedPairsNecessary : ∀ {bs : Bytes}, (∀ b ∈ bs, b ≠ 34) → quotedPairsNecessary bs = true
+  | [], _ => rfl
+  | b :: bs, h => by
+    have hb : b ≠ 34 := h b (by simp)
+    have ih := no_quote_quotedPairsNecessary (bs := bs) (fun x hx => h x (by simp [hx]))
+    unfold quotedPairsNecessary
+    split
+    · rename_i heq; cases heq
+    · rename_i r heq; injection heq with h1 _; exact absurd h1 hb
+    · rename_i _ r heq; injection heq with _ h2; subst h2; exact ih
+
+private theorem trimOWS_of_non_ows_edges {v : Bytes} {a b : Byte}
+    (hhead : v.head? = some a) (ha : isOWS a = false)
+    (hlast : v.getLast? = some b) (hb : isOWS b = false) :
+    trimOWS (32 :: v) = v := by
+  unfold trimOWS
+  cases v with
+  | nil => simp at hhead
+  | cons x xs =>
+    simp only [List.head?_cons, Option.some.injEq] at hhead
+    subst hhead
+    have hsp : isOWS 32 = true := by decide
+    simp only [List.dropWhile_cons, hsp, ↓reduceIte, ha, Bool.false_eq_true]
+    have h1 := trimRight_append_ows (v := x :: xs) (o := []) (by simp) (by
+      intro y hy
+      rw [hlast] at hy
+      injection hy with hy
+      subst hy
+      exact hb)
+    simpa using h1
+
+private theorem ascii_months_bytes : monthNames.map ascii =
+    [[74,97,110],[70,101,98],[77,97,114],[65,112,114],[77,97,121],[74,117,110],
+     [74,117,108],[65,117,103],[83,101,112],[79,99,116],[78,111,118],[68,101,99]] := by
+  simp only [monthNames, List.map_cons, List.map_nil]
+  have h1 : ascii "Jan" = [74,97,110] := ascii_eval _ ['J','a','n'] _ (by decide) (by decide) (by decide)
+  have h2 : ascii "Feb" = [70,101,98] := ascii_eval _ ['F','e','b'] _ (by decide) (by decide) (by decide)
+  have h3 : ascii "Mar" = [77,97,114] := ascii_eval _ ['M','a','r'] _ (by decide) (by decide) (by decide)
+  have h4 : ascii "Apr" = [65,112,114] := ascii_eval _ ['A','p','r'] _ (by decide) (by decide) (by decide)
+  have h5 : ascii "May" = [77,97,121] := ascii_eval _ ['M','a','y'] _ (by decide) (by decide) (by decide)
+  have h6 : ascii "Jun" = [74,117,110] := ascii_eval _ ['J','u','n'] _ (by decide) (by decide) (by decide)
+  have h7 : ascii "Jul" = [74,117,108] := ascii_eval _ ['J','u','l'] _ (by decide) (by decide) (by decide)
+  have h8 : ascii "Aug" = [65,117,103] := ascii_eval _ ['A','u','g'] _ (by decide) (by decide) (by decide)
+  have h9 : ascii "Sep" = [83,101,112] := ascii_eval _ ['S','e','p'] _ (by decide) (by decide) (by decide)
+  have h10 : ascii "Oct" = [79,99,116] := ascii_eval _ ['O','c','t'] _ (by decide) (by decide) (by decide)
+  have h11 : ascii "Nov" = [78,111,118] := ascii_eval _ ['N','o','v'] _ (by decide) (by decide) (by decide)
+  have h12 : ascii "Dec" = [68,101,99] := ascii_eval _ ['D','e','c'] _ (by decide) (by decide) (by decide)
+  rw [h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12]
+
+private theorem ascii_days_bytes : dayNames.map ascii =
+    [[77,111,110],[84,117,101],[87,101,100],[84,104,117],[70,114,105],[83,97,116],[83,117,110]] := by
+  simp only [dayNames, List.map_cons, List.map_nil]
+  have h1 : ascii "Mon" = [77,111,110] := ascii_eval _ ['M','o','n'] _ (by decide) (by decide) (by decide)
+  have h2 : ascii "Tue" = [84,117,101] := ascii_eval _ ['T','u','e'] _ (by decide) (by decide) (by decide)
+  have h3 : ascii "Wed" = [87,101,100] := ascii_eval _ ['W','e','d'] _ (by decide) (by decide) (by decide)
+  have h4 : ascii "Thu" = [84,104,117] := ascii_eval _ ['T','h','u'] _ (by decide) (by decide) (by decide)
+  have h5 : ascii "Fri" = [70,114,105] := ascii_eval _ ['F','r','i'] _ (by decide) (by decide) (by decide)
+  have h6 : ascii "Sat" = [83,97,116] := ascii_eval _ ['S','a','t'] _ (by decide) (by decide) (by decide)
+  have h7 : ascii "Sun" = [83,117,110] := ascii_eval _ ['S','u','n'] _ (by decide) (by decide) (by decide)
+  rw [h1, h2, h3, h4, h5, h6, h7]
+
+private theorem imfFixdate_props {v : Bytes} {t : Int} (h : imfFixdate v = some t) :
+    (∀ b ∈ v, isFieldByte b = true) ∧
+    (∀ b ∈ v, b ≠ 34) ∧
+    trimOWS (32 :: v) = v ∧
+    v.head?.all (!isOWS ·) = true := by
+  unfold imfFixdate at h
+  split at h
+  · rename_i d1 d2 d3 a b m1 m2 m3 y1 y2 y3 y4 h1 h2 n1 n2 s1 s2
+    dsimp only at h
+    split at h
+    · rename_i mi di hmi hdi
+      split at h
+      · rename_i hdigs
+        have hm_mem : [m1, m2, m3] ∈ monthNames.map ascii := by
+          have hm := List.findIdx?_eq_some_iff_getElem.mp hmi
+          have hget : monthNames[mi]'(hm.1) ∈ monthNames := List.getElem_mem hm.1
+          have heq : ascii (monthNames[mi]'(hm.1)) = [m1, m2, m3] := by
+            have := hm.2.1; simpa using this
+          rw [← heq]
+          exact List.mem_map.mpr ⟨_, hget, rfl⟩
+        have hd_mem : [d1, d2, d3] ∈ dayNames.map ascii := by
+          have hd := List.findIdx?_eq_some_iff_getElem.mp hdi
+          have hget : dayNames[di]'(hd.1) ∈ dayNames := List.getElem_mem hd.1
+          have heq : ascii (dayNames[di]'(hd.1)) = [d1, d2, d3] := by
+            have := hd.2.1; simpa using this
+          rw [← heq]
+          exact List.mem_map.mpr ⟨_, hget, rfl⟩
+        rw [ascii_months_bytes] at hm_mem
+        rw [ascii_days_bytes] at hd_mem
+        have hm_fb : ∀ x ∈ [m1, m2, m3], isFieldByte x = true ∧ x ≠ 34 := by
+          have hall : ∀ s ∈ ([[74,97,110],[70,101,98],[77,97,114],[65,112,114],[77,97,121],[74,117,110],
+              [74,117,108],[65,117,103],[83,101,112],[79,99,116],[78,111,118],[68,101,99]] : List Bytes),
+              ∀ x ∈ s, isFieldByte x = true ∧ x ≠ 34 := by decide
+          exact hall _ hm_mem
+        have hd_fb : ∀ x ∈ [d1, d2, d3], isFieldByte x = true ∧ x ≠ 34 := by
+          have hall : ∀ s ∈ ([[77,111,110],[84,117,101],[87,101,100],[84,104,117],[70,114,105],[83,97,116],[83,117,110]] : List Bytes),
+              ∀ x ∈ s, isFieldByte x = true ∧ x ≠ 34 := by decide
+          exact hall _ hd_mem
+        have hd1_nows : isOWS d1 = false := by
+          have hall : ∀ s ∈ ([[77,111,110],[84,117,101],[87,101,100],[84,104,117],[70,114,105],[83,97,116],[83,117,110]] : List Bytes),
+              ∀ c, s.head? = some c → isOWS c = false := by decide
+          exact hall _ hd_mem d1 rfl
+        simp only [List.all_eq_true, List.mem_cons, List.not_mem_nil, or_false] at hdigs
+        have hfb : ∀ x ∈ [d1, d2, d3, 44, 32, a, b, 32, m1, m2, m3, 32, y1, y2, y3, y4, 32, h1, h2, 58, n1, n2, 58, s1, s2, 32, 71, 77, 84], isFieldByte x = true := by
+          intro x hx
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+          rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+            rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+          · exact (hd_fb _ (by simp)).1
+          · exact (hd_fb _ (by simp)).1
+          · exact (hd_fb _ (by simp)).1
+          · decide
+          · decide
+          · exact isDigit_fieldByte (hdigs _ (by simp))
+          · exact isDigit_fieldByte (hdigs _ (by simp))
+          · decide
+          · exact (hm_fb _ (by simp)).1
+          · exact (hm_fb _ (by simp)).1
+          · exact (hm_fb _ (by simp)).1
+          · decide
+          · exact isDigit_fieldByte (hdigs _ (by simp))
+          · exact isDigit_fieldByte (hdigs _ (by simp))
+          · exact isDigit_fieldByte (hdigs _ (by simp))
+          · exact isDigit_fieldByte (hdigs _ (by simp))
+          · decide
+          · exact isDigit_fieldByte (hdigs _ (by simp))
+          · exact isDigit_fieldByte (hdigs _ (by simp))
+          · decide
+          · exact isDigit_fieldByte (hdigs _ (by simp))
+          · exact isDigit_fieldByte (hdigs _ (by simp))
+          · decide
+          · exact isDigit_fieldByte (hdigs _ (by simp))
+          · exact isDigit_fieldByte (hdigs _ (by simp))
+          · decide
+          · decide
+          · decide
+          · decide
+        have hnq : ∀ x ∈ [d1, d2, d3, 44, 32, a, b, 32, m1, m2, m3, 32, y1, y2, y3, y4, 32, h1, h2, 58, n1, n2, 58, s1, s2, 32, 71, 77, 84], x ≠ 34 := by
+          intro x hx
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+          rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+            rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+          · exact (hd_fb _ (by simp)).2
+          · exact (hd_fb _ (by simp)).2
+          · exact (hd_fb _ (by simp)).2
+          · decide
+          · decide
+          · exact isDigit_ne_quote (hdigs _ (by simp))
+          · exact isDigit_ne_quote (hdigs _ (by simp))
+          · decide
+          · exact (hm_fb _ (by simp)).2
+          · exact (hm_fb _ (by simp)).2
+          · exact (hm_fb _ (by simp)).2
+          · decide
+          · exact isDigit_ne_quote (hdigs _ (by simp))
+          · exact isDigit_ne_quote (hdigs _ (by simp))
+          · exact isDigit_ne_quote (hdigs _ (by simp))
+          · exact isDigit_ne_quote (hdigs _ (by simp))
+          · decide
+          · exact isDigit_ne_quote (hdigs _ (by simp))
+          · exact isDigit_ne_quote (hdigs _ (by simp))
+          · decide
+          · exact isDigit_ne_quote (hdigs _ (by simp))
+          · exact isDigit_ne_quote (hdigs _ (by simp))
+          · decide
+          · exact isDigit_ne_quote (hdigs _ (by simp))
+          · exact isDigit_ne_quote (hdigs _ (by simp))
+          · decide
+          · decide
+          · decide
+          · decide
+        refine ⟨hfb, hnq, ?_, ?_⟩
+        · exact trimOWS_of_non_ows_edges (a := d1) (b := 84) rfl hd1_nows rfl (by decide)
+        · simp [hd1_nows]
+      · cases h
+    · cases h
+  · cases h
+
+private theorem decimalText_props (n : Nat) :
+    decimalText n ≠ [] ∧
+    (∀ b ∈ decimalText n, isDigit b = true) ∧
+    trimOWS (32 :: decimalText n) = decimalText n ∧
+    (decimalText n).head?.all (!isOWS ·) = true := by
+  have hd := decimal_decimalText n
+  have hiff := (decimal_iff (decimalText n) n).mp hd
+  obtain ⟨hne, hdig, _⟩ := hiff
+  cases hdt : decimalText n with
+  | nil => exact absurd hdt hne
+  | cons x xs =>
+    have hx : isOWS x = false := isDigit_not_ows (hdig x (by simp [hdt]))
+    have hlast : ∃ y, (x :: xs).getLast? = some y ∧ isOWS y = false := by
+      have hne' : x :: xs ≠ [] := List.cons_ne_nil x xs
+      refine ⟨(x :: xs).getLast hne', List.getLast?_eq_some_getLast hne', ?_⟩
+      exact isDigit_not_ows (hdig _ (by rw [hdt]; exact List.getLast_mem hne'))
+    obtain ⟨y, hyl, hy⟩ := hlast
+    refine ⟨by simp, fun b hb => hdig b (by simpa [hdt] using hb), ?_, by simp [hx]⟩
+    exact trimOWS_of_non_ows_edges rfl hx hyl hy
+
+private theorem date_not_in_listResponseFields : listResponseFields.contains (ascii "date") = false := by
+  have h1 : ascii "connection" = [99,111,110,110,101,99,116,105,111,110] := ascii_conn
+  have h2 : ascii "transfer-encoding" = [116,114,97,110,115,102,101,114,45,101,110,99,111,100,105,110,103] := ascii_te
+  have h3 : ascii "upgrade" = [117,112,103,114,97,100,101] := ascii_upg
+  have h4 : ascii "allow" = [97,108,108,111,119] := ascii_eval _ ['a','l','l','o','w'] _ (by decide) (by decide) (by decide)
+  have h5 : ascii "vary" = [118,97,114,121] := ascii_eval _ ['v','a','r','y'] _ (by decide) (by decide) (by decide)
+  simp only [listResponseFields, List.map_cons, List.map_nil, h1, h2, h3, h4, h5, ascii_date]
+  decide
+
+private theorem cl_not_in_listResponseFields : listResponseFields.contains (ascii "content-length") = false := by
+  have h1 : ascii "connection" = [99,111,110,110,101,99,116,105,111,110] := ascii_conn
+  have h2 : ascii "transfer-encoding" = [116,114,97,110,115,102,101,114,45,101,110,99,111,100,105,110,103] := ascii_te
+  have h3 : ascii "upgrade" = [117,112,103,114,97,100,101] := ascii_upg
+  have h4 : ascii "allow" = [97,108,108,111,119] := ascii_eval _ ['a','l','l','o','w'] _ (by decide) (by decide) (by decide)
+  have h5 : ascii "vary" = [118,97,114,121] := ascii_eval _ ['v','a','r','y'] _ (by decide) (by decide) (by decide)
+  simp only [listResponseFields, List.map_cons, List.map_nil, h1, h2, h3, h4, h5, ascii_cl]
+  decide
+
+private theorem date_not_mem_listResponseFields : ([100, 97, 116, 101] : Bytes) ∉ listResponseFields := by
+  have h := date_not_in_listResponseFields
+  rw [ascii_date] at h
+  intro hm
+  exact Bool.false_ne_true (h.symm.trans (List.elem_eq_true_of_mem hm))
+
+private theorem cl_not_mem_listResponseFields :
+    ([99, 111, 110, 116, 101, 110, 116, 45, 108, 101, 110, 103, 116, 104] : Bytes) ∉ listResponseFields := by
+  have h := cl_not_in_listResponseFields
+  rw [ascii_cl] at h
+  intro hm
+  exact Bool.false_ne_true (h.symm.trans (List.elem_eq_true_of_mem hm))
+
+private theorem otherRoleFields_bytes : otherRoleFields =
+    [[104,111,115,116], [101,120,112,101,99,116], [116,101],
+     [97,117,116,104,111,114,105,122,97,116,105,111,110],
+     [112,114,111,120,121,45,97,117,116,104,111,114,105,122,97,116,105,111,110],
+     [99,111,111,107,105,101], [114,97,110,103,101], [105,102,45,109,97,116,99,104],
+     [105,102,45,110,111,110,101,45,109,97,116,99,104],
+     [105,102,45,109,111,100,105,102,105,101,100,45,115,105,110,99,101],
+     [105,102,45,117,110,109,111,100,105,102,105,101,100,45,115,105,110,99,101],
+     [105,102,45,114,97,110,103,101], [109,97,120,45,102,111,114,119,97,114,100,115],
+     [114,101,102,101,114,101,114], [102,114,111,109], [117,115,101,114,45,97,103,101,110,116],
+     [118,105,97], [102,111,114,119,97,114,100,101,100]] := by
+  simp only [otherRoleFields, List.map_cons, List.map_nil]
+  have h1 := ascii_ofList "host" ['h','o','s','t'] (by decide) (by decide)
+  have h2 := ascii_ofList "expect" ['e','x','p','e','c','t'] (by decide) (by decide)
+  have h3 := ascii_ofList "te" ['t','e'] (by decide) (by decide)
+  have h4 := ascii_ofList "authorization" ['a','u','t','h','o','r','i','z','a','t','i','o','n'] (by decide) (by decide)
+  have h5 := ascii_ofList "proxy-authorization" ['p','r','o','x','y','-','a','u','t','h','o','r','i','z','a','t','i','o','n'] (by decide) (by decide)
+  have h6 := ascii_ofList "cookie" ['c','o','o','k','i','e'] (by decide) (by decide)
+  have h7 := ascii_ofList "range" ['r','a','n','g','e'] (by decide) (by decide)
+  have h8 := ascii_ofList "if-match" ['i','f','-','m','a','t','c','h'] (by decide) (by decide)
+  have h9 := ascii_ofList "if-none-match" ['i','f','-','n','o','n','e','-','m','a','t','c','h'] (by decide) (by decide)
+  have h10 := ascii_ofList "if-modified-since" ['i','f','-','m','o','d','i','f','i','e','d','-','s','i','n','c','e'] (by decide) (by decide)
+  have h11 := ascii_ofList "if-unmodified-since" ['i','f','-','u','n','m','o','d','i','f','i','e','d','-','s','i','n','c','e'] (by decide) (by decide)
+  have h12 := ascii_ofList "if-range" ['i','f','-','r','a','n','g','e'] (by decide) (by decide)
+  have h13 := ascii_ofList "max-forwards" ['m','a','x','-','f','o','r','w','a','r','d','s'] (by decide) (by decide)
+  have h14 := ascii_ofList "referer" ['r','e','f','e','r','e','r'] (by decide) (by decide)
+  have h15 := ascii_ofList "from" ['f','r','o','m'] (by decide) (by decide)
+  have h16 := ascii_ofList "user-agent" ['u','s','e','r','-','a','g','e','n','t'] (by decide) (by decide)
+  have h17 := ascii_ofList "via" ['v','i','a'] (by decide) (by decide)
+  have h18 := ascii_ofList "forwarded" ['f','o','r','w','a','r','d','e','d'] (by decide) (by decide)
+  rw [h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18]
+  decide
+
+private theorem singleton_not_dup_of_nodup_names {fs : List RField}
+    (h : ∀ f1 f2, f1 ∈ fs → f2 ∈ fs → f1.name = f2.name → f1 = f2)
+    (hnd : fs.Nodup) (n : Bytes) : ¬ (fs.filter (·.name = n)).length > 1 := by
+  have hsub : (fs.filter (·.name = n)).Nodup := hnd.filter _
+  cases hflt : fs.filter (·.name = n) with
+  | nil => simp
+  | cons a tl =>
+    cases tl with
+    | nil => simp
+    | cons b rest =>
+      rw [hflt] at hsub
+      have ha : a ∈ fs ∧ a.name = n := by
+        have hm : a ∈ fs.filter (·.name = n) := by rw [hflt]; simp
+        simpa [List.mem_filter] using hm
+      have hb : b ∈ fs ∧ b.name = n := by
+        have hm : b ∈ fs.filter (·.name = n) := by rw [hflt]; simp
+        simpa [List.mem_filter] using hm
+      have heq := h a b ha.1 hb.1 (ha.2.trans hb.2.symm)
+      subst heq
+      simp at hsub
+
+/-- **Realizability of a canonical HTTP/1.1 200 response:** for any HTTP/1.1
+request (other than `HEAD` or `CONNECT`), any `body : Bytes`, and any valid
+`IMF-fixdate` within `[ctx.from_ - 5, ctx.to_ + 5]`, the canonical wire response
+`canonical200 date body` satisfies `judgeResponse` with zero violations
+(neither mandatory nor recommended). -/
+theorem canonical200_conforms (req : Request) (date body : Bytes) (from_ to_ : Nat) (closed : Bool)
+    (t : Int)
+    (h11 : req.line.minor = 49)
+    (hnoHead : req.line.method ≠ ascii "HEAD")
+    (hnoConnect : req.line.method ≠ ascii "CONNECT")
+    (hdate : imfFixdate date = some t)
+    (htlo : (from_ : Int) - 5 ≤ t) (hthi : t ≤ (to_ : Int) + 5) :
+    judgeResponse
+      { request := some req, spec := {}, own := false, closed := closed,
+        from_ := from_, to_ := to_, headMethod := false }
+      (canonical200 date body) = [] := by
+  obtain ⟨hd_fb, hd_nq, hd_trim, hd_head⟩ := imfFixdate_props hdate
+  obtain ⟨hcl_ne, hcl_dig, hcl_trim, hcl_head⟩ := decimalText_props body.length
+  let fs : List (Bytes × Bytes) :=
+    [(ascii "Date", (32 : Byte) :: date),
+     (ascii "Content-Type", (32 : Byte) :: ascii "application/json"),
+     (ascii "Content-Length", (32 : Byte) :: decimalText body.length)]
+  let wire : Bytes := ascii "HTTP/1.1 200 OK" ++ [13, 10] ++
+    (fs.flatMap fun (n, v) => n ++ [58] ++ v ++ [13, 10]) ++ [13, 10]
+  let rfields : List RField :=
+    [{ name := ascii "date", value := date, afterColon := 32 :: date, bareLF := false },
+     { name := ascii "content-type", value := ascii "application/json", afterColon := 32 :: ascii "application/json", bareLF := false },
+     { name := ascii "content-length", value := decimalText body.length, afterColon := 32 :: decimalText body.length, bareLF := false }]
+  let w : Written := ⟨some ⟨ascii "HTTP/1.1", 200, true⟩, rfields, [], false, wire.length⟩
+  have hline : parseStatusLine (ascii "HTTP/1.1 200 OK") =
+      some ⟨ascii "HTTP/1.1", 200, true⟩ := by
+    rw [ascii_200_line, ascii_http11_resp]; rfl
+  have hct_trim : trimOWS ((32 : Byte) :: ascii "application/json") = ascii "application/json" := by
+    rw [ascii_app_json]; decide
+  have hDateLo : (ascii "Date").map lower = ascii "date" := by rw [ascii_Date, ascii_date]; decide
+  have hCTLo : (ascii "Content-Type").map lower = ascii "content-type" := by rw [ascii_CT, ascii_ct]; decide
+  have hCLLo : (ascii "Content-Length").map lower = ascii "content-length" := by rw [ascii_CL, ascii_cl]; decide
+  have hfields_eq : (fs.map fun (n, v) => { name := n.map lower, value := trimOWS v, afterColon := v, bareLF := false }) = rfields := by
+    simp only [fs, rfields, List.map_cons, List.map_nil, hDateLo, hCTLo, hCLLo, hd_trim, hct_trim, hcl_trim]
+  have hrh : readHead (canonical200 date body) = some w := by
+    have hs1 : ascii "HTTP/1.1 200 OK" ≠ [] := by rw [ascii_200_line]; decide
+    have hs2 : ∀ b ∈ ascii "HTTP/1.1 200 OK", isLineByte b = true := by rw [ascii_200_line]; decide
+    have hDate1 : ascii "Date" ≠ [] := by rw [ascii_Date]; decide
+    have hDate2 : ∀ b ∈ ascii "Date", isTchar b = true := by rw [ascii_Date]; decide
+    have hCT1 : ascii "Content-Type" ≠ [] := by rw [ascii_CT]; decide
+    have hCT2 : ∀ b ∈ ascii "Content-Type", isTchar b = true := by rw [ascii_CT]; decide
+    have hCL1 : ascii "Content-Length" ≠ [] := by rw [ascii_CL]; decide
+    have hCL2 : ∀ b ∈ ascii "Content-Length", isTchar b = true := by rw [ascii_CL]; decide
+    have h := readHead_complete (statusLine := ascii "HTTP/1.1 200 OK") (fs := fs) (rest := body)
+      hs1 hs2 (by
+        intro p hp
+        simp only [fs, List.mem_cons, List.not_mem_nil, or_false] at hp
+        rcases hp with rfl | rfl | rfl
+        · refine ⟨hDate1, hDate2, fun b hb => ?_⟩
+          simp only [List.mem_cons] at hb
+          rcases hb with rfl | hb
+          · decide
+          · exact hd_fb b hb
+        · refine ⟨hCT1, hCT2, fun b hb => ?_⟩
+          simp only [ascii_app_json, List.mem_cons] at hb
+          rcases hb with rfl | hb
+          · decide
+          · revert hb; revert b; decide
+        · refine ⟨hCL1, hCL2, fun b hb => ?_⟩
+          simp only [List.mem_cons] at hb
+          rcases hb with rfl | hb
+          · decide
+          · exact isDigit_fieldByte (hcl_dig b hb))
+    have h' : readHead (canonical200 date body) = some {
+        line := parseStatusLine (ascii "HTTP/1.1 200 OK")
+        fields := fs.map fun (n, v) => { name := n.map lower, value := trimOWS v, afterColon := v, bareLF := false }
+        badLines := []
+        bareLF := false
+        headLength := wire.length } := by simpa [canonical200, wire, fs] using h
+    rw [h', hline, hfields_eq]
+  unfold judgeResponse
+  rw [judgeResponse.go.eq_def]
+  rw [hrh]
+  dsimp only
+  have hdrop : (canonical200 date body).drop w.headLength = body := by
+    change (wire ++ body).drop wire.length = body
+    exact List.drop_left
+  have hcl_dec : decimal? (decimalText body.length) = some body.length := decimal_decimalText body.length
+  have hd_q : quotedPairsNecessary date = true := no_quote_quotedPairsNecessary hd_nq
+  have hcl_q : quotedPairsNecessary (decimalText body.length) = true :=
+    no_quote_quotedPairsNecessary (fun b hb => isDigit_ne_quote (hcl_dig b hb))
+  have h_inv : ({} : ResponseSpec).invalidFields = [] := by
+    simp only [ResponseSpec.invalidFields, ascii_ct, ascii_app_json]; decide
+  have h_lm : ({} : ResponseSpec).lengthMismatch = none := by
+    simp only [ResponseSpec.lengthMismatch, ascii_ct, ascii_cl]; decide
+  have h_date_ne_ct : ascii "date" ≠ ascii "content-type" := ascii_ne_of_eval ascii_date ascii_ct (by decide)
+  have h_date_ne_cl : ascii "date" ≠ ascii "content-length" := ascii_ne_of_eval ascii_date ascii_cl (by decide)
+  have h_ct_ne_cl : ascii "content-type" ≠ ascii "content-length" := ascii_ne_of_eval ascii_ct ascii_cl (by decide)
+  have h_rep_nil : (singletonResponseFields.filterMap fun n =>
+      let k := (rfields.filter (·.name = n)).length
+      if k > 1 then some (violation Req.respFieldNotRepeated s!"{showBytes n} appears on {k} field lines"
+        "one field line" s!"{k}") else none) = [] := by
+    rw [List.filterMap_eq_nil_iff]
+    intro n _
+    have hle : ¬ (rfields.filter (·.name = n)).length > 1 := by
+      apply singleton_not_dup_of_nodup_names
+      · intro f1 f2 h1 h2 heq
+        simp only [rfields, List.mem_cons, List.not_mem_nil, or_false] at h1 h2
+        rcases h1 with rfl | rfl | rfl <;> rcases h2 with rfl | rfl | rfl
+        · rfl
+        · exact absurd heq h_date_ne_ct
+        · exact absurd heq h_date_ne_cl
+        · exact absurd heq.symm h_date_ne_ct
+        · rfl
+        · exact absurd heq h_ct_ne_cl
+        · exact absurd heq.symm h_date_ne_cl
+        · exact absurd heq.symm h_ct_ne_cl
+        · rfl
+      · simp only [rfields, List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, List.nodup_nil, and_true]
+        refine ⟨?_, ?_⟩
+        · rintro (h | h)
+          · exact h_date_ne_ct (congrArg RField.name h)
+          · exact h_date_ne_cl (congrArg RField.name h)
+        · exact ⟨fun h => h_ct_ne_cl (congrArg RField.name h), not_false⟩
+    simp [hle]
+  have hw_status : w.status = 200 := rfl
+  have hw_te : w.listMembers "transfer-encoding" = [] := by
+    simp [w, rfields, Written.listMembers, Written.get, ascii_date, ascii_ct, ascii_cl, ascii_te]
+  have hw_conn : w.listMembers "connection" = [] := by
+    simp [w, rfields, Written.listMembers, Written.get, ascii_date, ascii_ct, ascii_cl, ascii_conn]
+  have hw_cl : w.get "content-length" = [decimalText body.length] := by
+    simp [w, rfields, Written.get, ascii_date, ascii_ct, ascii_cl]
+  have hw_has_date : w.has "date" = true := by
+    simp [w, rfields, Written.has, Written.get, ascii_date, ascii_ct, ascii_cl]
+  have hw_has_cl : w.has "content-length" = true := by simp [Written.has, hw_cl]
+  have hw_has_te : w.has "transfer-encoding" = false := by
+    simp [w, rfields, Written.has, Written.get, ascii_date, ascii_ct, ascii_cl, ascii_te]
+  have hw_has_ka : w.has "keep-alive" = false := by
+    simp [w, rfields, Written.has, Written.get, ascii_date, ascii_ct, ascii_cl, ascii_ka]
+  have hw_has_upg : w.has "upgrade" = false := by
+    simp [w, rfields, Written.has, Written.get, ascii_date, ascii_ct, ascii_cl, ascii_upg]
+  have hw_has_pc : w.has "proxy-connection" = false := by
+    simp [w, rfields, Written.has, Written.get, ascii_date, ascii_ct, ascii_cl, ascii_pc]
+  have hw_has_ct : w.has "content-type" = true := by
+    simp [w, rfields, Written.has, Written.get, ascii_date, ascii_ct, ascii_cl]
+  have hnoHead_any : Option.any (fun x => Decidable.decide (x.line.method = ascii "HEAD")) (some req) = false := by
+    simp [hnoHead]
+  have hnoConn_any : Option.any (fun x => Decidable.decide (x.line.method = ascii "CONNECT")) (some req) = false := by
+    simp [hnoConnect]
+  simp only [hw_status, hw_te, hw_cl, hdrop, hnoHead_any, hnoConn_any, Bool.false_eq_true,
+    show ¬ (100 ≤ 200 ∧ 200 < 200 ∧ 200 ≠ 101) by decide,
+    ↓reduceIte, List.getLast?_nil, reduceCtorEq, ne_eq, not_true_eq_false, List.head?_cons]
+  rw [show injectionViolations ⟨some req, {}, false, closed, from_, to_, false⟩
+      (canonical200 date body) ((canonical200 date body).take w.headLength) = [] by
+    simp [injectionViolations, h_inv]]
+  rw [List.nil_append]
+  unfold judgeWritten
+  dsimp only
+  simp only [hw_status, hw_te, hw_conn, hw_cl, hw_has_date, hw_has_cl, hw_has_te, hw_has_ct,
+    hnoHead_any, hnoConn_any, h_lm, ResponseSpec.bodyKnown, ResponseSpec.bodyRaises]
+  have hw_fields : w.fields = rfields := rfl
+  have hw_line : w.line = some ⟨ascii "HTTP/1.1", 200, true⟩ := rfl
+  have hw_bad : w.badLines = [] := rfl
+  have hw_bare : w.bareLF = false := rfl
+  have h_date_not_role' : ([100, 97, 116, 101] : Bytes) ∉ otherRoleFields := by
+    rw [otherRoleFields_bytes]; decide
+  have h_cl_not_role' : ([99, 111, 110, 116, 101, 110, 116, 45, 108, 101, 110, 103, 116, 104] : Bytes) ∉ otherRoleFields := by
+    rw [otherRoleFields_bytes]; decide
+  simp only [hw_fields, hw_line, hw_bad, hw_bare, h_rep_nil]
+  simp only [rfields, List.filter_cons, List.filter_nil, List.map_cons, List.map_nil,
+    List.filterMap_cons, List.filterMap_nil, List.flatMap_nil,
+    List.any_cons, List.any_nil, List.take_succ_cons, List.append_nil,
+    hw_has_ka, hw_has_upg, hw_has_pc,
+    ascii_date, ascii_ct, ascii_cl, ascii_sc, ascii_wse, ascii_wsp, ascii_rack_pfx, ascii_app_json]
+  simp [h11, hcl_dec, hdate, htlo, hthi, hd_head, hcl_head, hd_q, hcl_q,
+    date_not_mem_listResponseFields, cl_not_mem_listResponseFields, h_date_not_role', h_cl_not_role']
+
+/-- **Realizability of a canonical HTTP/1.1 204 No Content response:** for any
+request and any valid `IMF-fixdate` within `[ctx.from_ - 5, ctx.to_ + 5]`, the
+canonical wire response `canonical204 date` (carrying no `Content-Length`, no
+`Transfer-Encoding`, and no body) satisfies `judgeResponse` with zero
+violations. -/
+theorem canonical204_conforms (req : Option Request) (date : Bytes) (from_ to_ : Nat) (closed : Bool)
+    (t : Int) (hdate : imfFixdate date = some t)
+    (htlo : (from_ : Int) - 5 ≤ t) (hthi : t ≤ (to_ : Int) + 5) :
+    judgeResponse
+      { request := req, spec := { status := 204, headers := [] }, own := false, closed := closed,
+        from_ := from_, to_ := to_, headMethod := false }
+      (canonical204 date) = [] := by
+  obtain ⟨hd_fb, hd_nq, hd_trim, hd_head⟩ := imfFixdate_props hdate
+  let fs : List (Bytes × Bytes) := [(ascii "Date", (32 : Byte) :: date)]
+  let wire : Bytes := ascii "HTTP/1.1 204 No Content" ++ [13, 10] ++
+    (fs.flatMap fun (n, v) => n ++ [58] ++ v ++ [13, 10]) ++ [13, 10]
+  let rfields : List RField :=
+    [{ name := ascii "date", value := date, afterColon := 32 :: date, bareLF := false }]
+  let w : Written := ⟨some ⟨ascii "HTTP/1.1", 204, true⟩, rfields, [], false, wire.length⟩
+  have hline : parseStatusLine (ascii "HTTP/1.1 204 No Content") =
+      some ⟨ascii "HTTP/1.1", 204, true⟩ := by
+    rw [ascii_204_line, ascii_http11_resp]; rfl
+  have hDateLo : (ascii "Date").map lower = ascii "date" := by rw [ascii_Date, ascii_date]; decide
+  have hfields_eq : (fs.map fun (n, v) => { name := n.map lower, value := trimOWS v, afterColon := v, bareLF := false }) = rfields := by
+    simp only [fs, rfields, List.map_cons, List.map_nil, hDateLo, hd_trim]
+  have hrh : readHead (canonical204 date) = some w := by
+    have hs1 : ascii "HTTP/1.1 204 No Content" ≠ [] := by rw [ascii_204_line]; decide
+    have hs2 : ∀ b ∈ ascii "HTTP/1.1 204 No Content", isLineByte b = true := by rw [ascii_204_line]; decide
+    have hDate1 : ascii "Date" ≠ [] := by rw [ascii_Date]; decide
+    have hDate2 : ∀ b ∈ ascii "Date", isTchar b = true := by rw [ascii_Date]; decide
+    have h := readHead_complete (statusLine := ascii "HTTP/1.1 204 No Content") (fs := fs) (rest := [])
+      hs1 hs2 (by
+        intro p hp
+        simp only [fs, List.mem_cons, List.not_mem_nil, or_false] at hp
+        rcases hp with rfl
+        refine ⟨hDate1, hDate2, fun b hb => ?_⟩
+        simp only [List.mem_cons] at hb
+        rcases hb with rfl | hb
+        · decide
+        · exact hd_fb b hb)
+    have h' : readHead (canonical204 date) = some {
+        line := parseStatusLine (ascii "HTTP/1.1 204 No Content")
+        fields := fs.map fun (n, v) => { name := n.map lower, value := trimOWS v, afterColon := v, bareLF := false }
+        badLines := []
+        bareLF := false
+        headLength := wire.length } := by simpa [canonical204, wire, fs] using h
+    rw [h', hline, hfields_eq]
+  unfold judgeResponse
+  rw [judgeResponse.go.eq_def]
+  rw [hrh]
+  dsimp only
+  have hd_q : quotedPairsNecessary date = true := no_quote_quotedPairsNecessary hd_nq
+  have h_inv : ({ status := 204, headers := [] } : ResponseSpec).invalidFields = [] := by decide
+  have h_lm : ({ status := 204, headers := [] } : ResponseSpec).lengthMismatch = none := by decide
+  have h_rep_nil : (singletonResponseFields.filterMap fun n =>
+      let k := (rfields.filter (·.name = n)).length
+      if k > 1 then some (violation Req.respFieldNotRepeated s!"{showBytes n} appears on {k} field lines"
+        "one field line" s!"{k}") else none) = [] := by
+    rw [List.filterMap_eq_nil_iff]
+    intro n _
+    by_cases h : ascii "date" = n <;> simp [rfields, h]
+  have hw_status : w.status = 204 := rfl
+  have hw_te : w.listMembers "transfer-encoding" = [] := by
+    simp [w, rfields, Written.listMembers, Written.get, ascii_date, ascii_te]
+  have hw_conn : w.listMembers "connection" = [] := by
+    simp [w, rfields, Written.listMembers, Written.get, ascii_date, ascii_conn]
+  have hw_cl : w.get "content-length" = [] := by
+    simp [w, rfields, Written.get, ascii_date, ascii_cl]
+  have hw_has_date : w.has "date" = true := by
+    simp [w, rfields, Written.has, Written.get]
+  have hw_has_cl : w.has "content-length" = false := by simp [Written.has, hw_cl]
+  have hw_has_te : w.has "transfer-encoding" = false := by
+    simp [w, rfields, Written.has, Written.get, ascii_date, ascii_te]
+  have hw_has_ka : w.has "keep-alive" = false := by
+    simp [w, rfields, Written.has, Written.get, ascii_date, ascii_ka]
+  have hw_has_upg : w.has "upgrade" = false := by
+    simp [w, rfields, Written.has, Written.get, ascii_date, ascii_upg]
+  have hw_has_pc : w.has "proxy-connection" = false := by
+    simp [w, rfields, Written.has, Written.get, ascii_date, ascii_pc]
+  simp only [hw_status, show ¬ (100 ≤ 204 ∧ 204 < 200 ∧ 204 ≠ 101) by decide, ↓reduceIte, or_true, true_or]
+  rw [show injectionViolations ⟨req, { status := 204, headers := [] }, false, closed, from_, to_, false⟩
+      (canonical204 date) ((canonical204 date).take w.headLength) = [] by
+    simp [injectionViolations, h_inv]]
+  rw [List.nil_append]
+  unfold judgeWritten
+  dsimp only
+  simp only [hw_status, hw_te, hw_conn, hw_cl, hw_has_date, hw_has_cl, hw_has_te, h_lm,
+    ResponseSpec.bodyKnown, ResponseSpec.bodyRaises]
+  have hw_fields : w.fields = rfields := rfl
+  have hw_line : w.line = some ⟨ascii "HTTP/1.1", 204, true⟩ := rfl
+  have hw_bad : w.badLines = [] := rfl
+  have hw_bare : w.bareLF = false := rfl
+  have h_date_not_role' : ([100, 97, 116, 101] : Bytes) ∉ otherRoleFields := by
+    rw [otherRoleFields_bytes]; decide
+  simp only [hw_fields, hw_line, hw_bad, hw_bare, h_rep_nil]
+  simp only [rfields, List.filter_cons, List.filter_nil, List.map_nil,
+    List.filterMap_cons, List.filterMap_nil, List.flatMap_nil,
+    List.any_nil, List.length_nil, List.take_succ_cons, List.append_nil,
+    hw_has_ka, hw_has_upg, hw_has_pc,
+    ascii_date, ascii_ct, ascii_cl, ascii_sc, ascii_wse, ascii_wsp, ascii_rack_pfx]
+  simp [hdate, htlo, hthi, hd_head, hd_q, date_not_mem_listResponseFields, h_date_not_role']
 
 end RackProof.Rack

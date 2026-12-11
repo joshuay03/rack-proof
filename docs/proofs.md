@@ -242,11 +242,13 @@ The Lean theorem "RackProof.Rack.readChunks_complete" is machine-checked.
 
 ### Response expectation invariants (`responseFor`)
 
-- **Header filtering**: removable hop-by-hop headers, `Connection`-nominated headers, `x-cgi-*` headers, and `rack.*` headers are never present in `responseFor.headers`:
+- **Header filtering**: removable hop-by-hop headers, `Connection`-nominated headers, `x-cgi-*` headers, and `rack.*` headers are never present in `responseFor.headers`, and no expected header has a name listed in `responseFor.forbidden`:
 
 The Lean theorem "RackProof.Rack.responseFor_headers_no_removable" is machine-checked.
 
-### Written response parsers and rules (`judgeResponse`)
+The Lean theorem "RackProof.Rack.responseFor_headers_disjoint_forbidden" is machine-checked.
+
+### Written response parsers, registry completeness, and realizability (`judgeResponse`)
 
 - **Date and media-type parsers** (`imfFixdate`, RFC 9110 §5.6.7; `strictMediaType`, RFC 9110 §8.3.1): every accepted `IMF-fixdate` is 29 octets long, ends in `" GMT"`, and has bounded day (`1..31`), hour (`≤ 23`), minute (`≤ 59`), and second (`≤ 60`); every accepted `strictMediaType` starts with non-empty `tchar` `type "/" subtype`:
 
@@ -254,9 +256,21 @@ The Lean theorem "RackProof.Rack.imfFixdate_sound" is machine-checked.
 
 The Lean theorem "RackProof.Rack.strictMediaType_sound" is machine-checked.
 
-- **Incomplete response heads (`judgeResponse`)**: whenever `readHead bs = none`, `judgeResponse` always reports `Req.respSyntax`:
+- **Incomplete response heads (`judgeResponse`)**: whenever `readHead bs = none`, `judgeResponse` always reports `Req.respSyntax` (and recursion over `1xx` interim responses is proved well-founded by input length, with no fuel truncation):
 
 The Lean theorem "RackProof.Rack.judgeResponse_incomplete_head" is machine-checked.
+
+- **Registry completeness**: every violation emitted by `judgeResponse` cites a requirement listed in `responseRules`, and every requirement in `responseRules` is exported in `Req.all`:
+
+The Lean theorem "RackProof.Rack.judgeResponse_requirements_registered" is machine-checked.
+
+The Lean theorem "RackProof.Rack.responseRules_subset_all" is machine-checked.
+
+- **Realizability**: canonical wire encodings of an HTTP/1.1 `200 OK` framed-body response (`canonical200`) and a `204 No Content` response (`canonical204`) satisfy `judgeResponse` with zero violations (neither mandatory nor recommended) across all valid bodies and timestamps:
+
+The Lean theorem "RackProof.Rack.canonical200_conforms" is machine-checked.
+
+The Lean theorem "RackProof.Rack.canonical204_conforms" is machine-checked.
 
 ## Strict and lenient parser agreement
 
@@ -321,6 +335,10 @@ The Lean theorem "RackProof.Rack.respond_connect_2xx_tunnel" is machine-checked.
 The Lean theorem "RackProof.Rack.judgeConnection_no_continuation_after_terminal" is machine-checked.
 
 The Lean theorem "RackProof.Rack.judgeConnection_strict_progress" is machine-checked.
+
+Across every reachable delivery at every depth of `judgeConnection`, no expected response header in `a.response.headers` has a name listed in `a.response.forbidden`:
+
+The Lean theorem "RackProof.Rack.judgeConnection_response_headers_disjoint_forbidden" is machine-checked.
 
 ## Trailer fields
 

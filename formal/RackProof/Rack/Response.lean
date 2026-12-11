@@ -14,7 +14,9 @@ with that value; rules about what a server generates apply to those fields,
 and to every field of a response the server wrote without invoking the
 application.
 
-These definitions are executable but have no proofs.
+Machine-checked properties of these definitions (head and chunked-body readers,
+`responseFor`, `imfFixdate`, `strictMediaType`, registry completeness, and
+realizability) live in `RackProof.Proofs.Response`.
 -/
 
 namespace RackProof.Rack
@@ -804,42 +806,88 @@ def responseRules : List Requirement :=
    Req.respRoleElements, Req.upgrade101Header, Req.upgradeIgnored10, Req.upgradeOnlyOffered,
    Req.upgradeExpectContinue, Req.websocketExtensions, Req.rackHeadersHidden, Req.contentTypeNotAdded,
    Req.respTrailerFields, Req.respTrailerDeclared, Req.resp304NoAddedMetadata, Req.setCookieNotFolded,
-   Req.websocketSubprotocol, Req.noInterimTo10, Req.secResponseFieldInjection]
+   Req.websocketSubprotocol, Req.noContentStatus, Req.noInterimTo10, Req.secResponseFieldInjection]
+
+private theorem findIdx?_some_lt {α : Type} {p : α → Bool} {xs : List α} {i : Nat}
+    (h : xs.findIdx? p = some i) : i < xs.length :=
+  (List.findIdx?_eq_some_iff_getElem.mp h).1
+
+private theorem headLines_rest_lt : ∀ fuel bs acc lines rest,
+    headLines fuel bs acc = some (lines, rest) → rest.length < bs.length
+  | 0, _, _, _, _, h => by cases h
+  | fuel + 1, bs, acc, lines, rest, h => by
+    unfold headLines at h
+    cases hf : bs.findIdx? (· = 10) with
+    | none => rw [hf] at h; cases h
+    | some i =>
+      rw [hf] at h
+      have hi : i < bs.length := findIdx?_some_lt hf
+      dsimp only at h
+      by_cases he : (if (bs.take i).getLast? = some 13 then ((bs.take i).dropLast, false) else (bs.take i, true)).1 = []
+      · simp only [he, ↓reduceIte] at h
+        injection h with hpair
+        injection hpair with _ hrest
+        subst hrest
+        simp only [List.length_drop]
+        omega
+      · simp only [he, ↓reduceIte] at h
+        have hlt := headLines_rest_lt fuel (bs.drop (i + 1)) _ lines rest h
+        simp only [List.length_drop] at hlt
+        omega
+
+theorem readHead_drop_lt {bs : Bytes} {w : Written} (h : readHead bs = some w) :
+    (bs.drop w.headLength).length < bs.length := by
+  unfold readHead at h
+  cases hh : headLines (bs.length + 1) bs [] with
+  | none => rw [hh] at h; cases h
+  | some p =>
+    rcases p with ⟨lines, rest⟩
+    rw [hh] at h
+    have hlt := headLines_rest_lt _ bs [] lines rest hh
+    cases lines with
+    | nil => cases h
+    | cons hd tl =>
+      injection h with hw
+      subst hw
+      simp only [List.length_drop]
+      omega
 
 /-- Read the responses in `bs` (the octets the server wrote for one request:
-any 1xx responses, then the final one and its content) and judge them. -/
+any 1xx responses, then the final one and its content) and judge them.
+Recursion over interim responses terminates by `bs.length`. -/
 def judgeResponse (ctx : ResponseContext) (bs : Bytes) : List Violation :=
-  go (bs.length + 1) [] bs
+  go [] bs
 where
-  go : Nat → List Written → Bytes → List Violation
-    | 0, _, _ => []
-    | fuel + 1, interim, bs =>
-      match readHead bs with
-      | none =>
-        injectionViolations ctx bs bs ++
-          [violation Req.respSyntax "the response head is incomplete" "a complete head" (showBytes (bs.take 60))]
-      | some w =>
-        let rest := bs.drop w.headLength
-        if 100 ≤ w.status ∧ w.status < 200 ∧ w.status ≠ 101 then go fuel (interim ++ [w]) rest
-        else
-          let isHead := ctx.headMethod ∨ ctx.request.any (·.line.method = ascii "HEAD")
-          let isConnect := ctx.request.any (·.line.method = ascii "CONNECT")
-          let te := w.listMembers "transfer-encoding"
-          let none_ := w.status < 200 ∨ w.status = 204 ∨ w.status = 304 ∨ isHead ∨
-            (isConnect ∧ 200 ≤ w.status ∧ w.status < 300)
-          let (content, chunked, trailing) :=
-            if none_ then ([], none, [])
-            else if te.getLast? = some (ascii "chunked") then
-              let c := readChunks (rest.length + 1) [] rest true
-              let extra := match readChunksRest (rest.length + 1) rest with
-                | some after => after
-                | none => []
-              (c.content, some c, extra)
-            else if te ≠ [] then (rest, none, [])
-            else
-              match (w.get "content-length").head? >>= decimal? with
-              | some n => (rest.take n, none, rest.drop n)
-              | none => (rest, none, [])
-          injectionViolations ctx bs (bs.take w.headLength) ++ judgeWritten ctx interim w content chunked trailing
+  go (interim : List Written) (bs : Bytes) : List Violation :=
+    match _h : readHead bs with
+    | none =>
+      injectionViolations ctx bs bs ++
+        [violation Req.respSyntax "the response head is incomplete" "a complete head" (showBytes (bs.take 60))]
+    | some w =>
+      let rest := bs.drop w.headLength
+      if 100 ≤ w.status ∧ w.status < 200 ∧ w.status ≠ 101 then
+        go (interim ++ [w]) rest
+      else
+        let isHead := ctx.headMethod ∨ ctx.request.any (·.line.method = ascii "HEAD")
+        let isConnect := ctx.request.any (·.line.method = ascii "CONNECT")
+        let te := w.listMembers "transfer-encoding"
+        let none_ := w.status < 200 ∨ w.status = 204 ∨ w.status = 304 ∨ isHead ∨
+          (isConnect ∧ 200 ≤ w.status ∧ w.status < 300)
+        let (content, chunked, trailing) :=
+          if none_ then ([], none, [])
+          else if te.getLast? = some (ascii "chunked") then
+            let c := readChunks (rest.length + 1) [] rest true
+            let extra := match readChunksRest (rest.length + 1) rest with
+              | some after => after
+              | none => []
+            (c.content, some c, extra)
+          else if te ≠ [] then (rest, none, [])
+          else
+            match (w.get "content-length").head? >>= decimal? with
+            | some n => (rest.take n, none, rest.drop n)
+            | none => (rest, none, [])
+        injectionViolations ctx bs (bs.take w.headLength) ++ judgeWritten ctx interim w content chunked trailing
+  termination_by bs.length
+  decreasing_by exact readHead_drop_lt _h
 
 end RackProof.Rack

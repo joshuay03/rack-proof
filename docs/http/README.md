@@ -31,7 +31,7 @@ Rather than pulling quotes out of context, individual sentences in those verbati
 | `HTTP-RESPONSE-511-NOT-GENERATED` | [RFC 6585 §6 — 511 Network Authentication Required](rfc6585/section-6.md) | `RackProof.Rack.judgeWritten` |
 | `HTTP-RESPONSE-ROLE-ELEMENTS` | [RFC 9110 §2.2 — Requirements Notation](rfc9110/section-2.2.md) | `RackProof.Rack.judgeWritten` |
 | `HTTP-RESPONSE-SYNTAX` | [RFC 9110 §2.2 — Requirements Notation](rfc9110/section-2.2.md) | `RackProof.Rack.judgeWritten` |
-| `HTTP-CONNECTION-NO-CARRYOVER` | [RFC 9110 §3.3 — Connections, Clients, and Servers](rfc9110/section-3.3.md) | `RackProof.Rack.noCarryover`, `RackProof.Rack.judgeConnectionFuel` |
+| `HTTP-CONNECTION-NO-CARRYOVER` | [RFC 9110 §3.3 — Connections, Clients, and Servers](rfc9110/section-3.3.md) | `RackProof.Rack.noCarryover`, `RackProof.Rack.judgeConnectionGo` |
 | `HTTP-REQUEST-LINE-8000` | [RFC 9110 §4.1 — URI References](rfc9110/section-4.1.md) | `RackProof.Rack.decide` |
 | `HTTP-URI-EMPTY-HOST` | [RFC 9110 §4.2.1 — http URI Scheme](rfc9110/section-4.2.1.md) | `RackProof.Rack.hasEmptyHost`, `RackProof.Rack.decide` |
 | `HTTP-URI-NORMALIZATION` | [RFC 9110 §4.2.3 — http(s) Normalization and Comparison](rfc9110/section-4.2.3.md) | `RackProof.Rack.pathVariants`, `RackProof.Rack.queryVariants`, `RackProof.Rack.removeDotSegments` |
@@ -68,7 +68,7 @@ Rather than pulling quotes out of context, individual sentences in those verbati
 | `HTTP-RESPONSE-CONTENT-LENGTH-KNOWN` | [RFC 9110 §8.6 — Content-Length](rfc9110/section-8.6.md) | `RackProof.Rack.judgeWritten` |
 | `HTTP-METHOD-NOT-IMPLEMENTED` | [RFC 9110 §9.1 — Overview](rfc9110/section-9.1.md) | `RackProof.Rack.decide` |
 | `HTTP-HEAD-NO-CONTENT` | [RFC 9110 §9.3.2 — HEAD](rfc9110/section-9.3.2.md) | `RackProof.Rack.responseFor` |
-| `HTTP-HEAD-SAME-FIELDS` | [RFC 9110 §9.3.2 — HEAD](rfc9110/section-9.3.2.md) | `RackProof.Rack.sameFields`, `RackProof.Rack.judgeConnectionFuel` |
+| `HTTP-HEAD-SAME-FIELDS` | [RFC 9110 §9.3.2 — HEAD](rfc9110/section-9.3.2.md) | `RackProof.Rack.sameFields`, `RackProof.Rack.judgeConnectionGo` |
 | `HTTP-CONNECT-PORT` | [RFC 9110 §9.3.6 — CONNECT](rfc9110/section-9.3.6.md) | `RackProof.Rack.decide` |
 | `HTTP-CONNECT-RESPONSE` | [RFC 9110 §9.3.6 — CONNECT](rfc9110/section-9.3.6.md) | `RackProof.Rack.responseFor`, `RackProof.Rack.respond` |
 | `HTTP-TRACE-LOOPBACK` | [RFC 9110 §9.3.8 — TRACE](rfc9110/section-9.3.8.md) | `RackProof.Rack.decide`, `RackProof.Rack.judgeWritten` |
@@ -123,8 +123,8 @@ Rather than pulling quotes out of context, individual sentences in those verbati
 | `HTTP-CHUNKED-PARAMETERS` | [RFC 9112 §7.1 — Chunked Transfer Coding](rfc9112/section-7.1.md) | `RackProof.Rack.frame`, `RackProof.Rack.decide` |
 | `HTTP-CHUNK-EXT-IGNORED` | [RFC 9112 §7.1.1 — Chunk Extensions](rfc9112/section-7.1.1.md) | `RackProof.HTTP.chunkExt`, `RackProof.Rack.frame` |
 | `HTTP-1.0-CLOSE` | [RFC 9112 §9.3 — Persistence](rfc9112/section-9.3.md) | `RackProof.Rack.decide`, `RackProof.Rack.judgeConnection` |
-| `HTTP-PERSISTENT-CONNECTIONS` | [RFC 9112 §9.3 — Persistence](rfc9112/section-9.3.md) | `RackProof.Rack.afterRules`, `RackProof.Rack.judgeConnectionFuel` |
-| `HTTP-READ-BODY-OR-CLOSE` | [RFC 9112 §9.3 — Persistence](rfc9112/section-9.3.md) | `RackProof.Rack.judgeConnectionFuel`, `RackProof.Rack.relabel` |
+| `HTTP-PERSISTENT-CONNECTIONS` | [RFC 9112 §9.3 — Persistence](rfc9112/section-9.3.md) | `RackProof.Rack.afterRules`, `RackProof.Rack.judgeConnectionGo` |
+| `HTTP-READ-BODY-OR-CLOSE` | [RFC 9112 §9.3 — Persistence](rfc9112/section-9.3.md) | `RackProof.Rack.judgeConnectionGo`, `RackProof.Rack.relabel` |
 | `HTTP-PIPELINE-ORDER` | [RFC 9112 §9.3.2 — Pipelining](rfc9112/section-9.3.2.md) | `RackProof.Rack.inOrder`, `RackProof.Rack.judgeConnection` |
 | `HTTP-CLIENT-CLOSE-HONORED` | [RFC 9112 §9.5 — Failures and Timeouts](rfc9112/section-9.5.md) | `RackProof.Rack.clientCloseRule` |
 | `HTTP-CLOSE-AFTER-CLOSE-SENT` | [RFC 9112 §9.6 — Tear-down](rfc9112/section-9.6.md) | `RackProof.Rack.afterRules` |
