@@ -7,7 +7,7 @@ set -eu
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 ROOT_DIR="$(CDPATH= cd -- "$SCRIPT_DIR/../.." && pwd)"
 
-NGINX_VERSION="${NGINX_VERSION:-1.31.10}"
+NGINX_VERSION="${NGINX_VERSION:-1.31.11}"
 OUT_BIN="${1:-$ROOT_DIR/tmp/probes/nginx-probe}"
 BUILD_ROOT="${NGINX_BUILD_ROOT:-$ROOT_DIR/tmp/probes/nginx-build}"
 SRC_DIR="$BUILD_ROOT/nginx-$NGINX_VERSION"
