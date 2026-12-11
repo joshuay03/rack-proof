@@ -17,7 +17,10 @@ Different alternatives of one outcome may frame the request differently, so a
 connection is a tree: each continuation is keyed by the offset at which the
 next request starts.
 
-These definitions are executable but have no proofs.
+Machine-checked properties of these definitions (connection progress, terminal
+outcomes, cross-request rules, and response header consistency) live in
+`RackProof.Proofs.Invariants`, `RackProof.Proofs.CrossRequest`, and
+`RackProof.Proofs.Response`.
 -/
 
 namespace RackProof.Rack
@@ -677,35 +680,36 @@ inductive Conn where
 def Conn.first : Conn → Outcome
   | .node o _ => o
 
-/-- Judge every request a connection may carry. `fuel` bounds the depth; the
-input length is always enough, since each request is at least one octet.
+/-- Judge every request a connection may carry. Recursion terminates by
+`bs.length`, since every continuation offset `k` satisfies `0 < k ≤ bs.length`.
 `label`, once set, reports every failure further down the connection under one
 requirement. -/
-def judgeConnectionFuel (specs : List ResponseSpec) (index : Nat) (label : Option Requirement) (later : Bool)
-    (earlier : List String) (gets : List (Bytes × Nat)) (oks : List (Bytes × Nat × Option Nat)) (pos : Nat) :
-    Nat → Bytes → Conn
-  | 0, bs =>
-    let spec := specs.headD {}
-    .node (indexed index (partialContent spec oks (notModified spec oks (sameFields gets (noCarryover earlier
-      (labelled label (abandon spec (respond spec (judgeHere bs))))))))) []
-  | fuel + 1, bs =>
-    let spec := specs.headD {}
-    let first := indexed index (partialContent spec oks (notModified spec oks (sameFields gets (noCarryover earlier
-      (ordered later (labelled label (abandon spec (respond spec (judgeHere bs)))))))))
-    let offsets := (nextOffsets first).eraseDups.filter fun k => 0 < k ∧ k ≤ bs.length
-    let unread := if spec.readsBody then [] else offsetsAfterBodies first
-    let seen := (earlier ++ deliveredKeys first).eraseDups
-    let getTargets := ((deliveredTargets first).filter (·.1 = ascii "GET")).eraseDups.map (·.2)
-    let gets' := gets ++ getTargets.map (·, pos)
-    let oks' := if spec.status = 200 then oks ++ getTargets.map (·, pos, spec.bodyLength) else oks
-    -- The application answers the requests on the connection in turn; the
-    -- last response it was given answers any further ones.
-    let rest := if specs.length > 1 then specs.tail else specs
-    .node first (offsets.map fun k =>
-      -- If the application left a body unread, the server must still find
-      -- the next request where the body ends (RFC 9112 §9.3).
-      let label' := if unread.contains k then some Req.readBodyOrClose else label
-      (k, judgeConnectionFuel rest (index + 1) label' true seen gets' oks' (pos + k) fuel (bs.drop k)))
+def judgeConnectionGo (specs : List ResponseSpec) (index : Nat) (label : Option Requirement) (later : Bool)
+    (earlier : List String) (gets : List (Bytes × Nat)) (oks : List (Bytes × Nat × Option Nat)) (pos : Nat)
+    (bs : Bytes) : Conn :=
+  let spec := specs.headD {}
+  let first := indexed index (partialContent spec oks (notModified spec oks (sameFields gets (noCarryover earlier
+    (ordered later (labelled label (abandon spec (respond spec (judgeHere bs)))))))))
+  let offsets := (nextOffsets first).eraseDups.filter fun k => 0 < k ∧ k ≤ bs.length
+  let unread := if spec.readsBody then [] else offsetsAfterBodies first
+  let seen := (earlier ++ deliveredKeys first).eraseDups
+  let getTargets := ((deliveredTargets first).filter (·.1 = ascii "GET")).eraseDups.map (·.2)
+  let gets' := gets ++ getTargets.map (·, pos)
+  let oks' := if spec.status = 200 then oks ++ getTargets.map (·, pos, spec.bodyLength) else oks
+  -- The application answers the requests on the connection in turn; the
+  -- last response it was given answers any further ones.
+  let rest := if specs.length > 1 then specs.tail else specs
+  .node first (offsets.attach.map fun ⟨k, hk⟩ =>
+    -- If the application left a body unread, the server must still find
+    -- the next request where the body ends (RFC 9112 §9.3).
+    let label' := if unread.contains k then some Req.readBodyOrClose else label
+    have hlt : (bs.drop k).length < bs.length := by
+      simp only [offsets, List.mem_filter, decide_eq_true_eq] at hk
+      simp only [List.length_drop]
+      omega
+    (k, judgeConnectionGo rest (index + 1) label' true seen gets' oks' (pos + k) (bs.drop k)))
+termination_by bs.length
+decreasing_by exact hlt
 where
   labelled : Option Requirement → Outcome → Outcome
     | some r, o => relabel r o
@@ -764,14 +768,22 @@ def noCarryoverHttpOutcome (earlier : List Bytes) : Outcome → Outcome
 
 /-- Annotate every continuation in a connection tree with HTTP-level field
 non-carryover expectations from earlier requests. -/
-partial def withHttpCarryover (earlier : List Bytes) : Conn → Conn
+def withHttpCarryover (earlier : List Bytes) : Conn → Conn
   | .node first conts =>
     let first' := noCarryoverHttpOutcome earlier first
     let seen := (earlier ++ deliveredHttpFields first').eraseDups
-    .node first' (conts.map fun (k, c) => (k, withHttpCarryover seen c))
+    .node first' (conts.attach.map fun ⟨(k, c), hc⟩ =>
+      have hlt : sizeOf c < sizeOf (Conn.node first conts) := by
+        have h := List.sizeOf_lt_of_mem hc
+        simp only [Prod.mk.sizeOf_spec] at h
+        simp only [Conn.node.sizeOf_spec]
+        omega
+      (k, withHttpCarryover seen c))
+termination_by c => c
+decreasing_by exact hlt
 
 /-- The outcome tree for a connection carrying `bs`. -/
 def judgeConnection (specs : List ResponseSpec) (bs : Bytes) : Conn :=
-  judgeConnectionFuel specs 0 none false [] [] [] 0 (bs.length + 1) bs
+  judgeConnectionGo specs 0 none false [] [] [] 0 bs
 
 end RackProof.Rack

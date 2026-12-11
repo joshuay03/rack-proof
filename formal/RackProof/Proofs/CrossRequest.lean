@@ -10,7 +10,7 @@ proves that every tree `judgeConnection` builds has it
 (`judgeConnection_crossRequest`).
 
 The property is stated from what earlier requests on the path delivered, not
-from how `judgeConnectionFuel` accumulates it: the lists it threads are plain
+from how `judgeConnectionGo` accumulates it: the lists it threads are plain
 concatenations along the path, and every rule reads them only through
 membership.
 -/
@@ -256,16 +256,16 @@ termination_by o => o
 
 /-! ## One request on the connection -/
 
-/-- Whatever a request is judged to be, the rules `judgeConnectionFuel`
+/-- Whatever a request is judged to be, the rules `judgeConnectionGo`
 applies to it give every delivery the cross-request properties. -/
 theorem crossRequest_of_rules (spec : ResponseSpec) (index : Nat) (label : Option Requirement)
     (later : Bool) (earlier : List String) (gets : List (Bytes × Nat))
     (oks : List (Bytes × Nat × Option Nat)) (hlater : 0 < index → later = true) (o : Outcome) :
-    (judgeConnectionFuel.indexed index (partialContent spec oks (notModified spec oks
-      (sameFields gets (noCarryover earlier (judgeConnectionFuel.ordered later
-        (judgeConnectionFuel.labelled label o))))))).AllAccepts
+    (judgeConnectionGo.indexed index (partialContent spec oks (notModified spec oks
+      (sameFields gets (noCarryover earlier (judgeConnectionGo.ordered later
+        (judgeConnectionGo.labelled label o))))))).AllAccepts
       (fun q _ a => a.CrossRequest spec index label earlier gets oks q) := by
-  have h0 : (judgeConnectionFuel.labelled label o).AllAccepts (fun _ _ a => a.Relabelled label) := by
+  have h0 : (judgeConnectionGo.labelled label o).AllAccepts (fun _ _ a => a.Relabelled label) := by
     cases label with
     | none => exact Outcome.allAccepts_of_forall (fun _ _ _ r hr => by cases hr)
     | some r =>
@@ -279,7 +279,7 @@ theorem crossRequest_of_rules (spec : ResponseSpec) (index : Nat) (label : Optio
       simp only [List.mem_map] at he
       obtain ⟨e', _, rfl⟩ := he
       rfl
-  have h1 : (judgeConnectionFuel.ordered later (judgeConnectionFuel.labelled label o)).AllAccepts
+  have h1 : (judgeConnectionGo.ordered later (judgeConnectionGo.labelled label o)).AllAccepts
       (fun _ _ a => a.Relabelled label ∧ (0 < index → a.responseRequirement = Req.pipelineOrder)) := by
     cases later with
     | false =>
@@ -375,7 +375,7 @@ theorem crossRequest_of_rules (spec : ResponseSpec) (index : Nat) (label : Optio
     · rename_i hne
       simp only [Outcome.AllAccepts]
       exact ⟨hp, fun h206 hget => absurd ⟨h206, hget⟩ hne⟩) h4
-  unfold judgeConnectionFuel.indexed
+  unfold judgeConnectionGo.indexed
   refine mapAccepts_allAccepts (fun q n a hp => ?_) h5
   obtain ⟨⟨⟨⟨⟨hl, ho⟩, hc⟩, hh⟩, h304⟩, h206⟩ := hp
   exact ⟨hl, ⟨rfl, ho⟩, hc, hh, h304, h206⟩
@@ -403,38 +403,40 @@ theorem Accept.CrossRequest.congr {spec : ResponseSpec} {index : Nat} {label : O
 
 /-! ## The whole connection -/
 
-private theorem judgeConnectionFuel_crossRequest :
-    ∀ (fuel : Nat) (specs : List ResponseSpec) (index : Nat) (label : Option Requirement)
-      (later : Bool) (earlier earlier' : List String) (gets gets' : List (Bytes × Nat))
-      (oks oks' : List (Bytes × Nat × Option Nat)) (pos : Nat) (bs : Bytes),
-      bs.length < fuel → (0 < index → later = true) →
-      (∀ k, k ∈ earlier' → k ∈ earlier) → (∀ x, x ∈ gets' ↔ x ∈ gets) → (∀ x, x ∈ oks' ↔ x ∈ oks) →
-      (judgeConnectionFuel specs index label later earlier gets oks pos fuel bs).CrossRequest
-        specs index label earlier' gets' oks' pos
-  | 0, _, _, _, _, _, _, _, _, _, _, _, _, hfuel, _, _, _, _ => by omega
-  | fuel + 1, specs, index, label, later, earlier, earlier', gets, gets', oks, oks', pos, bs,
-      hfuel, hlater, he, hg, ho => by
-    unfold judgeConnectionFuel
-    simp only [Conn.CrossRequest]
-    refine ⟨?_, ?_⟩
-    · exact (crossRequest_of_rules (specs.headD {}) index label later earlier gets oks hlater _).mono
-        (fun _ _ _ h => h.congr he hg ho)
-    · intro p hp
-      simp only [List.mem_map, List.mem_filter, decide_eq_true_eq] at hp
-      obtain ⟨k, ⟨_, hpos, hle⟩, rfl⟩ := hp
-      apply judgeConnectionFuel_crossRequest fuel
-      · simp only [List.length_drop]; omega
-      · intro _; rfl
-      · intro x hx
-        simp only [List.mem_eraseDups, List.mem_append] at hx ⊢
-        exact hx.imp (he x) id
-      · intro x
-        simp only [deliveredGets, List.mem_append, List.mem_map, List.mem_eraseDups, hg]
-      · intro x
-        by_cases h200 : (specs.headD {}).status = 200
-        · simp only [h200, ↓reduceIte, deliveredGets, List.mem_append, List.mem_map,
-            List.mem_eraseDups, ho]
-        · simp only [h200, ↓reduceIte, ho]
+private theorem judgeConnectionGo_crossRequest
+    (specs : List ResponseSpec) (index : Nat) (label : Option Requirement)
+    (later : Bool) (earlier earlier' : List String) (gets gets' : List (Bytes × Nat))
+    (oks oks' : List (Bytes × Nat × Option Nat)) (pos : Nat) (bs : Bytes)
+    (hlater : 0 < index → later = true)
+    (he : ∀ k, k ∈ earlier' → k ∈ earlier) (hg : ∀ x, x ∈ gets' ↔ x ∈ gets) (ho : ∀ x, x ∈ oks' ↔ x ∈ oks) :
+    (judgeConnectionGo specs index label later earlier gets oks pos bs).CrossRequest
+      specs index label earlier' gets' oks' pos := by
+  unfold judgeConnectionGo
+  simp only [Conn.CrossRequest]
+  refine ⟨?_, ?_⟩
+  · exact (crossRequest_of_rules (specs.headD {}) index label later earlier gets oks hlater _).mono
+      (fun _ _ _ h => h.congr he hg ho)
+  · intro p hp
+    simp only [List.mem_map, List.mem_attach, true_and, Subtype.exists] at hp
+    obtain ⟨k, hk, rfl⟩ := hp
+    simp only [List.mem_filter, decide_eq_true_eq] at hk
+    obtain ⟨_, hpos, hle⟩ := hk
+    apply judgeConnectionGo_crossRequest
+    · intro _; rfl
+    · intro x hx
+      simp only [List.mem_eraseDups, List.mem_append] at hx ⊢
+      exact hx.imp (he x) id
+    · intro x
+      simp only [deliveredGets, List.mem_append, List.mem_map, List.mem_eraseDups, hg]
+    · intro x
+      by_cases h200 : (specs.headD {}).status = 200
+      · simp only [h200, ↓reduceIte, deliveredGets, List.mem_append, List.mem_map,
+          List.mem_eraseDups, ho]
+      · simp only [h200, ↓reduceIte, ho]
+termination_by bs.length
+decreasing_by
+  simp only [List.length_drop]
+  omega
 
 /-- **The cross-request rules hold on every connection.** In the outcome
 tree for any input and any application responses, every delivery, at every
@@ -452,7 +454,7 @@ depth and under every permitted alternative:
   under the rule that the server read that body or close. -/
 theorem judgeConnection_crossRequest (specs : List ResponseSpec) (bs : Bytes) :
     (judgeConnection specs bs).CrossRequest specs 0 none [] [] [] 0 :=
-  judgeConnectionFuel_crossRequest (bs.length + 1) specs 0 none false [] [] [] [] [] [] 0 bs
-    (by omega) (by omega) (fun _ h => h) (fun _ => Iff.rfl) (fun _ => Iff.rfl)
+  judgeConnectionGo_crossRequest specs 0 none false [] [] [] [] [] [] 0 bs
+    (by omega) (fun _ h => h) (fun _ => Iff.rfl) (fun _ => Iff.rfl)
 
 end RackProof.Rack

@@ -137,7 +137,7 @@ module HttpSpecSteps
       sentences: [
         "As a result, a server MUST NOT assume that two requests on the same connection are from the same user agent unless the connection is secured and specific to that agent."
       ],
-      lean: [["definition", "RackProof.Rack.noCarryover"], ["definition", "RackProof.Rack.judgeConnectionFuel"], ["theorem", "RackProof.Rack.judgeConnection_crossRequest"]],
+      lean: [["definition", "RackProof.Rack.noCarryover"], ["definition", "RackProof.Rack.judgeConnectionGo"], ["theorem", "RackProof.Rack.judgeConnection_crossRequest"]],
       input: "GET /one HTTP/1.1\r\nHost: example.com\r\nX-First: one\r\n\r\nGET /two HTTP/1.1\r\nHost: example.com\r\n\r\n"
     ),
 
@@ -522,7 +522,7 @@ module HttpSpecSteps
       sentences: [
         "The server SHOULD send the same header fields in response to a HEAD request as it would have sent if the request method had been GET."
       ],
-      lean: [["definition", "RackProof.Rack.sameFields"], ["definition", "RackProof.Rack.judgeConnectionFuel"], ["theorem", "RackProof.Rack.judgeConnection_crossRequest"]],
+      lean: [["definition", "RackProof.Rack.sameFields"], ["definition", "RackProof.Rack.judgeConnectionGo"], ["theorem", "RackProof.Rack.judgeConnection_crossRequest"]],
       input: "GET /page HTTP/1.1\r\nHost: example.com\r\n\r\nHEAD /page HTTP/1.1\r\nHost: example.com\r\n\r\n"
     ),
 
@@ -1086,7 +1086,7 @@ module HttpSpecSteps
       sentences: [
         "HTTP implementations SHOULD support persistent connections."
       ],
-      lean: [["definition", "RackProof.Rack.afterRules"], ["definition", "RackProof.Rack.judgeConnectionFuel"]],
+      lean: [["definition", "RackProof.Rack.afterRules"], ["definition", "RackProof.Rack.judgeConnectionGo"]],
       input: "GET /one HTTP/1.1\r\nHost: example.com\r\n\r\nGET /two HTTP/1.1\r\nHost: example.com\r\n\r\n"
     ),
     Rule.new(
@@ -1095,7 +1095,7 @@ module HttpSpecSteps
       sentences: [
         "A server MUST read the entire request message body or close the connection after sending its response; otherwise, the remaining data on a persistent connection would be misinterpreted as the next request."
       ],
-      lean: [["definition", "RackProof.Rack.judgeConnectionFuel"], ["definition", "RackProof.Rack.relabel"], ["theorem", "RackProof.Rack.judgeConnection_crossRequest"]],
+      lean: [["definition", "RackProof.Rack.judgeConnectionGo"], ["definition", "RackProof.Rack.relabel"], ["theorem", "RackProof.Rack.judgeConnection_crossRequest"]],
       input: "POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhelloGET /next HTTP/1.1\r\nHost: example.com\r\n\r\n",
       respond: "The application does not read the request body."
     ),

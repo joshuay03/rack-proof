@@ -1,6 +1,7 @@
 import RackProof.Rack.Interpret
 import RackProof.Rack.Connection
 import RackProof.Proofs.Oracle
+import RackProof.Proofs.Response
 
 /-!
 # Oracle safety, anti-smuggling, Rack 3, and connection invariants
@@ -2745,29 +2746,32 @@ decreasing_by
   simp only [Conn.node.sizeOf_spec]
   omega
 
-private theorem judgeConnectionFuel_strict_progress :
-    ∀ (fuel : Nat) (specs : List ResponseSpec) (index : Nat) (label : Option Requirement)
-      (later : Bool) (earlier : List String) (gets : List (Bytes × Nat))
-      (oks : List (Bytes × Nat × Option Nat)) (pos : Nat) (bs : Bytes),
-      (judgeConnectionFuel specs index label later earlier gets oks pos fuel bs).AllSteps
-        (fun k len => 0 < k ∧ k ≤ len) bs.length
-  | 0, _, _, _, _, _, _, _, _, _ => by
-    simp [judgeConnectionFuel, Conn.AllSteps]
-  | fuel + 1, specs, index, label, later, earlier, gets, oks, pos, bs => by
-    unfold judgeConnectionFuel
-    simp only [Conn.AllSteps]
-    intro p hp
-    simp only [List.mem_map, List.mem_filter, decide_eq_true_eq] at hp
-    rcases hp with ⟨k, ⟨_, hpos, hle⟩, rfl⟩
-    refine ⟨⟨hpos, hle⟩, ?_⟩
-    simpa [List.length_drop] using judgeConnectionFuel_strict_progress fuel _ _ _ _ _ _ _ _ (bs.drop k)
+private theorem judgeConnectionGo_strict_progress
+    (specs : List ResponseSpec) (index : Nat) (label : Option Requirement)
+    (later : Bool) (earlier : List String) (gets : List (Bytes × Nat))
+    (oks : List (Bytes × Nat × Option Nat)) (pos : Nat) (bs : Bytes) :
+    (judgeConnectionGo specs index label later earlier gets oks pos bs).AllSteps
+      (fun k len => 0 < k ∧ k ≤ len) bs.length := by
+  unfold judgeConnectionGo
+  simp only [Conn.AllSteps]
+  intro p hp
+  simp only [List.mem_map, List.mem_attach, true_and, Subtype.exists] at hp
+  rcases hp with ⟨k, hk, rfl⟩
+  simp only [List.mem_filter, decide_eq_true_eq] at hk
+  obtain ⟨_, hpos, hle⟩ := hk
+  refine ⟨⟨hpos, hle⟩, ?_⟩
+  simpa [List.length_drop] using judgeConnectionGo_strict_progress _ _ _ _ _ _ _ _ (bs.drop k)
+termination_by bs.length
+decreasing_by
+  simp only [List.length_drop]
+  omega
 
 /-- **Connection strict forward progress:** Every continuation offset `k`
 anywhere in `judgeConnection specs bs` makes strict forward progress (`0 < k`)
 and lies within the remaining input (`k ≤ remaining.length`). -/
 theorem judgeConnection_strict_progress (specs : List ResponseSpec) (bs : Bytes) :
     (judgeConnection specs bs).AllSteps (fun k len => 0 < k ∧ k ≤ len) bs.length :=
-  judgeConnectionFuel_strict_progress (bs.length + 1) specs 0 none false [] [] [] 0 bs
+  judgeConnectionGo_strict_progress specs 0 none false [] [] [] 0 bs
 
 /-- **No continuation after terminal outcomes:** Whenever the first outcome of
 `judgeConnection specs bs` has no `.next` leaves (e.g., every leaf ends in
@@ -2779,10 +2783,383 @@ theorem judgeConnection_no_continuation_after_terminal (specs : List ResponseSpe
     (hterm : first.AllAfter (fun af => ∀ k, af ≠ .next k)) :
     conts = [] := by
   have hnil : nextOffsets first = [] := nextOffsets_eq_nil_of_terminal hterm
-  unfold judgeConnection judgeConnectionFuel at hconn
+  unfold judgeConnection judgeConnectionGo at hconn
   dsimp +zetaHave only at hconn
   injection hconn with hf hc
   rw [← hc, hf, hnil]
   rfl
+
+/-! ## Response header consistency across the connection -/
+
+/-- No header expected in `e.headers` has a name listed in `e.forbidden`. -/
+@[simp] def ResponseExpect.HeadersDisjointForbidden (e : ResponseExpect) : Prop :=
+  ∀ h ∈ e.headers, ∀ f ∈ e.forbidden, h.1 ≠ f.1
+
+/-- Every `.accept` leaf anywhere in a connection tree satisfies `P`. -/
+@[simp] def Conn.AllAccepts (P : Request → Nat → Accept → Prop) : Conn → Prop
+  | .node first conts => first.AllAccepts P ∧ ∀ p ∈ conts, p.2.AllAccepts P
+termination_by c => c
+decreasing_by
+  have h := List.sizeOf_lt_of_mem ‹_›
+  cases p
+  simp only [Prod.mk.sizeOf_spec] at h
+  simp only [Conn.node.sizeOf_spec]
+  omega
+
+private theorem responseFor_forbidden_names (spec : ResponseSpec) (req : Request) (after : After)
+    {f : Bytes × Requirement} (hf : f ∈ (responseFor spec req after).forbidden) :
+    f.1 = ascii "transfer-encoding" ∨ f.1 = ascii "content-length" := by
+  unfold responseFor at hf
+  dsimp only at hf
+  simp only [List.mem_append] at hf
+  rcases hf with (hf | hf) | hf
+  · split at hf
+    · simp only [List.mem_singleton] at hf; subst hf; exact Or.inl rfl
+    · cases hf
+  · split at hf
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
+      rcases hf with rfl | rfl
+      · exact Or.inr rfl
+      · exact Or.inl rfl
+    · cases hf
+  · split at hf
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
+      rcases hf with rfl | rfl
+      · exact Or.inr rfl
+      · exact Or.inl rfl
+    · cases hf
+
+private theorem ascii_upgrade_ne_te_cl :
+    ascii "upgrade" ≠ ascii "transfer-encoding" ∧ ascii "upgrade" ≠ ascii "content-length" := by
+  have h1 : ascii "upgrade" = [117, 112, 103, 114, 97, 100, 101] := by
+    unfold ascii
+    rw [show "upgrade" = String.ofList ['u','p','g','r','a','d','e'] by decide, ofList_toUTF8_ascii (by decide)]
+    rfl
+  have h2 : ascii "transfer-encoding" = [116, 114, 97, 110, 115, 102, 101, 114, 45, 101, 110, 99, 111, 100, 105, 110, 103] := by
+    unfold ascii
+    rw [show "transfer-encoding" = String.ofList ['t','r','a','n','s','f','e','r','-','e','n','c','o','d','i','n','g'] by decide,
+        ofList_toUTF8_ascii (by decide)]
+    rfl
+  have h3 : ascii "content-length" = [99, 111, 110, 116, 101, 110, 116, 45, 108, 101, 110, 103, 116, 104] := by
+    unfold ascii
+    rw [show "content-length" = String.ofList ['c','o','n','t','e','n','t','-','l','e','n','g','t','h'] by decide,
+        ofList_toUTF8_ascii (by decide)]
+    rfl
+  rw [h1, h2, h3]
+  decide
+
+private theorem writable_headersDisjointForbidden (spec : ResponseSpec) (r : Request) (n : Nat) (a : Accept)
+    (h : a.response.HeadersDisjointForbidden) :
+    (writable spec r n a).AllAccepts (fun _ _ a' => a'.response.HeadersDisjointForbidden) := by
+  unfold writable
+  have href : ∀ req, (refusedResponse req a).response.HeadersDisjointForbidden := by
+    intro req x hx; cases hx
+  split
+  · simpa only [Outcome.AllAccepts] using h
+  · split
+    · simpa only [Outcome.AllAccepts] using href _
+    · split
+      · simp only [Outcome.AllAccepts, List.mem_cons, List.not_mem_nil, or_false]
+        rintro _ (rfl | rfl)
+        · simpa only [Outcome.AllAccepts] using href _
+        · simpa only [Outcome.AllAccepts] using h
+      · simpa only [Outcome.AllAccepts] using h
+
+private theorem respond_headersDisjointForbidden (spec : ResponseSpec) :
+    ∀ (o : Outcome), (respond spec o).AllAccepts (fun _ _ a => a.response.HeadersDisjointForbidden)
+  | .incomplete _ => by simp [respond]
+  | .reject _ _ _ _ => by simp [respond]
+  | .unsupported _ => by simp [respond]
+  | .choice _ _ alts => by
+    simp only [respond, Outcome.AllAccepts, List.mem_map, List.mem_attach, true_and, Subtype.exists]
+    rintro _ ⟨o, _, rfl⟩
+    exact respond_headersDisjointForbidden spec o
+  | .discouraged _ _ o => by
+    simp only [respond, Outcome.AllAccepts]
+    exact respond_headersDisjointForbidden spec o
+  | .accept r n a => by
+    unfold respond
+    dsimp only
+    let isConnect := r.line.method = ascii "CONNECT"
+    let tunnel := isConnect ∧ 200 ≤ spec.status ∧ spec.status < 300
+    let earlyResp := spec.earlyResponse ∧ r.line.minor = 49 ∧ a.bodyWire > 0
+    let after := if tunnel then .stop Req.connectResponse
+      else if isConnect then .close Req.connectRejectClose else a.after
+    let expects := ((fieldValues r.fields (ascii "expect")).flatMap members).map (·.map lower)
+    let wantContinue := r.line.minor ≥ 49 ∧ expects.contains (ascii "100-continue") ∧ a.bodyWire > 0
+    let resp : ResponseExpect :=
+      if spec.raiseError then
+        { responseFor spec r after with
+          status := 500
+          content := .serverError
+          contentRequirement := Req.responseFinishedError
+          headers := []
+          joinableHeaders := []
+          multiHeaderRequirement := none
+          earlyHints := []
+          earlyHintsRequirement := none }
+      else
+        { responseFor spec r after with
+          expectContinue := if wantContinue then some Req.expectContinue else none
+          expectContinueCloseAnnounced := if wantContinue then some Req.closeAnnounced else none
+          earlyResponse := if earlyResp then some Req.requestStreamingNotBuffered else none
+          contentRequirement :=
+            if spec.bodyKind = .streaming ∨ spec.bodyKind = .gatedStream then Req.streamingBodyWrite
+            else if spec.bodyKind = .toPath then Req.bodyToPath
+            else (responseFor spec r after).contentRequirement }
+    have hresp : resp.HeadersDisjointForbidden := by
+      unfold resp
+      split
+      · intro h hh; cases hh
+      · intro h hh f hf
+        exact responseFor_headers_disjoint_forbidden spec r after hh hf
+    have hresp_forb : ∀ f ∈ resp.forbidden, f.1 = ascii "transfer-encoding" ∨ f.1 = ascii "content-length" := by
+      unfold resp
+      split <;> exact fun f hf => responseFor_forbidden_names spec r after hf
+    cases hlm : lengthMismatched spec r n
+        { a with
+          response := resp
+          body := if spec.readsBody then a.body else []
+          after := after
+          facts := a.facts ++ inputFacts spec a.body a.bodyWire ++ bodyFacts spec r ++ gateFacts spec r } with
+    | some o =>
+      unfold lengthMismatched at hlm
+      split at hlm
+      · split at hlm
+        · cases hlm
+        · injection hlm with ho
+          subst ho
+          simp only [Outcome.AllAccepts, List.mem_append, List.mem_cons, List.not_mem_nil, or_false]
+          intro o' ho'
+          rcases ho' with (rfl | hcond) | (rfl | rfl)
+          · simp only [Outcome.AllAccepts]
+            split <;> simpa only [ResponseExpect.HeadersDisjointForbidden] using hresp
+          · split at hcond
+            · simp only [List.mem_singleton] at hcond; subst hcond
+              simpa only [Outcome.AllAccepts, ResponseExpect.HeadersDisjointForbidden] using hresp
+            · cases hcond
+          · simp only [Outcome.AllAccepts]
+            intro h hh f hf
+            simp only [List.mem_filter] at hh
+            exact hresp h hh.1 f hf
+          · simp only [Outcome.AllAccepts]; intro h hh; cases hh
+      · cases hlm
+    | none =>
+      dsimp only
+      have hfail : ({ responseFor spec r after with
+          status := 500, content := .serverError, contentRequirement := Req.secBodyErrorNotCompleted,
+          lengthOfApplicationBody := none, headers := [], joinableHeaders := [],
+          multiHeaderRequirement := none, earlyHints := [], earlyHintsRequirement := none } : ResponseExpect).HeadersDisjointForbidden := by
+        intro h hh; cases hh
+      split
+      · split
+        · simp only [Outcome.AllAccepts, ResponseExpect.HeadersDisjointForbidden]; intro h hh; cases hh
+        · simp only [Outcome.AllAccepts, List.mem_cons, List.not_mem_nil, or_false]
+          rintro _ (rfl | rfl)
+          · simp only [Outcome.AllAccepts]; unfold afterHead
+            split <;> exact fun h hh f hf => responseFor_headers_disjoint_forbidden spec r after hh hf
+          · simpa only [Outcome.AllAccepts] using hfail
+      · split
+        · simp only [Outcome.AllAccepts, ResponseExpect.HeadersDisjointForbidden]; intro h hh; cases hh
+        · simp only [Outcome.AllAccepts, List.mem_cons, List.not_mem_nil, or_false]
+          rintro _ (rfl | rfl)
+          · simp only [Outcome.AllAccepts]; unfold afterHead
+            split <;> exact fun h hh f hf => responseFor_headers_disjoint_forbidden spec r after hh hf
+          · simpa only [Outcome.AllAccepts] using hfail
+      · simp only [Outcome.AllAccepts, List.mem_cons, List.not_mem_nil, or_false]
+        rintro _ (rfl | rfl) <;> simpa only [Outcome.AllAccepts, ResponseExpect.HeadersDisjointForbidden] using hresp
+      · simp only [Outcome.AllAccepts, List.mem_cons, List.not_mem_nil, or_false]
+        rintro _ (rfl | rfl) <;> simpa only [Outcome.AllAccepts, ResponseExpect.HeadersDisjointForbidden] using hresp
+      · simp only [Outcome.AllAccepts, List.mem_cons, List.not_mem_nil, or_false]
+        rintro _ (rfl | rfl) <;> simpa only [Outcome.AllAccepts, ResponseExpect.HeadersDisjointForbidden] using hresp
+      · split
+        · simp only [Outcome.AllAccepts, List.mem_cons, List.not_mem_nil, or_false]
+          rintro _ (rfl | rfl | rfl)
+          · simp only [Outcome.AllAccepts]
+            intro h hh f hf
+            have hfn := hresp_forb f hf
+            split at hh
+            · simp only [List.mem_append, List.mem_singleton] at hh
+              rcases hh with hh | rfl
+              · exact hresp h hh f hf
+              · rcases hfn with hfn | hfn
+                · rw [hfn]; exact ascii_upgrade_ne_te_cl.1
+                · rw [hfn]; exact ascii_upgrade_ne_te_cl.2
+            · simp only [List.mem_singleton] at hh
+              subst hh
+              rcases hfn with hfn | hfn
+              · rw [hfn]; exact ascii_upgrade_ne_te_cl.1
+              · rw [hfn]; exact ascii_upgrade_ne_te_cl.2
+          · simpa only [Outcome.AllAccepts] using hresp
+          · simpa only [Outcome.AllAccepts] using hresp
+        · exact writable_headersDisjointForbidden spec r n _ hresp
+      · exact writable_headersDisjointForbidden spec r n _ hresp
+termination_by o => o
+
+private theorem preserves_headersDisjointForbidden {f : Accept → Accept}
+    (hf : ∀ a, a.response.HeadersDisjointForbidden → (f a).response.HeadersDisjointForbidden) :
+    ∀ {o : Outcome}, o.AllAccepts (fun _ _ a => a.response.HeadersDisjointForbidden) →
+      (mapAccepts f o).AllAccepts (fun _ _ a => a.response.HeadersDisjointForbidden)
+  | .incomplete _, _ => by simp [mapAccepts]
+  | .reject _ _ _ _, _ => by simp [mapAccepts]
+  | .unsupported _, _ => by simp [mapAccepts]
+  | .accept _ _ a, hp => by simp only [mapAccepts, Outcome.AllAccepts] at hp ⊢; exact hf a hp
+  | .choice _ _ alts, hp => by
+    simp only [mapAccepts, Outcome.AllAccepts, List.mem_map, List.mem_attach, true_and, Subtype.exists] at hp ⊢
+    rintro _ ⟨o, ho, rfl⟩
+    exact preserves_headersDisjointForbidden hf (hp o ho)
+  | .discouraged _ _ o, hp => by
+    simp only [mapAccepts, Outcome.AllAccepts] at hp ⊢
+    exact preserves_headersDisjointForbidden hf hp
+termination_by o => o
+
+private theorem relabel_preserves_hdf (r : Requirement) :
+    ∀ {o : Outcome}, o.AllAccepts (fun _ _ a => a.response.HeadersDisjointForbidden) →
+      (relabel r o).AllAccepts (fun _ _ a => a.response.HeadersDisjointForbidden)
+  | .incomplete _, _ => by simp [relabel]
+  | .reject _ _ _ _, _ => by simp [relabel]
+  | .unsupported _, _ => by simp [relabel]
+  | .accept _ _ _, hp => by simpa only [relabel, Outcome.AllAccepts] using hp
+  | .choice _ _ _, hp => by
+    simp only [relabel, Outcome.AllAccepts, List.mem_map, List.mem_attach, true_and, Subtype.exists] at hp ⊢
+    rintro _ ⟨o, ho, rfl⟩; exact relabel_preserves_hdf r (hp o ho)
+  | .discouraged _ _ _, hp => by
+    simp only [relabel, Outcome.AllAccepts] at hp ⊢; exact relabel_preserves_hdf r hp
+termination_by o => o
+
+private theorem inOrder_preserves_hdf :
+    ∀ {o : Outcome}, o.AllAccepts (fun _ _ a => a.response.HeadersDisjointForbidden) →
+      (inOrder o).AllAccepts (fun _ _ a => a.response.HeadersDisjointForbidden)
+  | .incomplete _, _ => by simp [inOrder]
+  | .reject _ _ _ _, _ => by simp [inOrder]
+  | .unsupported _, _ => by simp [inOrder]
+  | .accept _ _ _, hp => by simpa only [inOrder, Outcome.AllAccepts, ResponseExpect.HeadersDisjointForbidden] using hp
+  | .choice _ _ _, hp => by
+    simp only [inOrder, Outcome.AllAccepts, List.mem_map, List.mem_attach, true_and, Subtype.exists] at hp ⊢
+    rintro _ ⟨o, ho, rfl⟩; exact inOrder_preserves_hdf (hp o ho)
+  | .discouraged _ _ _, hp => by
+    simp only [inOrder, Outcome.AllAccepts] at hp ⊢; exact inOrder_preserves_hdf hp
+termination_by o => o
+
+private theorem noCarryover_preserves_hdf (earlier : List String) :
+    ∀ {o : Outcome}, o.AllAccepts (fun _ _ a => a.response.HeadersDisjointForbidden) →
+      (noCarryover earlier o).AllAccepts (fun _ _ a => a.response.HeadersDisjointForbidden)
+  | .incomplete _, _ => by simp [noCarryover]
+  | .reject _ _ _ _, _ => by simp [noCarryover]
+  | .unsupported _, _ => by simp [noCarryover]
+  | .accept _ _ _, hp => by simpa only [noCarryover, Outcome.AllAccepts] using hp
+  | .choice _ _ _, hp => by
+    simp only [noCarryover, Outcome.AllAccepts, List.mem_map, List.mem_attach, true_and, Subtype.exists] at hp ⊢
+    rintro _ ⟨o, ho, rfl⟩; exact noCarryover_preserves_hdf earlier (hp o ho)
+  | .discouraged _ _ _, hp => by
+    simp only [noCarryover, Outcome.AllAccepts] at hp ⊢; exact noCarryover_preserves_hdf earlier hp
+termination_by o => o
+
+private theorem sameFields_preserves_hdf (gets : List (Bytes × Nat)) :
+    ∀ {o : Outcome}, o.AllAccepts (fun _ _ a => a.response.HeadersDisjointForbidden) →
+      (sameFields gets o).AllAccepts (fun _ _ a => a.response.HeadersDisjointForbidden)
+  | .incomplete _, _ => by simp [sameFields]
+  | .reject _ _ _ _, _ => by simp [sameFields]
+  | .unsupported _, _ => by simp [sameFields]
+  | .accept _ _ _, hp => by
+    unfold sameFields
+    split
+    · split <;> simpa only [Outcome.AllAccepts, ResponseExpect.HeadersDisjointForbidden] using hp
+    · simpa only [Outcome.AllAccepts, ResponseExpect.HeadersDisjointForbidden] using hp
+  | .choice _ _ _, hp => by
+    simp only [sameFields, Outcome.AllAccepts, List.mem_map, List.mem_attach, true_and, Subtype.exists] at hp ⊢
+    rintro _ ⟨o, ho, rfl⟩; exact sameFields_preserves_hdf gets (hp o ho)
+  | .discouraged _ _ _, hp => by
+    simp only [sameFields, Outcome.AllAccepts] at hp ⊢; exact sameFields_preserves_hdf gets hp
+termination_by o => o
+
+private theorem notModified_preserves_hdf (spec : ResponseSpec) (oks : List (Bytes × Nat × Option Nat)) :
+    ∀ {o : Outcome}, o.AllAccepts (fun _ _ a => a.response.HeadersDisjointForbidden) →
+      (notModified spec oks o).AllAccepts (fun _ _ a => a.response.HeadersDisjointForbidden)
+  | .incomplete _, _ => by simp [notModified]
+  | .reject _ _ _ _, _ => by simp [notModified]
+  | .unsupported _, _ => by simp [notModified]
+  | .accept _ _ _, hp => by
+    unfold notModified
+    split
+    · split <;> simpa only [Outcome.AllAccepts, ResponseExpect.HeadersDisjointForbidden] using hp
+    · simpa only [Outcome.AllAccepts, ResponseExpect.HeadersDisjointForbidden] using hp
+  | .choice _ _ _, hp => by
+    simp only [notModified, Outcome.AllAccepts, List.mem_map, List.mem_attach, true_and, Subtype.exists] at hp ⊢
+    rintro _ ⟨o, ho, rfl⟩; exact notModified_preserves_hdf spec oks (hp o ho)
+  | .discouraged _ _ _, hp => by
+    simp only [notModified, Outcome.AllAccepts] at hp ⊢; exact notModified_preserves_hdf spec oks hp
+termination_by o => o
+
+private theorem partialContent_preserves_hdf (spec : ResponseSpec) (oks : List (Bytes × Nat × Option Nat)) :
+    ∀ {o : Outcome}, o.AllAccepts (fun _ _ a => a.response.HeadersDisjointForbidden) →
+      (partialContent spec oks o).AllAccepts (fun _ _ a => a.response.HeadersDisjointForbidden)
+  | .incomplete _, _ => by simp [partialContent]
+  | .reject _ _ _ _, _ => by simp [partialContent]
+  | .unsupported _, _ => by simp [partialContent]
+  | .accept _ _ _, hp => by
+    unfold partialContent
+    split
+    · split <;> simpa only [Outcome.AllAccepts, ResponseExpect.HeadersDisjointForbidden] using hp
+    · simpa only [Outcome.AllAccepts, ResponseExpect.HeadersDisjointForbidden] using hp
+  | .choice _ _ _, hp => by
+    simp only [partialContent, Outcome.AllAccepts, List.mem_map, List.mem_attach, true_and, Subtype.exists] at hp ⊢
+    rintro _ ⟨o, ho, rfl⟩; exact partialContent_preserves_hdf spec oks (hp o ho)
+  | .discouraged _ _ _, hp => by
+    simp only [partialContent, Outcome.AllAccepts] at hp ⊢; exact partialContent_preserves_hdf spec oks hp
+termination_by o => o
+
+private theorem judgeConnectionGo_headers_disjoint_forbidden
+    (specs : List ResponseSpec) (index : Nat) (label : Option Requirement)
+    (later : Bool) (earlier : List String) (gets : List (Bytes × Nat))
+    (oks : List (Bytes × Nat × Option Nat)) (pos : Nat) (bs : Bytes) :
+    (judgeConnectionGo specs index label later earlier gets oks pos bs).AllAccepts
+      (fun _ _ a => a.response.HeadersDisjointForbidden) := by
+  unfold judgeConnectionGo
+  simp only [Conn.AllAccepts]
+  refine ⟨?_, ?_⟩
+  · unfold judgeConnectionGo.indexed
+    refine preserves_headersDisjointForbidden (f := fun a => { a with respondIndex := index }) (fun _ h => h) ?_
+    apply partialContent_preserves_hdf
+    apply notModified_preserves_hdf
+    apply sameFields_preserves_hdf
+    apply noCarryover_preserves_hdf
+    have h1 : (judgeConnectionGo.labelled label
+        (abandon (specs.headD {}) (respond (specs.headD {}) (judgeConnectionGo.judgeHere bs)))).AllAccepts
+        (fun _ _ a => a.response.HeadersDisjointForbidden) := by
+      have hab : (abandon (specs.headD {}) (respond (specs.headD {}) (judgeConnectionGo.judgeHere bs))).AllAccepts
+          (fun _ _ a => a.response.HeadersDisjointForbidden) := by
+        unfold abandon
+        split
+        · exact preserves_headersDisjointForbidden
+            (f := fun a => { a with
+              response := { a.response with content := .abandoned, contentRequirement := Req.secClientAbortStopsBody }
+              after := .stop Req.secClientAbortStopsBody })
+            (fun _ h => h) (respond_headersDisjointForbidden _ _)
+        · exact respond_headersDisjointForbidden _ _
+      cases label with
+      | none => exact hab
+      | some r => exact relabel_preserves_hdf r hab
+    cases later with
+    | false => exact h1
+    | true => exact inOrder_preserves_hdf h1
+  · intro p hp
+    simp only [List.mem_map, List.mem_attach, true_and, Subtype.exists] at hp
+    rcases hp with ⟨k, hk, rfl⟩
+    simp only [List.mem_filter, decide_eq_true_eq] at hk
+    obtain ⟨_, hpos, hle⟩ := hk
+    exact judgeConnectionGo_headers_disjoint_forbidden _ _ _ _ _ _ _ _ (bs.drop k)
+termination_by bs.length
+decreasing_by
+  simp only [List.length_drop]
+  omega
+
+/-- **Response header consistency across every connection:** at every depth and
+under every permitted alternative of `judgeConnection specs bs`, no expected
+response header in `a.response.headers` has a name listed in
+`a.response.forbidden`. -/
+theorem judgeConnection_response_headers_disjoint_forbidden (specs : List ResponseSpec) (bs : Bytes) :
+    (judgeConnection specs bs).AllAccepts (fun _ _ a => a.response.HeadersDisjointForbidden) :=
+  judgeConnectionGo_headers_disjoint_forbidden specs 0 none false [] [] [] 0 bs
 
 end RackProof.Rack
