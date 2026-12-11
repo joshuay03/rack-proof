@@ -556,6 +556,9 @@ def judgeWritten (ctx : ResponseContext) (interim : List Written) (w : Written) 
     (if minor = some 48 ∧ canHaveContent ∧ content = [] ∧ w.get "content-length" ≠ [ascii "0"] then
        [violation Req.http10EmptyCl "an HTTP/1.0 response without content does not carry Content-Length: 0"
          "Content-Length: 0" ((w.get "content-length").map showBytes |>.toString)] else []) ++
+    (if status = 205 ∧ content ≠ [] then
+       [violation Req.resp205NoContent "the 205 (Reset Content) response carries content"
+         "no content (zero-length body)" (showBytes (content.take 60))] else []) ++
     (teMembers.filterMap fun m =>
        let name := trimOWS (m.takeWhile (· != 59))
        if name ≠ [] ∧ name ≠ ascii "chunked" ∧ ¬ teAccepts req name then
@@ -798,7 +801,7 @@ def injectionViolations (ctx : ResponseContext) (message head : Bytes) : List Vi
 def responseRules : List Requirement :=
   [Req.respSyntax, Req.respVersionConformant, Req.dateOrigin, Req.dateFormat, Req.dateAccurate,
    Req.respFieldNotRepeated, Req.respNoClWithTe, Req.respChunkedOnce, Req.respCodingFinal,
-   Req.respLengthDelimited, Req.respLengthKnown, Req.http10EmptyCl, Req.respTeNegotiated,
+   Req.respLengthDelimited, Req.respLengthKnown, Req.http10EmptyCl, Req.resp205NoContent, Req.respTeNegotiated,
    Req.resp206ContentRange, Req.resp416ContentRange, Req.errorExplanation,
    Req.respContentType, Req.resp301Location, Req.resp408Close, Req.traceLoopback,
    Req.resp405Allow, Req.resp401Challenge, Req.upgrade426, Req.resp511,

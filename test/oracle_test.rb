@@ -232,6 +232,58 @@ class OracleTest < Minitest::Test
                  "connection-lifecycle requirements missing a multi-request scenario"
   end
 
+  # Adversarial app-response framing matrix (issue #58): covers every
+  # framing-sensitive status x framing-header combination paired with a
+  # keep-alive follow-up request, preserves TE/CL key ordering through
+  # ProbeApp.build_headers, and produces supported oracle verdicts.
+  def test_adversarial_response_framing_matrix_is_complete_and_supported
+    matrix = RackProof::Generator.adversarial_response_matrix
+    expected_count = RackProof::Generator::ADVERSARIAL_RESPONSE_STATUSES.size *
+                     RackProof::Generator::ADVERSARIAL_RESPONSE_FRAMING.size
+    assert_equal expected_count, matrix.size
+
+    matrix.each do |scenario|
+      verdict = oracle.judge(scenario.input, respond: scenario.respond)
+      refute_predicate verdict, :unsupported?, "#{scenario.id} judged unsupported"
+      assert_kind_of Array, scenario.respond, "#{scenario.id} must pair with a follow-up response"
+      assert_equal 2, scenario.respond.size, "#{scenario.id} must have first + follow-up response"
+    end
+
+    # Verify TE-before-CL and CL-before-TE preserve exact Ruby Hash key order.
+    te_first = matrix.find { |s| s.id.end_with?("/200/te_then_cl") }
+    cl_first = matrix.find { |s| s.id.end_with?("/200/cl_then_te") }
+    te_keys = RackProof::ProbeApp.build_headers(
+      RackProof::Response.encode_headers_for_app(te_first.respond.first.headers)
+    ).keys
+    cl_keys = RackProof::ProbeApp.build_headers(
+      RackProof::Response.encode_headers_for_app(cl_first.respond.first.headers)
+    ).keys
+    assert_operator te_keys.index("transfer-encoding"), :<, te_keys.index("content-length")
+    assert_operator cl_keys.index("content-length"), :<, cl_keys.index("transfer-encoding")
+
+    # Verify GENERATED samples every status and every framing variant.
+    adversarial = GENERATED.select { |s| s.description&.start_with?("generated adversarial app-response framing:") }
+    statuses = adversarial.map { |s| s.description[/status=(\d+)/, 1].to_i }.uniq.sort
+    framings = adversarial.map { |s| s.description[/framing=(\w+)/, 1].to_sym }.uniq.sort
+    assert_equal RackProof::Generator::ADVERSARIAL_RESPONSE_STATUSES.sort, statuses
+    assert_equal RackProof::Generator::ADVERSARIAL_RESPONSE_FRAMING.sort, framings
+  end
+
+  def test_205_with_content_violates_resp205_no_content
+    now = Time.now.utc
+    req = crlf("GET /reset HTTP/1.1\nHost: example.com\n\n")
+    bad = crlf("HTTP/1.1 205 Reset Content\nDate: #{now.httpdate}\nContent-Length: 5\n\nhello")
+    good = crlf("HTTP/1.1 205 Reset Content\nDate: #{now.httpdate}\nContent-Length: 0\n\n")
+
+    bad_findings = check_response(request: req, message: bad, own: false, closed: false,
+                                  from: now.to_i - 1, to: now.to_i + 1)
+    good_findings = check_response(request: req, message: good, own: false, closed: false,
+                                   from: now.to_i - 1, to: now.to_i + 1)
+
+    assert_includes bad_findings.map(&:requirement), "HTTP-RESPONSE-205-NO-CONTENT"
+    assert_empty good_findings
+  end
+
   def test_alternatives_are_listed_where_the_standards_permit_them
     verdict = oracle.judge(crlf("GET / HTTP/1.1\nHost: a\nX-Folded: one\n  two\n\n"))
 
@@ -398,12 +450,15 @@ class OracleTest < Minitest::Test
     assert_equal :accept, oracle.judge(request, respond: respond.call("5", "hello")).kind
     assert_equal :accept, oracle.judge(request, respond: respond.call("5", "", status: 304)).kind
     assert_equal :accept, oracle.judge(request, respond: respond.call("5", "", status: 204)).kind
-    assert_equal :accept, oracle.judge(request, respond: respond.call("five", "hello!")).kind
+    malformed_cl = oracle.judge(request, respond: respond.call("five", "hello!"))
+    assert_equal :choice, malformed_cl.kind
+    assert_equal "HTTP-RESPONSE-SYNTAX", malformed_cl.requirement
     assert_equal :accept, oracle.judge(request, respond: respond.call("9", "hello", raise_error: true)).kind
     assert_equal :accept, oracle.judge(request.sub("GET", "HEAD"), respond: respond.call("9", "hello")).kind
     # The probe application's own body has no length the oracle knows.
     assert_equal :accept, oracle.judge(request, respond: RackProof::Response.new(headers: [%w[content-length 9]])).kind
-    GENERATED.each { |s| refute_includes JSON.generate(oracle.judge(s.input, respond: s.respond).raw.except("response_rules")), "LENGTH-MISMATCH" }
+    non_mismatch_generated = GENERATED.reject { |s| s.description&.include?("cl_mismatch_") }
+    non_mismatch_generated.each { |s| refute_includes JSON.generate(oracle.judge(s.input, respond: s.respond).raw.except("response_rules")), "LENGTH-MISMATCH" }
   end
 
   def test_generation_is_reproducible
@@ -433,7 +488,7 @@ class OracleTest < Minitest::Test
     with_steps = GENERATED.select(&:steps)
     with_wait = with_steps.select { |s| s.steps.any?(&:wait_for_response) }
     with_respond = GENERATED.select(&:respond)
-    responses = with_respond.map(&:respond)
+    responses = with_respond.flat_map { |s| Array(s.respond) }
     with_half_close = GENERATED.select(&:half_close)
     half_close_kinds = with_half_close.map { |s| oracle.judge(s.input, respond: s.respond).kind }.uniq
 

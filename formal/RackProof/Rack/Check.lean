@@ -956,11 +956,29 @@ private def checkResponseFindings (tx : Transcript) (req : Request) (headLen : N
               else []
             | none => []
           let noneContentF :=
-            if contentEq expect.content .none && trailingContent tx.raw nextPos then
-              [{ requirement := expect.contentRequirement
-                 message := "the response carries content"
-                 expected := "no content"
-                 observed := quoteOctets ((tx.raw.drop nextPos).take 40) }]
+            if contentEq expect.content .none then
+              if st = 101 then
+                let extra :=
+                  match findSublistFrom tx.raw [13, 10, 13, 10] respStart with
+                  | some he => tx.raw.drop (he + 4)
+                  | none => []
+                if !extra.isEmpty then
+                  [{ requirement := expect.contentRequirement
+                     message := "the response carries content"
+                     expected := "no content"
+                     observed := quoteOctets (extra.take 40) }]
+                else []
+              else if !resp.body.isEmpty then
+                [{ requirement := expect.contentRequirement
+                   message := "the response carries content"
+                   expected := "no content"
+                   observed := quoteOctets (resp.body.take 40) }]
+              else if trailingContent tx.raw nextPos then
+                [{ requirement := expect.contentRequirement
+                   message := "the response carries content"
+                   expected := "no content"
+                   observed := quoteOctets ((tx.raw.drop nextPos).take 40) }]
+              else []
             else []
           let hdrF := expect.headers.filterMap fun (name, val) =>
             let isJoin := expect.joinableHeaders.contains name
