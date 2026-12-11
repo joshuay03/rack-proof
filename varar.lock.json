@@ -1013,7 +1013,7 @@
       ]
     },
     "docs/proofs.md": {
-      "sourceHash": "fnv1a:f2f84005",
+      "sourceHash": "fnv1a:83dd8ce5",
       "examples": [
         {
           "name": "The Lean theorem \"RackProof.HTTP.scan_sound\" is machine-checked",
@@ -1398,6 +1398,30 @@
         {
           "name": "The Lean theorem \"RackProof.Rack.judgeConnection_crossRequest\" is machine-checked",
           "line": 369
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.parseResponseAt_bounds\" is machine-checked",
+          "line": 377
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.parseResponseAt_complete_progress\" is machine-checked",
+          "line": 379
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.matchPattern_single_iff\" is machine-checked",
+          "line": 383
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.choosePath_mem\" is machine-checked",
+          "line": 387
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.choosePath_sound_pass\" is machine-checked",
+          "line": 389
+        },
+        {
+          "name": "The Lean theorem \"RackProof.Rack.checkConnection_http_no_rack\" is machine-checked",
+          "line": 393
         }
       ]
     },
