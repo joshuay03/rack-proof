@@ -32,6 +32,7 @@ end
 require_relative "adapters/puma"
 require_relative "adapters/falcon"
 require_relative "adapters/pitchfork"
+require_relative "adapters/raptor"
 require_relative "adapters/node"
 require_relative "adapters/go"
 require_relative "adapters/hyper"

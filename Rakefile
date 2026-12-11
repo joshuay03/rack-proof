@@ -75,7 +75,7 @@ task ci: :oracle do
   )
 end
 
-RACK_SERVERS = %w[puma falcon pitchfork].freeze
+RACK_SERVERS = %w[puma falcon pitchfork raptor].freeze
 HTTP_SERVERS = %w[node go hyper nginx].freeze
 SERVERS = (RACK_SERVERS + HTTP_SERVERS).freeze
 

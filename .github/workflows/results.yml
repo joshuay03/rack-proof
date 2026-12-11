@@ -1,7 +1,7 @@
 name: Conformance results
 
 # On main, run the conformance suite against Rack servers (Puma, Falcon,
-# Pitchfork) and HTTP-only reference servers (Node.js, Go, Hyper, NGINX),
+# Pitchfork, Raptor) and HTTP-only reference servers (Node.js, Go, Hyper, NGINX),
 # write human-readable and machine-readable results, and publish them as a
 # CI artifact, job summary, and GitHub Pages site.
 on:
@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        server: [puma, falcon, pitchfork, node, go, hyper, nginx]
+        server: [puma, falcon, pitchfork, raptor, node, go, hyper, nginx]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -51,7 +51,7 @@ jobs:
         run: bundle install --jobs 4
 
       - name: Update ${{ matrix.server }} to latest release
-        if: contains(fromJSON('["puma","falcon","pitchfork"]'), matrix.server)
+        if: contains(fromJSON('["puma","falcon","pitchfork","raptor"]'), matrix.server)
         run: bundle update --conservative ${{ matrix.server }}
 
       - name: Set up Node.js
