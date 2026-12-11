@@ -12,6 +12,8 @@ Conformance results for Puma, Falcon, Pitchfork, Raptor, Node.js, Go, Hyper, and
 - Human-readable report: https://nateberkopec.github.io/rack-proof/
 - Machine-readable JSON: https://nateberkopec.github.io/rack-proof/results.json
 
+Use `mise install` to set up the toolchains and NGINX sources, and `mise upgrade` to refresh their `latest` versions.
+
 ## Design Principles
 
 - **Lean for formalization, Ruby for runtime.** Every normative requirement, permitted value, and citation lives in `formal/`. Ruby only orchestrates servers, observes behavior, and reports findings.

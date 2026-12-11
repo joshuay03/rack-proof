@@ -45,10 +45,6 @@ module RackProof
         FileUtils.mkdir_p(File.dirname(BUILD_LOCK))
         File.open(BUILD_LOCK, File::RDWR | File::CREAT, 0o600) do |lock|
           lock.flock(File::LOCK_EX)
-          sources = [MANIFEST, LOCKFILE, File.join(PROBE_DIR, "src", "main.rs")]
-          newest = sources.map { |p| File.mtime(p) }.max
-          return if File.executable?(BINARY) && File.mtime(BINARY) >= newest
-
           out, status = Open3.capture2e("cargo", "build", "--release", "--locked", "--manifest-path", MANIFEST)
           raise "failed to build Hyper probe:\n#{out}" unless status.success?
         end
