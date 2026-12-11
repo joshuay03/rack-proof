@@ -367,3 +367,27 @@ The Lean theorem "RackProof.Rack.judge_trailers_not_merged" is machine-checked.
 - if an earlier request's body was left unread, has every failure to deliver it reported under the rule that the server read that body or close (RFC 9112 §9.3).
 
 The Lean theorem "RackProof.Rack.judgeConnection_crossRequest" is machine-checked.
+
+## Conformance checker and response stream framing
+
+Response stream framing (`parseResponseAt`), pattern matching (`matchPattern`), verdict-tree path selection (`choosePath`), and full connection transcript checking (`checkConnection`) live in Lean (`RackProof/Rack/Check.lean`) so the Ruby harness performs only process control and socket I/O.
+
+Response stream framing never moves the cursor backwards or past the end of the received buffer, and every complete response strictly advances the stream cursor:
+
+The Lean theorem "RackProof.Rack.parseResponseAt_bounds" is machine-checked.
+
+The Lean theorem "RackProof.Rack.parseResponseAt_complete_progress" is machine-checked.
+
+Matching a single-segment pattern is exact byte-sequence equality:
+
+The Lean theorem "RackProof.Rack.matchPattern_single_iff" is machine-checked.
+
+Verdict-tree branch selection always chooses one of the evaluated paths when any supported path exists, and chooses a supported reading with zero mandatory branch findings whenever any supported, non-mismatched reading passes all mandatory branch rules:
+
+The Lean theorem "RackProof.Rack.choosePath_mem" is machine-checked.
+
+The Lean theorem "RackProof.Rack.choosePath_sound_pass" is machine-checked.
+
+Checking a transcript in HTTP-only mode (`.http`) never reports a Rack-category requirement:
+
+The Lean theorem "RackProof.Rack.checkConnection_http_no_rack" is machine-checked.

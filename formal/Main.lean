@@ -19,6 +19,8 @@ Requests (`"protocol": 1`):
 A verdict describes the first request on the connection; `continuations`
 holds, for each offset at which a next request may start, the verdict for
 what follows.
+* `{"op":"check","id":…,"input":"<hex>",…}` — evaluate a recorded connection
+  transcript against the oracle's verdict tree.
 * `{"op":"requirements"}` — list every requirement the oracle can cite.
 
 This file is input/output plumbing only. It makes no conformance decision.
@@ -277,6 +279,126 @@ def violationJson (v : Violation) : Json :=
   Json.mkObj [("requirement", v.requirement.id), ("message", v.message), ("expected", v.expected),
     ("observed", v.observed)]
 
+def findingJson (f : Finding) : Json :=
+  Json.mkObj [("requirement", f.requirement.id), ("message", f.message), ("expected", f.expected),
+    ("observed", f.observed)]
+
+private def appBodiesOf (req : Json) : List (Option Bytes) :=
+  let one (r : Json) : Option Bytes :=
+    (r.getObjValAs? String "body").toOption.bind fromHex
+  match req.getObjVal? "respond" with
+  | .error _ => [none]
+  | .ok (.arr rs) => rs.toList.map one
+  | .ok r => [one r]
+
+private def parseHexMap (j : Json) : Except String (List (String × Bytes)) :=
+  match j with
+  | .obj kvs =>
+    kvs.toList.mapM fun (k, v) =>
+      match v.getStr? with
+      | .ok s =>
+        match fromHex s with
+        | some bs => .ok (k, bs)
+        | none => .error s!"non-hex value for key {k}"
+      | .error _ => .error s!"value for key {k} must be a hex string"
+  | .null => .ok []
+  | _ => .error "expected JSON object of hex strings"
+
+private def parseHttpObs (j : Json) : Except String HttpObservation := do
+  let optHex (k : String) : Except String (Option Bytes) :=
+    match j.getObjVal? k with
+    | .error _ | .ok .null => .ok none
+    | .ok (.str s) =>
+      match fromHex s with
+      | some bs => .ok (some bs)
+      | none => .error s!"http.{k} must be hexadecimal"
+    | .ok _ => .error s!"http.{k} must be a hex string"
+  let method ← optHex "method"
+  let protocol ← optHex "protocol"
+  let host ← optHex "host"
+  let fields ← match j.getObjVal? "fields" with
+    | .error _ | .ok .null => .ok []
+    | .ok (.arr arr) =>
+      arr.toList.mapM fun pair =>
+        match pair with
+        | .arr #[.str nh, .str vh] =>
+          match fromHex nh, fromHex vh with
+          | some n, some v => .ok (n, v)
+          | _, _ => .error "http.fields must be hexadecimal"
+        | _ => .error "http.fields entries must be [hex, hex]"
+    | .ok _ => .error "http.fields must be an array"
+  .ok { method := method, protocol := protocol, host := host, fields := fields }
+
+private def parseObservation (j : Json) : Except String Observation := do
+  let rawRecord ← match j.getObjValAs? String "raw" with
+    | .ok s =>
+      match fromHex s with
+      | some bs => .ok bs
+      | none => .error "record.raw must be hexadecimal"
+    | .error _ => .ok []
+  let env ← match j.getObjVal? "env" with
+    | .ok ej => parseHexMap ej
+    | .error _ => .ok []
+  let facts ← match j.getObjVal? "facts" with
+    | .ok fj => parseHexMap fj
+    | .error _ => .ok []
+  let body ← match j.getObjValAs? String "body" with
+    | .ok s =>
+      match fromHex s with
+      | some bs => .ok bs
+      | none => .error "record.body must be hexadecimal"
+    | .error _ => .ok []
+  let http ← match j.getObjVal? "http" with
+    | .error _ | .ok .null => .ok none
+    | .ok hj => (parseHttpObs hj).map some
+  .ok { rawRecord := rawRecord, env := env, facts := facts, body := body, http := http }
+
+private def parseWaits (req : Json) : Except String (List (Nat × Bytes)) :=
+  match req.getObjVal? "waits" with
+  | .error _ | .ok .null => .ok []
+  | .ok (.arr arr) =>
+    arr.toList.mapM fun entry =>
+      match entry with
+      | .arr #[sentJ, valJ] =>
+        match sentJ.getNat? with
+        | .error _ => .error "wait sent offset must be a natural number"
+        | .ok sent =>
+          match valJ with
+          | .str s =>
+            match fromHex s with
+            | some bs => .ok (sent, bs)
+            | none => .error "wait bytes must be hexadecimal"
+          | .bool true => .ok (sent, ascii "HTTP/1.1 100 Continue\r\n\r\n")
+          | .bool false => .ok (sent, [])
+          | _ => .error "wait value must be a hex string or boolean"
+      | _ => .error "waits entries must be [sent, value]"
+  | .ok _ => .error "waits must be an array"
+
+private def parseTranscript (req : Json) : Except String Transcript := do
+  let raw ← match req.getObjValAs? String "raw" with
+    | .ok s =>
+      match fromHex s with
+      | some bs => .ok bs
+      | none => .error "raw must be hexadecimal"
+    | .error _ => .ok []
+  let waits ← parseWaits req
+  let records ← match req.getObjVal? "records" with
+    | .error _ | .ok .null => .ok []
+    | .ok (.arr arr) => arr.toList.mapM parseObservation
+    | .ok _ => .error "records must be an array"
+  .ok {
+    raw := raw
+    closed := (req.getObjValAs? Bool "closed").toOption.getD false
+    reset := (req.getObjValAs? Bool "reset").toOption.getD false
+    halfClosed := (req.getObjValAs? Bool "half_closed").toOption.getD false
+    from_ := (req.getObjValAs? Nat "from").toOption.getD 0
+    to_ := (req.getObjValAs? Nat "until").toOption.getD 0
+    waits := waits
+    records := records
+    appBodies := appBodiesOf req
+    judgeWritten := (req.getObjValAs? Bool "judge_written").toOption.getD true
+  }
+
 /-- The request a response answers, read as the oracle reads requests. -/
 def requestOf (bs : Bytes) : Option Request :=
   match parseHead bs with
@@ -314,6 +436,23 @@ def handle (line : String) : Json :=
             | some cs => reply (withRules (connJson (withHttpCarryover [] (judgeConnection spec cs.flatten))))
             | none => errorJson "chunks are not hexadecimal"
           | _, _ => errorJson "judge needs \"input\" or \"chunks\""
+      | .ok "check" =>
+        match specOf req, req.getObjValAs? String "input", parseTranscript req with
+        | .ok specs, .ok inputHex, .ok tx =>
+          match fromHex inputHex with
+          | some bs =>
+            let mode : CheckMode :=
+              match (req.getObjValAs? String "mode").toOption.getD "rack" with
+              | "http" => .http
+              | _ => .rack
+            let res := checkConnection mode bs specs tx
+            reply (Json.mkObj [
+              ("unsupported", toJson res.unsupported),
+              ("findings", Json.arr (res.findings.map findingJson).toArray)])
+          | none => errorJson "input is not hexadecimal"
+        | .error e, _, _ => errorJson e
+        | _, .error _, _ => errorJson "check needs \"input\""
+        | _, _, .error e => errorJson e
       | .ok "response" =>
         match specOf req, req.getObjValAs? String "request", req.getObjValAs? String "message" with
         | .ok specs, .ok rq, .ok msg =>

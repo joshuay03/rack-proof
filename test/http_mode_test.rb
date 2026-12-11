@@ -37,7 +37,7 @@ class HttpModeTest < Minitest::Test
                                                aborted: false, timed_out: false, write_error: false)
     checker = RackProof::Checker.new(mandatory, input: wire, respond: respond,
                                      judge_response: oracle.method(:check_response),
-                                     mode: :http, category_of: category_of)
+                                     mode: :http, category_of: category_of, oracle: oracle)
     findings, = checker.check(verdict, exchange, records)
     findings
   end

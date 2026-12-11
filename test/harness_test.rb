@@ -23,7 +23,8 @@ class HarnessTest < Minitest::Test
   end
 
   def checker(input = "", respond: nil)
-    RackProof::Checker.new(->(id) { oracle.requirements.fetch(id).level == :must }, input: input, respond: respond)
+    RackProof::Checker.new(->(id) { oracle.requirements.fetch(id).level == :must },
+                           input: input, respond: respond, oracle: oracle)
   end
 
   # What a conforming server's environment looks like beyond its string values.
@@ -1650,10 +1651,12 @@ class HarnessTest < Minitest::Test
     late_exchange = RackProof::Client::Exchange.new(raw: resp, closed: true, timed_out: false, write_error: nil,
                                                     waits: [[req.bytesize - 5, "".b]])
 
-    checker_ok = RackProof::Checker.new(->(id) { oracle.requirements.fetch(id).level == :must }, input: req, respond: respond)
+    checker_ok = RackProof::Checker.new(->(id) { oracle.requirements.fetch(id).level == :must },
+                                        input: req, respond: respond, oracle: oracle)
     assert_empty checker_ok.check(verdict, early_exchange, [rec]).first
 
-    checker_late = RackProof::Checker.new(->(id) { oracle.requirements.fetch(id).level == :must }, input: req, respond: respond)
+    checker_late = RackProof::Checker.new(->(id) { oracle.requirements.fetch(id).level == :must },
+                                          input: req, respond: respond, oracle: oracle)
     assert_includes checker_late.check(verdict, late_exchange, [rec]).first.map(&:requirement),
                     "SEC-REQUEST-STREAMING-NOT-BUFFERED"
   end
@@ -1673,11 +1676,13 @@ class HarnessTest < Minitest::Test
     head = "HTTP/1.1 101 Switching Protocols\r\nconnection: upgrade\r\nupgrade: websocket\r\nsec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n".b
 
     good_ex = RackProof::Client::Exchange.new(raw: head + frame, closed: true, timed_out: false, write_error: nil)
-    checker_ok = RackProof::Checker.new(->(id) { oracle.requirements.fetch(id).level == :must }, input: req, respond: respond)
+    checker_ok = RackProof::Checker.new(->(id) { oracle.requirements.fetch(id).level == :must },
+                                        input: req, respond: respond, oracle: oracle)
     assert_empty checker_ok.check(verdict, good_ex, [rec]).first
 
     bad_ex = RackProof::Client::Exchange.new(raw: head + "wrong".b, closed: true, timed_out: false, write_error: nil)
-    checker_bad = RackProof::Checker.new(->(id) { oracle.requirements.fetch(id).level == :must }, input: req, respond: respond)
+    checker_bad = RackProof::Checker.new(->(id) { oracle.requirements.fetch(id).level == :must },
+                                         input: req, respond: respond, oracle: oracle)
     assert_includes checker_bad.check(verdict, bad_ex, [rec]).first.map(&:requirement), "RACK-RESPONSE-PROTOCOL-UPGRADE"
   end
 
@@ -1759,5 +1764,14 @@ class HarnessTest < Minitest::Test
                                                             "hijack.stream.responds" => "close,flush,write"))
     assert_includes check(REQUEST, partial_wire, [thin_partial], respond: partial_resp).map(&:requirement),
                     "RACK-PARTIAL-HIJACK"
+  end
+
+  def test_ipv6_and_ipvfuture_server_name_accepted
+    %w[[::1] [::ffff:192.0.2.1] [v1.fe80::a+en1]].each do |host|
+      req = "GET /p?q HTTP/1.1\r\nHost: #{host}\r\n\r\n"
+      env = GOOD_ENV.merge("HTTP_HOST" => host, "SERVER_NAME" => host)
+      rec = record(env, facts: GOOD_FACTS.merge("cgi.keys" => "HTTP_HOST,PATH_INFO,QUERY_STRING,REQUEST_METHOD,SERVER_NAME,SERVER_PROTOCOL"))
+      assert_empty check(req, response(200, rec), [rec]), "expected #{host} to satisfy SERVER_NAME"
+    end
   end
 end
