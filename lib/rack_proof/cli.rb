@@ -12,6 +12,7 @@ module RackProof
       Commands:
         run            run conformance scenarios against a server
         compare        compare several servers on the same scenarios
+        fuzz           coverage-guided fuzzing against the compiled Lean oracle
         judge          print the oracle's verdict for one input
         requirements   list the requirements the oracle can cite
         servers        list the servers that can be tested
@@ -31,6 +32,7 @@ module RackProof
       case (command = @argv.shift)
       when "run" then run_scenarios
       when "compare" then compare
+      when "fuzz" then fuzz
       when "judge" then judge
       when "requirements" then requirements
       when "servers" then servers
@@ -41,7 +43,7 @@ module RackProof
         @err.puts "rack-proof: unknown command #{command.inspect}", USAGE
         2
       end
-    rescue OptionParser::ParseError, Oracle::Error, Adapters::UnknownServer, Server::StartError, ArgumentError => e
+    rescue OptionParser::ParseError, Oracle::Error, Fuzzer::CoverageOracle::Error, Adapters::UnknownServer, Server::StartError, ArgumentError => e
       @err.puts "rack-proof: #{e.message}"
       2
     end
@@ -240,6 +242,108 @@ module RackProof
       @out.puts "toy        a small server used to test the suite itself"
       ToyServer::MUTATIONS.each { |name, text| @out.puts format("  toy:%-24s %s", name, text) }
       0
+    end
+
+    def fuzz
+      options = { iterations: 1000, scenarios: File.join(ROOT, "scenarios"), export: nil,
+                  server: nil, minimize: true, mutate_respond: true, format: "text", quiet: 0.25 }
+      OptionParser.new do |o|
+        o.banner = "Usage: rack-proof fuzz [options]"
+        o.on("--iterations N", Integer, "number of fuzzing iterations (default: 1000)") { |v| options[:iterations] = v }
+        o.on("--seed N", Integer, "seed for deterministic fuzzing (default: random, printed)") { |v| options[:seed] = v }
+        o.on("--scenarios DIR", "seed corpus directory (default: scenarios/)") { |v| options[:scenarios] = v }
+        o.on("--export FILE", "write minimized discoveries as a scenario JSON file") { |v| options[:export] = v }
+        o.on("--server NAME", "also test discovered inputs directly against this server") { |v| options[:server] = v }
+        o.on("--[no-]minimize", "minimize inputs that discover new Lean branches (default: yes)") { |v| options[:minimize] = v }
+        o.on("--[no-]respond-mutations", "also mutate Rack response specs (default: yes)") { |v| options[:mutate_respond] = v }
+        o.on("--format FORMAT", %w[text json], "output format: text or json (default: text)") { |v| options[:format] = v }
+      end.parse!(@argv)
+
+      seed = options[:seed] || Random.new_seed % 1_000_000_000
+      seeds = Scenario.load_dir(options[:scenarios])
+      cov_oracle = Fuzzer::CoverageOracle.new
+      summary = begin
+        fuzzer = Fuzzer.new(
+          oracle: cov_oracle,
+          seed: seed,
+          minimize: options[:minimize],
+          mutate_respond: options[:mutate_respond]
+        )
+        fuzzer.seed!(seeds)
+        fuzzer.run(iterations: options[:iterations])
+      ensure
+        cov_oracle.close
+      end
+
+      if options[:export]
+        Fuzzer.export_scenarios(summary.discoveries, options[:export])
+      end
+
+      server_exit = 0
+      server_report_text = nil
+      if options[:server] && summary.discoveries.any?
+        discovered_scenarios = summary.discoveries.map { |d| Fuzzer.discovery_to_scenario(d) }
+        oracle = Oracle.new
+        adapter = Adapters.fetch(options[:server])
+        server = Server.new(adapter).start
+        begin
+          harness = Harness.new(oracle: oracle, server: server, timeouts: Harness::Timeouts.new(quiet: options[:quiet]))
+          results = discovered_scenarios.map { |s| harness.run_one(s) }
+          scope = adapter.respond_to?(:scope) ? adapter.scope : :rack
+          report = Report.new(results: results, requirements: oracle.requirements, server: options[:server],
+                              server_version: adapter.version, seed: seed, scope: scope)
+          server_report_text = report.to_text
+          server_exit = report.pass? ? 0 : 1
+        ensure
+          server.stop
+          oracle.close
+        end
+      end
+
+      if options[:format] == "json"
+        payload = {
+          "seed" => summary.seed,
+          "iterations" => summary.iterations,
+          "seed_count" => summary.seed_count,
+          "baseline_covered" => summary.baseline_covered,
+          "final_covered" => summary.final_covered,
+          "total_edges" => summary.total_edges,
+          "new_edges_total" => summary.final_covered - summary.baseline_covered,
+          "corpus_size" => summary.corpus_size,
+          "elapsed_seconds" => summary.elapsed_seconds.round(3),
+          "exported_to" => options[:export],
+          "discoveries" => summary.discoveries.map do |d|
+            {
+              "id" => d.id,
+              "iteration" => d.iteration,
+              "verdict" => d.verdict.to_s,
+              "requirement" => d.requirement,
+              "bytes" => d.input.bytesize,
+              "original_bytes" => d.original_size,
+              "new_edges" => d.new_edges,
+              "new_symbols" => d.new_symbols,
+              "input_hex" => Bytes.hex(d.input)
+            }
+          end
+        }
+        @out.puts JSON.pretty_generate(payload)
+      else
+        gained = summary.final_covered - summary.baseline_covered
+        rate = summary.elapsed_seconds.positive? ? (summary.iterations / summary.elapsed_seconds).round : 0
+        @out.puts "Rack Proof coverage-guided fuzzing (seed #{summary.seed})"
+        @out.puts "  seeds:       #{summary.seed_count} scenarios (baseline: #{summary.baseline_covered}/#{summary.total_edges} Lean CFG edges)"
+        @out.puts "  iterations:  #{summary.iterations} in #{format("%.2fs", summary.elapsed_seconds)} (#{rate} exec/s)"
+        @out.puts "  coverage:    #{summary.final_covered}/#{summary.total_edges} edges (+#{gained} new across #{summary.discoveries.size} discoveries)"
+        @out.puts "  exported:    #{summary.discoveries.size} scenarios -> #{options[:export]}" if options[:export]
+        summary.discoveries.each do |d|
+          syms = d.new_symbols.first(4).join(", ")
+          @out.puts "  - #{d.id} [iter #{d.iteration}] #{d.verdict}#{d.requirement ? " (#{d.requirement})" : ""} " \
+                    "+#{d.new_edges.size} edges (#{d.original_size}B -> #{d.input.bytesize}B) #{syms}"
+        end
+        @out.puts "\n#{server_report_text}" if server_report_text
+      end
+
+      server_exit
     end
   end
 end
