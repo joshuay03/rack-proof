@@ -16,6 +16,7 @@ require_relative "rack_proof/baseline"
 require_relative "rack_proof/doc_sources"
 require_relative "rack_proof/report"
 require_relative "rack_proof/spec_viewer"
+require_relative "rack_proof/oracle_coverage"
 
 # Rack Proof: conformance checking of Ruby web servers against a Lean
 # specification.

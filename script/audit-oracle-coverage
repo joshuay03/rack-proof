@@ -1,0 +1,55 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+$LOAD_PATH.unshift(File.expand_path("../lib", __dir__))
+
+require "json"
+require "optparse"
+require "rack_proof"
+
+seed = RackProof::OracleCoverage::DEFAULT_SEED
+count = RackProof::OracleCoverage::DEFAULT_COUNT
+mode = :full
+jobs = 4
+format = "text"
+module_filter = nil
+max_partial = 25
+min_line = nil
+min_branch = nil
+min_decl = nil
+out_path = nil
+
+OptionParser.new do |opts|
+  opts.banner = "Usage: script/audit-oracle-coverage [options]"
+  opts.on("--seed N", Integer, "Generator seed (default: #{seed})") { |v| seed = v }
+  opts.on("--count N", Integer, "Number of generated scenarios (default: #{count})") { |v| count = v }
+  opts.on("--mode MODE", %w[full judge], "Execution mode: full (Harness+ToyServer) or judge (oracle.judge only; default: full)") { |v| mode = v.to_sym }
+  opts.on("-j", "--jobs N", Integer, "Parallel ToyServer workers in full mode (default: #{jobs})") { |v| jobs = v }
+  opts.on("--format FMT", %w[text json], "Output format: text or json (default: text)") { |v| format = v }
+  opts.on("--module NAME", "Filter text output to modules matching NAME") { |v| module_filter = v }
+  opts.on("--top N", Integer, "Max partially-covered declarations to show (default: #{max_partial})") { |v| max_partial = v }
+  opts.on("--min-line PCT", Float, "Fail if total line coverage is below PCT%") { |v| min_line = v }
+  opts.on("--min-branch PCT", Float, "Fail if total semantic branch coverage is below PCT%") { |v| min_branch = v }
+  opts.on("--min-decl PCT", Float, "Fail if total declaration coverage is below PCT%") { |v| min_decl = v }
+  opts.on("-o", "--output PATH", "Write JSON report to PATH in addition to stdout") { |v| out_path = v }
+end.parse!
+
+coverage = RackProof::OracleCoverage.new
+report = coverage.measure(seed: seed, count: count, mode: mode, jobs: jobs)
+
+if out_path
+  FileUtils.mkdir_p(File.dirname(out_path))
+  File.write(out_path, JSON.pretty_generate(report) + "\n", encoding: "UTF-8")
+end
+
+if format == "json"
+  puts JSON.pretty_generate(report)
+else
+  print RackProof::OracleCoverage.format_text(report, module_filter: module_filter, max_partial: max_partial)
+end
+
+errors = RackProof::OracleCoverage.check_thresholds(report, min_line: min_line, min_branch: min_branch, min_decl: min_decl)
+unless errors.empty?
+  errors.each { |e| warn "oracle_coverage gate failed: #{e}" }
+  exit 1
+end
