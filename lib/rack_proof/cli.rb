@@ -111,12 +111,12 @@ module RackProof
     end
 
     def compare
-      options = { servers: %w[puma falcon pitchfork], seed: 20_261_202, count: 600,
+      options = { servers: %w[puma falcon pitchfork raptor], seed: 20_261_202, count: 600,
                   scenarios: File.join(ROOT, "scenarios"), authored: true, generated: true,
                   format: "markdown", commit: nil }
       OptionParser.new do |o|
         o.banner = "Usage: rack-proof compare [options]"
-        o.on("--servers A,B", Array, "servers to compare (default: puma,falcon,pitchfork)") { |v| options[:servers] = v }
+        o.on("--servers A,B", Array, "servers to compare (default: puma,falcon,pitchfork,raptor)") { |v| options[:servers] = v }
         o.on("--seed N", Integer, "seed for generated scenarios (default: 20261202)") { |v| options[:seed] = v }
         o.on("--count N", Integer, "number of generated scenarios (default: 600)") { |v| options[:count] = v }
         o.on("--jobs N", Integer, "instances of each server to run side by side (default: 1)") { |v| options[:jobs] = v }
@@ -231,6 +231,7 @@ module RackProof
       @out.puts "puma       unmodified Puma (threaded, native parser)"
       @out.puts "falcon     unmodified Falcon (fiber-based, asynchronous)"
       @out.puts "pitchfork  unmodified Pitchfork (prefork)"
+      @out.puts "raptor     unmodified Raptor (threaded, native parser)"
       @out.puts "node       Node.js http module (llhttp, HTTP-only)"
       @out.puts "go         Go net/http (HTTP-only)"
       @out.puts "hyper      Rust hyper (httparse, HTTP-only)"

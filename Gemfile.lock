@@ -26,10 +26,12 @@ GEM
       string-format (~> 0.2)
     async-utilization (0.5.0)
       console (~> 1.0)
+    atomic-ruby (0.16.1)
     bake (0.25.0)
       bigdecimal
       samovar (~> 2.1)
     bigdecimal (4.1.3)
+    concurrent-ruby (1.3.8)
     console (1.38.0)
       fiber-annotation
       fiber-local (~> 1.1)
@@ -60,12 +62,14 @@ GEM
     io-stream (0.14.0)
       openssl (>= 3.3)
     json (3.2.0)
+    libbpf-ruby (0.2.0)
     localhost (1.8.0)
       bake
     logger (1.7.0)
     minitest (6.1.0)
       drb (~> 2.0)
       prism (>= 1.5, < 3)
+    mmap-ruby (0.1.3)
     nio4r (2.7.5)
     openssl (4.0.2)
     pitchfork (0.19.0)
@@ -96,7 +100,20 @@ GEM
     puma (8.1.4)
       nio4r (~> 2.0)
     rack (3.2.9)
+    ractor-pool (0.4.2)
+      atomic-ruby
+      warning
     rake (13.4.2)
+    raptor (0.29.0)
+      atomic-ruby
+      concurrent-ruby
+      io-event
+      libbpf-ruby
+      mmap-ruby
+      rack (>= 3.2.0)
+      ractor-pool
+      red-black-tree
+    red-black-tree (0.1.10)
     samovar (2.5.1)
       console (~> 1.0)
     string-format (0.2.0)
@@ -112,6 +129,7 @@ GEM
     varar-runner (0.8.1)
       varar (= 0.8.1)
       varar-config (= 0.8.1)
+    warning (1.6.0)
 
 PLATFORMS
   aarch64-linux-gnu
@@ -131,6 +149,7 @@ DEPENDENCIES
   puma
   rack (~> 3.2)
   rake
+  raptor
   varar
   varar-minitest
 
@@ -142,8 +161,10 @@ CHECKSUMS
   async-pool (0.12.0) sha256=5580493dc024bd704dab2ed0bf1307100722e49cbb825c7965f8501194f58506
   async-service (0.25.0) sha256=71d9d75c2898dddf6549150cecd57156453e5b61da69fa87f10a0c97becfb6d1
   async-utilization (0.5.0) sha256=96c347634e09edcbcb7f70cf8c5a1ae058c64d88186341e3f924a44440f95981
+  atomic-ruby (0.16.1) sha256=60d7a72d81836174e7d7fc635a93a44a88e60dfebb8ba96a520f98f878b9c34b
   bake (0.25.0) sha256=a47bdc6a26addc048827debc36fe27bb4d5d71ac2958ad910b5386e9baf49869
   bigdecimal (4.1.3) sha256=61ebe1e5e559bdc3cc6f2c0ee7f427321fc838f59611c294356eb04d6e21cf66
+  concurrent-ruby (1.3.8) sha256=b2f1be836e968ccc78ccfce277ea79c72a88633f22306782c16ff23fb415d1e1
   console (1.38.0) sha256=35b82f59130e95e9be6b832d9e539c8b3988fc192e4a8e9a86ab4922f44ad5de
   cucumber-cucumber-expressions (20.0.0) sha256=3727d4647e7aeaa10de6e44c89ea31379d95d1b7b58afaf37906407faa30d12c
   drb (2.2.3) sha256=0b00d6fdb50995fe4a45dea13663493c841112e4068656854646f418fda13373
@@ -155,9 +176,11 @@ CHECKSUMS
   io-event (1.22.3) sha256=1b12f144898bd36b689ee1e0898750fc04adf039188c7e24a05f21fa63cc6adb
   io-stream (0.14.0) sha256=07d9b13ea2066ccbbc761fff8d69ad5a31e47561d31e02cc271f3ed9c1a8f1cd
   json (3.2.0) sha256=4a4e222a9ee6ffb296ab3171b6b39d85fec83afc4e7b57eee17edf68c74aec87
+  libbpf-ruby (0.2.0) sha256=ec4f3a164a3fe6cfd0dbbd592e3b68fef4b9b7b7107369b42bcee87f961f83e9
   localhost (1.8.0) sha256=df7ea825b4f64949c588c17efac86bc47ddc4460d723778abe933b71759b2701
   logger (1.7.0) sha256=196edec7cc44b66cfb40f9755ce11b392f21f7967696af15d274dde7edff0203
   minitest (6.1.0) sha256=ff373595aa8888631e8a5463986a76b3845346ae6d7fa46e139c1633d418076e
+  mmap-ruby (0.1.3) sha256=b8741def1fdc9c6e6dae15f0d36c657abb5aceeaed21f572e0ba007b37eae852
   nio4r (2.7.5) sha256=6c90168e48fb5f8e768419c93abb94ba2b892a1d0602cb06eef16d8b7df1dca1
   openssl (4.0.2) sha256=1037ad2868ae58df9ad917891c0c0f9815a1172f6846d4bcdd508e4c2ee747c2
   pitchfork (0.19.0) sha256=07506b99206f54191abb448bceb414b8558a58dc7817ff69024eb70cbe276f9e
@@ -178,7 +201,10 @@ CHECKSUMS
   protocol-url (0.19.0) sha256=3f6b9f6aa742a259a0b3610fbbd9685dcd9506adf6734f428ff96259faabfb21
   puma (8.1.4) sha256=71859def3f0e055cd10307b608eb629b58d318b38af2e6fbb3aa6f8846c4b912
   rack (3.2.9) sha256=8235c1d08f0c461bedcff4413bbeba888173e5b09e1332ae951c98f0ee460dcc
+  ractor-pool (0.4.2) sha256=6fd73349dc25d629b25c982578957052f94ac9e427c474fc4d6db09e8f00ee3b
   rake (13.4.2) sha256=cb825b2bd5f1f8e91ca37bddb4b9aaf345551b4731da62949be002fa89283701
+  raptor (0.29.0) sha256=6954dfe7cea0aa376ba6b8a107fee11484d0c27e0f59b70ee8f7006f88f2ac85
+  red-black-tree (0.1.10) sha256=5619fde523c75d5676df8d7cd15877b3439144d8eb9bd8f63b6e30e1cfb27491
   samovar (2.5.1) sha256=8a9fc41eb8868084f0321eb41678c485cfbc7d282fb306c0be67c3284b1d2394
   string-format (0.2.0) sha256=bc981c14116b061f12134549f32fa2d61a17b5a35dd6fd36596c21722a789af6
   varar (0.8.1) sha256=ae05bf6e1aec387f53693c6a53447f92f2d7b8ac9cc43e859b0f217a227cbf96
@@ -186,6 +212,7 @@ CHECKSUMS
   varar-core (0.8.1) sha256=9ce5d518290afc0a80106ede2bc23c8e9b48e3384f07e8403eb0896863d7462b
   varar-minitest (0.8.1) sha256=f13fa98e094163f130246fc560b197a52cfa8fe1c7d66af0e1eba5b0c904130e
   varar-runner (0.8.1) sha256=6fb67fd8f0dcd581e5249b268679e5b77bce863e5ff81d3bc0759ef632873c64
+  warning (1.6.0) sha256=a49cdfae19fb77d19afff2efbe45f8ab759e9cd25b4e4ce2c79dbaf46bdb6c9e
 
 BUNDLED WITH
   4.0.20

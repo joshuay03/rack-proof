@@ -10,6 +10,7 @@ group :development, :test do
   gem "pitchfork"
   gem "puma"
   gem "rake"
+  gem "raptor"
   gem "varar"
   gem "varar-minitest"
 end
